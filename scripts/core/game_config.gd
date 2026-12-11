@@ -237,6 +237,8 @@ const MAP_SIZE := 64
 const MOAT_GAP := 1
 ## 농경지 1칸을 일구는 농민 수 (처음 지도를 만들 때 농민 수 ÷ 이 값만큼 농지를 깜)
 const FARMERS_PER_FARM_TILE := 100
+## 처음 지도의 농지는 지금 농민의 이만큼 배를 받아 줄 만큼 깜 (자라나는 아이들 몫으로 10% 여유)
+const START_FARM_HEADROOM := 1.1
 ## 병사 몇 명당 병영 1칸, 상인·장인 몇 명당 공방 1칸 (초기 지도)
 const SOLDIERS_PER_BARRACKS_TILE := 400
 const ARTISANS_PER_WORKSHOP_TILE := 400
@@ -246,8 +248,9 @@ const EDUCATION_PER_SCHOOL_TILE := 20
 const GRANARY_TILES := 4
 ## 관시(성문 앞 시장) 칸 수 = 인구 ÷ 이 값 (최소 2)
 const PEOPLE_PER_MARKET_TILE := 5000
-## 처음 지도에서 성안 빈칸 중 이방(주거)으로 채우는 비율 (나머지는 빈터로 남겨 새 건물 자리)
-const START_HOUSING_FILL := 0.75
+## 처음 지도의 이방(주거) 칸 수 = 인구 × 이 배율 ÷ PEOPLE_PER_HOUSING_TILE (20% 여유를 두고 시작)
+## 남는 성안 빈칸은 빈터로 남겨 새 건물 자리로 씀
+const START_HOUSING_HEADROOM := 1.2
 ## 숲·언덕이 생기는 정도 (0~1, 클수록 많음)
 const FOREST_AMOUNT := 0.25
 const HILL_AMOUNT := 0.12
@@ -262,3 +265,27 @@ const HILL_AMOUNT := 0.12
 const WORK_PER_LABOR_POINT := 0.005
 ## 한 도시에서 동시에 공사할 수 있는 현장 수 (역부를 이만큼에 나눠서 투입)
 const MAX_ACTIVE_SITES := 5
+
+
+# ─────────────────────────────────────────────
+# 건물 효과 (Phase 2-③) - 임시값
+# ─────────────────────────────────────────────
+
+## 이방(주거) 1칸에 살 수 있는 인구 (성 밖 마을 몫 포함으로 침). 유민은 집 없이 떠돌므로 안 셈
+const PEOPLE_PER_HOUSING_TILE := 300
+## 집이 모자랄 때 결혼·출산 배율: 1 − (과밀률 − 1) × 기울기, 최소값 (과밀률 = 정착 인구 ÷ 수용 인원)
+## 예) 수용 인원의 110%면 0.6배, 120% 이상이면 0.2배
+const CROWDING_BIRTH_SLOPE := 4.0
+const CROWDING_BIRTH_MIN := 0.2
+## 집이 꽉 찬 도시의 매력도 벌점 (유민이 덜 몰려옴). 꽉 찬 순간부터 적용
+const ATTRACT_CROWDING_PENALTY := 30.0
+
+## 농지가 없는 농민(농지 칸 × FARMERS_PER_FARM_TILE 을 넘는 농민)의 생산 효율
+## (남의 땅 소작·황무지 개간이라 30%만 거둠)
+const LANDLESS_FARMER_EFFICIENCY := 0.3
+## 공방이 없는 상인·장인(공방 칸 × ARTISANS_PER_WORKSHOP_TILE 을 넘는 인원)의 군수물자 생산 효율
+const NO_WORKSHOP_EFFICIENCY := 0.5
+
+## 학당 1칸이 올려 주는 교화도 목표치는 EDUCATION_PER_SCHOOL_TILE (최대 100)
+## 교화도는 목표치를 향해 한 달에 이만큼씩 천천히 움직임
+const EDUCATION_DRIFT_PER_MONTH := 0.5

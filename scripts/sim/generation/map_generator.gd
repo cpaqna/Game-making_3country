@@ -7,7 +7,7 @@ extends RefCounted
 ##      (성 주변은 평지로 비워 둠)
 ##   2. 내성: 중심에서 wall_radius 거리에 네모난 판축성벽, 동서남북 성문, 바깥에 해자, 해자 위 다리(길)
 ##   3. 길: 성문에서 지도 끝까지 큰길, 성안 십자 대로
-##   4. 성안 건물: 태수부(중앙) → 병영·군창·공방·학당 → 남은 자리의 75%는 이방(주거), 나머지는 빈터
+##   4. 성안 건물: 태수부(중앙) → 병영·군창·공방·학당 → 인구의 120%가 살 만큼 이방(주거), 나머지는 빈터
 ##   5. 성 밖: 남문 앞 관시, 해자 바깥으로 농경지(농민 수만큼), 강가 나루터, 먼 곳에 오벽
 ##
 ## 건물 수는 그 도시의 실제 인구(병사·상인·농민 수)를 보고 정합니다.
@@ -145,8 +145,9 @@ static func _place_inner_buildings(rng: RandomNumberGenerator, m: CityMap, city:
 	var plan := [
 		[S.BARRACKS, maxi(1, roles[PopulationStore.Role.SOLDIER] / GameConfig.SOLDIERS_PER_BARRACKS_TILE)],
 		[S.GRANARY, GameConfig.GRANARY_TILES],
-		[S.WORKSHOP, maxi(1, roles[PopulationStore.Role.ARTISAN] / GameConfig.ARTISANS_PER_WORKSHOP_TILE)],
-		[S.SCHOOL, maxi(1, int(city.education) / GameConfig.EDUCATION_PER_SCHOOL_TILE)],
+		# 공방·학당은 지금 인원·교화도를 딱 감당할 만큼 (올림)
+		[S.WORKSHOP, maxi(1, ceili(float(roles[PopulationStore.Role.ARTISAN]) / GameConfig.ARTISANS_PER_WORKSHOP_TILE))],
+		[S.SCHOOL, maxi(1, ceili(city.education / GameConfig.EDUCATION_PER_SCHOOL_TILE))],
 	]
 	var cursor := 0
 	for item in plan:
@@ -160,8 +161,9 @@ static func _place_inner_buildings(rng: RandomNumberGenerator, m: CityMap, city:
 			free[pick] = tmp
 			m.set_structure(free[cursor].x, free[cursor].y, item[0])
 			cursor += 1
-	# 나머지 성안 빈칸 중 일부를 이방(주거)으로. 성벽 쪽 바깥 칸은 빈터로 남겨 새 건물 자리를 둠
-	var housing := int((free.size() - cursor) * GameConfig.START_HOUSING_FILL)
+	# 나머지 성안 빈칸 중 일부를 이방(주거)으로 (정착 인구의 120%가 살 만큼). 성벽 쪽 바깥 칸은 빈터로 남겨 새 건물 자리를 둠
+	var settled := int(summary.total) - int(summary.roles[PopulationStore.Role.REFUGEE])
+	var housing := ceili(settled * GameConfig.START_HOUSING_HEADROOM / GameConfig.PEOPLE_PER_HOUSING_TILE)
 	for i in range(cursor, mini(cursor + housing, free.size())):
 		m.set_structure(free[i].x, free[i].y, S.HOUSING)
 
@@ -184,7 +186,7 @@ static func _place_outer_land(rng: RandomNumberGenerator, m: CityMap, city: City
 		y += 1
 
 	# 농경지: 해자 바깥 빈 평지를 성에서 가까운 순으로 (해자 바로 옆 1칸은 비워 둠)
-	var farms := int(summary.roles[PopulationStore.Role.FARMER]) / GameConfig.FARMERS_PER_FARM_TILE
+	var farms := ceili(summary.roles[PopulationStore.Role.FARMER] * GameConfig.START_FARM_HEADROOM / GameConfig.FARMERS_PER_FARM_TILE)
 	var free := _free_tiles(m, false)
 	free = free.filter(func(p: Vector2i) -> bool: return _dist(m, p.x, p.y) > moat_r + 1)
 	free.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _dist2(m, a) < _dist2(m, b))

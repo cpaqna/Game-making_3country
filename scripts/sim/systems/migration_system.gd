@@ -57,8 +57,10 @@ static func flight_pressure(city: CityData) -> float:
 ## 도시 매력도: 유민이 어느 도시로 갈지 고를 때 씀
 static func attractiveness(city: CityData) -> float:
 	var food_score := clampf(city.food_reserve_days() / GameConfig.DAYS_PER_YEAR, 0.0, 1.0) * GameConfig.ATTRACT_FOOD_POINTS
+	# 집이 90%를 넘게 차면 벌점이 붙기 시작해 꽉 차면 최대 (이방이 모자란 도시엔 유민이 덜 옴)
+	var crowd_penalty := clampf((float(city.facilities.crowding) - 0.9) / 0.1, 0.0, 1.0) * GameConfig.ATTRACT_CROWDING_PENALTY
 	return city.security + food_score + city.education * GameConfig.ATTRACT_EDUCATION_WEIGHT \
-			- city.last_month_hunger * GameConfig.ATTRACT_HUNGER_PENALTY
+			- city.last_month_hunger * GameConfig.ATTRACT_HUNGER_PENALTY - crowd_penalty
 
 
 # ─────────────────────────────────────────────
@@ -169,11 +171,13 @@ func _move(world: World, households: Dictionary) -> void:
 # 3. 정착
 # ─────────────────────────────────────────────
 
-## 살 만한 도시에 있는 유민은 일정 확률로 그 도시 농민이 됨
+## 살 만한 도시에 있는 유민은 일정 확률로 그 도시 농민이 됨. 단 빈집(이방 수용 인원 − 정착 인구) 수까지만
 func _settle(world: World) -> void:
 	var store := world.store
 	var chances := PackedFloat32Array()
+	var room := PackedInt32Array()
 	for city in world.cities:
+		room.append(Facilities.free_housing(city))
 		var ok := city.security >= GameConfig.SETTLE_SECURITY_MIN \
 				and city.food_reserve_days() >= GameConfig.SETTLE_FOOD_DAYS_MIN \
 				and city.last_month_hunger <= 0.0
@@ -185,6 +189,7 @@ func _settle(world: World) -> void:
 		if alive[id] == 0 or roles[id] != Role.REFUGEE:
 			continue
 		var c := store.city_id[id]
-		if chances[c] > 0.0 and world.rng.randf() < chances[c]:
+		if room[c] > 0 and chances[c] > 0.0 and world.rng.randf() < chances[c]:
+			room[c] -= 1
 			store.set_role(id, Role.FARMER, world.today)
 			world.cities[c].count("settled")

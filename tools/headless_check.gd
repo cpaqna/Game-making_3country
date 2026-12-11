@@ -40,14 +40,14 @@ func _check_children_have_parents(world: World) -> void:
 	print("아동 %d명 중 부모 연결 %d명 (%.1f%%)" % [children, linked, 100.0 * linked / maxi(children, 1)])
 
 
-## 도시 지도: 성문 4개, 성벽이 네모 테두리, 농지 수 = 농민 ÷ 100
+## 도시 지도: 성문 4개, 성벽이 네모 테두리, 농지 수 = 농민 × 1.1 ÷ 100
 func _check_maps(world: World) -> void:
 	var summaries := PopulationStats.summarize(world)
 	for city in world.cities:
 		var counts := city.map.count_structures()
 		var r := city.map.wall_radius
 		var expected_walls := 8 * r - 4  # 네모 테두리 칸 수(8r) − 성문 4칸
-		var farms_expected: int = summaries[city.id].roles[PopulationStore.Role.FARMER] / GameConfig.FARMERS_PER_FARM_TILE
+		var farms_expected: int = ceili(summaries[city.id].roles[PopulationStore.Role.FARMER] * GameConfig.START_FARM_HEADROOM / GameConfig.FARMERS_PER_FARM_TILE)
 		var ok: bool = counts.get(CityMap.Structure.GATE, 0) == 4 and counts.get(CityMap.Structure.WALL, 0) == expected_walls \
 				and counts.get(CityMap.Structure.FARMLAND, 0) == farms_expected
 		print("[%s 지도] 성문 %d, 성벽 %d(기대 %d), 농지 %d(기대 %d), 이방 %d → %s" % [city.name,
