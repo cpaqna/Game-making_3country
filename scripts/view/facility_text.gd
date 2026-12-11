@@ -13,6 +13,15 @@ static func summary(city: CityData) -> String:
 		f.school_tiles, int(maxf(f.education_target, 0.0))]
 
 
+## 둘째 줄 요약. 예) "병영 6칸 (병사 100% 훈련) · 군창 4칸 (식량 저장 9,000,000) · 관시 11칸 (세금 100%) · 나루터 2칸"
+static func summary2(city: CityData) -> String:
+	var f := city.facilities
+	return "병영 %d칸 (병사 %d%% 훈련) · 군창 %d칸 (식량 저장 한도 %s) · 관시 %d칸 (세금 %d%% 걷힘) · 나루터 %d칸 (교역 금 +%d/일)" % [
+		f.barracks_tiles, roundi(f.barracks_cover * 100), f.granary_tiles,
+		_comma(int(minf(f.food_capacity, 2e9))), f.market_tiles, roundi(Facilities.market_efficiency(city) * 100),
+		f.dock_tiles, int(f.dock_tiles * GameConfig.DOCK_GOLD_PER_DAY)]
+
+
 ## 모자란 건물 경고 목록 (없으면 빈 배열). 플레이어가 무엇을 지어야 할지 알려 줌
 static func warnings(city: CityData) -> PackedStringArray:
 	var f := city.facilities
@@ -21,6 +30,12 @@ static func warnings(city: CityData) -> PackedStringArray:
 		out.append("농지 부족: 땅 없는 농민 %d명 (생산 30%%)" % roundi(city.census.farmers * (1.0 - f.farm_cover)))
 	if f.workshop_cover < 0.99:
 		out.append("공방 부족 (군수 생산 50%)")
+	if f.barracks_cover < 0.99:
+		out.append("병영 부족 (훈련 느림)")
+	if f.market_cover < 0.99:
+		out.append("관시 부족 (세금 덜 걷힘)")
+	if city.daily.get("food_spoiled", 0.0) > 0.0:
+		out.append("군창이 꽉 참: 식량이 하루 %s씩 썩음" % _comma(int(city.daily.food_spoiled)))
 	if f.crowding >= 1.0:
 		out.append("집 부족: 결혼·출산 감소, 유민 정착 불가")
 	elif f.crowding >= 0.9:

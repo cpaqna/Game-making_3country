@@ -4,6 +4,7 @@ extends HFlowContainer
 ##
 ## 건물 버튼을 누르면 건설 모드가 되고, 지도에서 칸을 누르면 그 자리에 착공합니다.
 ## [공사 취소] 를 고르고 공사 중인 칸을 누르면 취소(비용 절반 돌려받음).
+## [철거] 를 고르고 지어진 건물 칸을 누르면 허묾(비용·환급 없음).
 ## 건설 모드인 동안은 시간이 멈춥니다. (설계서: 건설 창을 열면 일시정지)
 ## [선택 해제] 또는 Esc 키로 건설 모드를 끝내면 다시 흐릅니다.
 
@@ -12,6 +13,7 @@ signal tool_changed(tool: int)
 
 const NO_TOOL := -1
 const CANCEL_TOOL := -2
+const DEMOLISH_TOOL := -3
 const PAUSE_REASON := "건설"
 
 var time: TimeManager
@@ -26,6 +28,7 @@ func setup(p_time: TimeManager) -> void:
 		var info := BuildingCatalog.info(s)
 		_add_tool_button(s, "%s (금%d·군%d)" % [info.name, int(info.gold), int(info.goods)])
 	_add_tool_button(CANCEL_TOOL, "공사 취소")
+	_add_tool_button(DEMOLISH_TOOL, "철거")
 	var clear := Button.new()
 	clear.text = "선택 해제 (Esc)"
 	clear.focus_mode = Control.FOCUS_NONE

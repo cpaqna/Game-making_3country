@@ -5,6 +5,7 @@ extends SimSystem
 ## [착공] 플레이어가 지도에서 칸을 고르면 order() 가 불림
 ##   - 지을 수 있는 자리인지 확인 (빈 평지, 성안/성 밖/강가 규칙)
 ##   - 금·군수물자를 미리 내고, 그 칸을 "공사 현장"으로 표시한 뒤 대기열 맨 뒤에 넣음
+## [철거] demolish(): 지어진 건물을 바로 허묾 (비용·환급 없음. 성벽·성문·해자·태수부·오벽은 불가)
 ## [매일] 도시의 역부 작업력(census.labor_power)을 대기열 앞쪽 현장들에 나눠 투입
 ##   - 공사량이 다 차면 완공: 구조물이 생기고 현장 표시가 지워짐
 ##   - 역부가 많고 역부 능력이 높을수록 빨리 지어짐 (역부는 일하면서 매달 역부 능력이 오름)
@@ -103,6 +104,25 @@ static func cancel(world: World, city_id: int, x: int, y: int) -> bool:
 	m.site_progress[i] = 0.0
 	m.site_queue.erase(i)
 	return true
+
+
+## 철거할 수 없는 구조물 (성의 뼈대와 호족 땅). 성벽·해자는 공성전 지형이라 Phase 3 에서 따로 다룸
+const PROTECTED := [S.NONE, S.WALL, S.GATE, S.MOAT, S.GOVERNOR, S.MANOR]
+
+
+## 지어진 구조물을 허뭅니다. 비용 없이 바로 빈 땅이 되고 돌려받는 것도 없습니다.
+## 성공하면 빈 문자열, 안 되면 이유를 돌려줍니다.
+static func demolish(world: World, city_id: int, x: int, y: int) -> String:
+	var city := world.cities[city_id]
+	var m := city.map
+	if not m.in_bounds(x, y):
+		return "지도 밖입니다."
+	var s := m.get_structure(x, y)
+	if s in PROTECTED:
+		return "허물 수 없는 칸입니다." if s != S.NONE else "허물 건물이 없습니다."
+	m.set_structure(x, y, S.NONE)
+	Facilities.refresh(city)  # 사라진 건물 효과를 바로 반영
+	return ""
 
 
 ## 남은 공사량 합계 ÷ 하루 작업력 = 대기열이 모두 끝나기까지 걸리는 대략적인 일수

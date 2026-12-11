@@ -289,3 +289,22 @@ const NO_WORKSHOP_EFFICIENCY := 0.5
 ## 학당 1칸이 올려 주는 교화도 목표치는 EDUCATION_PER_SCHOOL_TILE (최대 100)
 ## 교화도는 목표치를 향해 한 달에 이만큼씩 천천히 움직임
 const EDUCATION_DRIFT_PER_MONTH := 0.5
+
+## 병영 1칸이 묵게 하고 훈련시키는 병사 수는 SOLDIERS_PER_BARRACKS_TILE
+## 병영에 못 들어간 병사의 월간 훈련 경험치(무력·통솔) 배율
+const NO_BARRACKS_XP_EFFICIENCY := 0.3
+
+## 군창 1칸에 쌓을 수 있는 식량. 도시 전체 저장 한도 = 군창 칸 × 이 값 + 정착 인구 × HOME_FOOD_STORAGE_DAYS
+const FOOD_PER_GRANARY_TILE := 1500000.0
+## 집집마다 쌓아 둘 수 있는 식량 (1인당 며칠 치)
+const HOME_FOOD_STORAGE_DAYS := 60.0
+## 저장 한도를 넘는 식량이 하루에 썩는 비율 (넘친 양 × 이 값. 한 달이면 넘친 양의 약 14%)
+const FOOD_SPOIL_RATE_PER_DAY := 0.005
+
+## 관시 1칸이 거래를 맡는 인구는 PEOPLE_PER_MARKET_TILE
+## 관시가 모자라면 세금(금) 중 이만큼만 걷힘 (관시가 넉넉하면 100%)
+const NO_MARKET_TAX_EFFICIENCY := 0.5
+
+## 나루터 1칸이 하루에 버는 강 교역 수입(금)과 군수물자
+const DOCK_GOLD_PER_DAY := 30.0
+const DOCK_GOODS_PER_DAY := 10.0

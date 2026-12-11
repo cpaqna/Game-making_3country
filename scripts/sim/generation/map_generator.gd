@@ -143,7 +143,7 @@ static func _place_inner_buildings(rng: RandomNumberGenerator, m: CityMap, city:
 	free.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _dist2(m, a) < _dist2(m, b))
 	var roles: Array = summary.roles
 	var plan := [
-		[S.BARRACKS, maxi(1, roles[PopulationStore.Role.SOLDIER] / GameConfig.SOLDIERS_PER_BARRACKS_TILE)],
+		[S.BARRACKS, maxi(1, ceili(float(roles[PopulationStore.Role.SOLDIER]) / GameConfig.SOLDIERS_PER_BARRACKS_TILE))],
 		[S.GRANARY, GameConfig.GRANARY_TILES],
 		# 공방·학당은 지금 인원·교화도를 딱 감당할 만큼 (올림)
 		[S.WORKSHOP, maxi(1, ceili(float(roles[PopulationStore.Role.ARTISAN]) / GameConfig.ARTISANS_PER_WORKSHOP_TILE))],
@@ -175,7 +175,7 @@ static func _place_inner_buildings(rng: RandomNumberGenerator, m: CityMap, city:
 static func _place_outer_land(rng: RandomNumberGenerator, m: CityMap, city: CityData, summary: Dictionary) -> void:
 	var moat_r := m.wall_radius + GameConfig.MOAT_GAP + 1
 	# 관시: 남문 다리 바로 앞 길 양옆
-	var markets := maxi(2, int(summary.total) / GameConfig.PEOPLE_PER_MARKET_TILE)
+	var markets := maxi(2, ceili(float(summary.total) / GameConfig.PEOPLE_PER_MARKET_TILE))
 	var y := m.center.y + moat_r + 1
 	var placed := 0
 	while placed < markets and y < m.height:

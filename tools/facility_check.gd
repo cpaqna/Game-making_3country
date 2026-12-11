@@ -12,6 +12,10 @@ func _init() -> void:
 	_check_workshop()
 	_check_school()
 	_check_housing()
+	_check_barracks()
+	_check_granary()
+	_check_market_dock()
+	_check_demolish()
 	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -101,6 +105,91 @@ func _check_housing() -> void:
 			print("   (평원 이방 절반 제거: 과밀 %.0f%%, 출산 배율 %.2f)" % [city.facilities.crowding * 100, Facilities.crowding_factor(city)])
 	_expect("집 부족 → 출산 감소", births[1] < births[0] * 0.5, "1년 출산 %d → %d" % births)
 	_expect("집 부족 → 유민 정착 막힘", settled[1] < settled[0] * 0.2, "1년 정착 %d → %d" % settled)
+
+
+## 병영을 모두 없애면 병사 무력이 덜 오름
+func _check_barracks() -> void:
+	var gains := []
+	for remove in [false, true]:
+		var world := World.create_new(190)
+		var sim := _sim(world)
+		var city := world.cities[0]
+		if remove:
+			_remove(city.map, S.BARRACKS, 1.0)
+		Facilities.refresh(city)
+		var before := _soldier_might(world, 0)
+		for d in 180:
+			sim.step_day()
+		gains.append(_soldier_might(world, 0) - before)
+	_expect("병영 제거 → 훈련 느려짐", gains[1] < gains[0] * 0.6, "병사 평균 무력 6개월 상승 %.2f → %.2f" % gains)
+
+
+## 평원은 식량이 남아돌아도 군창 한도를 넘으면 썩음. 군창을 늘리면 덜 썩음
+func _check_granary() -> void:
+	var world := World.create_new(190)
+	var sim := _sim(world)
+	var city := world.cities[2]
+	city.food = city.facilities.food_capacity * 2.0
+	sim.step_day()
+	var spoiled: float = city.daily.food_spoiled
+	_expect("저장 한도 초과 → 식량이 썩음", spoiled > 0.0, "한도 %d, 하루 %d 썩음" % [int(city.facilities.food_capacity), int(spoiled)])
+	var cap_before: float = city.facilities.food_capacity
+	var added := 0
+	for i in city.map.structure.size():
+		if added < 2 and city.map.inside_wall[i] == 1 and city.map.structure[i] == S.NONE \
+				and city.map.terrain[i] == CityMap.Terrain.PLAINS:
+			city.map.structure[i] = S.GRANARY
+			added += 1
+	Facilities.refresh(city)
+	_expect("군창 2칸 추가 → 저장 한도 증가", city.facilities.food_capacity >= cap_before + 2 * GameConfig.FOOD_PER_GRANARY_TILE - 1.0,
+			"%d → %d" % [int(cap_before), int(city.facilities.food_capacity)])
+
+
+## 관시를 없애면 세금이 줄고, 나루터를 없애면 교역 수입이 사라짐
+func _check_market_dock() -> void:
+	var world := World.create_new(190)
+	var sim := _sim(world)
+	var city := world.cities[0]
+	sim.step_day()
+	var before: float = city.daily.gold_in
+	var docks: int = city.facilities.dock_tiles
+	_remove(city.map, S.MARKET, 1.0)
+	_remove(city.map, S.DOCK, 1.0)
+	Facilities.refresh(city)
+	sim.step_day()
+	var after: float = city.daily.gold_in
+	_expect("관시·나루터 제거 → 금 수입 감소", after < before - docks * GameConfig.DOCK_GOLD_PER_DAY,
+			"하루 금 %.0f → %.0f (나루터 %d칸)" % [before, after, docks])
+
+
+## 철거: 농지는 허물 수 있고 성벽은 안 됨
+func _check_demolish() -> void:
+	var world := World.create_new(190)
+	EconomySystem.take_census(world)
+	var city := world.cities[0]
+	var m := city.map
+	var farm := -1
+	for i in m.structure.size():
+		if m.structure[i] == S.FARMLAND:
+			farm = i
+			break
+	var tiles_before: int = city.facilities.farm_tiles
+	var err := ConstructionSystem.demolish(world, 0, farm % m.width, farm / m.width)
+	_expect("농지 철거", err == "" and m.structure[farm] == S.NONE and city.facilities.farm_tiles == tiles_before - 1,
+			"농지 %d → %d칸" % [tiles_before, city.facilities.farm_tiles])
+	var wall_err := ConstructionSystem.demolish(world, 0, m.center.x + m.wall_radius, m.center.y + 1)
+	_expect("성벽은 철거 불가", wall_err != "", wall_err)
+
+
+func _soldier_might(world: World, city_id: int) -> float:
+	var store := world.store
+	var total := 0.0
+	var n := 0
+	for id in store.size():
+		if store.alive[id] == 1 and store.city_id[id] == city_id and store.role[id] == PopulationStore.Role.SOLDIER:
+			total += store.might[id]
+			n += 1
+	return total / maxi(n, 1)
 
 
 func _sim(world: World) -> Simulation:
