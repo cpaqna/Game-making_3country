@@ -130,14 +130,14 @@ static func _give_birth(world: World, mother: int) -> int:
 
 
 ## 아이의 잠재력: 무작위 값과 부모 평균 잠재력을 섞음.
-## 도시 교화도가 높을수록 숨은 인재(잠재력 85~95)가 나올 확률이 올라갑니다.
+## 도시 교화도가 높을수록 숨은 인재(잠재력 85 이상)가 나올 확률이 올라갑니다.
 static func inherit_potential(world: World, father: int, mother: int, city: CityData) -> int:
 	var rng := world.rng
 	var store := world.store
 	var talent_chance := GameConfig.HIDDEN_TALENT_CHANCE \
 			* (1.0 + city.education / 100.0 * (GameConfig.EDUCATION_TALENT_MULTIPLIER - 1.0))
 	if rng.randf() < talent_chance:
-		return rng.randi_range(GameConfig.POTENTIAL_MAX_NORMAL, 95)
+		return PopulationGenerator.random_talent_potential(rng)
 	var random_part := rng.randfn(GameConfig.POTENTIAL_MEAN, GameConfig.POTENTIAL_SPREAD)
 	var parent_avg := (store.potential[father] + store.potential[mother]) * 0.5
 	var p := lerpf(random_part, parent_avg, GameConfig.POTENTIAL_INHERIT_WEIGHT)

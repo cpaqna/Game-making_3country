@@ -57,9 +57,16 @@ static func make_birth_day(rng: RandomNumberGenerator, age: int, today: int) -> 
 ## 잠재력을 하나 뽑습니다. 대부분은 평범(평균 40)하고, 아주 드물게 숨은 인재가 나옵니다.
 static func random_potential(rng: RandomNumberGenerator) -> int:
 	if rng.randf() < GameConfig.HIDDEN_TALENT_CHANCE:
-		return rng.randi_range(GameConfig.POTENTIAL_MAX_NORMAL, 95)
+		return random_talent_potential(rng)
 	var p := rng.randfn(GameConfig.POTENTIAL_MEAN, GameConfig.POTENTIAL_SPREAD)
 	return clampi(int(p), GameConfig.POTENTIAL_MIN, GameConfig.POTENTIAL_MAX_NORMAL)
+
+
+## 숨은 인재의 잠재력. 85가 가장 흔하고 높을수록 드뭅니다. (지수 분포)
+## 대략 85~89가 80%, 90~94가 17%, 95 이상은 3% 정도. 역사 인물(98~99)보다는 낮게 상한을 둠.
+static func random_talent_potential(rng: RandomNumberGenerator) -> int:
+	var extra := int(-log(1.0 - rng.randf()) * GameConfig.TALENT_POTENTIAL_SCALE)
+	return mini(GameConfig.TALENT_POTENTIAL_BASE + extra, GameConfig.TALENT_POTENTIAL_CAP)
 
 
 ## 성인에게 6대 능력치의 기본값을 줍니다. (잠재력의 30~60% 수준)

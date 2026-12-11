@@ -12,6 +12,7 @@ func _init() -> void:
 	sim.add_system(LifecycleSystem.new())
 	sim.add_system(FamilySystem.new())
 	sim.add_system(EconomySystem.new(world))
+	sim.add_system(MigrationSystem.new())
 
 	print("연도   | 총인구 | 도시별 인구 | 작년 출생/사망/결혼/성인발현(전체) | 아동 비율 | 도시별 식량 비축")
 	var started := Time.get_ticks_msec()

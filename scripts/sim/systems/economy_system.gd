@@ -80,6 +80,7 @@ static func take_census(world: World) -> void:
 	var soldiers := PackedInt32Array(); soldiers.resize(n_cities)
 	var laborers := PackedInt32Array(); laborers.resize(n_cities)
 	var artisans := PackedInt32Array(); artisans.resize(n_cities)
+	var refugees := PackedInt32Array(); refugees.resize(n_cities)
 	var farm_power := PackedFloat64Array(); farm_power.resize(n_cities)
 	var artisan_power := PackedFloat64Array(); artisan_power.resize(n_cities)
 
@@ -101,7 +102,10 @@ static func take_census(world: World) -> void:
 		var c := city_of[id]
 		population[c] += 1
 		var r := roles[id]
-		if r == Role.CHILD or r == Role.REFUGEE:
+		if r == Role.REFUGEE:
+			refugees[c] += 1
+			continue
+		if r == Role.CHILD:
 			continue
 		adults[c] += 1
 		var eff := ADAPTING_EFF if today - since[id] < adapt_days else 1.0
@@ -119,7 +123,7 @@ static func take_census(world: World) -> void:
 	for i in n_cities:
 		world.cities[i].census = {"population": population[i], "adults": adults[i],
 				"farm_power": farm_power[i], "artisan_power": artisan_power[i],
-				"soldiers": soldiers[i], "laborers": laborers[i], "artisans": artisans[i]}
+				"soldiers": soldiers[i], "laborers": laborers[i], "artisans": artisans[i], "refugees": refugees[i]}
 
 
 # ─────────────────────────────────────────────
@@ -135,6 +139,7 @@ func _apply_month_end(world: World) -> void:
 	for city in world.cities:
 		var h := clampf(float(city.starving_days) / GameConfig.DAYS_PER_MONTH, 0.0, 1.0)
 		hunger.append(h)
+		city.last_month_hunger = h
 		if h > 0.0:
 			city.security = maxf(city.security - GameConfig.STARVE_SECURITY_LOSS * h, 0.0)
 		elif city.security < city.base_security:

@@ -1,0 +1,190 @@
+class_name MigrationSystem
+extends SimSystem
+## 유민의 발생·이동·정착을 처리합니다. (설계서 3-A 유민)
+##
+## 매달 1일 (경제 결산 다음에 실행):
+##   1. 발생: 치안 붕괴, 굶주림, 과도한 징병으로 "이탈 압력"이 생긴 도시에서
+##      가구(가장 + 배우자 + 14세 미만 자녀)가 통째로 유민이 됨. 병사가 떠나면 탈영.
+##   2. 이동: 유민 가구는 지금 도시보다 매력도(치안·식량·교화도)가 높은 인접 도시로 옮겨 감.
+##      → 살기 좋은 도시로 사람이 몰리는 "유민 블랙홀"
+##   3. 정착: 치안·식량이 괜찮은 도시에 있는 유민은 일정 확률로 그 도시 농민이 됨.
+##      학당 교화도가 높을수록 잘 정착함.
+##
+## 사람 데이터는 그대로이고 city_id 와 직업만 바뀝니다. (능력치·가족 관계 영구 유지)
+## 유민은 일하지 않고 식량만 먹으므로, 유민이 몰린 도시는 식량 부담이 커집니다.
+
+const Role := PopulationStore.Role
+const NO_ID := PopulationStore.NO_ID
+
+
+func get_system_name() -> String:
+	return "유민"
+
+
+func on_month_start(world: World) -> void:
+	# 떠날 압력도 없고 떠도는 유민도 없으면 할 일이 없음 (9만 명 가구 묶기를 건너뜀)
+	var any := false
+	for city in world.cities:
+		if flight_pressure(city) > 0.0 or city.census.get("refugees", 0) > 0:
+			any = true
+	if not any:
+		return
+	var households := _build_households(world)
+	_flee(world, households)
+	_move(world, households)
+	_settle(world)
+
+
+# ─────────────────────────────────────────────
+# 도시 지표
+# ─────────────────────────────────────────────
+
+## 이탈 압력 (0~1): 치안 붕괴 + 굶주림 + 과도한 징병
+static func flight_pressure(city: CityData) -> float:
+	var p := 0.0
+	var threshold := GameConfig.FLIGHT_SECURITY_THRESHOLD
+	if city.security < threshold:
+		p += (threshold - city.security) / threshold * GameConfig.FLIGHT_WEIGHT_SECURITY
+	p += city.last_month_hunger * GameConfig.FLIGHT_WEIGHT_HUNGER
+	var adults: int = city.census.adults
+	if adults > 0:
+		var soldier_ratio: float = float(city.census.soldiers) / adults
+		if soldier_ratio > GameConfig.FLIGHT_SOLDIER_RATIO:
+			p += (soldier_ratio - GameConfig.FLIGHT_SOLDIER_RATIO) * GameConfig.FLIGHT_WEIGHT_CONSCRIPTION
+	return clampf(p, 0.0, 1.0)
+
+
+## 도시 매력도: 유민이 어느 도시로 갈지 고를 때 씀
+static func attractiveness(city: CityData) -> float:
+	var food_score := clampf(city.food_reserve_days() / GameConfig.DAYS_PER_YEAR, 0.0, 1.0) * GameConfig.ATTRACT_FOOD_POINTS
+	return city.security + food_score + city.education * GameConfig.ATTRACT_EDUCATION_WEIGHT \
+			- city.last_month_hunger * GameConfig.ATTRACT_HUNGER_PENALTY
+
+
+# ─────────────────────────────────────────────
+# 가구 묶기
+# ─────────────────────────────────────────────
+
+## 가구 = 가장(기혼 남성 또는 미혼 성인) + 배우자 + 14세 미만 자녀.
+## 돌려주는 값: {가장 ID: [가구원 ID, ...]}  (가장 자신 포함)
+## 기혼 여성은 남편 가구에, 아이는 아버지(없으면 어머니) 가구에 들어갑니다.
+func _build_households(world: World) -> Dictionary:
+	var store := world.store
+	var alive := store.alive
+	var roles := store.role
+	var spouse := store.spouse_id
+	var gender := store.gender
+	var father := store.father_id
+	var mother := store.mother_id
+	var households := {}
+	var children := []
+	for id in store.size():
+		if alive[id] == 0:
+			continue
+		if roles[id] == Role.CHILD:
+			children.append(id)
+			continue
+		var s := spouse[id]
+		if s != NO_ID and gender[id] == PopulationStore.Gender.FEMALE:
+			continue  # 기혼 여성은 남편 가구에 들어감
+		var members := [id]
+		if s != NO_ID:
+			members.append(s)
+		households[id] = members
+	for child in children:
+		var head := NO_ID
+		var f := father[child]
+		var m := mother[child]
+		if f != NO_ID and alive[f] == 1 and households.has(f):
+			head = f
+		elif m != NO_ID and alive[m] == 1:
+			head = m if households.has(m) else spouse[m]
+		if head != NO_ID and households.has(head) and store.city_id[head] == store.city_id[child]:
+			households[head].append(child)
+	return households
+
+
+# ─────────────────────────────────────────────
+# 1. 발생
+# ─────────────────────────────────────────────
+
+func _flee(world: World, households: Dictionary) -> void:
+	var store := world.store
+	var rates := PackedFloat32Array()
+	for city in world.cities:
+		rates.append(flight_pressure(city) * GameConfig.FLIGHT_MAX_MONTHLY_RATE)
+	for head in households:
+		if store.role[head] == Role.REFUGEE:
+			continue
+		var c := store.city_id[head]
+		if rates[c] <= 0.0 or world.rng.randf() >= rates[c]:
+			continue
+		for id in households[head]:
+			if store.role[id] != Role.CHILD:
+				_become_refugee(world, id)
+		world.cities[c].count("fled", households[head].size())
+
+
+static func _become_refugee(world: World, id: int) -> void:
+	var store := world.store
+	if store.rank[id] != PopulationStore.Rank.OFFICIAL:
+		store.set_rank(id, PopulationStore.Rank.COMMONER)  # 탈영병은 계급을 잃음
+	store.set_role(id, Role.REFUGEE, world.today)
+
+
+# ─────────────────────────────────────────────
+# 2. 이동
+# ─────────────────────────────────────────────
+
+## 유민 가구마다, 인접 도시 중 가장 매력적인 곳이 지금 도시보다 충분히 좋으면 이주
+func _move(world: World, households: Dictionary) -> void:
+	var store := world.store
+	var scores := PackedFloat32Array()
+	for city in world.cities:
+		scores.append(attractiveness(city))
+	# 도시별로 "옮겨 갈 곳"을 미리 정함 (없으면 -1)
+	var destination := PackedInt32Array()
+	for city in world.cities:
+		var best := -1
+		var best_score := scores[city.id] + GameConfig.MOVE_ATTRACT_MARGIN
+		for n in city.neighbors:
+			if scores[n] > best_score:
+				best = n
+				best_score = scores[n]
+		destination.append(best)
+
+	for head in households:
+		if store.role[head] != Role.REFUGEE:
+			continue
+		var from := store.city_id[head]
+		var to := destination[from]
+		if to < 0:
+			continue
+		for id in households[head]:
+			store.set_city(id, to)
+		world.cities[to].count("arrived", households[head].size())
+
+
+# ─────────────────────────────────────────────
+# 3. 정착
+# ─────────────────────────────────────────────
+
+## 살 만한 도시에 있는 유민은 일정 확률로 그 도시 농민이 됨
+func _settle(world: World) -> void:
+	var store := world.store
+	var chances := PackedFloat32Array()
+	for city in world.cities:
+		var ok := city.security >= GameConfig.SETTLE_SECURITY_MIN \
+				and city.food_reserve_days() >= GameConfig.SETTLE_FOOD_DAYS_MIN \
+				and city.last_month_hunger <= 0.0
+		var edu_mult := 1.0 + city.education / 100.0 * (GameConfig.SETTLE_EDUCATION_MULTIPLIER - 1.0)
+		chances.append(GameConfig.SETTLE_MONTHLY_RATE * edu_mult if ok else 0.0)
+	var roles := store.role
+	var alive := store.alive
+	for id in store.size():
+		if alive[id] == 0 or roles[id] != Role.REFUGEE:
+			continue
+		var c := store.city_id[id]
+		if chances[c] > 0.0 and world.rng.randf() < chances[c]:
+			store.set_role(id, Role.FARMER, world.today)
+			world.cities[c].count("settled")

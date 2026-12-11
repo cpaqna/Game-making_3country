@@ -153,6 +153,9 @@ func _city_text(city: CityData, s: Dictionary) -> String:
 	t += "기혼 %s명 (%s쌍)\n" % [_comma(s.married), _comma(s.married / 2)]
 	t += "올해  출생 %s / 사망 %s / 결혼 %s쌍 / 성인 %s\n" % _yearly_values(city.this_year)
 	t += "작년  출생 %s / 사망 %s / 결혼 %s쌍 / 성인 %s\n" % _yearly_values(city.last_year)
+	t += "유민  올해 떠남 %s / 들어옴 %s / 정착 %s   (작년 %s / %s / %s)\n" % [
+		_comma(city.this_year.fled), _comma(city.this_year.arrived), _comma(city.this_year.settled),
+		_comma(city.last_year.fled), _comma(city.last_year.arrived), _comma(city.last_year.settled)]
 	var d := city.daily
 	t += "[b]식량[/b] %s (비축 %d일)   하루 +%s / −%s\n" % [
 		_comma(int(city.food)), int(city.food_reserve_days()), _comma(int(d.food_in)), _comma(int(d.food_out))]
@@ -194,12 +197,12 @@ func _talent_text() -> String:
 		sorted.append(Vector2i(store.potential[id], id))
 	sorted.sort()
 	sorted.reverse()
-	var t := "[b]인재 명단 (잠재력 85 이상 %d명 중 상위 %d명)[/b]   이름(도시, 나이, 직업/계급) 잠재력 · 통솔/무력/모사/행정\n" % [
+	var t := "[b]인재 명단 (잠재력 85 이상 %d명 중 상위 %d명)[/b]   이름(도시, 나이, 직업/계급) 잠재력 · 현재 통솔/무력/모사/행정\n" % [
 		ids.size(), mini(ids.size(), TALENT_SHOW_COUNT)]
 	var parts := PackedStringArray()
 	for entry in sorted.slice(0, TALENT_SHOW_COUNT):
 		var id: int = entry.y
-		parts.append("%s(%s,%d세,%s/%s) 잠%d · %d/%d/%d/%d" % [
+		parts.append("%s(%s,%d세,%s/%s) 잠재력 %d · %d/%d/%d/%d" % [
 			store.names[id], world.cities[store.city_id[id]].name, store.get_age(id, world.today),
 			PopulationStore.ROLE_NAMES[store.role[id]], PopulationStore.RANK_NAMES[store.rank[id]],
 			store.potential[id], store.leadership[id], store.might[id], store.politics[id], store.admin[id]])

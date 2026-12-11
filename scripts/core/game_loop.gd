@@ -29,6 +29,7 @@ func _register_systems() -> void:
 	simulation.add_system(LifecycleSystem.new())  # 나이·성인 발현·사망 (새해 집계 정리도 먼저)
 	simulation.add_system(FamilySystem.new())     # 결혼·출산
 	simulation.add_system(EconomySystem.new(world))  # 식량·물자·금, 직업 경험치, 월간 직업 인원 맞추기
+	simulation.add_system(MigrationSystem.new())  # 유민 발생·이동·정착 (경제 결산 결과를 보고 판단)
 
 
 func _process(delta: float) -> void:
