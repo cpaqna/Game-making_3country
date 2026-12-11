@@ -190,3 +190,38 @@ const WEAK_STAMINA := 40
 
 ## 내정 창에서 직업 비율을 한 번에 바꾸는 단위
 const ROLE_RATIO_STEP := 0.01
+
+
+# ─────────────────────────────────────────────
+# 유민 (설계서 3-A 유민) - 임시값
+# ─────────────────────────────────────────────
+
+## 치안이 이 값보다 낮으면 백성이 떠나기 시작함 (낮을수록 많이)
+const FLIGHT_SECURITY_THRESHOLD := 40.0
+## 병사가 성인 중 이 비율을 넘으면 과도한 징병으로 보고 이탈 압력이 생김
+const FLIGHT_SOLDIER_RATIO := 0.15
+## 이탈 압력이 최대(1.0)일 때 한 달에 떠나는 가구 비율
+const FLIGHT_MAX_MONTHLY_RATE := 0.05
+## 이탈 압력 가중치: 치안 붕괴 / 굶주림 / 과도한 징병
+const FLIGHT_WEIGHT_SECURITY := 1.0
+const FLIGHT_WEIGHT_HUNGER := 1.0
+const FLIGHT_WEIGHT_CONSCRIPTION := 2.0
+
+## 도시 매력도 = 치안 + 식량 비축 점수 + 교화도 점수 − 굶주림 벌점
+const ATTRACT_FOOD_POINTS := 30.0        # 비축 1년치 이상이면 +30
+const ATTRACT_EDUCATION_WEIGHT := 0.2    # 교화도 100이면 +20 (학당: 유민 흡수율 증가)
+const ATTRACT_HUNGER_PENALTY := 50.0
+## 지금 도시보다 매력도가 이만큼 이상 높아야 옮겨 감
+const MOVE_ATTRACT_MARGIN := 5.0
+
+## 정착 조건과 확률: 치안·식량이 이 이상인 도시에서 한 달에 SETTLE_MONTHLY_RATE 확률로 농민이 됨
+const SETTLE_SECURITY_MIN := 45.0
+const SETTLE_FOOD_DAYS_MIN := 60.0
+const SETTLE_MONTHLY_RATE := 0.25
+## 교화도 100이면 정착 확률이 이만큼 배가 됨
+const SETTLE_EDUCATION_MULTIPLIER := 2.0
+
+## 숨은 인재 잠재력: 85부터 시작해 높을수록 드물게 (값이 작을수록 고잠재력이 더 희귀)
+const TALENT_POTENTIAL_BASE := 85
+const TALENT_POTENTIAL_SCALE := 3.0
+const TALENT_POTENTIAL_CAP := 97
