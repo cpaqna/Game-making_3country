@@ -246,6 +246,19 @@ const EDUCATION_PER_SCHOOL_TILE := 20
 const GRANARY_TILES := 4
 ## 관시(성문 앞 시장) 칸 수 = 인구 ÷ 이 값 (최소 2)
 const PEOPLE_PER_MARKET_TILE := 5000
+## 처음 지도에서 성안 빈칸 중 이방(주거)으로 채우는 비율 (나머지는 빈터로 남겨 새 건물 자리)
+const START_HOUSING_FILL := 0.75
 ## 숲·언덕이 생기는 정도 (0~1, 클수록 많음)
 const FOREST_AMOUNT := 0.25
 const HILL_AMOUNT := 0.12
+
+
+# ─────────────────────────────────────────────
+# 건설 (Phase 2-②) - 임시값
+# ─────────────────────────────────────────────
+
+## 역부의 실제 역부 능력 1점이 하루에 채우는 공사량
+## (진류 역부 약 2,400명이면 하루 약 370 → 판축성벽 1칸 약 22일, 성벽 한 바퀴 넓히기는 몇 년 걸림)
+const WORK_PER_LABOR_POINT := 0.005
+## 한 도시에서 동시에 공사할 수 있는 현장 수 (역부를 이만큼에 나눠서 투입)
+const MAX_ACTIVE_SITES := 5

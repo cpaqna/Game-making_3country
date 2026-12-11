@@ -7,7 +7,7 @@ extends RefCounted
 ##      (성 주변은 평지로 비워 둠)
 ##   2. 내성: 중심에서 wall_radius 거리에 네모난 판축성벽, 동서남북 성문, 바깥에 해자, 해자 위 다리(길)
 ##   3. 길: 성문에서 지도 끝까지 큰길, 성안 십자 대로
-##   4. 성안 건물: 태수부(중앙) → 병영·군창·공방·학당 → 남은 자리는 이방(주거)
+##   4. 성안 건물: 태수부(중앙) → 병영·군창·공방·학당 → 남은 자리의 75%는 이방(주거), 나머지는 빈터
 ##   5. 성 밖: 남문 앞 관시, 해자 바깥으로 농경지(농민 수만큼), 강가 나루터, 먼 곳에 오벽
 ##
 ## 건물 수는 그 도시의 실제 인구(병사·상인·농민 수)를 보고 정합니다.
@@ -160,8 +160,9 @@ static func _place_inner_buildings(rng: RandomNumberGenerator, m: CityMap, city:
 			free[pick] = tmp
 			m.set_structure(free[cursor].x, free[cursor].y, item[0])
 			cursor += 1
-	# 나머지 성안 빈칸은 모두 이방(주거)
-	for i in range(cursor, free.size()):
+	# 나머지 성안 빈칸 중 일부를 이방(주거)으로. 성벽 쪽 바깥 칸은 빈터로 남겨 새 건물 자리를 둠
+	var housing := int((free.size() - cursor) * GameConfig.START_HOUSING_FILL)
+	for i in range(cursor, mini(cursor + housing, free.size())):
 		m.set_structure(free[i].x, free[i].y, S.HOUSING)
 
 
@@ -193,7 +194,7 @@ static func _place_outer_land(rng: RandomNumberGenerator, m: CityMap, city: City
 	# 나루터: 성에서 가장 가까운 강가 평지 2칸
 	var shore: Array[Vector2i] = []
 	for p in _free_tiles(m, false):
-		if _next_to_river(m, p):
+		if m.is_riverside(p.x, p.y):
 			shore.append(p)
 	shore.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _dist2(m, a) < _dist2(m, b))
 	for i in mini(2, shore.size()):
@@ -230,11 +231,3 @@ static func _free_tiles(m: CityMap, inside: bool) -> Array[Vector2i]:
 			if m.is_inside_wall(x, y) == inside and m.is_buildable(x, y):
 				result.append(Vector2i(x, y))
 	return result
-
-
-static func _next_to_river(m: CityMap, p: Vector2i) -> bool:
-	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		var q: Vector2i = p + d
-		if m.in_bounds(q.x, q.y) and m.get_terrain(q.x, q.y) == T.RIVER:
-			return true
-	return false

@@ -81,6 +81,9 @@ static func take_census(world: World) -> void:
 	var laborers := PackedInt32Array(); laborers.resize(n_cities)
 	var artisans := PackedInt32Array(); artisans.resize(n_cities)
 	var refugees := PackedInt32Array(); refugees.resize(n_cities)
+	var labor_power := PackedFloat64Array(); labor_power.resize(n_cities)
+	var labor := store.labor
+	var birth := store.birth_day
 	var farm_power := PackedFloat64Array(); farm_power.resize(n_cities)
 	var artisan_power := PackedFloat64Array(); artisan_power.resize(n_cities)
 
@@ -119,11 +122,16 @@ static func take_census(world: World) -> void:
 			soldiers[c] += 1
 		elif r == Role.LABORER:
 			laborers[c] += 1
+			# 역부 작업력 = 역부 능력 × 나이 배율 × 성별 배율 × 적응 효율 (공사 진행에 씀)
+			var age := (today - birth[id]) / GameConfig.DAYS_PER_YEAR
+			labor_power[c] += labor[id] * StatModifiers.physical_age_factor(age) \
+					* StatModifiers.physical_gender_factor(gender[id]) * eff
 
 	for i in n_cities:
 		world.cities[i].census = {"population": population[i], "adults": adults[i],
 				"farm_power": farm_power[i], "artisan_power": artisan_power[i],
-				"soldiers": soldiers[i], "laborers": laborers[i], "artisans": artisans[i], "refugees": refugees[i]}
+				"soldiers": soldiers[i], "laborers": laborers[i], "artisans": artisans[i], "refugees": refugees[i],
+				"labor_power": labor_power[i]}
 
 
 # ─────────────────────────────────────────────

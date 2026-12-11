@@ -149,6 +149,7 @@ func _on_view_toggle_pressed() -> void:
 	talent_label.visible = not show_map
 	view_toggle.text = "대시보드 보기" if show_map else "지도 보기"
 	if not show_map:
+		map_screen.leave()
 		_refresh()
 
 

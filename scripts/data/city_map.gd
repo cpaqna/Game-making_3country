@@ -39,6 +39,12 @@ var terrain := PackedByteArray()
 var structure := PackedByteArray()
 ## 성벽 안쪽(내성)이면 1. 공성전에서 "성안"과 "성 밖"을 가르는 기준
 var inside_wall := PackedByteArray()
+## 공사 현장: 짓고 있는 구조물 번호(없으면 NONE)와 지금까지 채운 공사량
+var site_structure := PackedByteArray()
+var site_progress := PackedFloat32Array()
+## 공사 대기열 (칸 번호 순서). 앞쪽 현장부터 역부가 투입됨
+var site_queue: Array[int] = []
+
 ## 성의 중심 칸과 내성 반지름 (성벽은 중심에서 이 거리의 네모 테두리)
 var center := Vector2i.ZERO
 var wall_radius := 0
@@ -51,6 +57,8 @@ func _init(p_width: int = 0, p_height: int = 0) -> void:
 	terrain.resize(n)
 	structure.resize(n)
 	inside_wall.resize(n)
+	site_structure.resize(n)
+	site_progress.resize(n)
 
 
 func index(x: int, y: int) -> int:
@@ -81,12 +89,26 @@ func is_inside_wall(x: int, y: int) -> bool:
 	return inside_wall[index(x, y)] == 1
 
 
-## 이 칸에 새 구조물을 지을 수 있는지 (빈 평지만 가능. 강·언덕·숲은 나중 단계에서 개간 규칙 추가)
+## 이 칸에 새 구조물을 지을 수 있는지 (공사 중이 아닌 빈 평지만 가능. 숲·언덕 개간은 나중 단계)
 func is_buildable(x: int, y: int) -> bool:
 	if not in_bounds(x, y):
 		return false
 	var i := index(x, y)
-	return structure[i] == Structure.NONE and terrain[i] == Terrain.PLAINS
+	return structure[i] == Structure.NONE and terrain[i] == Terrain.PLAINS \
+			and site_structure[i] == Structure.NONE
+
+
+func has_site(x: int, y: int) -> bool:
+	return site_structure[index(x, y)] != Structure.NONE
+
+
+## 상하좌우에 강이 있는지 (나루터 자리)
+func is_riverside(x: int, y: int) -> bool:
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var q: Vector2i = Vector2i(x, y) + d
+		if in_bounds(q.x, q.y) and get_terrain(q.x, q.y) == Terrain.RIVER:
+			return true
+	return false
 
 
 ## 구조물 종류별 칸 수를 셉니다. 결과: {구조물 번호: 칸 수}

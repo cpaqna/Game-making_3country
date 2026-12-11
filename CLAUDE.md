@@ -32,8 +32,9 @@
 - 새 규칙(생애주기, 경제, 유민 등)은 `SimSystem`을 상속한 파일로 만들고 `GameLoop._register_systems()`에 등록한다.
 - 게임 도중 사람을 추가할 때는 `world.add_person()`을 쓴다 (생일 색인 `BirthdayIndex`에도 등록됨).
 - 도시별 연간 집계는 `CityData.count("births")` 등으로 올리고, 새해에 `LifecycleSystem`이 작년 칸으로 옮긴다.
-- 시스템 실행 순서: 생애주기 → 결혼·출산 → 경제 → 유민. 유민은 경제 결산(`last_month_hunger`, `census`)을 보고 판단한다.
+- 시스템 실행 순서: 생애주기 → 결혼·출산 → 경제 → 유민 → 건설. 유민은 경제 결산(`last_month_hunger`, `census`)을 보고 판단한다.
 - 도시 지도는 `CityData.map`(`CityMap`: 지형 + 구조물 두 겹, 칸 번호 = y*width+x). 처음 지도는 `MapGenerator`가 인구를 보고 만든다. 이 지도가 Phase 3 공성전 전장이 된다.
+- 건설: `ConstructionSystem.order()`로 착공(비용 선납, `CityMap.site_*`와 `site_queue`), 매일 `census.labor_power`로 진행. 건물 목록·비용은 `data/buildings.json`(`BuildingCatalog`).
 - 일시정지는 사유 이름으로 관리한다. 시간을 멈추는 창은 `PausingWindow`를 쓴다.
 
 ## 확인 방법
@@ -42,5 +43,6 @@
   `godot --headless --path . --script res://tools/lifecycle_check.gd` (20년 인구·식량 추이, 무결성, 인구 절벽 실험. 약 1분)
   `godot --headless --path . --script res://tools/economy_check.gd` (직업 비율, 기근. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/migration_check.gd` (유민 정착·기근 탈출·징병 이탈·잠재력 분포. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/construction_check.gd` (착공 규칙·완공·역부 수와 공사 속도·취소. 실패 시 종료코드 1)
   (처음 한 번은 `godot --headless --editor --quit --path .`로 클래스 목록을 만들어야 한다)
 - 화면 확인: Godot 에디터에서 프로젝트를 열고 F5.
