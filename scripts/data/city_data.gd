@@ -22,10 +22,30 @@ var education := 0.0   # 학당 교화도: 14세 성인 발현 시 능력치·�
 ## 인접 도시 ID 목록 (유민이 이동할 수 있는 곳)
 var neighbors: Array[int] = []
 
+## 올해 집계 (매년 1월 1일에 last_year 로 옮기고 0부터 다시 셈)
+## 키: births(출생), deaths(사망), marriages(결혼한 쌍), adults(14세 성인 발현)
+var this_year := new_yearly_counts()
+var last_year := new_yearly_counts()
+
 ## 시작 인구 수 (초기 생성에만 사용)
 var start_population := 0
 ## 성인 중 직업 비율 (초기 생성에만 사용). 키: soldier, laborer, artisan, refugee
 var start_role_ratio: Dictionary = {}
+
+
+static func new_yearly_counts() -> Dictionary:
+	return {"births": 0, "deaths": 0, "marriages": 0, "adults": 0}
+
+
+## 집계 하나를 1 올립니다. 예) count("births")
+func count(key: String, amount: int = 1) -> void:
+	this_year[key] += amount
+
+
+## 새해가 되면 올해 집계를 작년으로 옮기고 새로 시작합니다.
+func roll_yearly_counts() -> void:
+	last_year = this_year
+	this_year = new_yearly_counts()
 
 
 ## cities.json 의 도시 한 개 항목(Dictionary)으로부터 CityData 를 만듭니다.

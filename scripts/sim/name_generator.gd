@@ -22,10 +22,17 @@ const FEMALE_SYLLABLES := [
 ]
 
 
-## 성별에 맞는 이름을 하나 만듭니다.
-static func make_name(rng: RandomNumberGenerator, gender: int) -> String:
-	var surname: String = SURNAMES[rng.randi() % SURNAMES.size()]
+## 성별에 맞는 이름을 하나 만듭니다. surname(성)을 주면 그 성을 쓰고, 비우면 무작위.
+static func make_name(rng: RandomNumberGenerator, gender: int, surname: String = "") -> String:
+	if surname.is_empty():
+		surname = SURNAMES[rng.randi() % SURNAMES.size()]
 	var pool: Array = MALE_SYLLABLES if gender == PopulationStore.Gender.MALE else FEMALE_SYLLABLES
 	var first: String = pool[rng.randi() % pool.size()]
 	var second: String = pool[rng.randi() % pool.size()]
 	return surname + first + second
+
+
+## 이름에서 성(첫 글자)을 뽑습니다. 아이가 아버지 성을 물려받을 때 씁니다.
+## (하후·제갈 같은 두 글자 성은 지금은 첫 글자만 물려받습니다)
+static func surname_of(full_name: String) -> String:
+	return full_name.substr(0, 1)
