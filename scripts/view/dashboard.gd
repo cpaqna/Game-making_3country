@@ -22,6 +22,9 @@ var city_labels: Array[RichTextLabel] = []
 var talent_label: RichTextLabel
 var admin_window: PausingWindow
 var admin_panel: AdminPanel
+var cities_row: HBoxContainer
+var map_screen: MapScreen
+var view_toggle: Button
 ## 마지막으로 통계를 다시 그린 뒤 흐른 실제 시간(초)
 var _since_refresh := 0.0
 ## 마지막 세계 생성에 걸린 시간(초)
@@ -53,13 +56,15 @@ func _build_ui() -> void:
 	time_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(time_bar)
 	time_bar.setup(game.time)
+	view_toggle = _make_button("지도 보기", _on_view_toggle_pressed)
+	top.add_child(view_toggle)
 	top.add_child(_make_button("내정 (창 열면 일시정지)", _on_admin_pressed))
 	top.add_child(_make_button("다시 생성", _on_regenerate_pressed))
 
 	info_label = Label.new()
 	root.add_child(info_label)
 
-	var cities_row := HBoxContainer.new()
+	cities_row = HBoxContainer.new()
 	cities_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cities_row.size_flags_stretch_ratio = 2.0
 	root.add_child(cities_row)
@@ -70,6 +75,12 @@ func _build_ui() -> void:
 
 	talent_label = _make_text_panel()
 	root.add_child(talent_label)
+
+	# 지도 화면 (처음엔 숨김. [지도 보기] 버튼으로 대시보드와 번갈아 보여줌)
+	map_screen = MapScreen.new()
+	map_screen.visible = false
+	root.add_child(map_screen)
+	map_screen.setup(game)
 
 	# 내정 창: 화면 전체를 덮고 가운데에 뜨는 임시 창 (다음 단계에서 내용을 채움)
 	admin_window = PausingWindow.new()
@@ -107,6 +118,7 @@ func _generate_world() -> void:
 func _on_world_created() -> void:
 	world = game.world
 	admin_panel.rebuild()
+	map_screen.rebuild()
 	_refresh()
 
 
@@ -127,6 +139,17 @@ func _on_admin_pressed() -> void:
 		admin_panel.refresh()
 	else:
 		_refresh()  # 창을 닫으면 바뀐 직업 인원을 대시보드에 바로 반영
+
+
+## 대시보드 ↔ 지도 화면 전환
+func _on_view_toggle_pressed() -> void:
+	var show_map := not map_screen.visible
+	map_screen.visible = show_map
+	cities_row.visible = not show_map
+	talent_label.visible = not show_map
+	view_toggle.text = "대시보드 보기" if show_map else "지도 보기"
+	if not show_map:
+		_refresh()
 
 
 func _on_regenerate_pressed() -> void:
