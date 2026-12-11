@@ -1,0 +1,215 @@
+class_name EconomySystem
+extends SimSystem
+## 식량·군수물자·금의 생산과 소비를 처리합니다. (설계서 3장 내정 및 자원)
+##
+## [매달 1일] 인구 조사 + 한 달 결산
+##   1. 지난달 굶주림 효과 적용 (체력·사기·치안 하락, 약한 사람 사망) 또는 배부른 달 회복
+##   2. 직업별 경험치 누적 (농민 → 농업, 역부 → 역부, 병사 → 무력·통솔, 상인 → 행정·모사)
+##   3. 도시별 "직업별 실력 합계"를 다시 계산해서 census 에 저장
+##   (9만 명을 훑는 무거운 작업이라 한 달에 한 번만 합니다)
+##
+## [매일] census 의 합계로 생산·소비 계산 (가벼움)
+##   - 식량: 농민 농업력 × 상수 만큼 생산, 전 인구가 1인당 1씩 소비
+##   - 군수물자·금: 상인·장인이 생산, 성인 세금, 병사 급여 지출
+##   - 식량이 바닥나면 그날을 "굶은 날"로 셈
+
+const Role := PopulationStore.Role
+const Stat := PopulationStore.Stat
+## 직업 적응 기간 중 효율
+const ADAPTING_EFF := GameConfig.ADAPTING_EFFICIENCY
+
+
+func get_system_name() -> String:
+	return "경제"
+
+
+## 게임 시작 직후 첫 인구 조사를 해 둡니다. (1월 1일 전에도 생산이 돌도록)
+func _init(world: World = null) -> void:
+	if world != null:
+		take_census(world)
+
+
+func on_month_start(world: World) -> void:
+	_apply_month_end(world)
+	# 사망·성인 발현으로 직업 인원이 목표에서 꽤 벗어난 도시만 다시 맞춤 (매번 하면 느림)
+	for city in world.cities:
+		if RoleAllocator.needs_rebalance(city):
+			RoleAllocator.rebalance_city(world, city.id)
+	take_census(world)
+
+
+func on_day(world: World) -> void:
+	for city in world.cities:
+		_daily_city(city)
+
+
+# ─────────────────────────────────────────────
+# 매일 생산·소비
+# ─────────────────────────────────────────────
+
+func _daily_city(city: CityData) -> void:
+	var c := city.census
+	var security_rate := clampf(city.security / 100.0, 0.0, 1.0)
+	var d := city.daily
+	d.food_in = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT
+	d.food_out = c.population * GameConfig.FOOD_PER_PERSON_PER_DAY
+	d.goods_in = c.artisan_power * GameConfig.GOODS_PER_ARTISAN
+	d.gold_in = c.artisan_power * GameConfig.GOLD_PER_ARTISAN + c.adults * GameConfig.TAX_PER_ADULT * security_rate
+	d.gold_out = c.soldiers * GameConfig.SOLDIER_PAY_PER_DAY
+
+	city.food += d.food_in - d.food_out
+	if city.food < 0.0:
+		city.food = 0.0
+		city.starving_days += 1
+	city.goods += d.goods_in
+	city.gold = maxf(city.gold + d.gold_in - d.gold_out, 0.0)
+
+
+# ─────────────────────────────────────────────
+# 월간 인구 조사
+# ─────────────────────────────────────────────
+
+## 도시별 직업 인원과 실력 합계를 다시 셉니다. (적응 기간 중인 사람은 효율 절반)
+## [속도] 9만 명을 훑는 반복문이라, 배열을 지역 변수로 꺼내 쓰고 함수 호출을 줄였습니다.
+static func take_census(world: World) -> void:
+	var store := world.store
+	var today := world.today
+	var n_cities := world.cities.size()
+	var population := PackedInt32Array(); population.resize(n_cities)
+	var adults := PackedInt32Array(); adults.resize(n_cities)
+	var soldiers := PackedInt32Array(); soldiers.resize(n_cities)
+	var laborers := PackedInt32Array(); laborers.resize(n_cities)
+	var artisans := PackedInt32Array(); artisans.resize(n_cities)
+	var farm_power := PackedFloat64Array(); farm_power.resize(n_cities)
+	var artisan_power := PackedFloat64Array(); artisan_power.resize(n_cities)
+
+	var alive := store.alive
+	var city_of := store.city_id
+	var roles := store.role
+	var since := store.role_since
+	var gender := store.gender
+	var farming := store.farming
+	var male_farm := GameConfig.MALE_FARMING_FACTOR
+	var female_farm := GameConfig.FEMALE_FARMING_FACTOR
+	var male_com := GameConfig.MALE_COMMERCE_FACTOR
+	var female_com := GameConfig.FEMALE_COMMERCE_FACTOR
+	var adapt_days := GameConfig.ROLE_ADAPT_DAYS
+
+	for id in store.size():
+		if alive[id] == 0:
+			continue
+		var c := city_of[id]
+		population[c] += 1
+		var r := roles[id]
+		if r == Role.CHILD or r == Role.REFUGEE:
+			continue
+		adults[c] += 1
+		var eff := ADAPTING_EFF if today - since[id] < adapt_days else 1.0
+		var is_male := gender[id] == PopulationStore.Gender.MALE
+		if r == Role.FARMER:
+			farm_power[c] += farming[id] * (male_farm if is_male else female_farm) * eff
+		elif r == Role.ARTISAN:
+			artisan_power[c] += (male_com if is_male else female_com) * eff
+			artisans[c] += 1
+		elif r == Role.SOLDIER:
+			soldiers[c] += 1
+		elif r == Role.LABORER:
+			laborers[c] += 1
+
+	for i in n_cities:
+		world.cities[i].census = {"population": population[i], "adults": adults[i],
+				"farm_power": farm_power[i], "artisan_power": artisan_power[i],
+				"soldiers": soldiers[i], "laborers": laborers[i], "artisans": artisans[i]}
+
+
+# ─────────────────────────────────────────────
+# 한 달 결산: 굶주림/회복 + 경험치
+# ─────────────────────────────────────────────
+
+func _apply_month_end(world: World) -> void:
+	var store := world.store
+	var rng := world.rng
+	var today := world.today
+	# 도시별 "지난달 굶은 날 비율" (0 = 배부름, 1 = 한 달 내내 굶음)
+	var hunger := PackedFloat32Array()
+	for city in world.cities:
+		var h := clampf(float(city.starving_days) / GameConfig.DAYS_PER_MONTH, 0.0, 1.0)
+		hunger.append(h)
+		if h > 0.0:
+			city.security = maxf(city.security - GameConfig.STARVE_SECURITY_LOSS * h, 0.0)
+		elif city.security < city.base_security:
+			# 배불리 먹으면 치안이 평소 수준까지 천천히 회복
+			city.security = minf(city.security + GameConfig.FED_SECURITY_RECOVERY, city.base_security)
+		city.starving_days = 0
+
+	# [속도] 9만 명 반복문이므로 배열을 지역 변수로 꺼내 고친 뒤 마지막에 한 번에 돌려놓습니다.
+	# (Packed 배열은 꺼낸 복사본에 쓰면 원본이 안 바뀌므로, 반드시 마지막에 store 에 다시 넣어야 함)
+	var alive := store.alive
+	var city_of := store.city_id
+	var roles := store.role
+	var birth := store.birth_day
+	var stamina := store.stamina
+	var morale := store.morale
+	var potential := store.potential
+	var farming := store.farming
+	var labor := store.labor
+	var might := store.might
+	var leadership := store.leadership
+	var admin := store.admin
+	var politics := store.politics
+	var to_kill := PackedInt32Array()
+	var adult_days := GameConfig.ADULT_AGE * GameConfig.DAYS_PER_YEAR
+	var old_days := (GameConfig.MIDDLE_END_AGE + 1) * GameConfig.DAYS_PER_YEAR
+
+	for id in store.size():
+		if alive[id] == 0:
+			continue
+		var h := hunger[city_of[id]]
+		if h > 0.0:
+			stamina[id] = maxi(stamina[id] - int(GameConfig.STARVE_STAMINA_LOSS * h), 0)
+			morale[id] = maxi(morale[id] - int(GameConfig.STARVE_MORALE_LOSS * h), 0)
+			# 굶주림에 약한 사람(아동, 노인, 체력 낮은 사람)은 사망 위험
+			var age_days := today - birth[id]
+			var vulnerable := age_days < adult_days or age_days >= old_days \
+					or stamina[id] <= GameConfig.WEAK_STAMINA
+			if vulnerable and rng.randf() < GameConfig.STARVE_DEATH_CHANCE * h:
+				to_kill.append(id)
+				continue
+		else:
+			stamina[id] = mini(stamina[id] + GameConfig.FED_STAMINA_RECOVERY, 100)
+			if morale[id] < GameConfig.START_MORALE:
+				morale[id] = mini(morale[id] + GameConfig.FED_MORALE_RECOVERY, GameConfig.START_MORALE)
+
+		# 한 달 일한 경험을 능력치에 더함 (설계서 2-A). 잠재력을 넘어서는 오르지 않음
+		var cap := float(potential[id])
+		match roles[id]:
+			Role.FARMER:
+				farming[id] = _grow(farming[id], GameConfig.MONTHLY_XP_FARMING, cap)
+			Role.LABORER:
+				labor[id] = _grow(labor[id], GameConfig.MONTHLY_XP_LABOR, cap)
+			Role.SOLDIER:
+				might[id] = _grow(might[id], GameConfig.MONTHLY_XP_MIGHT, cap)
+				leadership[id] = _grow(leadership[id], GameConfig.MONTHLY_XP_LEADERSHIP, cap)
+			Role.ARTISAN:
+				admin[id] = _grow(admin[id], GameConfig.MONTHLY_XP_ADMIN, cap)
+				politics[id] = _grow(politics[id], GameConfig.MONTHLY_XP_POLITICS, cap)
+
+	store.stamina = stamina
+	store.morale = morale
+	store.farming = farming
+	store.labor = labor
+	store.might = might
+	store.leadership = leadership
+	store.admin = admin
+	store.politics = politics
+
+	for id in to_kill:
+		world.cities[city_of[id]].count("starved")
+		LifecycleSystem.die(world, id)
+
+
+## 능력치 value 에 amount 만큼 더하되 cap(잠재력)을 넘지 않게. 이미 넘었으면 그대로.
+static func _grow(value: float, amount: float, cap: float) -> float:
+	if value >= cap:
+		return value
+	return minf(value + amount, cap)

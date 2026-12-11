@@ -21,6 +21,7 @@ var info_label: Label
 var city_labels: Array[RichTextLabel] = []
 var talent_label: RichTextLabel
 var admin_window: PausingWindow
+var admin_panel: AdminPanel
 ## 마지막으로 통계를 다시 그린 뒤 흐른 실제 시간(초)
 var _since_refresh := 0.0
 ## 마지막 세계 생성에 걸린 시간(초)
@@ -74,7 +75,10 @@ func _build_ui() -> void:
 	admin_window = PausingWindow.new()
 	add_child(admin_window)
 	admin_window.setup(game.time, "내정")
-	admin_window.add_text("내정 화면은 다음 단계에서 만듭니다.\n이 창이 열려 있는 동안 시간이 멈춥니다. 닫으면 다시 흐릅니다.")
+	admin_window.add_text("도시마다 성인 중 병사·역부·상인 비율을 정합니다. 나머지는 농민입니다.\n바뀐 사람은 %d일 동안 적응 기간이라 효율이 절반입니다. 이 창이 열려 있는 동안 시간이 멈춥니다." % GameConfig.ROLE_ADAPT_DAYS)
+	admin_panel = AdminPanel.new()
+	admin_panel.setup(game)
+	admin_window.body.add_child(admin_panel)
 
 
 func _make_button(text: String, on_pressed: Callable) -> Button:
@@ -102,6 +106,7 @@ func _generate_world() -> void:
 
 func _on_world_created() -> void:
 	world = game.world
+	admin_panel.rebuild()
 	_refresh()
 
 
@@ -118,6 +123,10 @@ func _process(delta: float) -> void:
 
 func _on_admin_pressed() -> void:
 	admin_window.toggle_window()
+	if admin_window.visible:
+		admin_panel.refresh()
+	else:
+		_refresh()  # 창을 닫으면 바뀐 직업 인원을 대시보드에 바로 반영
 
 
 func _on_regenerate_pressed() -> void:
@@ -143,7 +152,18 @@ func _city_text(city: CityData, s: Dictionary) -> String:
 	t += "인구 %s명  (남 %s / 여 %s)\n" % [_comma(s.total), _comma(s.male), _comma(s.female)]
 	t += "기혼 %s명 (%s쌍)\n" % [_comma(s.married), _comma(s.married / 2)]
 	t += "올해  출생 %s / 사망 %s / 결혼 %s쌍 / 성인 %s\n" % _yearly_values(city.this_year)
-	t += "작년  출생 %s / 사망 %s / 결혼 %s쌍 / 성인 %s\n\n" % _yearly_values(city.last_year)
+	t += "작년  출생 %s / 사망 %s / 결혼 %s쌍 / 성인 %s\n" % _yearly_values(city.last_year)
+	var d := city.daily
+	t += "[b]식량[/b] %s (비축 %d일)   하루 +%s / −%s\n" % [
+		_comma(int(city.food)), int(city.food_reserve_days()), _comma(int(d.food_in)), _comma(int(d.food_out))]
+	t += "[b]군수[/b] %s (하루 +%s)   [b]금[/b] %s (하루 +%s / −%s)\n" % [
+		_comma(int(city.goods)), _comma(int(d.goods_in)), _comma(int(city.gold)), _comma(int(d.gold_in)), _comma(int(d.gold_out))]
+	t += "치안 %d / 교화도 %d" % [int(city.security), int(city.education)]
+	if city.starving_days > 0:
+		t += "   [color=red]이번 달 굶은 날 %d일[/color]" % city.starving_days
+	if city.last_year.starved > 0:
+		t += "   [color=orange]작년 굶어 죽음 %s명[/color]" % _comma(city.last_year.starved)
+	t += "\n\n"
 
 	t += "[b]연령 구간[/b]\n"
 	for i in PopulationStats.AGE_BAND_NAMES.size():
@@ -157,12 +177,10 @@ func _city_text(city: CityData, s: Dictionary) -> String:
 		s.ranks[PopulationStore.Rank.SQUAD_LEADER], s.ranks[PopulationStore.Rank.CENTURION],
 		s.ranks[PopulationStore.Rank.CHILIARCH], s.ranks[PopulationStore.Rank.OFFICIAL]]
 
-	t += "\n[b]성인 평균 능력치[/b]\n  "
+	t += "[b]성인 평균 능력치[/b]\n  "
 	for i in PopulationStore.STAT_NAMES.size():
 		t += "%s %.1f  " % [PopulationStore.STAT_NAMES[i], s.avg_stats[i]]
 
-	t += "\n\n[b]물자[/b]  식량 %s / 군수 %s / 금 %s\n" % [_comma(int(city.food)), _comma(int(city.goods)), _comma(int(city.gold))]
-	t += "치안 %d / 교화도 %d" % [int(city.security), int(city.education)]
 	return t
 
 

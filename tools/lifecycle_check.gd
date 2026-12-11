@@ -11,8 +11,9 @@ func _init() -> void:
 	var sim := Simulation.new(world)
 	sim.add_system(LifecycleSystem.new())
 	sim.add_system(FamilySystem.new())
+	sim.add_system(EconomySystem.new(world))
 
-	print("연도   | 총인구 | 도시별 인구 | 작년 출생/사망/결혼/성인발현(전체) | 아동 비율")
+	print("연도   | 총인구 | 도시별 인구 | 작년 출생/사망/결혼/성인발현(전체) | 아동 비율 | 도시별 식량 비축")
 	var started := Time.get_ticks_msec()
 	for y in YEARS:
 		sim.step_days(GameConfig.DAYS_PER_YEAR)
@@ -34,8 +35,11 @@ func _print_year(world: World) -> void:
 		children += summaries[i].age_bands[0]
 		for k in totals:
 			totals[k] += world.cities[i].last_year[k]
-	print("%s | %d | %s | %d/%d/%d/%d | %d%%" % [world.date_text(), world.store.alive_count, pops,
-		totals.births, totals.deaths, totals.marriages, totals.adults, children * 100 / world.store.alive_count])
+	var food := []
+	for c in world.cities:
+		food.append("%d일(치안%d)" % [int(c.food_reserve_days()), int(c.security)])
+	print("%s | %d | %s | %d/%d/%d/%d | %d%% | 식량 %s" % [world.date_text(), world.store.alive_count, pops,
+		totals.births, totals.deaths, totals.marriages, totals.adults, children * 100 / world.store.alive_count, food])
 
 
 ## 데이터가 서로 맞는지 확인: 배우자는 서로를 가리키고 둘 다 살아 있어야 함, 14세 이상은 아동 직업이 아니어야 함

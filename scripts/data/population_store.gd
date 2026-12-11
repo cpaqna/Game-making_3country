@@ -36,6 +36,8 @@ const STAT_NAMES := ["통솔", "무력", "모사", "행정", "농업", "역부"]
 
 ## "없음"을 뜻하는 ID (예: 배우자가 없으면 spouse_id = -1)
 const NO_ID := -1
+## "아주 오래전"을 뜻하는 날짜. 게임 시작 때부터 그 직업이었던 사람(적응 완료)에게 씀
+const LONG_AGO := -1000000
 
 
 # ─────────────────────────────────────────────
@@ -51,6 +53,7 @@ var mother_id := PackedInt32Array()     # 어머니 ID (모르면 -1)
 var city_id := PackedByteArray()        # 사는 도시 번호
 var role := PackedByteArray()           # 직업 (Role)
 var rank := PackedByteArray()           # 계급 (Rank)
+var role_since := PackedInt32Array()    # 지금 직업을 시작한 날 (전환 적응 기간 계산용)
 var alive := PackedByteArray()          # 1 = 생존, 0 = 사망
 
 # 6대 능력치 (0~100, 소수점까지 저장해서 경험치가 조금씩 쌓이게 함)
@@ -93,6 +96,7 @@ func add_person(p_name: String, p_gender: int, p_birth_day: int, p_city: int) ->
 	city_id.append(p_city)
 	role.append(Role.CHILD)
 	rank.append(Rank.COMMONER)
+	role_since.append(LONG_AGO)
 	alive.append(1)
 	leadership.append(0.0)
 	might.append(0.0)
@@ -172,8 +176,10 @@ func add_stat_experience(id: int, stat: int, amount: float) -> void:
 	set_stat(id, stat, minf(current + amount, cap))
 
 
-func set_role(id: int, new_role: int) -> void:
+## 직업을 바꿉니다. since_day 는 새 직업을 시작한 날 (생략하면 '오래전' = 적응 완료로 봄)
+func set_role(id: int, new_role: int, since_day: int = LONG_AGO) -> void:
 	role[id] = new_role
+	role_since[id] = since_day
 
 
 func set_rank(id: int, new_rank: int) -> void:
