@@ -42,6 +42,8 @@ func _work_city(city: CityData) -> void:
 		m.site_progress[i] = 0.0
 		m.site_queue.erase(i)
 		city.count("built")
+	if not finished.is_empty():
+		Facilities.refresh(city)  # 새 건물의 효과(농지·공방·학당·이방)를 바로 반영
 
 
 ## 착공 요청. 성공하면 빈 문자열, 실패하면 이유를 돌려줍니다. (화면에 그대로 보여줌)

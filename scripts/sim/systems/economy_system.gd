@@ -9,8 +9,9 @@ extends SimSystem
 ##   (9만 명을 훑는 무거운 작업이라 한 달에 한 번만 합니다)
 ##
 ## [매일] census 의 합계로 생산·소비 계산 (가벼움)
-##   - 식량: 농민 농업력 × 상수 만큼 생산, 전 인구가 1인당 1씩 소비
-##   - 군수물자·금: 상인·장인이 생산, 성인 세금, 병사 급여 지출
+##   - 식량: 농민 농업력 × 상수 × 농지 효율 만큼 생산, 전 인구가 1인당 1씩 소비
+##   - 군수물자·금: 상인·장인이 생산(군수물자는 공방 효율을 곱함), 성인 세금, 병사 급여 지출
+##   (농지·공방 효율은 Facilities 가 지도 위 건물 칸 수로 계산)
 ##   - 식량이 바닥나면 그날을 "굶은 날"로 셈
 
 const Role := PopulationStore.Role
@@ -36,6 +37,9 @@ func on_month_start(world: World) -> void:
 		if RoleAllocator.needs_rebalance(city):
 			RoleAllocator.rebalance_city(world, city.id)
 	take_census(world)
+	# 학당: 교화도가 목표치 쪽으로 한 달 치만큼 움직임
+	for city in world.cities:
+		Facilities.drift_education(city)
 
 
 func on_day(world: World) -> void:
@@ -51,9 +55,9 @@ func _daily_city(city: CityData) -> void:
 	var c := city.census
 	var security_rate := clampf(city.security / 100.0, 0.0, 1.0)
 	var d := city.daily
-	d.food_in = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT
+	d.food_in = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city)
 	d.food_out = c.population * GameConfig.FOOD_PER_PERSON_PER_DAY
-	d.goods_in = c.artisan_power * GameConfig.GOODS_PER_ARTISAN
+	d.goods_in = c.artisan_power * GameConfig.GOODS_PER_ARTISAN * Facilities.workshop_efficiency(city)
 	d.gold_in = c.artisan_power * GameConfig.GOLD_PER_ARTISAN + c.adults * GameConfig.TAX_PER_ADULT * security_rate
 	d.gold_out = c.soldiers * GameConfig.SOLDIER_PAY_PER_DAY
 
@@ -81,6 +85,7 @@ static func take_census(world: World) -> void:
 	var laborers := PackedInt32Array(); laborers.resize(n_cities)
 	var artisans := PackedInt32Array(); artisans.resize(n_cities)
 	var refugees := PackedInt32Array(); refugees.resize(n_cities)
+	var farmers := PackedInt32Array(); farmers.resize(n_cities)
 	var labor_power := PackedFloat64Array(); labor_power.resize(n_cities)
 	var labor := store.labor
 	var birth := store.birth_day
@@ -114,6 +119,7 @@ static func take_census(world: World) -> void:
 		var eff := ADAPTING_EFF if today - since[id] < adapt_days else 1.0
 		var is_male := gender[id] == PopulationStore.Gender.MALE
 		if r == Role.FARMER:
+			farmers[c] += 1
 			farm_power[c] += farming[id] * (male_farm if is_male else female_farm) * eff
 		elif r == Role.ARTISAN:
 			artisan_power[c] += (male_com if is_male else female_com) * eff
@@ -129,9 +135,11 @@ static func take_census(world: World) -> void:
 
 	for i in n_cities:
 		world.cities[i].census = {"population": population[i], "adults": adults[i],
-				"farm_power": farm_power[i], "artisan_power": artisan_power[i],
+				"farm_power": farm_power[i], "artisan_power": artisan_power[i], "farmers": farmers[i],
 				"soldiers": soldiers[i], "laborers": laborers[i], "artisans": artisans[i], "refugees": refugees[i],
 				"labor_power": labor_power[i]}
+		# 인원이 바뀌었으니 농지·공방 가동률과 주거 과밀도도 다시 계산
+		Facilities.refresh(world.cities[i])
 
 
 # ─────────────────────────────────────────────

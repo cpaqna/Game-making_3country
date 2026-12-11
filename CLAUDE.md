@@ -35,6 +35,7 @@
 - 시스템 실행 순서: 생애주기 → 결혼·출산 → 경제 → 유민 → 건설. 유민은 경제 결산(`last_month_hunger`, `census`)을 보고 판단한다.
 - 도시 지도는 `CityData.map`(`CityMap`: 지형 + 구조물 두 겹, 칸 번호 = y*width+x). 처음 지도는 `MapGenerator`가 인구를 보고 만든다. 이 지도가 Phase 3 공성전 전장이 된다.
 - 건설: `ConstructionSystem.order()`로 착공(비용 선납, `CityMap.site_*`와 `site_queue`), 매일 `census.labor_power`로 진행. 건물 목록·비용은 `data/buildings.json`(`BuildingCatalog`).
+- 건물 효과: `Facilities.refresh(city)`가 지도 칸 수로 `city.facilities`(농지·공방 가동률, 이방 수용·과밀률, 학당 교화 목표)를 계산. 매달 인구 조사 끝과 완공 때 갱신. 경제(식량·군수 효율), 결혼·출산(과밀 배율), 유민(매력도·빈집 수만큼 정착), 교화도(매달 목표 쪽으로)가 이 값을 읽는다.
 - 일시정지는 사유 이름으로 관리한다. 시간을 멈추는 창은 `PausingWindow`를 쓴다.
 
 ## 확인 방법
@@ -44,5 +45,6 @@
   `godot --headless --path . --script res://tools/economy_check.gd` (직업 비율, 기근. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/migration_check.gd` (유민 정착·기근 탈출·징병 이탈·잠재력 분포. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/construction_check.gd` (착공 규칙·완공·역부 수와 공사 속도·취소. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/facility_check.gd` (농지·공방·학당·이방 효과. 실패 시 종료코드 1)
   (처음 한 번은 `godot --headless --editor --quit --path .`로 클래스 목록을 만들어야 한다)
 - 화면 확인: Godot 에디터에서 프로젝트를 열고 F5.

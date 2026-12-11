@@ -94,8 +94,14 @@ func _summary_text(city: CityData) -> String:
 			CityMap.Structure.MARKET, CityMap.Structure.FARMLAND, CityMap.Structure.DOCK, CityMap.Structure.MANOR]:
 		parts.append("%s %d" % [CityMap.STRUCTURE_NAMES[s], counts.get(s, 0)])
 	parts.append("올해 완공 %d칸" % city.this_year.built)
-	return "%s 지도 (%d×%d칸, 내성 %d×%d)   " % [city.name, city.map.width, city.map.height,
+	var text := "%s 지도 (%d×%d칸, 내성 %d×%d)   " % [city.name, city.map.width, city.map.height,
 			city.map.wall_radius * 2 - 1, city.map.wall_radius * 2 - 1] + "  ".join(parts)
+	# 둘째 줄: 건물 효과와 모자란 건물 경고
+	text += "\n" + FacilityText.summary(city)
+	var warns := FacilityText.warnings(city)
+	if not warns.is_empty():
+		text += "   ⚠ " + " / ".join(warns)
+	return text
 
 
 func _on_tile_hovered(x: int, y: int) -> void:
