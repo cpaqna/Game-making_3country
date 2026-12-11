@@ -1,0 +1,271 @@
+class_name Battle
+extends RefCounted
+## 전투 하나를 처음부터 끝까지 진행합니다. (설계서 4-B, 4-D 단일 전투 엔진)
+##
+## 화면이 있든 없든 똑같이 step() 을 한 틱씩 부르기만 하면 됩니다. (관찰자 효과 없음)
+## 화면(나중 단계)은 units 의 위치·상태를 읽어서 그리기만 합니다.
+##
+## 한 틱의 순서:
+##   1. 부대마다 상태 판단 (패주·질서 후퇴 여부)
+##   2. 이동: 전진 부대는 가장 가까운 적에게, 후퇴·패주 부대는 자기 진영 쪽으로
+##   3. 교전: 붙어 있는 적끼리 서로 침 (BattleCombat)
+##   4. 사기 갱신, 지휘관 승계
+##   5. 끝났는지 확인: 한쪽에 싸울 수 있는 부대가 없으면 끝
+## 끝나면 finish() 가 체력·사기·경험치를 사람 데이터에 돌려쓰고, 패주병을 생포 처리합니다.
+
+const State := BattleUnit.State
+
+var world: World
+var units: Array[BattleUnit] = []
+## 양쪽 도시 번호 [공격측, 방어측]
+var side_city := [0, 0]
+var tick := 0
+var finished := false
+## 이긴 쪽 (0, 1), 무승부 -1
+var winner := -1
+## 결과 집계: killed[편] 전사, captured[편] 붙잡힌 수, escaped[편] 살아서 돌아간 수
+var killed := [0, 0]
+var captured := [0, 0]
+var escaped := [0, 0]
+var width := GameConfig.FIELD_WIDTH
+var height := GameConfig.FIELD_HEIGHT
+
+
+## 야전을 준비합니다. attacker 도시의 병사 a_count 명 vs defender 도시의 병사 d_count 명
+static func create_field(p_world: World, attacker: int, a_count: int, defender: int, d_count: int) -> Battle:
+	var b := Battle.new()
+	b.world = p_world
+	b.side_city = [attacker, defender]
+	var a_units := ArmyBuilder.build(p_world, attacker, a_count, 0)
+	var d_units := ArmyBuilder.build(p_world, defender, d_count, 1)
+	b._deploy(a_units, 8.0, Vector2.RIGHT)
+	b._deploy(d_units, b.width - 8.0, Vector2.LEFT)
+	return b
+
+
+## 부대들을 x 위치에 세로 줄로 세움 (한 줄 최대 10부대, 2칸 간격, 줄 사이 2칸)
+func _deploy(list: Array[BattleUnit], x: float, face: Vector2) -> void:
+	var per_line := 10
+	for i in list.size():
+		var line := i / per_line
+		var slot := i % per_line
+		var in_line := mini(per_line, list.size() - line * per_line)
+		var y := height / 2.0 + (slot - (in_line - 1) / 2.0) * 2.0
+		list[i].pos = Vector2(x - face.x * line * 2.0, y)
+		list[i].facing = face
+		units.append(list[i])
+
+
+# ─────────────────────────────────────────────
+# 한 틱
+# ─────────────────────────────────────────────
+
+func step() -> void:
+	if finished:
+		return
+	tick += 1
+	for u in units:
+		u.flanked_this_tick = false
+		_decide_state(u)
+	for u in units:
+		_move(u)
+	_separate()
+	var deaths_before := _alive_counts()
+	BattleCombat.resolve(self)
+	_update_morale(deaths_before)
+	_check_end()
+
+
+func run_to_end() -> void:
+	while not finished:
+		step()
+
+
+## 패주·후퇴 판단 (설계서 4-B-4, 4-B-5)
+func _decide_state(u: BattleUnit) -> void:
+	if not u.is_on_field():
+		return
+	if u.alive_count == 0:
+		u.state = State.GONE
+		return
+	if u.morale <= GameConfig.ROUT_MORALE:
+		u.state = State.ROUT
+		u.opponent = null
+		return
+	if u.is_fighting() and u.average_hp() <= GameConfig.RETREAT_STAMINA:
+		u.state = State.RETREAT
+		u.opponent = null
+		return
+	if u.state == State.ENGAGED and (u.opponent == null or not u.opponent.is_on_field() \
+			or u.pos.distance_to(u.opponent.pos) > GameConfig.ENGAGE_RANGE):
+		u.opponent = null
+		u.state = State.ADVANCE
+
+
+func _move(u: BattleUnit) -> void:
+	match u.state:
+		State.ADVANCE:
+			var target := nearest_enemy(u, true)
+			if target == null:
+				target = nearest_enemy(u, false)  # 싸우는 적이 없으면 달아나는 적을 추격
+			if target == null:
+				return
+			var d := target.pos - u.pos
+			u.facing = d.normalized()
+			if d.length() <= GameConfig.ENGAGE_RANGE:
+				u.state = State.ENGAGED
+				u.opponent = target
+			else:
+				u.pos += u.facing * minf(GameConfig.MOVE_SPEED, d.length() - GameConfig.ENGAGE_RANGE * 0.9)
+		State.ENGAGED:
+			if u.opponent != null:
+				u.facing = (u.opponent.pos - u.pos).normalized()
+		State.RETREAT:
+			# 적을 바라본 채 자기 진영 쪽으로 천천히
+			var home := _home_dir(u)
+			var enemy := nearest_enemy(u, true)
+			if enemy != null:
+				u.facing = (enemy.pos - u.pos).normalized()
+			u.pos += home * GameConfig.RETREAT_SPEED
+		State.ROUT:
+			var home2 := _home_dir(u)
+			u.facing = home2  # 등을 보이고 달아남
+			u.pos += home2 * GameConfig.ROUT_SPEED
+	if u.state == State.RETREAT or u.state == State.ROUT:
+		if u.pos.x < 0.0 or u.pos.x > width:
+			u.state = State.GONE  # 전장을 벗어남 (살아서 돌아감)
+
+
+## 자기 진영 방향 (공격측은 왼쪽, 방어측은 오른쪽)
+func _home_dir(u: BattleUnit) -> Vector2:
+	return Vector2.LEFT if u.side == 0 else Vector2.RIGHT
+
+
+## 가장 가까운 적 부대. fighting_only 면 싸우는 부대만
+func nearest_enemy(u: BattleUnit, fighting_only: bool) -> BattleUnit:
+	var best: BattleUnit = null
+	var best_d := INF
+	for e in units:
+		if e.side == u.side or not e.is_on_field():
+			continue
+		if fighting_only and not (e.is_fighting() or e.state == State.RETREAT):
+			continue
+		var d := u.pos.distance_squared_to(e.pos)
+		if d < best_d:
+			best_d = d
+			best = e
+	return best
+
+
+## 아군끼리 겹치지 않게 살짝 밀어냄
+func _separate() -> void:
+	for i in units.size():
+		var a := units[i]
+		if not a.is_on_field():
+			continue
+		for j in range(i + 1, units.size()):
+			var b := units[j]
+			if b.side != a.side or not b.is_on_field():
+				continue
+			var d := b.pos - a.pos
+			var dist := d.length()
+			if dist < GameConfig.UNIT_SPACING and dist > 0.001:
+				var push := d / dist * (GameConfig.UNIT_SPACING - dist) * 0.5
+				a.pos -= push
+				b.pos += push
+			elif dist <= 0.001:
+				b.pos.y += 0.5
+	for u in units:
+		u.pos.y = clampf(u.pos.y, 0.5, height - 0.5)
+
+
+func _alive_counts() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for u in units:
+		out.append(u.alive_count)
+	return out
+
+
+## 사기: 이번 틱 전사 비율, 측면·후방 피습 (설계서 4-B-4)
+func _update_morale(before: PackedInt32Array) -> void:
+	for i in units.size():
+		var u := units[i]
+		if not u.is_on_field():
+			continue
+		var dead := before[i] - u.alive_count
+		if dead > 0:
+			u.morale -= float(dead) / maxi(u.start_count, 1) * 100.0 * GameConfig.MORALE_LOSS_PER_PCT_DEAD
+		if u.flanked_this_tick:
+			u.morale -= GameConfig.MORALE_LOSS_FLANKED
+		u.morale = clampf(u.morale, 0.0, 150.0)
+
+
+func _check_end() -> void:
+	var fighting := [0, 0]
+	for u in units:
+		if u.is_fighting():
+			fighting[u.side] += 1
+	if fighting[0] > 0 and fighting[1] > 0 and tick < GameConfig.MAX_BATTLE_TICKS:
+		return
+	if fighting[0] > 0 and fighting[1] == 0:
+		winner = 0
+	elif fighting[1] > 0 and fighting[0] == 0:
+		winner = 1
+	else:
+		winner = -1
+	finish()
+
+
+# ─────────────────────────────────────────────
+# 전투 끝: 사람 데이터에 결과 반영
+# ─────────────────────────────────────────────
+
+func finish() -> void:
+	finished = true
+	var store := world.store
+	var rng := world.rng
+	for u in units:
+		var keep_morale := clampi(roundi(u.morale), 0, 150)
+		for i in u.members.size():
+			if u.alive[i] == 0:
+				continue
+			var id := u.members[i]
+			# 진 쪽 패주병 중 아직 전장에 남은 사람은 일부 붙잡힘 → 이긴 쪽 도시의 농민이 됨
+			if winner >= 0 and u.side != winner and u.state == State.ROUT and rng.randf() < GameConfig.CAPTURE_CHANCE:
+				captured[u.side] += 1
+				store.set_city(id, side_city[winner])
+				store.set_role(id, PopulationStore.Role.FARMER, world.today)
+				store.set_rank(id, PopulationStore.Rank.COMMONER)
+				store.set_stamina(id, maxi(int(u.hp[i]), 1))
+				continue
+			escaped[u.side] += 1
+			store.set_stamina(id, maxi(int(u.hp[i]), 1))
+			store.set_morale(id, keep_morale)
+			if u.hits[i] > 0:
+				store.add_stat_experience(id, PopulationStore.Stat.MIGHT, u.hits[i] * GameConfig.HIT_XP_MIGHT)
+		# 이긴 쪽 지휘관은 통솔 경험치와 공적
+		if u.side == winner and u.commander >= 0 and u.alive[u.commander] == 1:
+			var cid := u.commander_id()
+			store.add_stat_experience(cid, PopulationStore.Stat.LEADERSHIP, GameConfig.WIN_XP_LEADERSHIP)
+			store.merits[cid] += 1
+
+
+## 전사 처리: 사람 데이터에서 영구 삭제 (설계서 4-B-4 체력 0 = 전사)
+func kill_member(u: BattleUnit, i: int) -> void:
+	u.alive[i] = 0
+	u.alive_count -= 1
+	killed[u.side] += 1
+	var id := u.members[i]
+	world.cities[world.store.city_id[id]].count("killed")
+	LifecycleSystem.die(world, id)
+	if i == u.commander:
+		u.morale -= GameConfig.MORALE_LOSS_COMMANDER
+		BattleCombat.choose_successor(world, u)
+
+
+## 결과 한 줄 요약
+func summary() -> String:
+	var names := [world.cities[side_city[0]].name, world.cities[side_city[1]].name]
+	var w: String = "무승부" if winner < 0 else "%s 승리" % names[winner]
+	return "%s (%d틱) | %s: 전사 %d · 포로 %d · 귀환 %d | %s: 전사 %d · 포로 %d · 귀환 %d" % [
+		w, tick, names[0], killed[0], captured[0], escaped[0], names[1], killed[1], captured[1], escaped[1]]

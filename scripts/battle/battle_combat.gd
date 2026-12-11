@@ -1,0 +1,113 @@
+class_name BattleCombat
+extends RefCounted
+## 교전 계산: 붙어 있는 적 부대끼리 서로 치고 맞는 부분입니다. (설계서 4-B-2 ~ 4-B-4)
+##
+## 공격하는 부대의 전열(앞쪽 30명)이 한 사람씩 한 번 칩니다.
+##   피해 = HIT_DAMAGE × 2 × 내 실력 ÷ (내 실력 + 상대 실력) × 충돌 각도 배율 × 무작위(0.5~1.5)
+##   실력 = 실전 무력(나이·성별 보정) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
+## 맞는 쪽:
+##   정면이면 상대 전열 30명 중 한 명이 맞음
+##   측면·후방이면 대열이 무너져 부대원 누구나 맞을 수 있음 (중·후열 약체도 피해)
+## 체력이 0이 되면 전사 (사람 데이터에서 영구 삭제)
+
+const State := BattleUnit.State
+
+
+static func resolve(battle: Battle) -> void:
+	var today := battle.world.today
+	# 모든 부대의 "누구를 칠지"를 먼저 정한 뒤 동시에 침 (먼저 계산된 쪽이 유리하지 않게)
+	var pairs: Array = []
+	for u in battle.units:
+		if not (u.state == State.ENGAGED or u.state == State.HOLD):
+			continue
+		var target := u.opponent
+		if target == null or not target.is_on_field() or u.pos.distance_to(target.pos) > GameConfig.ENGAGE_RANGE:
+			target = _adjacent_enemy(battle, u)
+		if target != null:
+			pairs.append([u, target])
+	# 후퇴·패주 중인 부대는 치지 않지만, 바로 옆 적에게 맞음 (위 pairs 에서 target 으로 들어감)
+	for p in pairs:
+		_attack(battle, p[0], p[1], today)
+
+
+## 교전 거리 안의 아무 적 부대 (가장 가까운 것)
+static func _adjacent_enemy(battle: Battle, u: BattleUnit) -> BattleUnit:
+	var best: BattleUnit = null
+	var best_d := GameConfig.ENGAGE_RANGE
+	for e in battle.units:
+		if e.side == u.side or not e.is_on_field():
+			continue
+		var d := u.pos.distance_to(e.pos)
+		if d <= best_d:
+			best_d = d
+			best = e
+	return best
+
+
+## 충돌 각도 배율: 맞는 부대가 바라보는 방향과, 맞는 부대에서 본 공격자 방향의 각도
+static func angle_multiplier(attacker: BattleUnit, defender: BattleUnit) -> float:
+	var to_attacker := (attacker.pos - defender.pos).normalized()
+	var dot := defender.facing.dot(to_attacker)
+	if dot >= 0.5:      # 정면 ±60도
+		return GameConfig.FRONT_MULT
+	if dot >= -0.5:     # 측면
+		return GameConfig.FLANK_MULT
+	return GameConfig.REAR_MULT  # 후방
+
+
+static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int) -> void:
+	var store := battle.world.store
+	var rng := battle.world.rng
+	var mult := angle_multiplier(atk, def)
+	var broken := mult > GameConfig.FRONT_MULT
+	if broken:
+		def.flanked_this_tick = true
+	var atk_front := atk.front_indices(GameConfig.FRONT_LINE_SIZE)
+	var def_pool := def.alive_indices() if broken else def.front_indices(GameConfig.FRONT_LINE_SIZE)
+	if def_pool.is_empty():
+		return
+	var atk_morale := atk.morale / 100.0
+	var def_morale := def.morale / 100.0
+	var cut := 1.0
+	if def.state == State.RETREAT:
+		# 질서 후퇴: 지휘관 통솔이 높을수록 덜 맞음
+		var lead: float = store.leadership[def.commander_id()] if def.commander >= 0 else 0.0
+		cut = 1.0 - GameConfig.RETREAT_DAMAGE_CUT * lead / 100.0
+	for ai in atk_front:
+		if def.alive_count == 0:
+			return
+		var di := def_pool[rng.randi() % def_pool.size()]
+		if def.alive[di] == 0:
+			continue
+		var a_pow := _power(store, atk.members[ai], atk.hp[ai], atk_morale, today)
+		var d_pow := _power(store, def.members[di], def.hp[di], def_morale, today)
+		var dmg := GameConfig.HIT_DAMAGE * 2.0 * a_pow / maxf(a_pow + d_pow, 0.01) * mult * cut * rng.randf_range(0.5, 1.5)
+		def.hp[di] -= dmg
+		atk.hits[ai] += 1
+		atk.hp[ai] = maxf(atk.hp[ai] - GameConfig.FATIGUE_PER_TICK, 1.0)
+		if def.hp[di] <= 0.0:
+			battle.kill_member(def, di)
+
+
+## 한 사람의 실전 전투력
+static func _power(store: PopulationStore, id: int, hp: float, morale_factor: float, today: int) -> float:
+	var p := StatModifiers.effective_might(store, id, today) * morale_factor
+	if hp <= GameConfig.EXHAUSTED_STAMINA:
+		p *= GameConfig.EXHAUSTED_FACTOR
+	return maxf(p, 0.1)
+
+
+## 지휘관 전사 시 승계: 살아 있는 부대원 중 통솔 + 무력 합이 가장 높은 사람 (설계서 2-C 현장 임시 승격)
+static func choose_successor(world: World, u: BattleUnit) -> void:
+	var store := world.store
+	var best := -1
+	var best_score := -1.0
+	for i in u.members.size():
+		if u.alive[i] == 0:
+			continue
+		var id := u.members[i]
+		var score := store.leadership[id] + store.might[id]
+		if score > best_score:
+			best_score = score
+			best = i
+	u.commander = best

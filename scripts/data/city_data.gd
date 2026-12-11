@@ -51,7 +51,8 @@ var last_month_hunger := 0.0
 
 ## 올해 집계 (매년 1월 1일에 last_year 로 옮기고 0부터 다시 셈)
 ## 키: births(출생), deaths(사망, 굶주림 포함), marriages(결혼한 쌍), adults(14세 성인 발현), starved(굶어 죽음),
-## fled(유민이 되어 떠남), arrived(유민 유입), settled(유민이 정착해 농민이 됨), built(완공한 공사 칸 수)
+## fled(유민이 되어 떠남), arrived(유민 유입), settled(유민이 정착해 농민이 됨), built(완공한 공사 칸 수),
+## killed(전사. deaths 에도 포함)
 var this_year := new_yearly_counts()
 var last_year := new_yearly_counts()
 
@@ -71,7 +72,7 @@ func food_reserve_days() -> float:
 
 static func new_yearly_counts() -> Dictionary:
 	return {"births": 0, "deaths": 0, "marriages": 0, "adults": 0, "starved": 0,
-			"fled": 0, "arrived": 0, "settled": 0, "built": 0}
+			"fled": 0, "arrived": 0, "settled": 0, "built": 0, "killed": 0}
 
 
 ## 집계 하나를 1 올립니다. 예) count("births")

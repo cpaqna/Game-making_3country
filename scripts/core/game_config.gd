@@ -308,3 +308,51 @@ const NO_MARKET_TAX_EFFICIENCY := 0.5
 ## 나루터 1칸이 하루에 버는 강 교역 수입(금)과 군수물자
 const DOCK_GOLD_PER_DAY := 30.0
 const DOCK_GOODS_PER_DAY := 10.0
+
+
+# ─────────────────────────────────────────────
+# 전투 (설계서 4-B, Phase 3) - 임시값
+# ─────────────────────────────────────────────
+
+## 백인단 최대 인원과 전열 인원 (전열이 먼저 싸우고 먼저 맞음)
+const UNIT_SIZE := 100
+const FRONT_LINE_SIZE := 30
+## 야전 전장 크기 (칸). 1칸 ≈ 백인단 하나가 서는 자리
+const FIELD_WIDTH := 60
+const FIELD_HEIGHT := 30
+## 한 틱에 움직이는 칸 수 (전진 / 질서 후퇴 / 패주)
+const MOVE_SPEED := 0.5
+const RETREAT_SPEED := 0.3
+const ROUT_SPEED := 0.6
+## 이 거리 안이면 교전 (칸)
+const ENGAGE_RANGE := 1.6
+## 아군 부대끼리 이 거리보다 가까우면 서로 밀어냄
+const UNIT_SPACING := 1.3
+## 전열 1명이 한 번 칠 때 기본 피해 (체력). 무력이 같으면 이만큼
+const HIT_DAMAGE := 5.0
+## 충돌 각도 배율 (설계서: 정면 1.0, 측면 2.2, 후방 3.5)
+const FRONT_MULT := 1.0
+const FLANK_MULT := 2.2
+const REAR_MULT := 3.5
+## 체력이 이 값 이하면 탈진: 전투력 0.5배
+const EXHAUSTED_STAMINA := 30.0
+const EXHAUSTED_FACTOR := 0.5
+## 교전 중인 병사가 한 틱에 잃는 체력 (피로)
+const FATIGUE_PER_TICK := 0.15
+## 사기: 부대원 1% 전사마다 / 측면·후방을 맞는 틱마다 / 지휘관 전사 시 잃는 양
+const MORALE_LOSS_PER_PCT_DEAD := 1.5
+const MORALE_LOSS_FLANKED := 1.0
+const MORALE_LOSS_COMMANDER := 15.0
+## 이 사기 이하면 패주 (명령 불복종, 등을 돌려 달아남)
+const ROUT_MORALE := 20.0
+## 평균 체력이 이 값 이하면 지휘관이 질서 후퇴를 명함
+const RETREAT_STAMINA := 35.0
+## 질서 후퇴 중에는 통솔 100 기준으로 받는 피해가 이만큼 줄어듦 (통솔 50이면 절반만큼)
+const RETREAT_DAMAGE_CUT := 0.5
+## 전투가 끝날 때 전장에 남은 패주병이 붙잡힐 확률 (붙잡히면 이긴 쪽 도시 농민이 됨)
+const CAPTURE_CHANCE := 0.3
+## 한 번 칠 때마다 쌓이는 무력 경험치, 이긴 지휘관의 통솔 경험치
+const HIT_XP_MIGHT := 0.02
+const WIN_XP_LEADERSHIP := 1.0
+## 전투가 이 틱 수를 넘으면 무승부로 끝냄 (안전장치)
+const MAX_BATTLE_TICKS := 3000
