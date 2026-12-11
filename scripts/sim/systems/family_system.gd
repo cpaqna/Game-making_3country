@@ -9,8 +9,7 @@ extends SimSystem
 ##
 ## 전쟁으로 청장년 남성이 많이 죽으면 → 짝이 부족해 혼인이 줄고 → 출산이 줄어서
 ## 15년 뒤 징병할 사람이 모자라는 "인구 절벽"이 규칙만으로 저절로 생깁니다.
-##
-## [다음 단계에서 붙일 것] 식량 여유도도 혼인율·출산율에 반영 (food_factor 함수)
+## 식량 여유도(비축 일수)도 혼인율·출산율에 곱해집니다 (food_factor).
 
 const Gender := PopulationStore.Gender
 const NO_ID := PopulationStore.NO_ID
@@ -33,9 +32,10 @@ static func security_factor(city: CityData) -> float:
 	return GameConfig.SECURITY_BIRTH_BASE + city.security / 100.0
 
 
-## 식량 여유도 배율. 식량 시스템이 생기기 전까지는 항상 1.0
-static func food_factor(_city: CityData) -> float:
-	return 1.0
+## 식량 여유도 배율. 비축 일수가 FOOD_COMFORT_DAYS 이면 1.0배, 바닥이면 FOOD_FACTOR_MIN 배
+static func food_factor(city: CityData) -> float:
+	var ratio := city.food_reserve_days() / GameConfig.FOOD_COMFORT_DAYS
+	return clampf(lerpf(GameConfig.FOOD_FACTOR_MIN, 1.0, ratio), GameConfig.FOOD_FACTOR_MIN, GameConfig.FOOD_FACTOR_MAX)
 
 
 # ─────────────────────────────────────────────

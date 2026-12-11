@@ -22,6 +22,8 @@
 - 줄 번호 = 사람 ID. 사람이 죽어도 줄을 지우지 않고 `alive = 0`으로 표시한다. ID는 재사용하지 않는다.
 - 나이는 저장하지 않고 `birth_day`(생일)에서 계산한다. 1년 = 360일, 1일 = 1틱.
 - 값을 바꿀 때는 `PopulationStore`의 set_/add_/marry/kill 함수를 쓴다.
+  예외: 9만 명을 훑는 월간 반복문은 속도를 위해 배열을 지역 변수로 꺼내 고친 뒤 마지막에 `store.xxx = 배열`로 돌려놓는다 (`EconomySystem._apply_month_end` 참고). 돌려놓기를 빠뜨리면 변경이 사라진다.
+- 직업을 바꿀 때는 `RoleAllocator`를 거친다 (적응 기간 `role_since` 기록).
 - 사전(Dictionary) 안에 Packed 배열을 넣고 append하면 복사본에 추가되어 사라진다. 그런 곳에는 일반 Array를 쓴다.
 - 무작위 계산은 반드시 `world.rng` 하나만 쓴다. 같은 seed면 같은 결과가 나와야 한다.
 
@@ -35,6 +37,7 @@
 ## 확인 방법
 - 명령줄 점검: `godot --headless --path . --script res://tools/headless_check.gd` (인구 생성)
   `godot --headless --path . --script res://tools/time_check.gd` (시간 흐름, 실패 시 종료코드 1)
-  `godot --headless --path . --script res://tools/lifecycle_check.gd` (20년 인구 추이, 무결성, 인구 절벽 실험. 약 1분)
+  `godot --headless --path . --script res://tools/lifecycle_check.gd` (20년 인구·식량 추이, 무결성, 인구 절벽 실험. 약 1분)
+  `godot --headless --path . --script res://tools/economy_check.gd` (직업 비율, 기근. 실패 시 종료코드 1)
   (처음 한 번은 `godot --headless --editor --quit --path .`로 클래스 목록을 만들어야 한다)
 - 화면 확인: Godot 에디터에서 프로젝트를 열고 F5.

@@ -140,3 +140,53 @@ const STAT_INHERIT_WEIGHT := 0.3
 const EDUCATION_STAT_BONUS := 5.0
 ## 교화도 100일 때 숨은 인재가 태어날 확률 배율 (교화도 0이면 1배)
 const EDUCATION_TALENT_MULTIPLIER := 3.0
+
+
+# ─────────────────────────────────────────────
+# 내정: 생산과 소비 (설계서 3장) - 임시값
+# ─────────────────────────────────────────────
+
+## 1인당 하루 식량 소비 (설계서: 1단위)
+const FOOD_PER_PERSON_PER_DAY := 1.0
+## 농민의 실제 농업 능력 1점당 하루 식량 생산량
+## (농민 1명이 농업 30이면 하루 약 2 → 자기 가족 몫과 아동·병사 몫을 겨우 넉넉히 대는 수준)
+const FOOD_PER_FARMING_POINT := 0.065
+## 상인·장인 1명이 하루에 만드는 군수물자와 금 (성별 상업 배율이 곱해짐)
+const GOODS_PER_ARTISAN := 0.2
+const GOLD_PER_ARTISAN := 0.1
+## 성인 1명이 하루에 내는 세금(금). 치안 100이면 그대로, 치안이 낮으면 덜 걷힘
+const TAX_PER_ADULT := 0.02
+## 병사 1명 하루 급여(금)
+const SOLDIER_PAY_PER_DAY := 0.1
+
+## 직업을 바꾼 뒤 적응 기간(일). 이 기간에는 생산량이 ADAPTING_EFFICIENCY 배
+const ROLE_ADAPT_DAYS := 60
+const ADAPTING_EFFICIENCY := 0.5
+
+## 한 달 일한 경험으로 오르는 능력치 [직업별]. 잠재력 이상으로는 안 오름
+const MONTHLY_XP_FARMING := 0.1     # 농민 → 농업
+const MONTHLY_XP_LABOR := 0.1       # 역부 → 역부
+const MONTHLY_XP_MIGHT := 0.08      # 병사 → 무력
+const MONTHLY_XP_LEADERSHIP := 0.04 # 병사 → 통솔
+const MONTHLY_XP_ADMIN := 0.05      # 상인·장인 → 행정
+const MONTHLY_XP_POLITICS := 0.03   # 상인·장인 → 모사
+
+## 식량 여유도 → 결혼·출산 배율: 비축 일수가 이 값이면 1.0배 (0일이면 FOOD_FACTOR_MIN)
+const FOOD_COMFORT_DAYS := 180.0
+const FOOD_FACTOR_MIN := 0.2
+const FOOD_FACTOR_MAX := 1.2
+
+## 굶주림 효과 (그 달에 식량이 바닥났던 날의 비율만큼 적용)
+const STARVE_STAMINA_LOSS := 30     # 한 달 내내 굶으면 체력 -30
+const STARVE_MORALE_LOSS := 40      # 한 달 내내 굶으면 사기 -40
+const STARVE_SECURITY_LOSS := 10.0  # 한 달 내내 굶으면 치안 -10
+const STARVE_DEATH_CHANCE := 0.03   # 한 달 내내 굶으면 아동·노인·체력 낮은 사람 사망 확률
+## 배불리 먹은 달의 회복량
+const FED_STAMINA_RECOVERY := 10
+const FED_MORALE_RECOVERY := 5
+const FED_SECURITY_RECOVERY := 0.5
+## 체력이 이 값 이하인 사람은 굶주림 사망 위험군
+const WEAK_STAMINA := 40
+
+## 내정 창에서 직업 비율을 한 번에 바꾸는 단위
+const ROLE_RATIO_STEP := 0.01

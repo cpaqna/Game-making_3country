@@ -1,0 +1,179 @@
+class_name RoleAllocator
+extends RefCounted
+## 플레이어가 정한 직업 비율에 맞춰 실제 사람들의 직업을 바꿔 줍니다. (설계서 3-A 인구 배분)
+##
+## 플레이어는 도시마다 "성인 중 병사 몇 %, 역부 몇 %, 상인·장인 몇 %"만 정하고 (CityData.role_targets),
+## 나머지 성인은 모두 농민입니다. 누가 바뀔지는 이 파일이 능력치를 보고 고릅니다.
+##
+##   - 인원이 넘치면: 그 직업에 가장 안 맞는 사람부터 농민으로 돌려보냄
+##   - 인원이 모자라면: 농민 중 그 직업에 가장 잘 맞는 사람부터 데려옴
+##       병사: 16~45세 남성 / 역부: 14~55세 남성 / 상인·장인: 14~59세 누구나
+##   - 직업을 바꾼 사람은 적응 기간(GameConfig.ROLE_ADAPT_DAYS) 동안 효율이 떨어짐
+##   - 능력치·가족은 그대로 유지 (설계서 영속성 원칙)
+##
+## 내정 창에서 비율을 바꾸면 바로 실행되고, 매달 1일에도 실행되어 사망·성인 발현으로 생긴 빈자리를 채웁니다.
+
+const Role := PopulationStore.Role
+const Gender := PopulationStore.Gender
+
+## 목표 키 → 직업, 뽑는 조건(남성만?, 최소 나이, 최대 나이)
+const RULES := {
+	"soldier": {"role": Role.SOLDIER, "male_only": true, "min_age": 16, "max_age": 45},
+	"laborer": {"role": Role.LABORER, "male_only": true, "min_age": 14, "max_age": 55},
+	"artisan": {"role": Role.ARTISAN, "male_only": false, "min_age": 14, "max_age": 59},
+}
+## 매달 자동 조정은 목표와 이만큼(비율) 이상 차이 날 때만 실행 (작은 차이는 무시해서 계산 절약)
+const REBALANCE_TOLERANCE := 0.02
+## census 의 인원 키
+const CENSUS_KEYS := {"soldier": "soldiers", "laborer": "laborers", "artisan": "artisans"}
+## 한 직업이 성인 중 가질 수 있는 최대 비율 (합계도 이 값을 넘지 않게 내정 창에서 막음)
+const MAX_TOTAL_RATIO := 0.6
+
+
+static func rebalance_all(world: World) -> void:
+	var groups := _group_workers(world, -1)
+	for city in world.cities:
+		_rebalance(world, city, groups[city.id])
+
+
+## 내정 창에서 목표 비율을 바꿀 때 부릅니다. 범위를 넘지 않게 자른 뒤 바로 인원을 맞춥니다.
+static func set_target(world: World, city_id: int, key: String, ratio: float) -> void:
+	var city := world.cities[city_id]
+	var others := 0.0
+	for k in city.role_targets:
+		if k != key:
+			others += city.role_targets[k]
+	city.role_targets[key] = clampf(snappedf(ratio, 0.001), 0.0, maxf(MAX_TOTAL_RATIO - others, 0.0))
+	rebalance_city(world, city_id)
+	EconomySystem.take_census(world)  # 생산량 표시가 바로 바뀌도록
+
+
+## 지난 인구 조사 기준으로 어떤 직업이든 목표 인원과 2% 이상 차이 나면 true
+static func needs_rebalance(city: CityData) -> bool:
+	var adults: int = city.census.adults
+	for key in RULES:
+		var target: float = city.role_targets.get(key, 0.0) * adults
+		var current: int = city.census.get(CENSUS_KEYS[key], 0)
+		if absf(current - target) > maxf(target * REBALANCE_TOLERANCE, 3.0):
+			return true
+	return false
+
+
+## 도시 하나의 직업 인원을 목표에 맞춥니다.
+static func rebalance_city(world: World, city_id: int) -> void:
+	var groups := _group_workers(world, city_id)
+	_rebalance(world, world.cities[city_id], groups[city_id])
+
+
+## 일하는 성인(아동·유민 제외)을 도시별·직업별로 모읍니다. only_city 가 -1 이면 모든 도시.
+## 돌려주는 값: groups[도시ID] = {"workers": 인원, 직업번호: [ID, ...], ...}
+static func _group_workers(world: World, only_city: int) -> Array:
+	var groups := []
+	for c in world.cities:
+		var g := {"workers": 0}
+		for r in Role.values():
+			g[r] = []
+		groups.append(g)
+	var store := world.store
+	var alive := store.alive
+	var city_of := store.city_id
+	var roles := store.role
+	for id in store.size():
+		if alive[id] == 0:
+			continue
+		var c := city_of[id]
+		if only_city >= 0 and c != only_city:
+			continue
+		var r := roles[id]
+		if r == Role.CHILD or r == Role.REFUGEE:
+			continue
+		groups[c][r].append(id)
+		groups[c].workers += 1
+	return groups
+
+
+static func _rebalance(world: World, city: CityData, by_role: Dictionary) -> void:
+	var store := world.store
+	var workers: int = by_role.workers
+
+	# 1단계: 넘치는 직업은 농민으로 돌려보냄
+	for key in RULES:
+		var role: int = RULES[key].role
+		var target := int(round(city.role_targets.get(key, 0.0) * workers))
+		var excess: int = by_role[role].size() - target
+		if excess > 0:
+			var ranked := _rank_by_fit(world, by_role[role], key)  # 잘 맞는 순
+			for i in excess:
+				var id: int = ranked[ranked.size() - 1 - i]  # 가장 안 맞는 사람부터
+				_change_role(world, id, Role.FARMER)
+				by_role[Role.FARMER].append(id)
+
+	# 2단계: 모자라는 직업은 농민 중에서 데려옴
+	for key in RULES:
+		var rule: Dictionary = RULES[key]
+		var target := int(round(city.role_targets.get(key, 0.0) * workers))
+		var lack: int = target - by_role[rule.role].size()
+		if lack <= 0:
+			continue
+		# [속도] 농민이 수만 명이라 함수 호출 없이 배열을 직접 읽어 후보를 거릅니다.
+		var roles := store.role
+		var gender := store.gender
+		var birth := store.birth_day
+		var youngest_birth: int = world.today - int(rule.min_age) * GameConfig.DAYS_PER_YEAR
+		var oldest_birth: int = world.today - (int(rule.max_age) + 1) * GameConfig.DAYS_PER_YEAR
+		var male_only: bool = rule.male_only
+		var candidates := []
+		for id in by_role[Role.FARMER]:
+			if roles[id] != Role.FARMER:
+				continue
+			if male_only and gender[id] != Gender.MALE:
+				continue
+			var b := birth[id]
+			if b <= youngest_birth and b > oldest_birth:  # 나이가 min_age~max_age 사이
+				candidates.append(id)
+		var ranked := _rank_by_fit(world, candidates, key)
+		for i in mini(lack, ranked.size()):
+			_change_role(world, ranked[i], rule.role)
+
+
+## 직업에 잘 맞는 순서로 정렬한 ID 목록을 돌려줍니다.
+## 지휘관 계급이 있는 사람은 병사에서 가장 늦게 빠지도록 점수를 크게 더합니다.
+static func _rank_by_fit(world: World, ids: Array, key: String) -> Array:
+	var store := world.store
+	# 점수에 쓸 능력치 두 개와 계급 가중치 (배열을 지역 변수로 꺼내 빠르게 읽음)
+	var a: PackedFloat32Array
+	var b: PackedFloat32Array
+	var rank_weight := 1000.0
+	match key:
+		"soldier":
+			a = store.might
+			b = store.leadership
+		"laborer":
+			a = store.labor
+			b = PackedFloat32Array()
+			rank_weight = 0.0
+		_:
+			a = store.admin
+			b = store.politics
+	var ranks := store.rank
+	var scored: Array[Vector2i] = []
+	for id in ids:
+		var score: float = a[id] + ranks[id] * rank_weight
+		if not b.is_empty():
+			score += b[id]
+		scored.append(Vector2i(int(score * 100.0), id))
+	scored.sort()
+	scored.reverse()
+	var result := []
+	for v in scored:
+		result.append(v.y)
+	return result
+
+
+## 직업을 바꾸고 적응 기간을 시작합니다. 병사가 아니게 되면 군 계급은 내려놓습니다.
+static func _change_role(world: World, id: int, new_role: int) -> void:
+	var store := world.store
+	var rank := store.rank[id]
+	if new_role != Role.SOLDIER and rank != PopulationStore.Rank.OFFICIAL and rank != PopulationStore.Rank.COMMONER:
+		store.set_rank(id, PopulationStore.Rank.COMMONER)
+	store.set_role(id, new_role, world.today)

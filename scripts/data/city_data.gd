@@ -17,13 +17,29 @@ var gold := 0.0     # 재화(금): 급여·외교·첩보 비용
 
 # 도시 상태 지표 (0~100)
 var security := 50.0   # 치안: 결혼·출산·유민 발생에 영향
+var base_security := 50.0  # 평소 치안 수준. 굶주림으로 떨어진 치안은 여기까지만 회복
 var education := 0.0   # 학당 교화도: 14세 성인 발현 시 능력치·인재 출현 보정
 
 ## 인접 도시 ID 목록 (유민이 이동할 수 있는 곳)
 var neighbors: Array[int] = []
 
+## 플레이어가 정한 직업 목표 비율 (성인 중 비율). 키: soldier, laborer, artisan
+## 나머지 성인은 농민. 내정 창에서 바꾸며, RoleAllocator 가 실제 인원을 맞춰 줍니다.
+var role_targets := {"soldier": 0.0, "laborer": 0.0, "artisan": 0.0}
+
+## 월간 인구 조사 결과 (EconomySystem 이 매달 1일 갱신). 매일 생산량 계산에 씀
+## population(인구), adults(성인), farm_power(농민 농업력 합), artisan_power(상인 생산력 합),
+## soldiers(병사 수), laborers(역부 수), artisans(상인·장인 수)
+var census := {"population": 0, "adults": 0, "farm_power": 0.0, "artisan_power": 0.0,
+		"soldiers": 0, "laborers": 0, "artisans": 0}
+
+## 어제 하루의 수입·지출 (화면 표시용)
+var daily := {"food_in": 0.0, "food_out": 0.0, "goods_in": 0.0, "gold_in": 0.0, "gold_out": 0.0}
+## 이번 달에 식량이 바닥났던 날 수
+var starving_days := 0
+
 ## 올해 집계 (매년 1월 1일에 last_year 로 옮기고 0부터 다시 셈)
-## 키: births(출생), deaths(사망), marriages(결혼한 쌍), adults(14세 성인 발현)
+## 키: births(출생), deaths(사망, 굶주림 포함), marriages(결혼한 쌍), adults(14세 성인 발현), starved(굶어 죽음)
 var this_year := new_yearly_counts()
 var last_year := new_yearly_counts()
 
@@ -33,8 +49,16 @@ var start_population := 0
 var start_role_ratio: Dictionary = {}
 
 
+## 지금 식량으로 며칠을 버틸 수 있는지 (어제 소비량 기준)
+func food_reserve_days() -> float:
+	var out: float = daily.food_out
+	if out <= 0.0:
+		out = maxf(census.population, 1) * GameConfig.FOOD_PER_PERSON_PER_DAY
+	return food / out
+
+
 static func new_yearly_counts() -> Dictionary:
-	return {"births": 0, "deaths": 0, "marriages": 0, "adults": 0}
+	return {"births": 0, "deaths": 0, "marriages": 0, "adults": 0, "starved": 0}
 
 
 ## 집계 하나를 1 올립니다. 예) count("births")
@@ -58,9 +82,12 @@ static func from_dict(d: Dictionary) -> CityData:
 	c.goods = float(d.get("goods", 0))
 	c.gold = float(d.get("gold", 0))
 	c.security = float(d.get("security", 50))
+	c.base_security = c.security
 	c.education = float(d.get("education", 0))
 	for n in d.get("neighbors", []):
 		c.neighbors.append(int(n))
 	c.start_population = int(d.get("population", 0))
 	c.start_role_ratio = d.get("role_ratio", {})
+	for key in c.role_targets:
+		c.role_targets[key] = float(c.start_role_ratio.get(key, 0.0))
 	return c
