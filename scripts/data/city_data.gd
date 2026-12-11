@@ -23,6 +23,11 @@ var education := 0.0   # 학당 교화도: 14세 성인 발현 시 능력치·�
 ## 인접 도시 ID 목록 (유민이 이동할 수 있는 곳)
 var neighbors: Array[int] = []
 
+## 격자 지도 (MapGenerator 가 만듦). 성벽·해자·농지·건물이 여기 있음
+var map: CityMap
+## 지도 설정 (cities.json 의 map 항목): wall_radius, river, manors
+var map_settings: Dictionary = {}
+
 ## 플레이어가 정한 직업 목표 비율 (성인 중 비율). 키: soldier, laborer, artisan
 ## 나머지 성인은 농민. 내정 창에서 바꾸며, RoleAllocator 가 실제 인원을 맞춰 줍니다.
 var role_targets := {"soldier": 0.0, "laborer": 0.0, "artisan": 0.0}
@@ -90,6 +95,7 @@ static func from_dict(d: Dictionary) -> CityData:
 	c.education = float(d.get("education", 0))
 	for n in d.get("neighbors", []):
 		c.neighbors.append(int(n))
+	c.map_settings = d.get("map", {})
 	c.start_population = int(d.get("population", 0))
 	c.start_role_ratio = d.get("role_ratio", {})
 	for key in c.role_targets:

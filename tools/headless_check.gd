@@ -18,6 +18,7 @@ func _init() -> void:
 		print("   성인 평균 능력치: ", s.avg_stats.map(func(v): return snappedf(v, 0.1)))
 
 	_check_children_have_parents(world)
+	_check_maps(world)
 	_check_determinism()
 	var talents := FamousPeopleLoader.find_talents(world, 85)
 	print("인재(잠재력 85+): %d명" % talents.size())
@@ -39,9 +40,26 @@ func _check_children_have_parents(world: World) -> void:
 	print("아동 %d명 중 부모 연결 %d명 (%.1f%%)" % [children, linked, 100.0 * linked / maxi(children, 1)])
 
 
+## 도시 지도: 성문 4개, 성벽이 네모 테두리, 농지 수 = 농민 ÷ 100
+func _check_maps(world: World) -> void:
+	var summaries := PopulationStats.summarize(world)
+	for city in world.cities:
+		var counts := city.map.count_structures()
+		var r := city.map.wall_radius
+		var expected_walls := 8 * r - 4  # 네모 테두리 칸 수(8r) − 성문 4칸
+		var farms_expected: int = summaries[city.id].roles[PopulationStore.Role.FARMER] / GameConfig.FARMERS_PER_FARM_TILE
+		var ok: bool = counts.get(CityMap.Structure.GATE, 0) == 4 and counts.get(CityMap.Structure.WALL, 0) == expected_walls \
+				and counts.get(CityMap.Structure.FARMLAND, 0) == farms_expected
+		print("[%s 지도] 성문 %d, 성벽 %d(기대 %d), 농지 %d(기대 %d), 이방 %d → %s" % [city.name,
+			counts.get(CityMap.Structure.GATE, 0), counts.get(CityMap.Structure.WALL, 0), expected_walls,
+			counts.get(CityMap.Structure.FARMLAND, 0), farms_expected, counts.get(CityMap.Structure.HOUSING, 0),
+			"OK" if ok else "실패"])
+
+
 ## 같은 seed 로 두 번 만들면 결과가 같은지 확인
 func _check_determinism() -> void:
 	var a := World.create_new(7)
 	var b := World.create_new(7)
-	var same := a.store.names == b.store.names and a.store.might == b.store.might
+	var same := a.store.names == b.store.names and a.store.might == b.store.might \
+			and a.cities[0].map.structure == b.cities[0].map.structure
 	print("같은 seed 재현성: ", "OK" if same else "실패")

@@ -1,5 +1,5 @@
 {
-	"_설명": "Phase 1 테스트용 3개 성의 시작 상태. 숫자를 바꾸면 다음 실행부터 반영됩니다. role_ratio는 '성인' 중 각 직업 비율이며, 나머지는 모두 농민이 됩니다.",
+	"_설명": "3개 성의 시작 상태. 숫자를 바꾸면 다음 실행부터 반영됩니다. role_ratio는 '성인' 중 각 직업 비율이며, 나머지는 모두 농민이 됩니다. map은 격자 지도 설정: wall_radius = 성 중심에서 성벽까지 칸 수(내성 크기), river = 강이 흐르는 쪽(north/south/east/west/none), manors = 성 밖 호족 장원(오벽) 수.",
 	"cities": [
 		{
 			"id": 0,
@@ -12,6 +12,7 @@
 			"security": 70,
 			"education": 50,
 			"neighbors": [1, 2],
+			"map": { "wall_radius": 10, "river": "south", "manors": 3 },
 			"role_ratio": { "soldier": 0.08, "laborer": 0.08, "artisan": 0.12, "refugee": 0.0 }
 		},
 		{
@@ -25,6 +26,7 @@
 			"security": 60,
 			"education": 40,
 			"neighbors": [0, 2],
+			"map": { "wall_radius": 8, "river": "north", "manors": 2 },
 			"role_ratio": { "soldier": 0.07, "laborer": 0.08, "artisan": 0.10, "refugee": 0.0 }
 		},
 		{
@@ -38,6 +40,7 @@
 			"security": 45,
 			"education": 20,
 			"neighbors": [0, 1],
+			"map": { "wall_radius": 5, "river": "west", "manors": 1 },
 			"role_ratio": { "soldier": 0.06, "laborer": 0.06, "artisan": 0.05, "refugee": 0.12 }
 		}
 	]

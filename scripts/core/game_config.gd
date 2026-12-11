@@ -225,3 +225,27 @@ const SETTLE_EDUCATION_MULTIPLIER := 2.0
 const TALENT_POTENTIAL_BASE := 85
 const TALENT_POTENTIAL_SCALE := 3.0
 const TALENT_POTENTIAL_CAP := 97
+
+
+# ─────────────────────────────────────────────
+# 격자 지도 (설계서 4-A, Phase 2) - 임시값
+# ─────────────────────────────────────────────
+
+## 도시 지도 한 변의 칸 수 (64 × 64)
+const MAP_SIZE := 64
+## 성벽과 해자 사이 빈 칸 수 (해자는 성벽에서 이만큼 + 1 떨어진 곳에 둘러짐)
+const MOAT_GAP := 1
+## 농경지 1칸을 일구는 농민 수 (처음 지도를 만들 때 농민 수 ÷ 이 값만큼 농지를 깜)
+const FARMERS_PER_FARM_TILE := 100
+## 병사 몇 명당 병영 1칸, 상인·장인 몇 명당 공방 1칸 (초기 지도)
+const SOLDIERS_PER_BARRACKS_TILE := 400
+const ARTISANS_PER_WORKSHOP_TILE := 400
+## 교화도 몇 점당 학당 1칸
+const EDUCATION_PER_SCHOOL_TILE := 20
+## 군창 칸 수
+const GRANARY_TILES := 4
+## 관시(성문 앞 시장) 칸 수 = 인구 ÷ 이 값 (최소 2)
+const PEOPLE_PER_MARKET_TILE := 5000
+## 숲·언덕이 생기는 정도 (0~1, 클수록 많음)
+const FOREST_AMOUNT := 0.25
+const HILL_AMOUNT := 0.12
