@@ -91,3 +91,18 @@ const START_MORALE := 100
 const SOLDIERS_PER_SQUAD_LEADER := 10
 const SOLDIERS_PER_CENTURION := 100
 const SOLDIERS_PER_CHILIARCH := 1000
+
+
+# ─────────────────────────────────────────────
+# 시간 흐름 (설계서 1장 Active Pause)
+# ─────────────────────────────────────────────
+
+## 1배속일 때 하루가 지나는 데 걸리는 실제 시간(초). 1.0 이면 1초에 하루.
+const SECONDS_PER_DAY_AT_1X := 1.0
+## 선택할 수 있는 배속 목록
+const SPEED_LEVELS := [1, 2, 4]
+## 컴퓨터가 잠깐 멈췄다가 돌아왔을 때 한 번에 몰아서 처리할 최대 일수
+## (이 이상 밀린 날은 버려서 화면이 얼어붙지 않게 함)
+const MAX_DAYS_PER_FRAME := 8
+## 대시보드 숫자를 다시 계산하는 최소 간격(초). 9만 명 통계 계산이 너무 잦지 않도록.
+const DASHBOARD_REFRESH_INTERVAL := 0.25

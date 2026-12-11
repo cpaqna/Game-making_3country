@@ -25,7 +25,13 @@
 - 사전(Dictionary) 안에 Packed 배열을 넣고 append하면 복사본에 추가되어 사라진다. 그런 곳에는 일반 Array를 쓴다.
 - 무작위 계산은 반드시 `world.rng` 하나만 쓴다. 같은 seed면 같은 결과가 나와야 한다.
 
+## 시뮬레이션 구조
+- `GameLoop`(노드)가 매 프레임 `TimeManager`에게 진행할 일수를 묻고 `Simulation.step_day()`를 부른다.
+- 새 규칙(생애주기, 경제, 유민 등)은 `SimSystem`을 상속한 파일로 만들고 `GameLoop._register_systems()`에 등록한다.
+- 일시정지는 사유 이름으로 관리한다. 시간을 멈추는 창은 `PausingWindow`를 쓴다.
+
 ## 확인 방법
-- 명령줄 점검: `godot --headless --path . --script res://tools/headless_check.gd`
+- 명령줄 점검: `godot --headless --path . --script res://tools/headless_check.gd` (인구 생성)
+  `godot --headless --path . --script res://tools/time_check.gd` (시간 흐름, 실패 시 종료코드 1)
   (처음 한 번은 `godot --headless --editor --quit --path .`로 클래스 목록을 만들어야 한다)
 - 화면 확인: Godot 에디터에서 프로젝트를 열고 F5.

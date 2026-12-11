@@ -1,30 +1,42 @@
 extends Control
-## 인구 대시보드 화면 (View). 설계서 Phase 1 의 "대시보드 UI" 첫 버전입니다.
+## 인구 대시보드 화면 (View). 설계서 Phase 1 의 "대시보드 UI" 입니다.
 ##
 ## 이 파일은 화면 그리기만 담당합니다. 계산은 모두 sim 폴더 코드가 하고,
 ## 여기서는 World 와 PopulationStats 의 결과를 "읽어서 글자로 보여주기"만 합니다.
 ## 지금은 도형·글자만 쓰는 임시 화면이며, 나중에 그림 리소스로 바꾸기 쉽도록
 ## 화면 요소를 코드 한곳(_build_ui)에서 만듭니다.
 ##
-## 이번 단계에서는 시간이 흐르지 않습니다. (시간 흐름·일시정지는 다음 단계에서 추가)
+## 시간은 GameLoop 가 흘려 보내고, 이 화면은 하루가 지날 때마다 숫자를 다시 그립니다.
+## 9만 명 통계 계산은 무거우므로 GameConfig.DASHBOARD_REFRESH_INTERVAL 보다 자주 하지 않습니다.
 
 ## 같은 숫자면 언제나 같은 9만 명이 만들어집니다. [다시 생성] 버튼은 숫자를 하나씩 올립니다.
 var world_seed := 190
 ## 인재 명단에 보여줄 최대 인원
 const TALENT_SHOW_COUNT := 40
 
+var game: GameLoop
 var world: World
-var header_label: Label
+var time_bar: TimeBar
+var info_label: Label
 var city_labels: Array[RichTextLabel] = []
 var talent_label: RichTextLabel
+var admin_window: PausingWindow
+## 마지막으로 통계를 다시 그린 뒤 흐른 실제 시간(초)
+var _since_refresh := 0.0
+## 다시 그려야 할 변화가 있는지
+var _needs_refresh := false
 
 
 func _ready() -> void:
+	game = GameLoop.new()
+	add_child(game)
+	game.world_created.connect(_on_world_created)
+	game.days_advanced.connect(_on_days_advanced)
 	_build_ui()
 	_generate_world()
 
 
-## 화면 뼈대: 위쪽 제목줄 + 가운데 도시 3칸 + 아래 인재 명단
+## 화면 뼈대: 시간 막대 + 정보줄 + 가운데 도시 3칸 + 아래 인재 명단 + (숨겨진) 내정 창
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var root := VBoxContainer.new()
@@ -34,14 +46,15 @@ func _build_ui() -> void:
 
 	var top := HBoxContainer.new()
 	root.add_child(top)
-	header_label = Label.new()
-	header_label.add_theme_font_size_override("font_size", 22)
-	header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(header_label)
-	var regen := Button.new()
-	regen.text = "다시 생성"
-	regen.pressed.connect(_on_regenerate_pressed)
-	top.add_child(regen)
+	time_bar = TimeBar.new()
+	time_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(time_bar)
+	time_bar.setup(game.time)
+	top.add_child(_make_button("내정 (창 열면 일시정지)", _on_admin_pressed))
+	top.add_child(_make_button("다시 생성", _on_regenerate_pressed))
+
+	info_label = Label.new()
+	root.add_child(info_label)
 
 	var cities_row := HBoxContainer.new()
 	cities_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -55,6 +68,20 @@ func _build_ui() -> void:
 	talent_label = _make_text_panel()
 	root.add_child(talent_label)
 
+	# 내정 창: 화면 전체를 덮고 가운데에 뜨는 임시 창 (다음 단계에서 내용을 채움)
+	admin_window = PausingWindow.new()
+	add_child(admin_window)
+	admin_window.setup(game.time, "내정")
+	admin_window.add_text("내정 화면은 다음 단계에서 만듭니다.\n이 창이 열려 있는 동안 시간이 멈춥니다. 닫으면 다시 흐릅니다.")
+
+
+func _make_button(text: String, on_pressed: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE  # 스페이스바가 버튼에 먹히지 않도록
+	b.pressed.connect(on_pressed)
+	return b
+
 
 func _make_text_panel() -> RichTextLabel:
 	var label := RichTextLabel.new()
@@ -66,11 +93,30 @@ func _make_text_panel() -> RichTextLabel:
 
 func _generate_world() -> void:
 	var started := Time.get_ticks_msec()
-	world = World.create_new(world_seed)
+	game.new_world(world_seed)
 	var elapsed := Time.get_ticks_msec() - started
-	header_label.text = "%s   |   총 인구 %s명   |   생성 시간 %.1f초   |   seed %d" % [
-		world.date_text(), _comma(world.store.alive_count), elapsed / 1000.0, world_seed]
+	info_label.text = "총 인구 %s명   |   생성 시간 %.1f초   |   seed %d   |   키보드: 스페이스바 일시정지, 1·2·3 배속" % [
+		_comma(world.store.alive_count), elapsed / 1000.0, world_seed]
+
+
+func _on_world_created() -> void:
+	world = game.world
 	_refresh()
+
+
+func _on_days_advanced() -> void:
+	time_bar.set_date_text(world.date_text())  # 날짜는 매번 바로 바꿈 (가벼움)
+	_needs_refresh = true
+
+
+func _process(delta: float) -> void:
+	_since_refresh += delta
+	if _needs_refresh and _since_refresh >= GameConfig.DASHBOARD_REFRESH_INTERVAL:
+		_refresh()
+
+
+func _on_admin_pressed() -> void:
+	admin_window.toggle_window()
 
 
 func _on_regenerate_pressed() -> void:
@@ -80,6 +126,9 @@ func _on_regenerate_pressed() -> void:
 
 ## 화면의 모든 글자를 최신 데이터로 다시 씁니다.
 func _refresh() -> void:
+	_needs_refresh = false
+	_since_refresh = 0.0
+	time_bar.set_date_text(world.date_text())
 	var summaries := PopulationStats.summarize(world)
 	for i in mini(world.cities.size(), city_labels.size()):
 		city_labels[i].text = _city_text(world.cities[i], summaries[i])
