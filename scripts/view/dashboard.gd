@@ -23,6 +23,8 @@ var talent_label: RichTextLabel
 var admin_window: PausingWindow
 ## 마지막으로 통계를 다시 그린 뒤 흐른 실제 시간(초)
 var _since_refresh := 0.0
+## 마지막 세계 생성에 걸린 시간(초)
+var _generation_seconds := 0.0
 ## 다시 그려야 할 변화가 있는지
 var _needs_refresh := false
 
@@ -94,9 +96,8 @@ func _make_text_panel() -> RichTextLabel:
 func _generate_world() -> void:
 	var started := Time.get_ticks_msec()
 	game.new_world(world_seed)
-	var elapsed := Time.get_ticks_msec() - started
-	info_label.text = "총 인구 %s명   |   생성 시간 %.1f초   |   seed %d   |   키보드: 스페이스바 일시정지, 1·2·3 배속" % [
-		_comma(world.store.alive_count), elapsed / 1000.0, world_seed]
+	_generation_seconds = (Time.get_ticks_msec() - started) / 1000.0
+	_refresh()
 
 
 func _on_world_created() -> void:
@@ -129,6 +130,8 @@ func _refresh() -> void:
 	_needs_refresh = false
 	_since_refresh = 0.0
 	time_bar.set_date_text(world.date_text())
+	info_label.text = "총 인구 %s명   |   생성 시간 %.1f초   |   seed %d   |   키보드: 스페이스바 일시정지, 1·2·3 배속" % [
+		_comma(world.store.alive_count), _generation_seconds, world_seed]
 	var summaries := PopulationStats.summarize(world)
 	for i in mini(world.cities.size(), city_labels.size()):
 		city_labels[i].text = _city_text(world.cities[i], summaries[i])
@@ -138,7 +141,9 @@ func _refresh() -> void:
 func _city_text(city: CityData, s: Dictionary) -> String:
 	var t := "[font_size=20][b]%s[/b][/font_size]  (%s)\n" % [city.name, city.description]
 	t += "인구 %s명  (남 %s / 여 %s)\n" % [_comma(s.total), _comma(s.male), _comma(s.female)]
-	t += "기혼 %s명 (%s쌍)\n\n" % [_comma(s.married), _comma(s.married / 2)]
+	t += "기혼 %s명 (%s쌍)\n" % [_comma(s.married), _comma(s.married / 2)]
+	t += "올해  출생 %s / 사망 %s / 결혼 %s쌍 / 성인 %s\n" % _yearly_values(city.this_year)
+	t += "작년  출생 %s / 사망 %s / 결혼 %s쌍 / 성인 %s\n\n" % _yearly_values(city.last_year)
 
 	t += "[b]연령 구간[/b]\n"
 	for i in PopulationStats.AGE_BAND_NAMES.size():
@@ -182,6 +187,11 @@ func _talent_text() -> String:
 			store.potential[id], store.leadership[id], store.might[id], store.politics[id], store.admin[id]])
 	t += "   ".join(parts)
 	return t
+
+
+## 연간 집계 사전 → 화면용 숫자 4개 (출생, 사망, 결혼, 성인 발현)
+func _yearly_values(counts: Dictionary) -> Array:
+	return [_comma(counts.births), _comma(counts.deaths), _comma(counts.marriages), _comma(counts.adults)]
 
 
 func _pct(part: int, whole: int) -> int:

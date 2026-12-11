@@ -25,9 +25,9 @@ func new_world(seed: int) -> void:
 
 
 ## 시뮬레이션 시스템들을 등록하는 곳. (다음 단계부터 여기에 한 줄씩 추가)
-## 예) simulation.add_system(LifecycleSystem.new())
 func _register_systems() -> void:
-	pass
+	simulation.add_system(LifecycleSystem.new())  # 나이·성인 발현·사망 (새해 집계 정리도 먼저)
+	simulation.add_system(FamilySystem.new())     # 결혼·출산
 
 
 func _process(delta: float) -> void:

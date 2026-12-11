@@ -28,10 +28,13 @@
 ## 시뮬레이션 구조
 - `GameLoop`(노드)가 매 프레임 `TimeManager`에게 진행할 일수를 묻고 `Simulation.step_day()`를 부른다.
 - 새 규칙(생애주기, 경제, 유민 등)은 `SimSystem`을 상속한 파일로 만들고 `GameLoop._register_systems()`에 등록한다.
+- 게임 도중 사람을 추가할 때는 `world.add_person()`을 쓴다 (생일 색인 `BirthdayIndex`에도 등록됨).
+- 도시별 연간 집계는 `CityData.count("births")` 등으로 올리고, 새해에 `LifecycleSystem`이 작년 칸으로 옮긴다.
 - 일시정지는 사유 이름으로 관리한다. 시간을 멈추는 창은 `PausingWindow`를 쓴다.
 
 ## 확인 방법
 - 명령줄 점검: `godot --headless --path . --script res://tools/headless_check.gd` (인구 생성)
   `godot --headless --path . --script res://tools/time_check.gd` (시간 흐름, 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/lifecycle_check.gd` (20년 인구 추이, 무결성, 인구 절벽 실험. 약 1분)
   (처음 한 번은 `godot --headless --editor --quit --path .`로 클래스 목록을 만들어야 한다)
 - 화면 확인: Godot 에디터에서 프로젝트를 열고 F5.

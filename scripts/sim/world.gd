@@ -9,6 +9,8 @@ extends RefCounted
 ## 화면(View) 코드는 World 를 "읽기만" 하고, 값을 바꾸는 일은 sim 폴더의 시스템들이 합니다.
 
 var store := PopulationStore.new()
+## 오늘 생일인 사람을 빨리 찾는 색인 (생애주기 시스템이 사용)
+var birthdays := BirthdayIndex.new()
 var cities: Array[CityData] = []
 var today := 0
 ## 모든 무작위 계산은 이 rng 하나를 씁니다. 같은 seed 면 언제나 같은 결과가 나옵니다.
@@ -21,7 +23,16 @@ static func create_new(seed: int) -> World:
 	w.rng.seed = seed
 	w.cities = DataLoader.load_cities()
 	PopulationGenerator.generate(w)
+	w.birthdays.rebuild(w.store)
 	return w
+
+
+## 새로 태어난 아이 등, 게임 도중 사람을 추가할 때는 이 함수를 씁니다.
+## (저장소에 추가 + 생일 색인 등록을 한 번에 처리)
+func add_person(p_name: String, p_gender: int, p_birth_day: int, p_city: int) -> int:
+	var id := store.add_person(p_name, p_gender, p_birth_day, p_city)
+	birthdays.add(id, p_birth_day)
+	return id
 
 
 func get_year() -> int:
