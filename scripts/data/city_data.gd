@@ -34,12 +34,12 @@ var role_targets := {"soldier": 0.0, "laborer": 0.0, "artisan": 0.0}
 
 ## 월간 인구 조사 결과 (EconomySystem 이 매달 1일 갱신). 매일 생산량 계산에 씀
 ## population(인구), adults(성인), farm_power(농민 농업력 합), artisan_power(상인 생산력 합),
-## soldiers(병사 수), laborers(역부 수), artisans(상인·장인 수), refugees(유민 수)
+## soldiers(병사 수), laborers(역부 수), artisans(상인·장인 수), refugees(유민 수), labor_power(역부 작업력 합)
 var census := {"population": 0, "adults": 0, "farm_power": 0.0, "artisan_power": 0.0,
-		"soldiers": 0, "laborers": 0, "artisans": 0, "refugees": 0}
+		"soldiers": 0, "laborers": 0, "artisans": 0, "refugees": 0, "labor_power": 0.0}
 
 ## 어제 하루의 수입·지출 (화면 표시용)
-var daily := {"food_in": 0.0, "food_out": 0.0, "goods_in": 0.0, "gold_in": 0.0, "gold_out": 0.0}
+var daily := {"food_in": 0.0, "food_out": 0.0, "goods_in": 0.0, "gold_in": 0.0, "gold_out": 0.0, "work": 0.0}
 ## 이번 달에 식량이 바닥났던 날 수
 var starving_days := 0
 ## 지난달 굶은 날 비율 (0~1). 유민 발생·매력도 계산에 씀
@@ -47,7 +47,7 @@ var last_month_hunger := 0.0
 
 ## 올해 집계 (매년 1월 1일에 last_year 로 옮기고 0부터 다시 셈)
 ## 키: births(출생), deaths(사망, 굶주림 포함), marriages(결혼한 쌍), adults(14세 성인 발현), starved(굶어 죽음),
-## fled(유민이 되어 떠남), arrived(유민 유입), settled(유민이 정착해 농민이 됨)
+## fled(유민이 되어 떠남), arrived(유민 유입), settled(유민이 정착해 농민이 됨), built(완공한 공사 칸 수)
 var this_year := new_yearly_counts()
 var last_year := new_yearly_counts()
 
@@ -67,7 +67,7 @@ func food_reserve_days() -> float:
 
 static func new_yearly_counts() -> Dictionary:
 	return {"births": 0, "deaths": 0, "marriages": 0, "adults": 0, "starved": 0,
-			"fled": 0, "arrived": 0, "settled": 0}
+			"fled": 0, "arrived": 0, "settled": 0, "built": 0}
 
 
 ## 집계 하나를 1 올립니다. 예) count("births")

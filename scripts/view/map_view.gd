@@ -9,6 +9,8 @@ extends Control
 ## 마우스를 올린 칸이 바뀌면 tile_hovered 신호로 알려 줍니다. (정보 표시용)
 
 signal tile_hovered(x: int, y: int)
+## 왼쪽 버튼으로 칸을 눌렀을 때 (건설·취소용)
+signal tile_clicked(x: int, y: int)
 
 const MIN_TILE := 6.0
 const MAX_TILE := 48.0
@@ -104,6 +106,19 @@ func _draw_tile(x: int, y: int, font: Font) -> void:
 	if s == CityMap.Structure.NONE and map.is_inside_wall(x, y):
 		color = color.lightened(0.15)
 	draw_rect(rect.grow(-0.5) if tile_size >= 10.0 else rect, color)
+	# 공사 현장: 지을 건물 색을 반투명하게 + 아래쪽에 진행 막대
+	var i := map.index(x, y)
+	var site := map.site_structure[i]
+	if site != CityMap.Structure.NONE:
+		var target: Color = STRUCTURE_COLORS.get(site, Color.WHITE)
+		draw_rect(rect.grow(-tile_size * 0.15), Color(target, 0.55))
+		draw_rect(rect.grow(-1.0), Color(1, 1, 1, 0.9), false, 1.0)
+		var work := float(BuildingCatalog.info(site).get("work", 1.0))
+		var ratio := clampf(map.site_progress[i] / work, 0.0, 1.0)
+		var bar_h := maxf(2.0, tile_size * 0.2)
+		draw_rect(Rect2(rect.position + Vector2(1, tile_size - bar_h - 1), Vector2(tile_size - 2, bar_h)), Color(0, 0, 0, 0.6))
+		var bar := Rect2(rect.position + Vector2(1, tile_size - bar_h - 1), Vector2((tile_size - 2) * ratio, bar_h))
+		draw_rect(bar, Color(0.2, 1.0, 0.3))
 	if tile_size >= 16.0 and STRUCTURE_LETTERS.has(s):
 		var font_size := int(tile_size * 0.6)
 		draw_string(font, rect.position + Vector2(tile_size * 0.2, tile_size * 0.75),
@@ -128,6 +143,9 @@ func _gui_input(event: InputEvent) -> void:
 			_zoom_at(mb.position, 1.0 / 1.15)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_dragging = mb.pressed
+		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			var t := screen_to_tile(mb.position)
+			tile_clicked.emit(t.x, t.y)
 		accept_event()
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
