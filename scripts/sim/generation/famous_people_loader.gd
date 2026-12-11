@@ -1,0 +1,65 @@
+class_name FamousPeopleLoader
+extends RefCounted
+## data/famous_people.json 의 역사 인물을 인구 풀에 추가합니다. (설계서 2-C 유명 인물 구현)
+##
+## 역사 인물도 특별한 유닛이 아니라 평범한 사람과 똑같은 한 줄 데이터입니다.
+## 다만 잠재력(potential)이 매우 높아서, 실전 공적과 천거로 크게 성장할 수 있습니다.
+
+const ROLE_BY_KEY := {
+	"farmer": PopulationStore.Role.FARMER,
+	"artisan": PopulationStore.Role.ARTISAN,
+	"laborer": PopulationStore.Role.LABORER,
+	"soldier": PopulationStore.Role.SOLDIER,
+	"refugee": PopulationStore.Role.REFUGEE,
+}
+
+const RANK_BY_KEY := {
+	"commoner": PopulationStore.Rank.COMMONER,
+	"squad_leader": PopulationStore.Rank.SQUAD_LEADER,
+	"centurion": PopulationStore.Rank.CENTURION,
+	"chiliarch": PopulationStore.Rank.CHILIARCH,
+	"general": PopulationStore.Rank.GENERAL,
+	"official": PopulationStore.Rank.OFFICIAL,
+}
+
+## JSON 의 능력치 이름 → 능력치 번호
+const STAT_BY_KEY := {
+	"leadership": PopulationStore.Stat.LEADERSHIP,
+	"might": PopulationStore.Stat.MIGHT,
+	"politics": PopulationStore.Stat.POLITICS,
+	"admin": PopulationStore.Stat.ADMIN,
+	"farming": PopulationStore.Stat.FARMING,
+	"labor": PopulationStore.Stat.LABOR,
+}
+
+
+## 모든 역사 인물을 추가하고, 추가된 ID 목록을 돌려줍니다.
+static func add_all(world: World) -> PackedInt32Array:
+	var added := PackedInt32Array()
+	for d in DataLoader.load_famous_people():
+		added.append(_add_one(world, d))
+	return added
+
+
+static func _add_one(world: World, d: Dictionary) -> int:
+	var store := world.store
+	var g: int = PopulationStore.Gender.FEMALE if str(d.get("gender", "M")) == "F" else PopulationStore.Gender.MALE
+	var age := int(d.get("age", 20))
+	var birth := PopulationGenerator.make_birth_day(world.rng, age, world.today)
+	var id := store.add_person(str(d.get("name", "무명")), g, birth, int(d.get("city", 0)))
+	store.set_potential(id, int(d.get("potential", 50)))
+	for key in STAT_BY_KEY:
+		store.set_stat(id, STAT_BY_KEY[key], float(d.get(key, 0)))
+	store.set_role(id, ROLE_BY_KEY.get(str(d.get("role", "farmer")), PopulationStore.Role.FARMER))
+	store.set_rank(id, RANK_BY_KEY.get(str(d.get("rank", "commoner")), PopulationStore.Rank.COMMONER))
+	return id
+
+
+## 잠재력이 기준 이상인 사람(=인재)의 ID 목록. 대시보드의 "인재 명단"에 씁니다.
+static func find_talents(world: World, min_potential: int) -> PackedInt32Array:
+	var store := world.store
+	var result := PackedInt32Array()
+	for id in store.size():
+		if store.alive[id] == 1 and store.potential[id] >= min_potential:
+			result.append(id)
+	return result

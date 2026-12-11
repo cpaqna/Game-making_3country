@@ -1,0 +1,19 @@
+; Godot 프로젝트 설정 파일. 에디터에서 열면 자동으로 갱신될 수 있습니다.
+
+config_version=5
+
+[application]
+
+config/name="삼국지 - 인구와 성곽 시뮬레이션"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

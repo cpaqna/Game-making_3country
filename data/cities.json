@@ -1,0 +1,44 @@
+{
+	"_설명": "Phase 1 테스트용 3개 성의 시작 상태. 숫자를 바꾸면 다음 실행부터 반영됩니다. role_ratio는 '성인' 중 각 직업 비율이며, 나머지는 모두 농민이 됩니다.",
+	"cities": [
+		{
+			"id": 0,
+			"name": "진류",
+			"description": "인구 5만 강대국",
+			"population": 50000,
+			"food": 9000000,
+			"goods": 20000,
+			"gold": 50000,
+			"security": 70,
+			"education": 50,
+			"neighbors": [1, 2],
+			"role_ratio": { "soldier": 0.08, "laborer": 0.08, "artisan": 0.12, "refugee": 0.0 }
+		},
+		{
+			"id": 1,
+			"name": "제남",
+			"description": "인구 3만 중견국",
+			"population": 30000,
+			"food": 5000000,
+			"goods": 10000,
+			"gold": 25000,
+			"security": 60,
+			"education": 40,
+			"neighbors": [0, 2],
+			"role_ratio": { "soldier": 0.07, "laborer": 0.08, "artisan": 0.10, "refugee": 0.0 }
+		},
+		{
+			"id": 2,
+			"name": "평원",
+			"description": "인구 1만 약소 유민거점",
+			"population": 10000,
+			"food": 1200000,
+			"goods": 2000,
+			"gold": 5000,
+			"security": 45,
+			"education": 20,
+			"neighbors": [0, 1],
+			"role_ratio": { "soldier": 0.06, "laborer": 0.06, "artisan": 0.05, "refugee": 0.12 }
+		}
+	]
+}

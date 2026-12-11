@@ -1,0 +1,31 @@
+# 작업 규칙 (Claude Code용)
+
+삼국지 인구·성곽 시뮬레이션. 전체 설계는 `docs/DESIGN.md`가 기준이다.
+개발자는 비개발자 1인이고, 대화와 주석은 모두 한국어로 한다.
+
+## 기술 환경
+- Godot 4.x (4.3 이상), GDScript만 사용. 대상 OS는 Windows.
+- 렌더러는 GL Compatibility. 지금은 도형·글자 UI만 쓰고, 그림 리소스는 나중에 교체한다.
+
+## 코드 규칙
+- 모든 코드에 한국어 주석을 자세히 단다. 파일 맨 위에는 "이 파일이 하는 일"을 `##` 주석으로 쓴다.
+- 기능별로 파일을 나누고 파일당 400줄을 넘기지 않는다.
+- 로직과 화면을 분리한다.
+  - `scripts/data/`: 순수 데이터 (인구 저장소, 도시, JSON 로더)
+  - `scripts/sim/`: 데이터를 바꾸는 시뮬레이션 규칙 (생성, 생애주기, 경제 등)
+  - `scripts/view/`: 화면. World를 읽기만 하고 값을 바꾸지 않는다.
+- 조정 가능한 숫자는 `scripts/core/game_config.gd` 또는 `data/*.json`에 모은다. 코드 중간에 숫자를 직접 쓰지 않는다.
+- 변수와 함수 이름은 영어(snake_case), 화면 글자는 한국어.
+
+## 인구 데이터 규칙 (중요)
+- 모든 사람은 `PopulationStore`의 "열 단위 배열"에 한 줄씩 저장한다. 사람마다 Node나 Dictionary를 만들지 않는다.
+- 줄 번호 = 사람 ID. 사람이 죽어도 줄을 지우지 않고 `alive = 0`으로 표시한다. ID는 재사용하지 않는다.
+- 나이는 저장하지 않고 `birth_day`(생일)에서 계산한다. 1년 = 360일, 1일 = 1틱.
+- 값을 바꿀 때는 `PopulationStore`의 set_/add_/marry/kill 함수를 쓴다.
+- 사전(Dictionary) 안에 Packed 배열을 넣고 append하면 복사본에 추가되어 사라진다. 그런 곳에는 일반 Array를 쓴다.
+- 무작위 계산은 반드시 `world.rng` 하나만 쓴다. 같은 seed면 같은 결과가 나와야 한다.
+
+## 확인 방법
+- 명령줄 점검: `godot --headless --path . --script res://tools/headless_check.gd`
+  (처음 한 번은 `godot --headless --editor --quit --path .`로 클래스 목록을 만들어야 한다)
+- 화면 확인: Godot 에디터에서 프로젝트를 열고 F5.
