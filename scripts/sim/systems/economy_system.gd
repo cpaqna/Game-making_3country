@@ -58,13 +58,22 @@ func _daily_city(city: CityData) -> void:
 	d.food_in = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city)
 	d.food_out = c.population * GameConfig.FOOD_PER_PERSON_PER_DAY
 	d.goods_in = c.artisan_power * GameConfig.GOODS_PER_ARTISAN * Facilities.workshop_efficiency(city)
-	d.gold_in = c.artisan_power * GameConfig.GOLD_PER_ARTISAN + c.adults * GameConfig.TAX_PER_ADULT * security_rate
+	var f := city.facilities
+	d.goods_in += f.dock_tiles * GameConfig.DOCK_GOODS_PER_DAY  # 나루터 교역
+	d.gold_in = c.artisan_power * GameConfig.GOLD_PER_ARTISAN \
+			+ c.adults * GameConfig.TAX_PER_ADULT * security_rate * Facilities.market_efficiency(city) \
+			+ f.dock_tiles * GameConfig.DOCK_GOLD_PER_DAY
 	d.gold_out = c.soldiers * GameConfig.SOLDIER_PAY_PER_DAY
 
 	city.food += d.food_in - d.food_out
 	if city.food < 0.0:
 		city.food = 0.0
 		city.starving_days += 1
+	# 군창·집 저장 한도를 넘는 식량은 조금씩 썩음
+	d.food_spoiled = 0.0
+	if city.food > f.food_capacity:
+		d.food_spoiled = (city.food - f.food_capacity) * GameConfig.FOOD_SPOIL_RATE_PER_DAY
+		city.food -= d.food_spoiled
 	city.goods += d.goods_in
 	city.gold = maxf(city.gold + d.gold_in - d.gold_out, 0.0)
 
@@ -179,6 +188,10 @@ func _apply_month_end(world: World) -> void:
 	var admin := store.admin
 	var politics := store.politics
 	var to_kill := PackedInt32Array()
+	# 병영 가동률에 따른 도시별 병사 훈련 배율
+	var drill := PackedFloat32Array()
+	for city in world.cities:
+		drill.append(Facilities.barracks_efficiency(city))
 	var adult_days := GameConfig.ADULT_AGE * GameConfig.DAYS_PER_YEAR
 	var old_days := (GameConfig.MIDDLE_END_AGE + 1) * GameConfig.DAYS_PER_YEAR
 
@@ -209,8 +222,9 @@ func _apply_month_end(world: World) -> void:
 			Role.LABORER:
 				labor[id] = _grow(labor[id], GameConfig.MONTHLY_XP_LABOR, cap)
 			Role.SOLDIER:
-				might[id] = _grow(might[id], GameConfig.MONTHLY_XP_MIGHT, cap)
-				leadership[id] = _grow(leadership[id], GameConfig.MONTHLY_XP_LEADERSHIP, cap)
+				var k := drill[city_of[id]]
+				might[id] = _grow(might[id], GameConfig.MONTHLY_XP_MIGHT * k, cap)
+				leadership[id] = _grow(leadership[id], GameConfig.MONTHLY_XP_LEADERSHIP * k, cap)
 			Role.ARTISAN:
 				admin[id] = _grow(admin[id], GameConfig.MONTHLY_XP_ADMIN, cap)
 				politics[id] = _grow(politics[id], GameConfig.MONTHLY_XP_POLITICS, cap)

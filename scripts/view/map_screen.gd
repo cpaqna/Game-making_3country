@@ -97,7 +97,7 @@ func _summary_text(city: CityData) -> String:
 	var text := "%s 지도 (%d×%d칸, 내성 %d×%d)   " % [city.name, city.map.width, city.map.height,
 			city.map.wall_radius * 2 - 1, city.map.wall_radius * 2 - 1] + "  ".join(parts)
 	# 둘째 줄: 건물 효과와 모자란 건물 경고
-	text += "\n" + FacilityText.summary(city)
+	text += "\n" + FacilityText.summary(city) + "\n" + FacilityText.summary2(city)
 	var warns := FacilityText.warnings(city)
 	if not warns.is_empty():
 		text += "   ⚠ " + " / ".join(warns)
@@ -133,6 +133,11 @@ func _on_tile_clicked(x: int, y: int) -> void:
 	if tool == BuildPalette.CANCEL_TOOL:
 		var ok := ConstructionSystem.cancel(game.world, current_city, x, y)
 		message = "공사를 취소했습니다 (비용 절반 반환)." if ok else "공사 중인 칸이 아닙니다."
+	elif tool == BuildPalette.DEMOLISH_TOOL:
+		var name: String = CityMap.STRUCTURE_NAMES[view.map.get_structure(x, y)] if view.map.in_bounds(x, y) else ""
+		var problem := ConstructionSystem.demolish(game.world, current_city, x, y)
+		message = problem if problem != "" else "%s 철거." % name
+		summary_label.text = _summary_text(game.world.cities[current_city])
 	else:
 		var problem := ConstructionSystem.order(game.world, current_city, x, y, tool)
 		message = problem if problem != "" else "%s 착공!" % BuildingCatalog.info(tool).name

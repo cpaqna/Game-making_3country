@@ -7,6 +7,10 @@ extends RefCounted
 ##   - 공방:   칸마다 상인·장인 ARTISANS_PER_WORKSHOP_TILE 명의 작업장. 모자라면 남는 인원은 군수물자 50%만
 ##   - 학당:   칸마다 교화도 목표치 +EDUCATION_PER_SCHOOL_TILE. 교화도가 목표치를 향해 매달 조금씩 움직임
 ##   - 이방:   칸마다 PEOPLE_PER_HOUSING_TILE 명이 삶. 넘치면 결혼·출산이 줄고, 유민이 정착하지 못하고, 덜 몰려옴
+##   - 병영:   칸마다 병사 SOLDIERS_PER_BARRACKS_TILE 명이 훈련. 못 들어간 병사는 훈련 경험치 30%
+##   - 군창:   식량 저장 한도를 늘림. 한도를 넘는 식량은 매일 조금씩 썩음
+##   - 관시:   칸마다 인구 PEOPLE_PER_MARKET_TILE 명의 거래를 맡음. 모자라면 세금이 덜 걷힘
+##   - 나루터: 칸마다 매일 강 교역 수입(금·군수물자)
 ##
 ## 언제 다시 세나: 매달 인구 조사 직후(EconomySystem.take_census 끝)와 공사가 끝났을 때.
 ## 계산만 하는 곳이라 화면 코드는 city.facilities 를 읽기만 하면 됩니다.
@@ -17,8 +21,10 @@ const S := CityMap.Structure
 ## 빈 결과 (지도가 없는 도시 = 제한 없음)
 static func empty() -> Dictionary:
 	return {"farm_tiles": 0, "workshop_tiles": 0, "school_tiles": 0, "housing_tiles": 0,
+			"barracks_tiles": 0, "granary_tiles": 0, "market_tiles": 0, "dock_tiles": 0,
 			"farm_capacity": 0, "workshop_capacity": 0, "housing_capacity": 0,
-			"farm_cover": 1.0, "workshop_cover": 1.0, "crowding": 0.0, "education_target": -1.0}
+			"farm_cover": 1.0, "workshop_cover": 1.0, "crowding": 0.0, "education_target": -1.0,
+			"barracks_cover": 1.0, "market_cover": 1.0, "food_capacity": INF}
 
 
 ## 건물 칸 수와 지금 인구 조사(census)로 효과를 다시 계산합니다.
@@ -40,6 +46,14 @@ static func refresh(city: CityData) -> void:
 	f.workshop_cover = _cover(f.workshop_capacity, int(c.get("artisans", 0)))
 	f.crowding = settled_people(city) / maxf(f.housing_capacity, 1.0)
 	f.education_target = minf(f.school_tiles * GameConfig.EDUCATION_PER_SCHOOL_TILE, 100.0)
+	f.barracks_tiles = int(counts.get(S.BARRACKS, 0))
+	f.granary_tiles = int(counts.get(S.GRANARY, 0))
+	f.market_tiles = int(counts.get(S.MARKET, 0))
+	f.dock_tiles = int(counts.get(S.DOCK, 0))
+	f.barracks_cover = _cover(f.barracks_tiles * GameConfig.SOLDIERS_PER_BARRACKS_TILE, int(c.get("soldiers", 0)))
+	f.market_cover = _cover(f.market_tiles * GameConfig.PEOPLE_PER_MARKET_TILE, int(settled_people(city)))
+	f.food_capacity = f.granary_tiles * GameConfig.FOOD_PER_GRANARY_TILE \
+			+ settled_people(city) * GameConfig.HOME_FOOD_STORAGE_DAYS * GameConfig.FOOD_PER_PERSON_PER_DAY
 	city.facilities = f
 
 
@@ -69,6 +83,18 @@ static func farm_efficiency(city: CityData) -> float:
 static func workshop_efficiency(city: CityData) -> float:
 	var cover: float = city.facilities.workshop_cover
 	return cover + (1.0 - cover) * GameConfig.NO_WORKSHOP_EFFICIENCY
+
+
+## 병사 훈련 경험치 배율: 병영에 든 병사 100%, 못 든 병사 NO_BARRACKS_XP_EFFICIENCY
+static func barracks_efficiency(city: CityData) -> float:
+	var cover: float = city.facilities.barracks_cover
+	return cover + (1.0 - cover) * GameConfig.NO_BARRACKS_XP_EFFICIENCY
+
+
+## 세금 배율: 관시가 넉넉하면 100%, 모자란 만큼 NO_MARKET_TAX_EFFICIENCY 쪽으로
+static func market_efficiency(city: CityData) -> float:
+	var cover: float = city.facilities.market_cover
+	return cover + (1.0 - cover) * GameConfig.NO_MARKET_TAX_EFFICIENCY
 
 
 # ─────────────────────────────────────────────

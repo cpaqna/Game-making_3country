@@ -186,6 +186,7 @@ func _city_text(city: CityData, s: Dictionary) -> String:
 	t += "[b]군수[/b] %s (하루 +%s)   [b]금[/b] %s (하루 +%s / −%s)\n" % [
 		_comma(int(city.goods)), _comma(int(d.goods_in)), _comma(int(city.gold)), _comma(int(d.gold_in)), _comma(int(d.gold_out))]
 	t += "[b]건물[/b] " + FacilityText.summary(city) + "\n"
+	t += "　　 " + FacilityText.summary2(city) + "\n"
 	for w in FacilityText.warnings(city):
 		t += "[color=orange]⚠ %s[/color]\n" % w
 	t += "치안 %d / 교화도 %d" % [int(city.security), int(city.education)]

@@ -42,7 +42,8 @@ var census := {"population": 0, "adults": 0, "farm_power": 0.0, "artisan_power":
 var facilities: Dictionary = Facilities.empty()
 
 ## 어제 하루의 수입·지출 (화면 표시용)
-var daily := {"food_in": 0.0, "food_out": 0.0, "goods_in": 0.0, "gold_in": 0.0, "gold_out": 0.0, "work": 0.0}
+## food_spoiled = 저장 한도를 넘어 썩은 식량
+var daily := {"food_in": 0.0, "food_out": 0.0, "food_spoiled": 0.0, "goods_in": 0.0, "gold_in": 0.0, "gold_out": 0.0, "work": 0.0}
 ## 이번 달에 식량이 바닥났던 날 수
 var starving_days := 0
 ## 지난달 굶은 날 비율 (0~1). 유민 발생·매력도 계산에 씀
