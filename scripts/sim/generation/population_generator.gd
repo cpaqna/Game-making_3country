@@ -1,0 +1,73 @@
+class_name PopulationGenerator
+extends RefCounted
+## 게임 시작 시 3개 성의 인구(약 9만 명)를 한 명씩 만들어 냅니다. (설계서 Phase 1)
+##
+## 만드는 순서:
+##   1. 도시별로 사람 생성 (성별, 나이, 잠재력, 기본 능력치)
+##   2. 성인에게 직업 배정 + 직업 경력만큼 능력치 상승 (RoleAssigner)
+##   3. 부부 맺기 + 아이들에게 부모 연결 (FamilyBuilder)
+##   4. 병사 중 실력자에게 십인장·백부장·천인장 계급 부여 (RoleAssigner)
+##   5. 역사 인물(관우·장비 등)을 인구 풀에 추가 (FamousPeopleLoader)
+
+
+static func generate(world: World) -> void:
+	for city in world.cities:
+		var ids := _create_city_people(world, city)
+		RoleAssigner.assign_roles(world, city, ids)
+		FamilyBuilder.build_families(world, ids)
+		RoleAssigner.assign_soldier_ranks(world, ids)
+	FamousPeopleLoader.add_all(world)
+
+
+## 도시 하나의 사람들을 만들고, 만든 사람들의 ID 목록을 돌려줍니다.
+static func _create_city_people(world: World, city: CityData) -> PackedInt32Array:
+	var store := world.store
+	var rng := world.rng
+	var ids := PackedInt32Array()
+	for i in city.start_population:
+		var g: int = PopulationStore.Gender.MALE if rng.randf() < 0.5 else PopulationStore.Gender.FEMALE
+		var age := random_start_age(rng)
+		var birth := make_birth_day(rng, age, world.today)
+		var id := store.add_person(NameGenerator.make_name(rng, g), g, birth, city.id)
+		store.set_potential(id, random_potential(rng))
+		if age >= GameConfig.ADULT_AGE:
+			give_base_stats(world, id)
+		if age > GameConfig.MIDDLE_END_AGE:
+			store.set_stamina(id, GameConfig.OLD_START_STAMINA)
+		ids.append(id)
+	return ids
+
+
+## 나이를 하나 뽑습니다. 어린 사람이 많고 노인은 적은 전근대 인구 피라미드 모양.
+## (지수 분포를 0 ~ MAX_START_AGE 사이로 잘라서 사용)
+static func random_start_age(rng: RandomNumberGenerator) -> int:
+	var scale := GameConfig.AGE_DISTRIBUTION_SCALE
+	var max_age := float(GameConfig.MAX_START_AGE + 1)
+	# 잘린 지수분포의 역함수: 0~1 사이 무작위 수를 나이로 바꾸는 공식
+	var cap := 1.0 - exp(-max_age / scale)
+	var u := rng.randf() * cap
+	return mini(int(-scale * log(1.0 - u)), GameConfig.MAX_START_AGE)
+
+
+## 나이(age)인 사람의 생일을 오늘(today) 기준으로 만듭니다. 생일 날짜는 1년 중 아무 날.
+static func make_birth_day(rng: RandomNumberGenerator, age: int, today: int) -> int:
+	return today - age * GameConfig.DAYS_PER_YEAR - rng.randi_range(0, GameConfig.DAYS_PER_YEAR - 1)
+
+
+## 잠재력을 하나 뽑습니다. 대부분은 평범(평균 40)하고, 아주 드물게 숨은 인재가 나옵니다.
+static func random_potential(rng: RandomNumberGenerator) -> int:
+	if rng.randf() < GameConfig.HIDDEN_TALENT_CHANCE:
+		return rng.randi_range(GameConfig.POTENTIAL_MAX_NORMAL, 95)
+	var p := rng.randfn(GameConfig.POTENTIAL_MEAN, GameConfig.POTENTIAL_SPREAD)
+	return clampi(int(p), GameConfig.POTENTIAL_MIN, GameConfig.POTENTIAL_MAX_NORMAL)
+
+
+## 성인에게 6대 능력치의 기본값을 줍니다. (잠재력의 30~60% 수준)
+## 직업 경력에 따른 추가 상승은 RoleAssigner 가 직업을 정한 뒤에 더합니다.
+static func give_base_stats(world: World, id: int) -> void:
+	var store := world.store
+	var rng := world.rng
+	var p := float(store.potential[id])
+	for stat in PopulationStore.Stat.values():
+		var ratio := rng.randf_range(GameConfig.START_STAT_RATIO_MIN, GameConfig.START_STAT_RATIO_MAX)
+		store.set_stat(id, stat, p * ratio)

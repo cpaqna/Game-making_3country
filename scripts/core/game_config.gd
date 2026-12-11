@@ -1,0 +1,93 @@
+class_name GameConfig
+extends RefCounted
+## 게임 전체에서 쓰는 "조정 가능한 숫자"를 한곳에 모아둔 설정 파일입니다.
+##
+## 설계서에 정확한 숫자가 없는 값은 일단 임시값을 넣어 두었습니다.
+## 게임을 돌려 보면서 이 파일의 숫자만 바꾸면 밸런스를 조정할 수 있습니다.
+## (코드 다른 곳에는 숫자를 직접 쓰지 않고 여기 값을 불러 씁니다.)
+
+
+# ─────────────────────────────────────────────
+# 달력
+# ─────────────────────────────────────────────
+
+## 게임 시작 연도 (서기). 설계서 Phase 4 기준 190년 군웅할거.
+const START_YEAR := 190
+## 1년 = 12달 × 30일 = 360일로 단순화합니다. (1일 = 1틱)
+const DAYS_PER_MONTH := 30
+const MONTHS_PER_YEAR := 12
+const DAYS_PER_YEAR := DAYS_PER_MONTH * MONTHS_PER_YEAR
+
+
+# ─────────────────────────────────────────────
+# 연령 구간 (설계서 2-B)
+# ─────────────────────────────────────────────
+
+## 이 나이부터 성인(노동·징병 가능). 0~13세는 아동.
+const ADULT_AGE := 14
+## 청장년 마지막 나이 (14~45세가 육체 능력 전성기)
+const PRIME_END_AGE := 45
+## 중장년 마지막 나이 (46~59세)
+const MIDDLE_END_AGE := 59
+## 초기 인구를 만들 때 가장 나이 많은 사람의 나이
+const MAX_START_AGE := 75
+## 초기 연령 분포의 감소 속도. 숫자가 클수록 노인이 많아집니다.
+## 30이면 아동(0~13세)이 전체의 약 40% 정도가 됩니다.
+const AGE_DISTRIBUTION_SCALE := 30.0
+
+
+# ─────────────────────────────────────────────
+# 연령·성별 보정 배율 (설계서 2-B)
+# 무력·역부·체력 같은 "몸으로 하는 능력"에 곱해집니다.
+# ─────────────────────────────────────────────
+
+const AGE_FACTOR_YOUTH := 1.0     # 14~19세: 아직 성장 중
+const AGE_FACTOR_PEAK := 1.1      # 20~35세: 최전성기
+const AGE_FACTOR_PRIME := 1.0     # 36~45세
+const AGE_FACTOR_MIDDLE := 0.8    # 46~59세: 서서히 하락
+const AGE_FACTOR_OLD := 0.45      # 60세 이상: 급감 (전투·공병 투입 불가)
+
+## 성별 보정: 남성은 역부·전투, 여성은 농업·상업 쪽에 우위
+const MALE_PHYSICAL_FACTOR := 1.0
+const FEMALE_PHYSICAL_FACTOR := 0.8
+const MALE_FARMING_FACTOR := 1.0
+const FEMALE_FARMING_FACTOR := 1.1
+const MALE_COMMERCE_FACTOR := 1.0
+const FEMALE_COMMERCE_FACTOR := 1.1
+
+
+# ─────────────────────────────────────────────
+# 초기 인구 생성 (임시값)
+# ─────────────────────────────────────────────
+
+## 평범한 사람의 잠재력 평균과 편차 (0~100 척도)
+const POTENTIAL_MEAN := 40.0
+const POTENTIAL_SPREAD := 12.0
+const POTENTIAL_MIN := 5
+const POTENTIAL_MAX_NORMAL := 85
+## 무명 인재(잠재력 85~95)가 태어날 확률
+const HIDDEN_TALENT_CHANCE := 0.003
+
+## 성인이 될 때 능력치가 잠재력의 몇 % 수준에서 시작하는지 (최소~최대)
+const START_STAT_RATIO_MIN := 0.3
+const START_STAT_RATIO_MAX := 0.6
+## 직업에 종사한 1년마다 해당 능력치가 오르는 양 (초기 생성 때만 사용)
+const YEARLY_ROLE_EXPERIENCE := 1.5
+
+## 초기 인구 중 결혼한 성인 비율 (20세 이상 기준)
+const START_MARRIAGE_RATE := 0.85
+## 결혼 가능한 최소 나이 (설계서: 16~40세 미혼 남녀가 매칭)
+const MARRIAGE_MIN_AGE := 16
+## 출산 가능한 여성의 나이 (설계서: 16~42세)
+const BIRTH_MIN_AGE := 16
+const BIRTH_MAX_AGE := 42
+
+## 노인(60세 이상)의 시작 체력
+const OLD_START_STAMINA := 70
+## 모든 사람의 시작 사기 (0~150, 100 = 보통)
+const START_MORALE := 100
+
+## 계급 부여 기준 (병사 몇 명당 지휘관 1명)
+const SOLDIERS_PER_SQUAD_LEADER := 10
+const SOLDIERS_PER_CENTURION := 100
+const SOLDIERS_PER_CHILIARCH := 1000
