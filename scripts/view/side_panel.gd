@@ -3,7 +3,7 @@ extends VBoxContainer
 ## 하나로 이어진 지도 오른쪽의 정보 패널입니다. (Phase 4-②)
 ##
 ## 위: [내 세력] 고르기, 고른 도시 짧은 요약, [이 도시로] [전국 보기] 버튼
-## 아래 탭: 도시 현황(자세한 인구 통계) / 세력(같은 세력 도시·세력 합계 표) / 인재
+## 아래 탭: 도시 현황(자세한 인구 통계) / 세력(같은 세력 도시·세력 합계 표) / 인재 / 전쟁(WarPanel)
 ## 글자는 CityReport 가 만들고, 이 패널은 보여 주기만 합니다.
 ## 무거운 통계(도시 현황, 인재)는 그 탭이 열려 있을 때만 계산합니다.
 
@@ -12,10 +12,12 @@ signal city_link_clicked(city_id: int)
 ## [이 도시로] / [전국 보기]
 signal fly_requested(city_id: int)
 signal fit_requested
+## 전쟁 탭에서 전투·군대를 눌렀을 때 (지도 좌표)
+signal point_requested(world_pos: Vector2)
 ## 내 세력을 바꿨을 때
 signal player_realm_changed
 
-enum Tab { CITY, REALM, TALENT }
+enum Tab { CITY, REALM, TALENT, WAR }
 
 var game: GameLoop
 var player_pick: OptionButton
@@ -24,6 +26,7 @@ var tabs: TabContainer
 var city_label: RichTextLabel
 var realm_label: RichTextLabel
 var talent_label: RichTextLabel
+var war_panel: WarPanel
 var selected_city := 0
 
 
@@ -66,6 +69,11 @@ func setup(p_game: GameLoop) -> void:
 	talent_label = _text_label()
 	talent_label.name = "인재"
 	tabs.add_child(talent_label)
+	war_panel = WarPanel.new()
+	war_panel.name = "전쟁"
+	war_panel.setup(game)
+	war_panel.fly_requested.connect(func(p: Vector2) -> void: point_requested.emit(p))
+	tabs.add_child(war_panel)
 
 
 func _text_label() -> RichTextLabel:
@@ -116,6 +124,20 @@ func refresh() -> void:
 					+ CityReport.realm_table(world, selected_city)
 		Tab.TALENT:
 			talent_label.text = CityReport.talent_text(world, selected_city)
+		Tab.WAR:
+			war_panel.refresh()
+
+
+## 전쟁 탭을 열고 이 전투를 고름 (지도에서 전투 표시를 눌렀을 때)
+func show_battle(wb: WarBattle) -> void:
+	tabs.current_tab = Tab.WAR
+	war_panel.select_battle(wb)
+
+
+## 전투 틱마다: 전쟁 탭이 열려 있을 때만 가볍게 다시 씀
+func refresh_war() -> void:
+	if tabs.current_tab == Tab.WAR:
+		war_panel.refresh()
 
 
 func _on_player_picked(index: int) -> void:

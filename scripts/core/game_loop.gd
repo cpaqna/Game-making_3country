@@ -10,6 +10,8 @@ extends Node
 signal world_created
 ## 이번 프레임에 하루 이상 진행되었을 때
 signal days_advanced
+## 이번 프레임에 전투가 한 틱 이상 진행되었을 때 (내 전투가 있어 세상이 느려진 동안)
+signal ticks_advanced
 
 var world: World
 var time := TimeManager.new()
@@ -32,13 +34,41 @@ func _register_systems() -> void:
 	simulation.add_system(ArmsSystem.new())       # 공방에서 병장기 제작 (인구 조사 직후)
 	simulation.add_system(MigrationSystem.new())  # 유민 발생·이동·정착 (경제 결산 결과를 보고 판단)
 	simulation.add_system(ConstructionSystem.new())  # 역부 작업력으로 공사 진행
+	simulation.add_system(WarSystem.new())        # 전투 틱·행군·마주침·공성·점령 (맨 끝)
+
+
+## 내 세력이 끼어 있는 전투가 벌어지는 중인지 (그동안 세상 전체가 전투 속도로 느려짐)
+func in_battle_time() -> bool:
+	return world != null and world.war.has_active_battle_of(world, world.player_realm)
 
 
 func _process(delta: float) -> void:
 	if simulation == null:
+		return
+	if in_battle_time():
+		_process_battle_time(delta)
 		return
 	var days := time.advance(delta)
 	if days <= 0:
 		return
 	simulation.step_days(days)
 	days_advanced.emit()
+
+
+## 전투 시간: 프레임마다 전투를 몇 틱씩 진행하고, 하루치 틱이 차면 하루를 넘김.
+## 전투가 하루에 진행하는 틱 수는 평소와 같으므로 결과도 같습니다.
+func _process_battle_time(delta: float) -> void:
+	var ticks := time.advance_ticks(delta)
+	if ticks <= 0:
+		return
+	var day_passed := false
+	for i in ticks:
+		WarSystem.battle_tick(world)
+		if world.war.tick_in_day >= GameConfig.BATTLE_TICKS_PER_DAY:
+			simulation.step_day()
+			day_passed = true
+			if not in_battle_time():
+				break  # 전투가 끝나면 평소 속도로 돌아감
+	ticks_advanced.emit()
+	if day_passed:
+		days_advanced.emit()

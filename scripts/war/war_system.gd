@@ -1,0 +1,161 @@
+class_name WarSystem
+extends SimSystem
+## 군대와 전투를 하루씩 진행합니다. (Phase 4-③, 시뮬레이션 순서의 맨 끝)
+##
+## [시계 하나] 전투는 하루에 정확히 BATTLE_TICKS_PER_DAY 틱씩 진행됩니다.
+##   - 평소: 하루가 지날 때 남은 틱을 한꺼번에 돌림 (on_day)
+##   - 내 전투가 있을 때: GameLoop 가 프레임마다 battle_tick() 을 조금씩 부르고, 틱이 다 차면 하루를 넘김
+##   어느 쪽이든 전투 결과는 똑같습니다. (설계서 4-D: 보든 안 보든 같은 엔진)
+##
+## [하루 순서] (날짜 넘기기 전 남은 전투 틱: Simulation.step_day) → 끝난 전투 정리(WarOutcome) → 자연사 정리 → 군량 → 행군 → 마주침 → 도착
+
+
+func get_system_name() -> String:
+	return "전쟁"
+
+
+## 모든 전투를 한 틱 진행 (GameLoop 도 부름)
+static func battle_tick(world: World) -> void:
+	for wb in world.war.battles:
+		if not wb.battle.finished:
+			wb.battle.step()
+	world.war.tick_in_day += 1
+
+
+func on_day(world: World) -> void:
+	var war := world.war
+	# (오늘치 전투 틱은 Simulation.step_day 가 날짜를 넘기기 전에 이미 돌림)
+	# 끝난 전투 정리
+	for wb in war.battles:
+		if wb.battle.finished and not wb.resolved:
+			WarOutcome.resolve(world, wb)
+	war.battles = war.battles.filter(func(wb: WarBattle) -> bool: return not wb.resolved)
+	for army in war.armies:
+		if army.state == Army.State.MARCH or army.state == Army.State.WAIT:
+			army.compact(world.store)  # 자연사한 사람 정리
+			if army.units.is_empty():
+				army.state = Army.State.DONE
+	for army in war.armies:
+		if army.state == Army.State.MARCH:
+			_supply(world, army)
+			_march(world, army)
+		elif army.state == Army.State.WAIT:
+			_arrive_hostile(world, army, army.from_city())
+	_find_encounters(world)
+	war.armies = war.armies.filter(func(a: Army) -> bool: return a.state != Army.State.DONE)
+
+
+# ─────────────────────────────────────────────
+# 군량
+# ─────────────────────────────────────────────
+
+## 하루치 군량을 먹고, 모자라면 사기와 체력이 떨어짐
+static func _supply(world: World, army: Army) -> void:
+	army.food -= army.daily_food()
+	if army.food >= 0.0:
+		return
+	army.food = 0.0
+	for u in army.units:
+		u.morale = maxf(u.morale - GameConfig.NO_FOOD_MORALE_LOSS, 0.0)
+		for i in u.members.size():
+			if u.alive[i] == 1:
+				u.hp[i] = maxf(u.hp[i] - GameConfig.NO_FOOD_STAMINA_LOSS, 1.0)
+
+
+# ─────────────────────────────────────────────
+# 행군과 도착
+# ─────────────────────────────────────────────
+
+static func _march(world: World, army: Army) -> void:
+	army.prev_road_t = army.road_t()
+	if not army.is_on_road():
+		_arrive(world, army, army.from_city())
+		return
+	army.progress += 1.0 / Realms.travel_days(world, army.from_city(), army.to_city())
+	if army.progress < 1.0:
+		return
+	army.leg += 1
+	army.progress = 0.0
+	army.prev_road_t = army.road_t()
+	_arrive(world, army, army.from_city())
+
+
+## 도시에 닿았을 때: 적 도시 → 공성(또는 무혈 입성), 내 도시이고 목적지 → 주둔, 내 도시인데 지나가는 길 → 계속
+static func _arrive(world: World, army: Army, city_id: int) -> void:
+	var city := world.cities[city_id]
+	if city.realm != army.realm:
+		_arrive_hostile(world, army, city_id)
+	elif not army.is_on_road():
+		world.war.add_log(world, "%s, %s에 도착해 주둔" % [army.label, city.name])
+		WarOutcome.enter_city(world, army, city_id)
+
+
+## 적(또는 주인 없는) 도시 앞: 이미 다른 공성전이 있으면 기다리고, 지키는 병사가 없으면 바로 점령, 있으면 공성전
+static func _arrive_hostile(world: World, army: Army, city_id: int) -> void:
+	var war := world.war
+	var city := world.cities[city_id]
+	if city.realm == army.realm:
+		army.state = Army.State.MARCH  # 기다리는 사이 우리 편이 점령함 → 계속 감
+		return
+	if war.siege_at(city_id) != null:
+		army.state = Army.State.WAIT
+		return
+	army.target_city = city_id
+	if _garrison(world, city_id) <= 0:
+		WarOutcome.capture(world, army, city_id)
+		return
+	var wb := WarBattle.new()
+	wb.kind = WarBattle.Kind.SIEGE
+	wb.city = city_id
+	wb.armies = [army] as Array[Army]
+	wb.world_pos = city.world_pos
+	wb.battle = SiegeBattle.create_siege_from_units(world, army.home_city, army.units, city_id)
+	army.state = Army.State.BATTLE
+	war.battles.append(wb)
+	war.add_log(world, "%s 공성전 시작: %s %d명 대 수비 %d명" % [city.name, Realms.realm_name(world, army.realm),
+			army.alive_count(), _garrison(world, city_id)])
+
+
+## 도시에 남아 지키는 병사 수 (출정 중인 군대 제외)
+static func _garrison(world: World, city_id: int) -> int:
+	return int(world.cities[city_id].census.soldiers)
+
+
+# ─────────────────────────────────────────────
+# 마주침: 같은 길 위의 두 적군이 가까워지거나 서로 지나치면 그 자리에서 야전
+# ─────────────────────────────────────────────
+
+static func _find_encounters(world: World) -> void:
+	var war := world.war
+	var marching: Array[Army] = []
+	for a in war.armies:
+		if a.state == Army.State.MARCH and a.is_on_road():
+			marching.append(a)
+	for i in marching.size():
+		for j in range(i + 1, marching.size()):
+			var a := marching[i]
+			var b := marching[j]
+			if a.state != Army.State.MARCH or b.state != Army.State.MARCH:
+				continue
+			if a.realm == b.realm or a.road_key() != b.road_key():
+				continue
+			# 마주 오는 군대끼리만 부딪힘 (같은 쪽으로 가는 군대 = 이긴 쪽이 물러나는 쪽을 따라가는 경우는 싸우지 않음)
+			if (a.from_city() < a.to_city()) == (b.from_city() < b.to_city()):
+				continue
+			var now := a.road_t() - b.road_t()
+			var before := a.prev_road_t - b.prev_road_t
+			if absf(now) <= GameConfig.ENCOUNTER_RANGE or now * before < 0.0:
+				_start_field(world, a, b)
+
+
+static func _start_field(world: World, a: Army, b: Army) -> void:
+	var wb := WarBattle.new()
+	wb.kind = WarBattle.Kind.FIELD
+	wb.armies = [a, b] as Array[Army]
+	wb.world_pos = (a.world_pos(world) + b.world_pos(world)) / 2.0
+	wb.battle = Battle.create_from_units(world, [a.home_city, b.home_city], a.units, b.units)
+	a.state = Army.State.BATTLE
+	b.state = Army.State.BATTLE
+	world.war.battles.append(wb)
+	world.war.add_log(world, "%s %d명과 %s %d명이 길에서 마주쳐 야전!" % [Realms.realm_name(world, a.realm), a.alive_count(),
+			Realms.realm_name(world, b.realm), b.alive_count()])

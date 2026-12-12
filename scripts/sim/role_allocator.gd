@@ -78,9 +78,10 @@ static func _group_workers(world: World, only_city: int) -> Array:
 	var alive := store.alive
 	var city_of := store.city_id
 	var roles := store.role
+	var army := store.army_id
 	for id in store.size():
-		if alive[id] == 0:
-			continue
+		if alive[id] == 0 or army[id] >= 0:
+			continue  # 출정 중인 군대의 병사는 직업을 바꾸지 않음
 		var c := city_of[id]
 		if only_city >= 0 and c != only_city:
 			continue

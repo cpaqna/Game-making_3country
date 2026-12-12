@@ -32,15 +32,23 @@ var plunder := {"gold": 0.0, "goods": 0.0, "food": 0.0}
 
 
 static func create_siege(p_world: World, attacker: int, a_count: int, defender: int) -> SiegeBattle:
+	var a_units := ArmyBuilder.build(p_world, attacker, a_count, 0)
+	return create_siege_from_units(p_world, attacker, a_units, defender)
+
+
+## 이미 편성된 공격군 백인단으로 공성전 (행군한 군대가 적 도시에 닿았을 때, Phase 4-③)
+## 수비측은 그 도시에 남아 있는 병사 전원
+static func create_siege_from_units(p_world: World, attacker_home: int, a_units: Array[BattleUnit], defender: int) -> SiegeBattle:
 	var b := SiegeBattle.new()
 	b.world = p_world
-	b.side_city = [attacker, defender]
+	b.side_city = [attacker_home, defender]
 	var map := p_world.cities[defender].map
 	b.siege = SiegeMap.new(map)
 	b.width = map.width
 	b.height = map.height
 	b._choose_gate()
-	var a_units := ArmyBuilder.build(p_world, attacker, a_count, 0)
+	for u in a_units:
+		Battle.prepare_unit(u, 0)
 	var d_units := ArmyBuilder.build(p_world, defender, p_world.cities[defender].census.soldiers, 1)
 	b._deploy_attackers(a_units)
 	b._deploy_defenders(d_units)
@@ -130,7 +138,7 @@ func step() -> void:
 	var before := _alive_counts()
 	_siege_work(workers)
 	_wall_shooting()
-	_burn_damage()
+	SiegeFire.burn_damage(self)
 	BattleCombat.resolve(self)
 	_update_morale(before)
 	_check_end()
@@ -317,57 +325,12 @@ func _wall_shooting() -> void:
 
 
 # ─────────────────────────────────────────────
-# 성 밖 방화 (청야)
+# 성 밖 방화 (청야): 규칙은 SiegeFire
 # ─────────────────────────────────────────────
 
-const BURNABLE := [CityMap.Structure.MARKET, CityMap.Structure.FARMLAND, CityMap.Structure.DOCK,
-		CityMap.Structure.MANOR, CityMap.Structure.HOUSING, CityMap.Structure.WORKSHOP,
-		CityMap.Structure.BARRACKS, CityMap.Structure.GRANARY, CityMap.Structure.SCHOOL]
-
-
-## 성 밖 건물을 불태움. 건물은 도시 지도에서 영구히 사라지고, 불길이 FIRE_TICKS 동안 근처 적을 태움
+## 성 밖 건물을 불태움 (전령 명령 "방화")
 func burn_outside() -> void:
-	if burned:
-		return
-	burned = true
-	var m := siege.map
-	var r := m.wall_radius + GameConfig.MOAT_GAP + 1 + GameConfig.BURN_RADIUS_EXTRA
-	for y in m.height:
-		for x in m.width:
-			if maxi(absi(x - m.center.x), absi(y - m.center.y)) > r or m.is_inside_wall(x, y):
-				continue
-			var i := m.index(x, y)
-			if m.structure[i] in BURNABLE:
-				m.structure[i] = CityMap.Structure.NONE
-				fire_tiles[i] = true
-				burned_tiles += 1
-	fire_left = GameConfig.FIRE_TICKS
-	Facilities.refresh(world.cities[side_city[1]])
-
-
-## 불 난 칸이나 그 옆에 있는 공격측 부대는 불길에 휩싸임
-func _burn_damage() -> void:
-	if fire_left <= 0:
-		return
-	fire_left -= 1
-	var m := siege.map
-	for u in units:
-		if u.side != 0 or not u.is_on_field():
-			continue
-		var t := tile_of(u.pos)
-		var hot := false
-		for dy in [-1, 0, 1]:
-			for dx in [-1, 0, 1]:
-				var q := t + Vector2i(dx, dy)
-				if m.in_bounds(q.x, q.y) and fire_tiles.has(m.index(q.x, q.y)):
-					hot = true
-		if not hot:
-			continue
-		u.morale = maxf(u.morale - GameConfig.FIRE_MORALE_LOSS, 0.0)
-		for i in u.alive_indices():
-			u.hp[i] -= GameConfig.FIRE_DAMAGE * world.rng.randf_range(0.5, 1.5)
-			if u.hp[i] <= 0.0:
-				kill_member(u, i)
+	SiegeFire.burn_outside(self)
 
 
 # ─────────────────────────────────────────────

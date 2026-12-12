@@ -117,9 +117,10 @@ static func take_census(world: World) -> void:
 	var female_com := GameConfig.FEMALE_COMMERCE_FACTOR
 	var adapt_days := GameConfig.ROLE_ADAPT_DAYS
 
+	var army := store.army_id
 	for id in store.size():
-		if alive[id] == 0:
-			continue
+		if alive[id] == 0 or army[id] >= 0:
+			continue  # 죽은 사람, 출정 중인 군대(군량을 따로 먹음)는 도시 인구 조사에서 뺌
 		var c := city_of[id]
 		population[c] += 1
 		var r := roles[id]

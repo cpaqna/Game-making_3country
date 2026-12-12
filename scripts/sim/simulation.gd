@@ -28,6 +28,11 @@ func add_system(system: SimSystem) -> void:
 
 ## 하루를 진행합니다.
 func step_day() -> void:
+	# 오늘 남은 전투 틱을 먼저 끝냄 (Phase 4-③ 시계 하나). 내 전투를 볼 때는 GameLoop 가 이미 조금씩 돌려 둠.
+	# 어느 쪽이든 "날짜가 바뀌기 전에, 하루치 틱"이 같은 순서로 돌아서 결과가 같습니다.
+	while world.war.tick_in_day < GameConfig.BATTLE_TICKS_PER_DAY:
+		WarSystem.battle_tick(world)
+	world.war.tick_in_day = 0
 	world.today += 1
 	var new_month := world.get_day_of_month() == 1
 	var new_year := new_month and world.get_month() == 1

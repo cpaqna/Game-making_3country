@@ -41,6 +41,7 @@
 - 전국 지도 (Phase 4): 도시 15곳·약 30만 명(cities.json 의 historical_population × population_scale). 시험장 숫자는 data/testbed_cities.json 에 고정. 도시 주인은 `CityData.realm`(세력 ID, -1 = 공백지), 세력은 `World.realms`(`RealmData`, `data/realms.json`), 길은 `World.roads`와 `CityData.neighbors`(cities.json 의 roads 로 채움). 세력 계산은 `Realms`(도시 목록·합계·군주·행군 일수). 플레이어 세력은 `World.player_realm`; 내정·병장기·출정 창은 플레이어 도시만 보여 준다.
 - 속도: 약 30만 명이라 매달 1일 계산이 무겁다(약 0.3초). 전체를 훑는 반복문은 반드시 지역 배열 사용, 함수 호출 최소화. 도시별 정보가 필요하면 인구 조사(`census`)에 모아 두고 재사용(예: 공방 책임자 `census.workshop_manager`). 화면 통계는 `PopulationStats.summarize(world, 도시ID)`로 한 도시만.
 - 화면 (Phase 4-②): 화면은 하나. `WorldView`가 전국 지도와 도시 격자 지도를 한 좌표계로 그린다(도시 칸 = `CITY_TILE_WORLD_UNITS`, 도시 칸이 `CITY_DETAIL_MIN_TILE_PX`보다 크면 동그라미 대신 격자). 칸 그리기는 `CityTilePainter`(전투 화면도 같이 씀), 지형 그림은 `data/world_map.json`, 옆 패널은 `SidePanel`, 패널 글자는 `CityReport`.
+- 전쟁 (Phase 4-③): `World.war`(`WarState`: 군대 `Army`, 전투 `WarBattle`, 소식). 규칙은 `scripts/war/` (`Expedition` 출정, `WarSystem` 행군·마주침·도착, `WarOutcome` 점령·퇴각). 출정한 사람은 `PopulationStore.army_id >= 0`이고 인구 조사·직업 배분·유민에서 빠진다. 전투는 하루에 정확히 `BATTLE_TICKS_PER_DAY` 틱 (평소엔 `Simulation.step_day`가 날짜 넘기기 전에 남은 틱을 돌리고, 내 전투 중엔 `GameLoop`가 프레임마다 틱을 나눠 돌림 → 결과 동일). 전투 그림은 `BattlePainter`(WorldView 안), 목록·명령은 `WarPanel`(옆 패널 전쟁 탭).
 - 일시정지는 사유 이름으로 관리한다. 시간을 멈추는 창은 `PausingWindow`를 쓴다.
 
 ## 확인 방법
@@ -57,5 +58,6 @@
   `godot --headless --path . --script res://tools/orders_check.gd` (전령 명령: 도착 시간차·사수·후퇴·매립·방화. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/arms_check.gd` (병장기: 시작 창고·해금·제작·전투 효과·반납과 손실. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/siege_check.gd` (공성전: 함락·수비 성공·군수 없을 때 매립 속도·성벽 차단. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/war_check.gd` (실시간 군대: 행군·공성·빈 도시 점령·길 위 야전·퇴각·시계 하나 재현성. 전국 지도 사용. 실패 시 종료코드 1)
   (처음 한 번은 `godot --headless --editor --quit --path .`로 클래스 목록을 만들어야 한다)
 - 화면 확인: Godot 에디터에서 프로젝트를 열고 F5.

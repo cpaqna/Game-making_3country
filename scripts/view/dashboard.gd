@@ -27,7 +27,6 @@ var admin_panel: AdminPanel
 var arms_panel: ArmsPanel
 var expedition_window: PausingWindow
 var expedition_panel: ExpeditionPanel
-var battle_screen: BattleScreen
 ## 지금 보는 도시 ID
 var selected_city := 0
 ## 마지막으로 통계를 다시 그린 뒤 흐른 실제 시간(초)
@@ -45,6 +44,7 @@ func _ready() -> void:
 	add_child(game)
 	game.world_created.connect(_on_world_created)
 	game.days_advanced.connect(_on_days_advanced)
+	game.ticks_advanced.connect(_on_ticks_advanced)
 	_build_ui()
 	_generate_world()
 
@@ -83,6 +83,7 @@ func _build_ui() -> void:
 	world_view.city_clicked.connect(select_city)
 	world_view.tile_clicked.connect(_on_tile_clicked)
 	world_view.hover_changed.connect(_on_hover_changed)
+	world_view.battle_clicked.connect(func(wb: WarBattle) -> void: side_panel.show_battle(wb))
 	left.add_child(world_view)
 	palette = BuildPalette.new()
 	left.add_child(palette)
@@ -103,6 +104,7 @@ func _build_ui() -> void:
 		world_view.fly_to(c))
 	side_panel.fly_requested.connect(func(c: int) -> void: world_view.fly_to(c))
 	side_panel.fit_requested.connect(func() -> void: world_view.fit_all())
+	side_panel.point_requested.connect(func(p: Vector2) -> void: world_view.fly_to_point(p))
 	side_panel.player_realm_changed.connect(_on_player_realm_changed)
 
 	# 내정 창: 화면 전체를 덮고 가운데에 뜨는 임시 창 (다음 단계에서 내용을 채움)
@@ -119,19 +121,14 @@ func _build_ui() -> void:
 	arms_panel.setup(game)
 	admin_window.body.add_child(arms_panel)
 
-	# 출정 창과 전투 화면 (Phase 3)
+	# 출정 창 (Phase 4-③: 군대가 길을 따라 실시간으로 행군)
 	expedition_window = PausingWindow.new()
 	add_child(expedition_window)
 	expedition_window.setup(game.time, "출정")
 	expedition_panel = ExpeditionPanel.new()
 	expedition_panel.setup(game)
-	expedition_panel.start_requested.connect(_on_battle_requested)
+	expedition_panel.dispatched.connect(_on_army_dispatched)
 	expedition_window.body.add_child(expedition_panel)
-	battle_screen = BattleScreen.new()
-	add_child(battle_screen)
-	battle_screen.setup(game)
-	battle_screen.closed.connect(_refresh_all)
-
 
 
 func _make_button(text: String, on_pressed: Callable) -> Button:
@@ -171,6 +168,7 @@ func select_city(city_id: int) -> void:
 
 func _on_days_advanced() -> void:
 	time_bar.set_date_text(world.date_text())  # 날짜는 매번 바로 바꿈 (가벼움)
+	time_bar.set_battle_mode(game.in_battle_time())
 	world_view.queue_redraw()  # 공사 진행 막대·인구 숫자
 	_needs_refresh = true
 
@@ -196,14 +194,19 @@ func _on_expedition_pressed() -> void:
 		expedition_panel.refresh()
 
 
-## 출정 창에서 [출정!] → 창을 닫고 전투 화면을 엶 (4-③ 에서 지도 위 실시간 전투로 바뀔 예정)
-func _on_battle_requested(attacker: int, count: int, defender: int, siege: bool) -> void:
+## 출정 창에서 [출정!] → 창을 닫고, 떠나는 군대가 보이도록 고향 도시 쪽으로 지도를 옮김
+func _on_army_dispatched(army: Army) -> void:
 	expedition_window.close_window()
-	if siege:
-		battle_screen.start(SiegeBattle.create_siege(world, attacker, count, defender))
-		return
-	var defenders: int = world.cities[defender].census.soldiers
-	battle_screen.start(Battle.create_field(world, attacker, count, defender, defenders))
+	side_panel.tabs.current_tab = SidePanel.Tab.WAR
+	world_view.fly_to_point(army.world_pos(world))
+	_refresh_all()
+
+
+## 내 전투 중 (세상이 느려진 동안): 전투 그림과 전쟁 탭만 자주 다시 그림
+func _on_ticks_advanced() -> void:
+	world_view.queue_redraw()
+	side_panel.refresh_war()
+	time_bar.set_battle_mode(game.in_battle_time())
 
 
 ## 내 세력이 바뀌면 내정·병장기·출정 창의 도시 목록을 다시 만듦

@@ -18,6 +18,8 @@ var realms: Array[RealmData] = []
 var roads: Array[Vector2i] = []
 ## 플레이어가 맡은 세력 ID (내정·병장기 창에는 이 세력 도시만 나옴)
 var player_realm := 0
+## 움직이는 군대와 벌어지는 전투 (Phase 4-③)
+var war := WarState.new()
 var today := 0
 ## 모든 무작위 계산은 이 rng 하나를 씁니다. 같은 seed 면 언제나 같은 결과가 나옵니다.
 var rng := RandomNumberGenerator.new()

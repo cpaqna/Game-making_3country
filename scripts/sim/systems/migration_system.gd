@@ -79,6 +79,7 @@ func _build_households(world: World, active: PackedByteArray) -> Dictionary:
 	var store := world.store
 	var alive := store.alive
 	var city_of := store.city_id
+	var army := store.army_id
 	var roles := store.role
 	var spouse := store.spouse_id
 	var gender := store.gender
@@ -87,8 +88,8 @@ func _build_households(world: World, active: PackedByteArray) -> Dictionary:
 	var households := {}
 	var children := []
 	for id in store.size():
-		if alive[id] == 0 or active[city_of[id]] == 0:
-			continue
+		if alive[id] == 0 or active[city_of[id]] == 0 or army[id] >= 0:
+			continue  # 출정 중인 군대는 도시에 없으므로 가구에서 뺌
 		if roles[id] == Role.CHILD:
 			children.append(id)
 			continue
