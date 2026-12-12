@@ -356,3 +356,7 @@ const HIT_XP_MIGHT := 0.02
 const WIN_XP_LEADERSHIP := 1.0
 ## 전투가 이 틱 수를 넘으면 무승부로 끝냄 (안전장치)
 const MAX_BATTLE_TICKS := 3000
+## 전투 관전 화면: 1배속에서 1초에 진행하는 틱 수 (배속은 1·2·4)
+const BATTLE_TICKS_PER_SECOND := 6.0
+## 출정 창에서 병력을 고르는 단위
+const EXPEDITION_STEP := 100
