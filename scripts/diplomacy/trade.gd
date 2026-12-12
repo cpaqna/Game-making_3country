@@ -1,12 +1,12 @@
 class_name Trade
 extends RefCounted
-## 물자 교환 (Phase 4-⑥ 2부): 내 도시의 식량·군수·금을 다른 세력의 다른 물자와 바꿈.
+## 물자 교환 (Phase 4-⑥ 2부): 내 도시의 식량·군수·금·말을 다른 세력의 다른 물자와 바꿈.
 ## 값어치는 TRADE_VALUE (식량 1 기준), 상대는 이윤 배율(AiDiplomacy.margin)만큼 덜 줍니다. 동맹이면 이윤 없음.
 ## 상대는 자기 비축의 TRADE_MAX_SHARE 까지만 내줍니다. 배신당한 원한이 있으면 거래하지 않습니다.
 ## 물자는 바로 넘어갑니다: 내가 낸 것은 상대의 가장 큰 도시로, 받은 것은 내가 고른 도시로.
 
-const KIND_NAMES := {"food": "식량", "goods": "군수", "gold": "금"}
-const KINDS := ["food", "goods", "gold"]
+const KIND_NAMES := {"food": "식량", "goods": "군수", "gold": "금", "horses": "말"}
+const KINDS := ["food", "goods", "gold", "horses"]
 
 
 ## 견적: {ok, amount(받을 양), text}
@@ -22,6 +22,10 @@ static func quote(world: World, me: int, partner: int, give_kind: String, give_a
 		return {"ok": false, "amount": 0.0, "text": "%s: \"배신자와는 거래하지 않는다.\"" % them}
 	var values: Dictionary = GameConfig.TRADE_VALUE
 	var amount := give_amount * float(values[give_kind]) / float(values[get_kind]) / AiDiplomacy.margin(world, me, partner)
+	if get_kind == "horses":
+		amount = floorf(amount)  # 말은 한 필 단위
+		if amount < 1.0:
+			return {"ok": false, "amount": 0.0, "text": "그만큼으로는 말 한 필도 받을 수 없습니다."}
 	var cap := Treasury.total(world, partner, get_kind) * GameConfig.TRADE_MAX_SHARE
 	if amount > cap:
 		return {"ok": false, "amount": amount, "text": "%s: \"%s은 %d까지만 내줄 수 있다.\"" % [them, KIND_NAMES[get_kind], int(cap)]}

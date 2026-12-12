@@ -26,6 +26,8 @@ var winner := -1
 ## 결과 집계: killed[편] 전사, captured[편] 붙잡힌 수, escaped[편] 살아서 돌아간 수
 var killed := [0, 0]
 var captured := [0, 0]
+## 기병이 쓰러질 때 함께 죽은 말 수
+var horses_lost := [0, 0]
 var escaped := [0, 0]
 ## 길 위의 전령들 (BattleOrders.Messenger), 양쪽 본진 위치
 var messengers: Array = []
@@ -70,6 +72,7 @@ static func prepare_unit(u: BattleUnit, side: int) -> void:
 	u.opponent = null
 	u.order = 0
 	u.flanked_this_tick = false
+	u.engaged_ticks = 0
 	u.hits.resize(u.members.size())
 	u.hits.fill(0)
 
@@ -116,6 +119,8 @@ func step() -> void:
 	_separate()
 	var deaths_before := _alive_counts()
 	BattleCombat.resolve(self)
+	for u in units:
+		u.engaged_ticks = u.engaged_ticks + 1 if u.state == State.ENGAGED else 0  # 기병 돌격 시간
 	_update_morale(deaths_before)
 	_check_end()
 
@@ -174,7 +179,7 @@ func _move(u: BattleUnit) -> void:
 				u.state = State.ENGAGED
 				u.opponent = target
 			else:
-				u.pos += u.facing * minf(GameConfig.MOVE_SPEED, d.length() - GameConfig.ENGAGE_RANGE * 0.9)
+				u.pos += u.facing * minf(GameConfig.MOVE_SPEED * _speed_mult(u), d.length() - GameConfig.ENGAGE_RANGE * 0.9)
 		State.ENGAGED:
 			if u.opponent != null:
 				u.facing = (u.opponent.pos - u.pos).normalized()
@@ -184,14 +189,19 @@ func _move(u: BattleUnit) -> void:
 			var enemy := nearest_enemy(u, true)
 			if enemy != null:
 				u.facing = (enemy.pos - u.pos).normalized()
-			u.pos += home * GameConfig.RETREAT_SPEED
+			u.pos += home * GameConfig.RETREAT_SPEED * _speed_mult(u)
 		State.ROUT:
 			var home2 := _home_dir(u)
 			u.facing = home2  # 등을 보이고 달아남
-			u.pos += home2 * GameConfig.ROUT_SPEED
+			u.pos += home2 * GameConfig.ROUT_SPEED * _speed_mult(u)
 	if u.state == State.RETREAT or u.state == State.ROUT:
 		if u.pos.x < 0.0 or u.pos.x > width:
 			u.state = State.GONE  # 전장을 벗어남 (살아서 돌아감)
+
+
+## 기병은 들판에서 빨리 움직임 (공성전은 SiegeBattle 이 따로 움직이므로 해당 없음)
+func _speed_mult(u: BattleUnit) -> float:
+	return GameConfig.CAVALRY_SPEED_MULT if u.cavalry else 1.0
 
 
 ## 진형 사수: 움직이지 않고, 교전 거리 안의 적이 있으면 그쪽을 바라보고 맞섬
@@ -328,6 +338,10 @@ func kill_member(u: BattleUnit, i: int) -> void:
 	var id := u.members[i]
 	world.cities[world.store.city_id[id]].count("killed")
 	LifecycleSystem.die(world, id)
+	# 기병이 쓰러지면 말도 함께 죽을 수 있음 (살아남은 말은 부대가 데리고 감)
+	if u.cavalry and u.horses > 0 and world.rng.randf() < GameConfig.HORSE_LOSS_ON_DEATH:
+		u.horses -= 1
+		horses_lost[u.side] += 1
 	if i == u.commander:
 		u.morale -= GameConfig.MORALE_LOSS_COMMANDER
 		BattleCombat.choose_successor(world, u)

@@ -103,7 +103,7 @@ func _refresh_army_row() -> void:
 			or selected_army.state == Army.State.BATTLE
 
 
-## 백인단마다: 지휘관·인원·훈련도(평균 무력)·사기
+## 백인단마다: 기병 여부·지휘관·인원·훈련도(평균 무력)·사기
 func _units_text(army: Army) -> String:
 	var store := game.world.store
 	var t := ""
@@ -114,8 +114,8 @@ func _units_text(army: Army) -> String:
 			if u.alive[k] == 1:
 				might += store.might[u.members[k]]
 		var cid := u.commander_id()
-		t += "\n  %d백인단 (%s) %d명 · 훈련도 %d · 사기 %d" % [i + 1, store.names[cid] if cid >= 0 else "지휘관 없음",
-			u.alive_count, int(might / maxi(u.alive_count, 1)), int(u.morale)]
+		t += "\n  %d백인단%s (%s) %d명 · 훈련도 %d · 사기 %d" % [i + 1, " [기병 말 %d]" % u.horses if u.cavalry else "",
+			store.names[cid] if cid >= 0 else "지휘관 없음", u.alive_count, int(might / maxi(u.alive_count, 1)), int(u.morale)]
 	return t
 
 

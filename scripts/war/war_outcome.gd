@@ -82,7 +82,7 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 	enter_city(world, army, city_id)
 
 
-## 군대가 도시에 들어가 주둔: 부대원은 그 도시 사람이 되고, 남은 군량은 그 도시 창고로 (군수품은 각자 지님)
+## 군대가 도시에 들어가 주둔: 부대원은 그 도시 사람이 되고, 남은 군량은 그 도시 창고로, 말은 그 도시 마구간으로 (군수품은 각자 지님)
 static func enter_city(world: World, army: Army, city_id: int) -> void:
 	var store := world.store
 	var city := world.cities[city_id]
@@ -94,6 +94,9 @@ static func enter_city(world: World, army: Army, city_id: int) -> void:
 			store.set_army(pid, PopulationStore.NO_ID)
 			store.set_city(pid, city_id)
 			store.set_stamina(pid, maxi(int(u.hp[i]), 1))
+		# 기병의 말은 이 도시 마구간으로
+		city.horses += u.horses
+		u.horses = 0
 	# 치중대는 고향(내 도시일 때)으로 돌아가 원래 살던 곳에 풀림. 고향을 잃었으면 이 도시로
 	var home := army.home_city if world.cities[army.home_city].realm == army.realm else city_id
 	Supply.release_train(world, army, home)

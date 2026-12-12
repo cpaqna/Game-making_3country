@@ -46,6 +46,7 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 	Realms.link_rulers(w)
 	MapGenerator.generate_all(w)
 	Gear.give_start(w)
+	Horses.give_start(w)
 	return w
 
 

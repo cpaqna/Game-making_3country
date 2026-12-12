@@ -56,7 +56,7 @@ func _daily_city(city: CityData) -> void:
 	var security_rate := clampf(city.security / 100.0, 0.0, 1.0)
 	var d := city.daily
 	d.food_in = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city)
-	d.food_out = c.population * GameConfig.FOOD_PER_PERSON_PER_DAY
+	d.food_out = c.population * GameConfig.FOOD_PER_PERSON_PER_DAY + city.horses * GameConfig.HORSE_FOOD_PER_DAY  # 말도 먹음
 	d.goods_in = c.artisan_power * GameConfig.GOODS_PER_ARTISAN * Facilities.workshop_efficiency(city)
 	var f := city.facilities
 	d.goods_in += f.dock_tiles * GameConfig.DOCK_GOODS_PER_DAY  # 나루터 교역

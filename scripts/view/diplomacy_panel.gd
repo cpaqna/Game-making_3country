@@ -58,7 +58,7 @@ func setup(p_game: GameLoop) -> void:
 	give_amount = SpinBox.new()
 	give_amount.min_value = 0
 	give_amount.max_value = 10000000
-	give_amount.step = 100
+	give_amount.step = 1  # 말은 한 필 단위로도 낼 수 있게
 	give_amount.value = 10000
 	give_amount.value_changed.connect(func(_v: float) -> void: _refresh_quote())
 	trade.add_child(give_amount)

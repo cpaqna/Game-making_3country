@@ -46,7 +46,9 @@ static func plan(world: World, realm: RealmData) -> void:
 				best_count = count
 	if best_src < 0:
 		return
-	if Expedition.dispatch(world, best_src, best_count, best_dst) != null:
+	# 기병: 가진 말 한도 안에서 출정 병력의 AI_CAVALRY_SHARE 까지 태움
+	var cavalry := int(best_count * GameConfig.AI_CAVALRY_SHARE)
+	if Expedition.dispatch(world, best_src, best_count, best_dst, true, -1, cavalry) != null:
 		realm.ai_next_war_day = world.today + GameConfig.AI_WAR_COOLDOWN_DAYS
 
 

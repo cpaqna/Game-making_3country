@@ -126,6 +126,8 @@ func _build_ui() -> void:
 	admin_window.add_text("\n군수품: 병사마다 한 벌씩 지니고 쓰면 닳습니다 (주둔 중 약 %d일, 출정 중엔 %.0f배 빨리). 매달 1일 공방이 군수물자(한 벌 %d, 그달 보유량의 최대 %d%%)로 곧 닳을 병사부터 새로 갖춰 줍니다. 공방 1칸이 한 달 %d벌.\n갖춘 병사는 무력 +%d, 받는 피해 %d%% 감소. 전사하면 잃고 포로가 되면 빼앗깁니다." % [
 		GameConfig.GEAR_LIFE_DAYS, GameConfig.GEAR_MARCH_WEAR, int(GameConfig.GEAR_GOODS_COST), int(GameConfig.GEAR_GOODS_SHARE * 100),
 		GameConfig.GEAR_PER_WORKSHOP_TILE, int(GameConfig.GEAR_MIGHT_BONUS), int(GameConfig.GEAR_DAMAGE_CUT * 100)])
+	admin_window.add_text("말: 기병에 씁니다. 말 산지(장안·북평)는 한 필 금 %d에 사고 매달 새끼를 치며, 다른 도시는 %.0f배 값입니다 (한 달 %d필까지). 말은 하루 식량 %.0f을 먹습니다." % [
+		int(GameConfig.HORSE_GOLD_COST), GameConfig.HORSE_PRICE_MULT_ELSEWHERE, GameConfig.HORSE_BUY_PER_MONTH, GameConfig.HORSE_FOOD_PER_DAY])
 	gear_panel = GearPanel.new()
 	gear_panel.setup(game)
 	admin_window.body.add_child(gear_panel)

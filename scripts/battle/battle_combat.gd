@@ -4,8 +4,10 @@ extends RefCounted
 ##
 ## 공격하는 부대의 전열(앞쪽 30명)이 한 사람씩 한 번 칩니다.
 ##   피해 = HIT_DAMAGE × 2 × 내 실력 ÷ (내 실력 + 상대 실력) × 충돌 각도 배율 × 무작위(0.5~1.5)
-##   실력 = (실전 무력(나이·성별 보정) + 무기 티어 보너스) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
-##   맞는 사람이 갑옷을 입었으면 티어에 따라 피해가 10~30% 줄어듦
+##   실력 = (실전 무력(나이·성별 보정) + 군수품 보너스) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
+##   실력의 군수품 보너스 = 군수품을 갖췄으면 +GEAR_MIGHT_BONUS. 맞는 사람이 군수품을 갖췄으면 피해 -GEAR_DAMAGE_CUT
+##   기병 돌격: 기병이 교전을 시작한 뒤 CAVALRY_CHARGE_TICKS 틱 동안 피해 × CAVALRY_CHARGE_MULT
+##     (들판 전투만. 진형 사수 중인 상대에게는 돌격이 먹히지 않음 = 창벽)
 ## 맞는 쪽:
 ##   정면이면 상대 전열 30명 중 한 명이 맞음
 ##   측면·후방이면 대열이 무너져 부대원 누구나 맞을 수 있음 (중·후열 약체도 피해)
@@ -76,6 +78,8 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 		cut = 1.0 - GameConfig.RETREAT_DAMAGE_CUT * lead / 100.0
 	if def.state == State.HOLD:
 		cut *= GameConfig.HOLD_DAMAGE_TAKEN  # 진형 사수: 대열을 굳게 지켜 덜 맞음
+	elif atk.is_charging() and not (battle is SiegeBattle):
+		cut *= GameConfig.CAVALRY_CHARGE_MULT  # 기병 돌격 (사수 중인 창벽에는 먹히지 않음)
 	for ai in atk_front:
 		if def.alive_count == 0:
 			return

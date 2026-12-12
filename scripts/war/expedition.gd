@@ -7,6 +7,7 @@ extends RefCounted
 ## 3. 부대원에게 군대 번호를 적음 (PopulationStore.army_id) → 도시 인구 조사에서 빠지고 군량을 먹음
 ## 4. 치중대(Supply): 소 수레와 수송인을 붙임 (with_train 이 false 면 병사 휴대분만 들고 빠르게)
 ## 5. 군량을 고향 도시 식량에서 덜어 감 (병사 휴대분 + 수레 적재량, 최대 고향 식량의 절반)
+## 6. 기병(cavalry 명): 도시의 말을 태워 앞쪽 백인단부터 기병으로 (백인단 하나를 다 태울 말이 있을 때만)
 
 
 ## 출정할 수 없는 까닭 (할 수 있으면 빈 글자)
@@ -25,7 +26,9 @@ static func problem(world: World, from_city: int, count: int, target: int) -> St
 ## 군대를 만들어 떠나보냅니다. 실패하면 null
 ## with_train: 치중대(소 수레) 동행 여부. 동행하면 군량이 넉넉하지만 수레 속도로 느려짐
 ## raid_policy: 적 수송대를 만났을 때의 방식. -1 이면 치중대가 있으면 수레째, 없으면(빠른 기습) 일부만 챙김
-static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1) -> Army:
+## cavalry: 말을 태울 병사 수 (도시의 말 수까지. 백인단 단위로 태움)
+static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1,
+		cavalry: int = 0) -> Army:
 	if problem(world, from_city, count, target) != "":
 		return null
 	var city := world.cities[from_city]
@@ -35,6 +38,7 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	var units := ArmyBuilder.build(world, from_city, count, 0)
 	if units.is_empty():
 		return null
+	mount(city, units, cavalry)
 	var war := world.war
 	var army := Army.new()
 	army.id = war.next_army_id
@@ -62,6 +66,19 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	city.census.soldiers -= n
 	war.armies.append(army)
 	var days := ceili(Realms.path_days(world, army.path) / army.speed_factor())
-	war.add_log(world, "%s에서 %s %d명 출진 → %s (약 %d일, 수레 %d대·수송인 %d명, 군량 %d일분)" % [city.name,
-			Realms.realm_name(world, city.realm), n, world.cities[target].name, days, army.carts, army.crew.size(), int(army.food_days())])
+	var horse_text := (", 기병 %d" % army.cavalry_count()) if army.horses() > 0 else ""
+	war.add_log(world, "%s에서 %s %d명%s 출진 → %s (약 %d일, 수레 %d대·수송인 %d명, 군량 %d일분)" % [city.name,
+			Realms.realm_name(world, city.realm), n, horse_text, world.cities[target].name, days, army.carts, army.crew.size(), int(army.food_days())])
 	return army
+
+
+## 앞쪽 백인단부터 말을 태움: 부대원 수만큼 말이 있고 cavalry 명을 넘지 않을 때까지
+static func mount(city: CityData, units: Array[BattleUnit], cavalry: int) -> void:
+	var left := mini(cavalry, city.horses)
+	for u in units:
+		if u.alive_count > left:
+			break
+		u.cavalry = true
+		u.horses = u.alive_count
+		left -= u.alive_count
+		city.horses -= u.alive_count

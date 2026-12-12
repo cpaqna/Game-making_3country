@@ -660,7 +660,37 @@ const PRISONER_RANK_MULT := [1.0, 2.0, 5.0, 15.0, 50.0, 10.0]
 const RANSOM_SHARE := 0.8
 
 ## 물자 교환: 1단위의 값어치 (식량 기준). 상대는 이윤 TRADE_MARGIN 을 붙이고(동맹이면 없음), 신의가 낮으면 더 붙임
-const TRADE_VALUE := {"food": 1.0, "goods": 25.0, "gold": 25.0}
+const TRADE_VALUE := {"food": 1.0, "goods": 25.0, "gold": 25.0, "horses": 750.0}
 const TRADE_MARGIN := 0.25
 ## 상대가 내줄 수 있는 양: 자기 비축의 이 비율까지만
 const TRADE_MAX_SHARE := 0.3
+
+
+# ─────────────────────────────────────────────
+# 말과 기병 (사용자 결정 2026-12-12: 말은 매우 비싸고 기병에 씀. 수레는 소가 끔) - 임시값
+# ─────────────────────────────────────────────
+
+## 말 한 필 값: 금 (관시에서 살 때) / 물자 교환 값어치 (식량 기준)
+const HORSE_GOLD_COST := 30.0
+## 말 한 필이 하루 먹는 양 (사람의 2배, 도시에 있든 출정 중이든)
+const HORSE_FOOD_PER_DAY := 2.0
+## 처음 말 수 = 병사 수 × 이 비율. 말 산지(cities.json 의 horse_land)는 HORSE_LAND_START_SHARE
+const HORSE_START_SHARE := 0.03
+const HORSE_LAND_START_SHARE := 0.3
+## 말 산지는 매달 가진 말의 이 비율만큼 새끼를 침 (목장)
+const HORSE_BREED_PER_MONTH := 0.02
+## 기병: 전장에서 움직이는 속도 배율, 교전을 시작한 뒤 CAVALRY_CHARGE_TICKS 틱 동안 돌격 배율
+const CAVALRY_SPEED_MULT := 2.0
+const CAVALRY_CHARGE_MULT := 1.6
+const CAVALRY_CHARGE_TICKS := 6
+## 기병이 전사하면 말도 이 확률로 죽음 (나머지는 살아서 부대에 남음)
+const HORSE_LOSS_ON_DEATH := 0.6
+## 수레 없이 기병만으로 된 군대의 행군 속도 배율
+const CAVALRY_MARCH_FACTOR := 1.6
+## 말 시장: 한 도시에서 한 달에 살 수 있는 말 수. 말 산지가 아닌 도시는 값이 HORSE_PRICE_MULT_ELSEWHERE 배
+const HORSE_BUY_PER_MONTH := 50
+const HORSE_PRICE_MULT_ELSEWHERE := 2.0
+## AI 군주: 출정 병력 중 이 비율까지 기병으로 (가진 말 한도 안에서)
+const AI_CAVALRY_SHARE := 0.3
+## 식량이 바닥난 채 달이 바뀌면 굶어 죽거나 팔려 나가는 말의 비율
+const HORSE_STARVE_LOSS := 0.1

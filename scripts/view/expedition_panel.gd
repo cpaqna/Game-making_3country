@@ -16,6 +16,7 @@ var game: GameLoop
 var attacker_pick: OptionButton
 var target_pick: OptionButton
 var count_box: SpinBox
+var cavalry_box: SpinBox
 var train_check: CheckBox
 var raid_pick: OptionButton
 var info_label: Label
@@ -47,6 +48,14 @@ func setup(p_game: GameLoop) -> void:
 	count_box.custom_minimum_size.x = 160
 	count_box.value_changed.connect(func(_v: float) -> void: _update_info())
 	grid.add_child(count_box)
+
+	grid.add_child(_label("그중 기병 (말)"))
+	cavalry_box = SpinBox.new()
+	cavalry_box.step = GameConfig.UNIT_SIZE  # 백인단 단위로 말을 태움
+	cavalry_box.min_value = 0
+	cavalry_box.custom_minimum_size.x = 160
+	cavalry_box.value_changed.connect(func(_v: float) -> void: _update_info())
+	grid.add_child(cavalry_box)
 
 	grid.add_child(_label("치중대 (소 수레)"))
 	train_check = CheckBox.new()
@@ -127,13 +136,20 @@ func _update_info() -> void:
 		return
 	var path := Realms.find_path(world, a, t)
 	var src := world.cities[a]
+	cavalry_box.max_value = mini(src.horses, count)
+	var cav := mini(int(cavalry_box.value), mini(src.horses, count))
 	var carts := mini(Supply.carts_needed(count), src.carts) if train_check.button_pressed else 0
-	var days := ceili(Realms.path_days(world, path) / (GameConfig.CART_SPEED_FACTOR if carts > 0 else 1.0))
+	var speed := GameConfig.CART_SPEED_FACTOR if carts > 0 else (GameConfig.CAVALRY_MARCH_FACTOR if cav >= count else 1.0)
+	var days := ceili(Realms.path_days(world, path) / speed)
 	var names := PackedStringArray()
 	for c in path:
 		names.append(world.cities[c].name)
 	var food := Supply.starting_food(count, carts, src.food)
-	var daily := GameConfig.FOOD_PER_PERSON_PER_DAY * (count * GameConfig.MARCH_FOOD_MULTIPLIER + carts * GameConfig.CART_CREW * GameConfig.CREW_FOOD_MULTIPLIER)
+	var daily := GameConfig.FOOD_PER_PERSON_PER_DAY * (count * GameConfig.MARCH_FOOD_MULTIPLIER + carts * GameConfig.CART_CREW * GameConfig.CREW_FOOD_MULTIPLIER) \
+			+ cav * GameConfig.HORSE_FOOD_PER_DAY
+	var horse := ("기병 %d명 (%s 말 %d필 중). 들판에서 빠르고 처음 부딪칠 때 돌격 피해 ×%.1f, 공성전에서는 보병과 같음.%s" % [cav, src.name,
+			src.horses, GameConfig.CAVALRY_CHARGE_MULT, " 모두 기병이라 행군이 빠름." if cav >= count and carts == 0 else ""]) \
+			if cav > 0 else "기병 없음 (%s 말 %d필)." % [src.name, src.horses]
 	var target := world.cities[t]
 	var what := "내 도시로 병력을 옮깁니다." if target.realm == world.player_realm else \
 			"%s 병사 %d명이 지킵니다. 닿으면 그 도시 지도 위에서 공성전(해자 매립 → 성문 공격). 병사가 없으면 바로 점령." % [
@@ -141,15 +157,15 @@ func _update_info() -> void:
 	var train := "치중대: 수레 %d대 · 수송인 %d명 (%s 수레 %d대 중). 병사 휴대 %d일분 + 수레 %d일분." % [carts,
 			carts * GameConfig.CART_CREW, src.name, src.carts, GameConfig.SOLDIER_CARRY_DAYS, GameConfig.TRAIN_DAYS] if carts > 0 else \
 			"치중대 없이 빠르게 갑니다. 병사가 들고 가는 %d일분뿐이라 오래 버티지 못합니다." % GameConfig.SOLDIER_CARRY_DAYS
-	info_label.text = ("%s 병사 %d명 중 %d명(백인단 %d개) 출정.\n길: %s (약 %d일)\n%s\n군량 %d (약 %d일분). 군량이 %d일분 아래로 줄면 가까운 내 도시에서 수송대가 찾아옵니다.\n%s\n" +
+	info_label.text = ("%s 병사 %d명 중 %d명(백인단 %d개) 출정.\n길: %s (약 %d일)\n%s\n%s\n군량 %d (약 %d일분). 군량이 %d일분 아래로 줄면 가까운 내 도시에서 수송대가 찾아옵니다.\n%s\n" +
 			"가는 길에 다른 세력 군대와 마주치면 그 자리에서 야전. 이기면 도시를 차지하고 주둔, 지면 고향으로 퇴각합니다.") % [
 		src.name, _soldiers(a), count, ceili(count / float(GameConfig.UNIT_SIZE)), " → ".join(names), days,
-		train, int(food), int(food / maxf(daily, 1.0)), GameConfig.SUPPLY_REORDER_DAYS, what]
+		horse, train, int(food), int(food / maxf(daily, 1.0)), GameConfig.SUPPLY_REORDER_DAYS, what]
 
 
 func _on_go() -> void:
 	var army := Expedition.dispatch(game.world, attacker_pick.get_selected_id(), int(count_box.value), target_pick.get_selected_id(),
-			train_check.button_pressed, raid_pick.get_selected_id() - 1)
+			train_check.button_pressed, raid_pick.get_selected_id() - 1, int(cavalry_box.value))
 	if army != null:
 		dispatched.emit(army)
 	else:

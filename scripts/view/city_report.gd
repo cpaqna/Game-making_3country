@@ -25,7 +25,7 @@ static func city_brief(world: World, city_id: int) -> String:
 		t += "인구 %s · 병사 %s · 성인 %s\n" % [comma(city.census.population), comma(city.census.soldiers), comma(city.census.adults)]
 		t += "식량 %s (비축 %d일) · 군수 %s · 금 %s\n" % [comma(int(city.food)), int(city.food_reserve_days()),
 			comma(int(city.goods)), comma(int(city.gold))]
-		t += "치안 %d · 교화도 %d · 군수품 갖춘 병사 %s\n" % [int(city.security), int(city.education), gear_text(city)]
+		t += "치안 %d · 교화도 %d · 군수품 갖춘 병사 %s · 말 %d필\n" % [int(city.security), int(city.education), gear_text(city), city.horses]
 		t += "병사 훈련도(평균 무력) %d · 사기 %d\n" % [int(city.census.get("soldier_might", 0.0)), int(city.census.get("soldier_morale", 100.0))]
 	if city.realm == world.player_realm and world.player_realm != RealmData.NONE:
 		t += "정보망 %s (교화도 %d + 상업 %d)\n" % [_range_text(Intel.intel_range(city)), int(city.education), int(Intel.commerce(city))]
@@ -83,6 +83,8 @@ static func city_text(world: World, city: CityData, s: Dictionary) -> String:
 	for w in FacilityText.warnings(city):
 		t += "[color=orange]⚠ %s[/color]\n" % w
 	t += "[b]군수품[/b] 갖춘 병사 %s · 지난달 새로 갖춤 %d벌 · 모자람 %d명\n" % [gear_text(city), city.last_gear_made, city.gear_short]
+	t += "[b]말[/b] %d필%s (하루 식량 %d)\n" % [city.horses, " · 말 산지: 매달 새끼를 침" if city.horse_land else "",
+		int(city.horses * GameConfig.HORSE_FOOD_PER_DAY)]
 	t += "치안 %d / 교화도 %d" % [int(city.security), int(city.education)]
 	if city.starving_days > 0:
 		t += "   [color=red]이번 달 굶은 날 %d일[/color]" % city.starving_days

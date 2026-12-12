@@ -52,6 +52,10 @@ var make_arms := true
 var carts := 0
 ## 배 수 (강가 도시만, 물길 수송용)
 var boats := 0
+## 말 수 (기병용, 매우 비쌈). 말 산지(horse_land)는 처음 많고 매달 새끼를 침. 이번 달 시장에서 산 말 수
+var horses := 0
+var horse_land := false
+var horses_bought := 0
 ## 지난달 새로 갖춰 준 군수품 수 / 군수물자·공방이 모자라 못 갖춘 병사 수
 var last_gear_made := 0
 var gear_short := 0
@@ -139,4 +143,5 @@ static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	c.carts = int(c.start_population * GameConfig.CARTS_PER_PERSON)
 	if str(c.map_settings.get("river", "none")) != "none":
 		c.boats = int(c.start_population * GameConfig.BOATS_PER_PERSON)
+	c.horse_land = bool(d.get("horse_land", false))  # 말 수는 병사가 정해진 뒤 Horses.give_start 가 채움
 	return c
