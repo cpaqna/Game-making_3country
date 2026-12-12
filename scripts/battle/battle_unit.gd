@@ -35,6 +35,8 @@ var commander := -1
 var opponent: BattleUnit = null
 ## 이번 틱에 측면·후방을 맞았는지 (사기 감소용)
 var flanked_this_tick := false
+## 전령이 전해 준 마지막 명령 (BattleOrders.Order). 0 = 없음 → 기본 AI
+var order := 0
 ## 이번 전투에서 이 부대가 친 횟수 (사람별, 무력 경험치용)
 var hits := PackedInt32Array()
 

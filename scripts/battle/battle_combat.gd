@@ -73,6 +73,8 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 		# 질서 후퇴: 지휘관 통솔이 높을수록 덜 맞음
 		var lead: float = store.leadership[def.commander_id()] if def.commander >= 0 else 0.0
 		cut = 1.0 - GameConfig.RETREAT_DAMAGE_CUT * lead / 100.0
+	if def.state == State.HOLD:
+		cut *= GameConfig.HOLD_DAMAGE_TAKEN  # 진형 사수: 대열을 굳게 지켜 덜 맞음
 	for ai in atk_front:
 		if def.alive_count == 0:
 			return

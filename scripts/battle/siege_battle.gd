@@ -23,6 +23,11 @@ var breached := false
 var moat_filled := false
 ## 결과: 매립한 해자 칸 수, 쓴 군수물자, 약탈한 양
 var goods_used := 0.0
+## 성 밖 방화(청야): 했는지, 불탄 건물 칸 수, 불이 남은 틱, 불 난 칸
+var burned := false
+var burned_tiles := 0
+var fire_left := 0
+var fire_tiles := {}
 var plunder := {"gold": 0.0, "goods": 0.0, "food": 0.0}
 
 
@@ -39,6 +44,7 @@ static func create_siege(p_world: World, attacker: int, a_count: int, defender: 
 	var d_units := ArmyBuilder.build(p_world, defender, p_world.cities[defender].census.soldiers, 1)
 	b._deploy_attackers(a_units)
 	b._deploy_defenders(d_units)
+	b.compute_hq()
 	return b
 
 
@@ -113,6 +119,7 @@ func step() -> void:
 	if finished:
 		return
 	tick += 1
+	BattleOrders.update(self)
 	for u in units:
 		u.flanked_this_tick = false
 		_decide_state(u)
@@ -123,20 +130,29 @@ func step() -> void:
 	var before := _alive_counts()
 	_siege_work(workers)
 	_wall_shooting()
+	_burn_damage()
 	BattleCombat.resolve(self)
 	_update_morale(before)
 	_check_end()
 
 
-## 매립·성문 공격을 맡는 공격측 백인단 (싸울 수 있는 부대 중 앞 번호부터)
+## 매립·성문 공격을 맡는 공격측 백인단: 앞 번호 SIEGE_WORK_UNITS 개 + 해자 매립 명령을 받은 부대
+## (진형 사수·후퇴 명령을 받은 부대는 빠짐)
 func _work_units() -> Array[BattleUnit]:
 	var out: Array[BattleUnit] = []
 	if breached:
 		return out
 	for u in units:
-		if u.side == 0 and u.is_fighting() and out.size() < GameConfig.SIEGE_WORK_UNITS:
+		if u.side != 0 or u.state != State.ADVANCE:
+			continue
+		if out.size() < GameConfig.SIEGE_WORK_UNITS or (u.order == BattleOrders.Order.FILL and not moat_filled):
 			out.append(u)
 	return out
+
+
+## 공성 수비측의 후퇴 명령은 전장 이탈이 아니라 성안 깊이 물러나 지키기
+func _withdraw_retreats(u: BattleUnit) -> bool:
+	return u.side == 0
 
 
 func _siege_move(u: BattleUnit, workers: Array[BattleUnit]) -> void:
@@ -161,6 +177,17 @@ func _siege_move(u: BattleUnit, workers: Array[BattleUnit]) -> void:
 			if u.opponent != null:
 				u.facing = (u.opponent.pos - u.pos).normalized()
 			return
+		State.HOLD:
+			if u.side == 1 and u.order == BattleOrders.Order.WITHDRAW:
+				_walk(u, siege.map.center, speed)  # 성안 깊이 물러남
+			_hold(u)
+			return
+	if u.side == 1 and u.order == BattleOrders.Order.WITHDRAW:
+		u.state = State.HOLD
+		return
+	if u.order == BattleOrders.Order.HOLD:
+		u.state = State.HOLD
+		return
 	# 전진(ADVANCE): 성문이 부서졌으면 가장 가까운 적에게, 아니면 공성 역할대로
 	if breached:
 		var e := nearest_enemy(u, true)
@@ -182,8 +209,8 @@ func _siege_move(u: BattleUnit, workers: Array[BattleUnit]) -> void:
 		if k >= 0:
 			# 해자를 메우는 중이면 해자 바로 바깥, 메웠으면 성문 앞 (메운 해자와 성벽 사이)
 			var base := moat_tile + out_dir if not moat_filled else gate_tile + out_dir
-			var offs := [0, 1, -1]
-			spot = base + perp * offs[k % 3]
+			var offs := [0, 1, -1, 2, -2, 3, -3, 4, -4]
+			spot = base + perp * offs[k % offs.size()] + out_dir * (k / offs.size())
 			if moat_filled and k == 2:
 				spot = moat_tile
 		else:
@@ -229,7 +256,7 @@ func _siege_work(workers: Array[BattleUnit]) -> void:
 	var today := world.today
 	var city: CityData = world.cities[side_city[0]]
 	for u in workers:
-		if not moat_filled and u.pos.distance_to(center_of(moat_tile)) <= GameConfig.ENGAGE_RANGE:
+		if not moat_filled and u.pos.distance_to(center_of(moat_tile)) <= GameConfig.FILL_REACH:
 			var labor := 0.0
 			for i in u.alive_indices():
 				labor += StatModifiers.effective_labor(store, u.members[i], today)
@@ -249,7 +276,7 @@ func _siege_work(workers: Array[BattleUnit]) -> void:
 			if siege.hit_gate(gate_tile, might * GameConfig.GATE_DAMAGE_PER_MIGHT * u.morale / 100.0):
 				breached = true
 				for du in units:
-					if du.side == 1 and du.is_fighting():
+					if du.side == 1 and du.is_fighting() and (du.order == 0 or du.order == BattleOrders.Order.CHARGE):
 						du.state = State.ADVANCE
 
 
@@ -289,6 +316,60 @@ func _wall_shooting() -> void:
 
 
 # ─────────────────────────────────────────────
+# 성 밖 방화 (청야)
+# ─────────────────────────────────────────────
+
+const BURNABLE := [CityMap.Structure.MARKET, CityMap.Structure.FARMLAND, CityMap.Structure.DOCK,
+		CityMap.Structure.MANOR, CityMap.Structure.HOUSING, CityMap.Structure.WORKSHOP,
+		CityMap.Structure.BARRACKS, CityMap.Structure.GRANARY, CityMap.Structure.SCHOOL]
+
+
+## 성 밖 건물을 불태움. 건물은 도시 지도에서 영구히 사라지고, 불길이 FIRE_TICKS 동안 근처 적을 태움
+func burn_outside() -> void:
+	if burned:
+		return
+	burned = true
+	var m := siege.map
+	var r := m.wall_radius + GameConfig.MOAT_GAP + 1 + GameConfig.BURN_RADIUS_EXTRA
+	for y in m.height:
+		for x in m.width:
+			if maxi(absi(x - m.center.x), absi(y - m.center.y)) > r or m.is_inside_wall(x, y):
+				continue
+			var i := m.index(x, y)
+			if m.structure[i] in BURNABLE:
+				m.structure[i] = CityMap.Structure.NONE
+				fire_tiles[i] = true
+				burned_tiles += 1
+	fire_left = GameConfig.FIRE_TICKS
+	Facilities.refresh(world.cities[side_city[1]])
+
+
+## 불 난 칸이나 그 옆에 있는 공격측 부대는 불길에 휩싸임
+func _burn_damage() -> void:
+	if fire_left <= 0:
+		return
+	fire_left -= 1
+	var m := siege.map
+	for u in units:
+		if u.side != 0 or not u.is_on_field():
+			continue
+		var t := tile_of(u.pos)
+		var hot := false
+		for dy in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				var q := t + Vector2i(dx, dy)
+				if m.in_bounds(q.x, q.y) and fire_tiles.has(m.index(q.x, q.y)):
+					hot = true
+		if not hot:
+			continue
+		u.morale = maxf(u.morale - GameConfig.FIRE_MORALE_LOSS, 0.0)
+		for i in u.alive_indices():
+			u.hp[i] -= GameConfig.FIRE_DAMAGE * world.rng.randf_range(0.5, 1.5)
+			if u.hp[i] <= 0.0:
+				kill_member(u, i)
+
+
+# ─────────────────────────────────────────────
 # 끝
 # ─────────────────────────────────────────────
 
@@ -314,6 +395,8 @@ func summary() -> String:
 	var stage := "성문 돌파" if breached else ("해자 매립 완료, 성문 공격 중" if moat_filled else "해자 매립 중")
 	var t := "%s (%d틱, %s) | %s: 전사 %d · 포로 %d · 귀환 %d | %s: 전사 %d · 포로 %d · 귀환 %d | 매립에 군수 %d" % [
 		head, tick, stage, names[0], killed[0], captured[0], escaped[0], names[1], killed[1], captured[1], escaped[1], int(goods_used)]
+	if burned:
+		t += " | 성 밖 방화로 건물 %d칸 불탐" % burned_tiles
 	if winner == 0:
 		t += " | 약탈: 금 %d, 군수 %d, 식량 %d" % [int(plunder.gold), int(plunder.goods), int(plunder.food)]
 	return t

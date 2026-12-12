@@ -27,6 +27,9 @@ var winner := -1
 var killed := [0, 0]
 var captured := [0, 0]
 var escaped := [0, 0]
+## 길 위의 전령들 (BattleOrders.Messenger), 양쪽 본진 위치
+var messengers: Array = []
+var hq: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var width := GameConfig.FIELD_WIDTH
 var height := GameConfig.FIELD_HEIGHT
 
@@ -40,7 +43,20 @@ static func create_field(p_world: World, attacker: int, a_count: int, defender: 
 	var d_units := ArmyBuilder.build(p_world, defender, d_count, 1)
 	b._deploy(a_units, 8.0, Vector2.RIGHT)
 	b._deploy(d_units, b.width - 8.0, Vector2.LEFT)
+	b.compute_hq()
 	return b
+
+
+## 본진 = 처음 진을 친 부대들의 가운데 (전령이 여기서 출발)
+func compute_hq() -> void:
+	for side in 2:
+		var total := Vector2.ZERO
+		var n := 0
+		for u in units:
+			if u.side == side:
+				total += u.pos
+				n += 1
+		hq[side] = total / maxi(n, 1)
 
 
 ## 부대들을 x 위치에 세로 줄로 세움 (한 줄 최대 10부대, 2칸 간격, 줄 사이 2칸)
@@ -64,6 +80,7 @@ func step() -> void:
 	if finished:
 		return
 	tick += 1
+	BattleOrders.update(self)
 	for u in units:
 		u.flanked_this_tick = false
 		_decide_state(u)
@@ -92,18 +109,32 @@ func _decide_state(u: BattleUnit) -> void:
 		u.state = State.ROUT
 		u.opponent = null
 		return
-	if u.is_fighting() and u.average_hp() <= GameConfig.RETREAT_STAMINA:
+	if u.is_fighting() and u.order == BattleOrders.Order.WITHDRAW and _withdraw_retreats(u):
+		u.state = State.RETREAT
+		u.opponent = null
+		return
+	# 전군 돌격 명령을 받은 부대는 체력이 낮아도 물러나지 않음
+	if u.is_fighting() and u.order != BattleOrders.Order.CHARGE and u.average_hp() <= GameConfig.RETREAT_STAMINA:
 		u.state = State.RETREAT
 		u.opponent = null
 		return
 	if u.state == State.ENGAGED and (u.opponent == null or not u.opponent.is_on_field() \
 			or u.pos.distance_to(u.opponent.pos) > GameConfig.ENGAGE_RANGE):
 		u.opponent = null
-		u.state = State.ADVANCE
+		u.state = State.HOLD if u.order == BattleOrders.Order.HOLD else State.ADVANCE
+
+
+## 후퇴 명령이 "전장 이탈"인지 (공성 수비측은 성안에서 물러나 지키므로 false)
+func _withdraw_retreats(_u: BattleUnit) -> bool:
+	return true
 
 
 func _move(u: BattleUnit) -> void:
+	if u.state == State.ADVANCE and u.order == BattleOrders.Order.HOLD:
+		u.state = State.HOLD
 	match u.state:
+		State.HOLD:
+			_hold(u)
 		State.ADVANCE:
 			var target := nearest_enemy(u, true)
 			if target == null:
@@ -134,6 +165,14 @@ func _move(u: BattleUnit) -> void:
 	if u.state == State.RETREAT or u.state == State.ROUT:
 		if u.pos.x < 0.0 or u.pos.x > width:
 			u.state = State.GONE  # 전장을 벗어남 (살아서 돌아감)
+
+
+## 진형 사수: 움직이지 않고, 교전 거리 안의 적이 있으면 그쪽을 바라보고 맞섬
+func _hold(u: BattleUnit) -> void:
+	var e := nearest_enemy(u, false)
+	if e != null and u.pos.distance_to(e.pos) <= GameConfig.ENGAGE_RANGE:
+		u.opponent = e
+		u.facing = (e.pos - u.pos).normalized()
 
 
 ## 자기 진영 방향 (공격측은 왼쪽, 방어측은 오른쪽)
