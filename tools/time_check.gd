@@ -53,7 +53,7 @@ func _check_time_manager() -> void:
 
 
 func _check_simulation() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := Simulation.new(world)
 	var counter := CountingSystem.new()
 	sim.add_system(counter)

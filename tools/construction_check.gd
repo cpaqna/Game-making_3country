@@ -7,7 +7,7 @@ var failures := 0
 
 
 func _init() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := Simulation.new(world)
 	sim.add_system(LifecycleSystem.new())
 	sim.add_system(FamilySystem.new())
@@ -37,7 +37,7 @@ func _init() -> void:
 	# 성벽 1칸: 공사량이 커서 오래 걸림, 역부를 늘리면 빨라짐
 	var wall_days := []
 	for laborer_ratio in [0.08, 0.30]:
-		var w := World.create_new(190)
+		var w := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		var s2 := Simulation.new(w)
 		s2.add_system(EconomySystem.new(w))
 		s2.add_system(ConstructionSystem.new())

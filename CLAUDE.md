@@ -11,7 +11,7 @@
 - 모든 코드에 한국어 주석을 자세히 단다. 파일 맨 위에는 "이 파일이 하는 일"을 `##` 주석으로 쓴다.
 - 기능별로 파일을 나누고 파일당 400줄을 넘기지 않는다.
 - 로직과 화면을 분리한다.
-  - `scripts/data/`: 순수 데이터 (인구 저장소, 도시, JSON 로더)
+  - `scripts/data/`: 순수 데이터 (인구 저장소, 도시, 세력, JSON 로더)
   - `scripts/sim/`: 데이터를 바꾸는 시뮬레이션 규칙 (생성, 생애주기, 경제 등)
   - `scripts/battle/`: 전투 엔진 (`Battle`, `BattleUnit`, `BattleCombat`, `ArmyBuilder`, 공성전 `SiegeBattle`·`SiegeMap`(AStarGrid2D 길찾기)). 화면과 무관하게 `step()` 한 틱씩 진행 (설계서 4-D 관찰자 효과 없음)
   - `scripts/view/`: 화면. World를 읽기만 하고 값을 바꾸지 않는다.
@@ -23,7 +23,7 @@
 - 줄 번호 = 사람 ID. 사람이 죽어도 줄을 지우지 않고 `alive = 0`으로 표시한다. ID는 재사용하지 않는다.
 - 나이는 저장하지 않고 `birth_day`(생일)에서 계산한다. 1년 = 360일, 1일 = 1틱.
 - 값을 바꿀 때는 `PopulationStore`의 set_/add_/marry/kill 함수를 쓴다.
-  예외: 9만 명을 훑는 월간 반복문은 속도를 위해 배열을 지역 변수로 꺼내 고친 뒤 마지막에 `store.xxx = 배열`로 돌려놓는다 (`EconomySystem._apply_month_end` 참고). 돌려놓기를 빠뜨리면 변경이 사라진다.
+  예외: 전체 인구를 훑는 월간 반복문은 속도를 위해 배열을 지역 변수로 꺼내 고친 뒤 마지막에 `store.xxx = 배열`로 돌려놓는다 (`EconomySystem._apply_month_end` 참고). 돌려놓기를 빠뜨리면 변경이 사라진다.
 - 직업을 바꿀 때는 `RoleAllocator`를 거친다 (적응 기간 `role_since` 기록).
 - 사전(Dictionary) 안에 Packed 배열을 넣고 append하면 복사본에 추가되어 사라진다. 그런 곳에는 일반 Array를 쓴다.
 - 무작위 계산은 반드시 `world.rng` 하나만 쓴다. 같은 seed면 같은 결과가 나와야 한다.
@@ -38,10 +38,14 @@
 - 건설: `ConstructionSystem.order()`로 착공(비용 선납, `CityMap.site_*`와 `site_queue`), 매일 `census.labor_power`로 진행. 건물 목록·비용은 `data/buildings.json`(`BuildingCatalog`).
 - 건물 효과: `Facilities.refresh(city)`가 지도 칸 수로 `city.facilities`(농지·공방 가동률, 이방 수용·과밀률, 학당 교화 목표)를 계산. 매달 인구 조사 끝과 완공 때 갱신. 경제(식량·군수 효율), 결혼·출산(과밀 배율), 유민(매력도·빈집 수만큼 정착), 교화도(매달 목표 쪽으로), 병사 훈련 경험치(병영), 식량 부패(군창 한도), 세금(관시), 교역 수입(나루터)이 이 값을 읽는다. 철거는 `ConstructionSystem.demolish()`.
 - 병장기: 도시 창고 `city.arms`(티어별 무기·갑옷 수). 사람별로 저장하지 않고 출정 때 `Arms.equip_units()`로 나눠 주고, 생존자만 반납. 제작은 `ArmsSystem`(매달 1일).
+- 전국 지도 (Phase 4): 도시 15곳·약 30만 명(cities.json 의 historical_population × population_scale). 시험장 숫자는 data/testbed_cities.json 에 고정. 도시 주인은 `CityData.realm`(세력 ID, -1 = 공백지), 세력은 `World.realms`(`RealmData`, `data/realms.json`), 길은 `World.roads`와 `CityData.neighbors`(cities.json 의 roads 로 채움). 세력 계산은 `Realms`(도시 목록·합계·군주·행군 일수). 플레이어 세력은 `World.player_realm`; 내정·병장기·출정 창은 플레이어 도시만 보여 준다.
+- 속도: 약 30만 명이라 매달 1일 계산이 무겁다(약 0.3초). 전체를 훑는 반복문은 반드시 지역 배열 사용, 함수 호출 최소화. 도시별 정보가 필요하면 인구 조사(`census`)에 모아 두고 재사용(예: 공방 책임자 `census.workshop_manager`). 화면 통계는 `PopulationStats.summarize(world, 도시ID)`로 한 도시만.
 - 일시정지는 사유 이름으로 관리한다. 시간을 멈추는 창은 `PausingWindow`를 쓴다.
 
 ## 확인 방법
-- 명령줄 점검: `godot --headless --path . --script res://tools/headless_check.gd` (인구 생성, 도시 지도)
+- 명령줄 점검: `godot --headless --path . --script res://tools/headless_check.gd` (전국 인구 생성, 도시 지도)
+  `godot --headless --path . --script res://tools/world_check.gd` (전국 지도: 도시·세력·길·군주·속도·1년 진행·시험장. 실패 시 종료코드 1)
+  나머지 점검 도구는 빠르고 결과가 변하지 않도록 옛 3개 성 시험장(`World.create_new(seed, GameConfig.TESTBED_CITY_COUNT)`)을 쓴다.
   `godot --headless --path . --script res://tools/time_check.gd` (시간 흐름, 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/lifecycle_check.gd` (20년 인구·식량 추이, 무결성, 인구 절벽 실험. 약 1분)
   `godot --headless --path . --script res://tools/economy_check.gd` (직업 비율, 기근. 실패 시 종료코드 1)

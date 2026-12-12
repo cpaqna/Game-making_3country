@@ -7,7 +7,7 @@ const YEARS := 20
 
 
 func _init() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := Simulation.new(world)
 	sim.add_system(LifecycleSystem.new())
 	sim.add_system(FamilySystem.new())
@@ -64,7 +64,7 @@ func _check_integrity(world: World) -> void:
 func _check_population_cliff() -> void:
 	var results := []
 	for war in [false, true]:
-		var world := World.create_new(190)
+		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		var sim := Simulation.new(world)
 		sim.add_system(LifecycleSystem.new())
 		sim.add_system(FamilySystem.new())

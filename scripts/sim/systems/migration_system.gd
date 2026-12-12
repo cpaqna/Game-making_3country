@@ -29,7 +29,12 @@ func on_month_start(world: World) -> void:
 			any = true
 	if not any:
 		return
-	var households := _build_households(world)
+	# 가구 묶기는 30만 명을 훑는 무거운 일이라, 떠날 압력이 있거나 유민이 있는 도시의 사람만 묶습니다.
+	# (평온한 도시의 가구는 이번 달 떠나지도 움직이지도 않으므로 결과는 똑같음)
+	var active := PackedByteArray()
+	for city in world.cities:
+		active.append(1 if flight_pressure(city) > 0.0 or city.census.get("refugees", 0) > 0 else 0)
+	var households := _build_households(world, active)
 	_flee(world, households)
 	_move(world, households)
 	_settle(world)
@@ -70,9 +75,10 @@ static func attractiveness(city: CityData) -> float:
 ## 가구 = 가장(기혼 남성 또는 미혼 성인) + 배우자 + 14세 미만 자녀.
 ## 돌려주는 값: {가장 ID: [가구원 ID, ...]}  (가장 자신 포함)
 ## 기혼 여성은 남편 가구에, 아이는 아버지(없으면 어머니) 가구에 들어갑니다.
-func _build_households(world: World) -> Dictionary:
+func _build_households(world: World, active: PackedByteArray) -> Dictionary:
 	var store := world.store
 	var alive := store.alive
+	var city_of := store.city_id
 	var roles := store.role
 	var spouse := store.spouse_id
 	var gender := store.gender
@@ -81,7 +87,7 @@ func _build_households(world: World) -> Dictionary:
 	var households := {}
 	var children := []
 	for id in store.size():
-		if alive[id] == 0:
+		if alive[id] == 0 or active[city_of[id]] == 0:
 			continue
 		if roles[id] == Role.CHILD:
 			children.append(id)

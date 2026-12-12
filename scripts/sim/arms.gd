@@ -32,7 +32,18 @@ static func give_start_stock(world: World) -> void:
 
 
 ## 공방 책임자 = 그 도시 상인·장인 중 행정력 최고인 사람 (없으면 -1)
+## 매달 인구 조사(EconomySystem.take_census)가 미리 찾아 둔 값을 씁니다.
+## 그 사람이 그새 죽거나 떠났거나 직업을 바꿨다면 그때만 전체를 다시 훑습니다. (30만 명 반복을 피함)
 static func workshop_manager(world: World, city_id: int) -> int:
+	var store := world.store
+	var cached: int = world.cities[city_id].census.get("workshop_manager", PopulationStore.NO_ID)
+	if cached >= 0 and store.alive[cached] == 1 and store.city_id[cached] == city_id \
+			and store.role[cached] == PopulationStore.Role.ARTISAN:
+		return cached
+	return _find_workshop_manager(world, city_id)
+
+
+static func _find_workshop_manager(world: World, city_id: int) -> int:
 	var store := world.store
 	var best := -1
 	var best_admin := -1.0

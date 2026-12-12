@@ -105,7 +105,7 @@ const SPEED_LEVELS := [1, 2, 4]
 ## (이 이상 밀린 날은 버려서 화면이 얼어붙지 않게 함)
 const MAX_DAYS_PER_FRAME := 8
 ## 대시보드 숫자를 다시 계산하는 최소 간격(초). 9만 명 통계 계산이 너무 잦지 않도록.
-const DASHBOARD_REFRESH_INTERVAL := 0.25
+const DASHBOARD_REFRESH_INTERVAL := 0.5
 
 
 # ─────────────────────────────────────────────
@@ -427,3 +427,16 @@ const ARMS_TIER3_REQ := [8, 70.0]
 ## 게임 시작 때 병사 수 대비 갖춰진 1급 무기·갑옷 비율
 const START_WEAPON_RATIO := 1.0
 const START_ARMOR_RATIO := 0.5
+
+
+# ─────────────────────────────────────────────
+# 전국 지도와 세력 (Phase 4-①)
+# ─────────────────────────────────────────────
+
+## 전국 지도 거리 몇 칸을 군대가 하루에 걷는지. (지도 1칸 ≈ 1.4km, 하루 약 25km 행군)
+## 예) 진류~낙양 지도 거리 약 135 → 8일
+const MAP_UNITS_PER_MARCH_DAY := 18.0
+## 주인 없는 도시(공백지) 색
+const NO_REALM_COLOR := Color(0.55, 0.55, 0.55)
+## 점검 도구가 옛 3개 성 시험장(진류·제남·평원)만 만들 때 쓰는 도시 수
+const TESTBED_CITY_COUNT := 3

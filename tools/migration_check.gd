@@ -21,7 +21,7 @@ func _expect(label: String, ok: bool, detail: String) -> void:
 
 
 func _new_sim() -> Array:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := Simulation.new(world)
 	sim.add_system(LifecycleSystem.new())
 	sim.add_system(FamilySystem.new())
@@ -81,7 +81,7 @@ func _check_conscription_flight() -> void:
 
 ## 숨은 인재 잠재력이 위로 갈수록 드문지 (85가 가장 많고 95 이상은 소수)
 func _check_talent_distribution() -> void:
-	var world: World = World.create_new(190)
+	var world: World = World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var counts := {}
 	for id in world.store.size():
 		var p: int = world.store.potential[id]

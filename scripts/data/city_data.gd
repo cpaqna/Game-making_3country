@@ -20,8 +20,13 @@ var security := 50.0   # 치안: 결혼·출산·유민 발생에 영향
 var base_security := 50.0  # 평소 치안 수준. 굶주림으로 떨어진 치안은 여기까지만 회복
 var education := 0.0   # 학당 교화도: 14세 성인 발현 시 능력치·인재 출현 보정
 
-## 인접 도시 ID 목록 (유민이 이동할 수 있는 곳)
+## 인접 도시 ID 목록 (길로 바로 이어진 곳. 유민 이동·행군). cities.json 의 roads 로 채움
 var neighbors: Array[int] = []
+
+## 주인 세력 ID (RealmData). -1 = 주인 없는 공백지. 도시를 빼앗기면 이 값만 바뀜
+var realm := RealmData.NONE
+## 전국 지도 위 위치 (가로 0~1000, 세로 0~700)
+var world_pos := Vector2.ZERO
 
 ## 격자 지도 (MapGenerator 가 만듦). 성벽·해자·농지·건물이 여기 있음
 var map: CityMap
@@ -34,9 +39,10 @@ var role_targets := {"soldier": 0.0, "laborer": 0.0, "artisan": 0.0}
 
 ## 월간 인구 조사 결과 (EconomySystem 이 매달 1일 갱신). 매일 생산량 계산에 씀
 ## population(인구), adults(성인), farm_power(농민 농업력 합), artisan_power(상인 생산력 합),
-## farmers(농민 수), soldiers(병사 수), laborers(역부 수), artisans(상인·장인 수), refugees(유민 수), labor_power(역부 작업력 합)
+## farmers(농민 수), soldiers(병사 수), laborers(역부 수), artisans(상인·장인 수), refugees(유민 수), labor_power(역부 작업력 합),
+## workshop_manager(공방 책임자 ID = 상인·장인 중 행정력 최고, 없으면 -1)
 var census := {"population": 0, "adults": 0, "farm_power": 0.0, "artisan_power": 0.0, "farmers": 0,
-		"soldiers": 0, "laborers": 0, "artisans": 0, "refugees": 0, "labor_power": 0.0}
+		"soldiers": 0, "laborers": 0, "artisans": 0, "refugees": 0, "labor_power": 0.0, "workshop_manager": -1}
 
 ## 병장기 창고 (Arms): {"weapon": [0, 1급, 2급, 3급], "armor": [...]}, 공방 제작 여부, 지난달 만든 수
 var arms: Dictionary = {"weapon": [0, 0, 0, 0], "armor": [0, 0, 0, 0]}
@@ -91,22 +97,35 @@ func roll_yearly_counts() -> void:
 	this_year = new_yearly_counts()
 
 
+## 실제 군 이름 (예: "남양군")과 140년 호구 조사 인구 (화면 표시용)
+var commandery := ""
+var historical_population := 0
+
+
 ## cities.json 의 도시 한 개 항목(Dictionary)으로부터 CityData 를 만듭니다.
-static func from_dict(d: Dictionary) -> CityData:
+## historical_population 이 있으면 인구 = 실제 인구 × scale (반올림), 없으면 population 값 그대로.
+## food_per_person 등이 있으면 물자 = 인구 × 1인당 값, 없으면 food 등 값 그대로.
+static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	var c := CityData.new()
 	c.id = int(d.get("id", 0))
 	c.name = str(d.get("name", "이름없음"))
 	c.description = str(d.get("description", ""))
-	c.food = float(d.get("food", 0))
-	c.goods = float(d.get("goods", 0))
-	c.gold = float(d.get("gold", 0))
+	c.commandery = str(d.get("commandery", ""))
+	c.historical_population = int(d.get("historical_population", 0))
+	if c.historical_population > 0:
+		c.start_population = roundi(c.historical_population * scale)
+	else:
+		c.start_population = int(d.get("population", 0))
+	c.food = float(d.get("food", 0)) if not d.has("food_per_person") else c.start_population * float(d.food_per_person)
+	c.goods = float(d.get("goods", 0)) if not d.has("goods_per_person") else c.start_population * float(d.goods_per_person)
+	c.gold = float(d.get("gold", 0)) if not d.has("gold_per_person") else c.start_population * float(d.gold_per_person)
 	c.security = float(d.get("security", 50))
 	c.base_security = c.security
 	c.education = float(d.get("education", 0))
-	for n in d.get("neighbors", []):
-		c.neighbors.append(int(n))
+	c.realm = int(d.get("realm", RealmData.NONE))
+	var pos: Array = d.get("pos", [0, 0])
+	c.world_pos = Vector2(float(pos[0]), float(pos[1]))
 	c.map_settings = d.get("map", {})
-	c.start_population = int(d.get("population", 0))
 	c.start_role_ratio = d.get("role_ratio", {})
 	for key in c.role_targets:
 		c.role_targets[key] = float(c.start_role_ratio.get(key, 0.0))

@@ -15,7 +15,7 @@ func _init() -> void:
 
 
 func _check_start_and_tier() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	EconomySystem.take_census(world)
 	for city in world.cities:
 		var m := Arms.workshop_manager(world, city.id)
@@ -30,7 +30,7 @@ func _check_start_and_tier() -> void:
 
 ## 한 달 제작: 군수물자를 써서 최고 티어를 만듦. 공방이 없으면 못 만듦
 func _check_production() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	EconomySystem.take_census(world)
 	var c := world.cities[0]
 	var goods := c.goods
@@ -48,7 +48,7 @@ func _check_production() -> void:
 func _check_battle_effect() -> void:
 	var ratios := []
 	for good in [false, true]:
-		var world := World.create_new(190)
+		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		EconomySystem.take_census(world)
 		if good:
 			world.cities[1].arms = {"weapon": [0, 0, 0, 2000], "armor": [0, 0, 0, 2000]}
@@ -61,7 +61,7 @@ func _check_battle_effect() -> void:
 
 ## 전사·포로가 된 사람의 병장기는 사라지고, 산 사람 것은 창고로 돌아옴
 func _check_losses() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	EconomySystem.take_census(world)
 	var c := world.cities[1]
 	var before := Arms.total(c.arms.weapon)

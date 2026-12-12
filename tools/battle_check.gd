@@ -18,7 +18,7 @@ func _init() -> void:
 
 ## 진류 병사 1,000 vs 제남 병사 1,000: 전사자가 인구에서 빠지고 집계가 맞는지
 func _check_basic() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var alive_before := world.store.alive_count
 	var b := Battle.create_field(world, 0, 1000, 1, 1000)
 	_expect("편성", b.units.size() == 20 and b.units[0].alive_count == 100, "%d개 백인단, 첫 부대 %d명, 사기 %.0f" % [b.units.size(), b.units[0].alive_count, b.units[0].morale])
@@ -41,7 +41,7 @@ func _check_numbers() -> void:
 	var wins := 0
 	var lines := PackedStringArray()
 	for seed in [1, 2, 3]:
-		var world := World.create_new(190 + seed)
+		var world := World.create_new(190 + seed, GameConfig.TESTBED_CITY_COUNT)
 		var b := Battle.create_field(world, 0, 2000, 1, 1000)
 		b.run_to_end()
 		if b.winner == 0:
@@ -56,7 +56,7 @@ func _check_numbers() -> void:
 func _check_morale() -> void:
 	var results := []
 	for low in [false, true]:
-		var world := World.create_new(190)
+		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		var b := Battle.create_field(world, 0, 1000, 1, 1000)
 		if low:
 			for u in b.units:
@@ -87,7 +87,7 @@ func _check_angles() -> void:
 
 ## 지휘관이 전사하면 승계
 func _check_successor() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var b := Battle.create_field(world, 0, 100, 1, 100)
 	var u := b.units[0]
 	var old := u.commander_id()
@@ -100,7 +100,7 @@ func _check_successor() -> void:
 func _check_determinism() -> void:
 	var s := []
 	for k in 2:
-		var world := World.create_new(77)
+		var world := World.create_new(77, GameConfig.TESTBED_CITY_COUNT)
 		var b := Battle.create_field(world, 0, 800, 1, 800)
 		b.run_to_end()
 		s.append(b.summary())
