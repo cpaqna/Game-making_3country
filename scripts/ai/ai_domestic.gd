@@ -4,8 +4,7 @@ extends RefCounted
 ##
 ## [직업 비율] 도시마다 다음 달 인구 조사 때 맞춰질 목표만 정합니다 (city.role_targets).
 ##   병사 = 처음 비율 + 호전성 보너스 (+ 이웃 적이 더 강하면 위협 보너스) (- 식량이 모자라면 감축)
-##   역부 = 처음 비율 (+ 공사가 밀려 있으면 보너스), 상인·장인 = 처음 비율
-##   합계는 RoleAllocator.MAX_TOTAL_RATIO 를 넘지 않음
+##   문관 = START_OFFICIAL_SHARE. 나머지 성인은 백성 (공사는 백성의 노역으로)
 ## [건설] 시설 가동률(Facilities)을 보고 가장 급한 건물 하나를 빈 칸에 착공합니다.
 ##   식량 부족 + 농지 모자람 → 농경지, 과밀 → 이방, 농지 → 공방 → 병영(호전적이면) → 관시 순
 ##   성안 건물은 성 중심에서, 성 밖 건물은 해자 바깥에서부터 가까운 빈 칸을 찾음
@@ -21,19 +20,8 @@ static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
 	if city.food_reserve_days() < GameConfig.AI_FOOD_LOW_DAYS:
 		soldier -= GameConfig.AI_SOLDIER_FAMINE_CUT
 	soldier = clampf(soldier, GameConfig.AI_SOLDIER_MIN, GameConfig.AI_SOLDIER_MAX)
-	var laborer := float(start.get("laborer", 0.06))
-	if not city.map.site_queue.is_empty():
-		laborer += GameConfig.AI_LABORER_BUILD_BONUS
-	var artisan := float(start.get("artisan", 0.08))
-	# 합계가 상한을 넘으면 역부·상인을 줄임 (병사는 지킴)
-	var room := RoleAllocator.MAX_TOTAL_RATIO - soldier
-	if laborer + artisan > room:
-		var k := room / (laborer + artisan)
-		laborer *= k
-		artisan *= k
 	city.role_targets["soldier"] = snappedf(soldier, 0.001)
-	city.role_targets["laborer"] = snappedf(laborer, 0.001)
-	city.role_targets["artisan"] = snappedf(artisan, 0.001)
+	city.role_targets["official"] = GameConfig.START_OFFICIAL_SHARE
 
 
 ## 가장 급한 건물을 고름 (지을 게 없으면 -1)

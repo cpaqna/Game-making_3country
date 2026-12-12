@@ -151,9 +151,20 @@ const FOOD_PER_PERSON_PER_DAY := 1.0
 ## 농민의 실제 농업 능력 1점당 하루 식량 생산량
 ## (농민 1명이 농업 30이면 하루 약 2 → 자기 가족 몫과 아동·병사 몫을 겨우 넉넉히 대는 수준)
 const FOOD_PER_FARMING_POINT := 0.065
-## 상인·장인 1명이 하루에 만드는 군수물자와 금 (성별 상업 배율이 곱해짐)
-const GOODS_PER_ARTISAN := 0.2
-const GOLD_PER_ARTISAN := 0.1
+## 상업 (사용자 결정 2026-12-12: 상인 직종 없음). 성인 백성은 농사 틈틈이 장사·수공업을 함:
+## 백성 1명의 상업력 = 성별 상업 배율 × COMMONER_COMMERCE_SHARE. 상업력 1점이 하루에 만드는 군수물자와 금
+const COMMONER_COMMERCE_SHARE := 0.1
+const GOODS_PER_COMMERCE_POINT := 0.2
+const GOLD_PER_COMMERCE_POINT := 0.1
+## 노역(군역) (사용자 결정 2026-12-12: 공병 직종 없음). 백성 남자(CORVEE_MIN_AGE~CORVEE_MAX_AGE세)가
+## 달마다 이 비율만큼 노역에 나감 (1~12월). 농번기(3~9월)는 적게, 휴농기(10~2월)는 많이
+const CORVEE_SHARE_BY_MONTH := [0.35, 0.35, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.35, 0.35, 0.35]
+const CORVEE_MIN_AGE := 14
+const CORVEE_MAX_AGE := 55
+## 문관 (장교): 성인 중 처음 문관 비율. 문관 행정력 합이 성인 1명당 OFFICIAL_ADMIN_FULL 이면 세금 +OFFICIAL_TAX_BONUS_MAX
+const START_OFFICIAL_SHARE := 0.005
+const OFFICIAL_ADMIN_FULL := 0.3
+const OFFICIAL_TAX_BONUS_MAX := 0.3
 ## 성인 1명이 하루에 내는 세금(금). 치안 100이면 그대로, 치안이 낮으면 덜 걷힘
 const TAX_PER_ADULT := 0.02
 ## 병사 1명 하루 급여(금)
@@ -164,12 +175,12 @@ const ROLE_ADAPT_DAYS := 60
 const ADAPTING_EFFICIENCY := 0.5
 
 ## 한 달 일한 경험으로 오르는 능력치 [직업별]. 잠재력 이상으로는 안 오름
-const MONTHLY_XP_FARMING := 0.1     # 농민 → 농업
-const MONTHLY_XP_LABOR := 0.1       # 역부 → 역부
+const MONTHLY_XP_FARMING := 0.1     # 백성 → 농업
+const MONTHLY_XP_LABOR := 0.1       # 백성 → 역부 (노역에 나간 비율만큼)
 const MONTHLY_XP_MIGHT := 0.08      # 병사 → 무력
 const MONTHLY_XP_LEADERSHIP := 0.04 # 병사 → 통솔
-const MONTHLY_XP_ADMIN := 0.05      # 상인·장인 → 행정
-const MONTHLY_XP_POLITICS := 0.03   # 상인·장인 → 모사
+const MONTHLY_XP_ADMIN := 0.05      # 문관 → 행정
+const MONTHLY_XP_POLITICS := 0.03   # 문관 → 모사
 
 ## 식량 여유도 → 결혼·출산 배율: 비축 일수가 이 값이면 1.0배 (0일이면 FOOD_FACTOR_MIN)
 const FOOD_COMFORT_DAYS := 180.0
@@ -190,6 +201,8 @@ const WEAK_STAMINA := 40
 
 ## 내정 창에서 직업 비율을 한 번에 바꾸는 단위
 const ROLE_RATIO_STEP := 0.01
+## 문관 비율을 [−] [+] 한 번에 바꾸는 양
+const OFFICIAL_RATIO_STEP := 0.001
 
 
 # ─────────────────────────────────────────────
@@ -239,7 +252,7 @@ const MOAT_GAP := 1
 const FARMERS_PER_FARM_TILE := 100
 ## 처음 지도의 농지는 지금 농민의 이만큼 배를 받아 줄 만큼 깜 (자라나는 아이들 몫으로 10% 여유)
 const START_FARM_HEADROOM := 1.1
-## 병사 몇 명당 병영 1칸, 상인·장인 몇 명당 공방 1칸 (초기 지도)
+## 병사 몇 명당 병영 1칸, 상업력 몇 점당 공방 1칸 (초기 지도)
 const SOLDIERS_PER_BARRACKS_TILE := 400
 const ARTISANS_PER_WORKSHOP_TILE := 400
 ## 교화도 몇 점당 학당 1칸
@@ -283,7 +296,7 @@ const ATTRACT_CROWDING_PENALTY := 30.0
 ## 농지가 없는 농민(농지 칸 × FARMERS_PER_FARM_TILE 을 넘는 농민)의 생산 효율
 ## (남의 땅 소작·황무지 개간이라 30%만 거둠)
 const LANDLESS_FARMER_EFFICIENCY := 0.3
-## 공방이 없는 상인·장인(공방 칸 × ARTISANS_PER_WORKSHOP_TILE 을 넘는 인원)의 군수물자 생산 효율
+## 공방이 모자란 상업력(공방 칸 × ARTISANS_PER_WORKSHOP_TILE 을 넘는 몫)의 군수물자 생산 효율
 const NO_WORKSHOP_EFFICIENCY := 0.5
 
 ## 학당 1칸이 올려 주는 교화도 목표치는 EDUCATION_PER_SCHOOL_TILE (최대 100)
@@ -502,8 +515,6 @@ const AI_SOLDIER_THREAT_BONUS := 0.04
 const AI_SOLDIER_FAMINE_CUT := 0.03
 const AI_SOLDIER_MIN := 0.03
 const AI_SOLDIER_MAX := 0.22
-## 공사가 밀려 있으면 역부 비율을 이만큼 올림
-const AI_LABORER_BUILD_BONUS := 0.03
 ## 비축 식량이 이 일수보다 적으면 "식량 부족"으로 판단
 const AI_FOOD_LOW_DAYS := 90
 ## AI 도시 한 곳에서 동시에 벌이는 공사 수 상한, 착공 후에도 남겨 둘 금
@@ -586,8 +597,8 @@ const FORAGE_SECURITY_LOSS := 0.05
 ## (예: 교화도 50·상업 60 → 60 + 110 × 1.2 = 192 ≈ 길 두 번 거리, 교화도 20·상업 30 → 이웃 도시 정도)
 const INTEL_RANGE_BASE := 60.0
 const INTEL_RANGE_PER_POINT := 1.2
-## 상업 점수: 성인 중 상인·장인 비율이 이만큼이면 100
-const COMMERCE_FULL_SHARE := 0.2
+## 상업 점수: 성인 1명당 상업력이 이만큼이면 100
+const COMMERCE_FULL_SHARE := 0.16
 
 ## 척후: 내 도시의 병사 SCOUT_SIZE 명이 지도 위 한 자리로 가서 머물며 둘레를 봄 (샛길로 곧장 감)
 const SCOUT_SIZE := 5

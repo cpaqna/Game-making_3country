@@ -146,7 +146,8 @@ static func _place_inner_buildings(rng: RandomNumberGenerator, m: CityMap, city:
 		[S.BARRACKS, maxi(1, ceili(float(roles[PopulationStore.Role.SOLDIER]) / GameConfig.SOLDIERS_PER_BARRACKS_TILE))],
 		[S.GRANARY, GameConfig.GRANARY_TILES],
 		# 공방·학당은 지금 인원·교화도를 딱 감당할 만큼 (올림)
-		[S.WORKSHOP, maxi(1, ceili(float(roles[PopulationStore.Role.ARTISAN]) / GameConfig.ARTISANS_PER_WORKSHOP_TILE))],
+		# 공방: 백성 상업력(성인 백성 × COMMONER_COMMERCE_SHARE 어림)을 감당할 만큼
+		[S.WORKSHOP, maxi(1, ceili(roles[PopulationStore.Role.FARMER] * GameConfig.COMMONER_COMMERCE_SHARE * GameConfig.FEMALE_COMMERCE_FACTOR / GameConfig.ARTISANS_PER_WORKSHOP_TILE))],
 		[S.SCHOOL, maxi(1, ceili(city.education / GameConfig.EDUCATION_PER_SCHOOL_TILE))],
 	]
 	var cursor := 0

@@ -27,7 +27,7 @@ static func warnings(city: CityData) -> PackedStringArray:
 	var f := city.facilities
 	var out := PackedStringArray()
 	if f.farm_cover < 0.99:
-		out.append("농지 부족: 땅 없는 농민 %d명 (생산 30%%)" % roundi(city.census.farmers * (1.0 - f.farm_cover)))
+		out.append("농지 부족: 땅 없는 백성 %d명 (생산 30%%)" % roundi(city.census.farmers * (1.0 - f.farm_cover)))
 	if f.workshop_cover < 0.99:
 		out.append("공방 부족 (군수 생산 50%)")
 	if f.barracks_cover < 0.99:

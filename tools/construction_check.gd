@@ -34,15 +34,14 @@ func _init() -> void:
 		days += 1
 	_expect("농지 완공", m.get_structure(outside.x, outside.y) == S.FARMLAND and days > 0, "%d일 걸림 (하루 작업력 %.0f, 공사량 %.0f)" % [days, power, BuildingCatalog.info(S.FARMLAND).work])
 
-	# 성벽 1칸: 공사량이 커서 오래 걸림, 역부를 늘리면 빨라짐
+	# 성벽 1칸: 공사량이 커서 오래 걸림. 백성이 노역에 많이 나가는 휴농기(겨울)에 시작하면 빨리 끝남
 	var wall_days := []
-	for laborer_ratio in [0.08, 0.30]:
+	for start_day in [4 * GameConfig.DAYS_PER_MONTH, 9 * GameConfig.DAYS_PER_MONTH]:  # 5월 1일(농번기), 10월 1일(휴농기)
 		var w := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
+		w.today = start_day
 		var s2 := Simulation.new(w)
 		s2.add_system(EconomySystem.new(w))
 		s2.add_system(ConstructionSystem.new())
-		RoleAllocator.set_target(w, 0, "laborer", laborer_ratio)
-		w.cities[0].census.labor_power = w.cities[0].census.labor_power  # 적응 기간 효율 그대로
 		var spot := _find(w.cities[0].map, false)
 		ConstructionSystem.order(w, 0, spot.x, spot.y, S.WALL)
 		var d := 0
@@ -50,7 +49,7 @@ func _init() -> void:
 			s2.step_day()
 			d += 1
 		wall_days.append(d)
-	_expect("역부를 늘리면 성벽이 빨리 완공", wall_days[1] < wall_days[0], "역부 8%%: %d일, 역부 30%%: %d일" % wall_days)
+	_expect("휴농기에 시작하면 성벽이 빨리 완공", wall_days[1] < wall_days[0], "농번기 시작 %d일, 휴농기 시작 %d일" % wall_days)
 
 	# 취소: 비용 절반 반환
 	var g := city.gold

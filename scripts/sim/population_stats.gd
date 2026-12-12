@@ -10,7 +10,7 @@ const AGE_BAND_NAMES := ["아동 0~13", "청장년 14~45", "중장년 46~59", "�
 
 
 ## 도시 ID 순서대로 통계 사전 배열을 돌려줍니다.
-## 각 사전의 키: total, male, female, married, age_bands[4], roles[6], ranks[6],
+## 각 사전의 키: total, male, female, married, age_bands[4], roles[N_ROLES], ranks[6],
 ##              avg_stats[6](성인 평균), adult_count
 ## only_city >= 0 이면 그 도시만 자세히 세고, 나머지 도시 칸은 비워 둡니다. (대시보드가 한 도시만 볼 때 빠름)
 ## [속도] 30만 명을 훑으므로 배열을 지역 변수로 꺼내고, 도시별 합계도 Packed 배열에 모은 뒤 마지막에 사전으로 옮깁니다.
@@ -35,7 +35,7 @@ static func summarize(world: World, only_city: int = -1) -> Array[Dictionary]:
 	var male := PackedInt32Array(); male.resize(n)
 	var married := PackedInt32Array(); married.resize(n)
 	var bands := PackedInt32Array(); bands.resize(n * 4)
-	var role_counts := PackedInt32Array(); role_counts.resize(n * 6)
+	var role_counts := PackedInt32Array(); role_counts.resize(n * N_ROLES)
 	var rank_counts := PackedInt32Array(); rank_counts.resize(n * 6)
 	var adult_list := PackedInt32Array()  # 성인 ID (능력치 평균은 아래에서 따로 한 열씩 계산)
 
@@ -56,7 +56,7 @@ static func summarize(world: World, only_city: int = -1) -> Array[Dictionary]:
 			band = 1 if age_days < middle_day else (2 if age_days < old_day else 3)
 			adult_list.append(id)
 		bands[c * 4 + band] += 1
-		role_counts[c * 6 + roles[id]] += 1
+		role_counts[c * N_ROLES + roles[id]] += 1
 		rank_counts[c * 6 + ranks[id]] += 1
 
 	# 성인 평균 능력치: 능력치 한 열씩 성인 목록만 더함
@@ -79,8 +79,9 @@ static func summarize(world: World, only_city: int = -1) -> Array[Dictionary]:
 		s.adult_count = adults[c]
 		for b in 4:
 			s.age_bands[b] = bands[c * 4 + b]
+		for k in N_ROLES:
+			s.roles[k] = role_counts[c * N_ROLES + k]
 		for k in 6:
-			s.roles[k] = role_counts[c * 6 + k]
 			s.ranks[k] = rank_counts[c * 6 + k]
 			if adults[c] > 0:
 				s.avg_stats[k] = stat_sums[c * 6 + k] / float(adults[c])
@@ -88,11 +89,15 @@ static func summarize(world: World, only_city: int = -1) -> Array[Dictionary]:
 	return result
 
 
+## 직업 가짓수 (PopulationStore.Role 의 개수)
+const N_ROLES := 5
+
+
 static func _empty_summary() -> Dictionary:
 	return {
 		"total": 0, "male": 0, "female": 0, "married": 0, "adult_count": 0,
 		"age_bands": [0, 0, 0, 0],
-		"roles": [0, 0, 0, 0, 0, 0],
+		"roles": [0, 0, 0, 0, 0],
 		"ranks": [0, 0, 0, 0, 0, 0],
 		"avg_stats": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 	}

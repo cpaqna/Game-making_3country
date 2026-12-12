@@ -99,9 +99,10 @@ static func city_text(world: World, city: CityData, s: Dictionary) -> String:
 	for i in PopulationStore.ROLE_NAMES.size():
 		t += "  %s: %s명\n" % [PopulationStore.ROLE_NAMES[i], comma(s.roles[i])]
 
-	t += "\n[b]지휘관[/b]  십인장 %d / 백부장 %d / 천인장 %d / 문관 %d\n" % [
-		s.ranks[PopulationStore.Rank.SQUAD_LEADER], s.ranks[PopulationStore.Rank.CENTURION],
-		s.ranks[PopulationStore.Rank.CHILIARCH], s.ranks[PopulationStore.Rank.OFFICIAL]]
+	t += "\n[b]장교[/b]  무관: 백부장 %d / 천인장 %d / 장군 %d (십인장 %d) · 문관 %d\n" % [
+		s.ranks[PopulationStore.Rank.CENTURION], s.ranks[PopulationStore.Rank.CHILIARCH], s.ranks[PopulationStore.Rank.GENERAL],
+		s.ranks[PopulationStore.Rank.SQUAD_LEADER], s.ranks[PopulationStore.Rank.OFFICIAL]]
+	t += "이번 달 노역에 나간 백성 약 %s명 (휴농기 10~2월에 많음)\n" % comma(int(city.census.get("corvee", 0)))
 
 	t += "[b]성인 평균 능력치[/b]\n  "
 	for i in PopulationStore.STAT_NAMES.size():
