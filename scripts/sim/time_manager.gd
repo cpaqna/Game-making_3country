@@ -23,6 +23,8 @@ const MANUAL_REASON := "manual"
 var speed := 1
 ## 아직 하루가 되지 못하고 쌓여 있는 시간(초)
 var _accumulated := 0.0
+## 아직 한 틱이 되지 못하고 쌓여 있는 전투 틱 (내 전투가 있을 때만 씀)
+var _tick_accumulated := 0.0
 ## 현재 걸려 있는 일시정지 사유들 (키만 사용)
 var _pause_reasons := {}
 
@@ -82,3 +84,17 @@ func advance(delta: float) -> int:
 		days = GameConfig.MAX_DAYS_PER_FRAME
 		_accumulated = 0.0
 	return days
+
+
+## 내 전투가 벌어지는 동안: 하루 대신 "전투 틱" 단위로 시간을 셉니다. (세상 전체가 함께 느려짐)
+## 1배속에서 1초에 BATTLE_TICKS_PER_SECOND 틱. 멈춰 있으면 0
+func advance_ticks(delta: float) -> int:
+	if is_paused():
+		return 0
+	_tick_accumulated += delta * speed * GameConfig.BATTLE_TICKS_PER_SECOND
+	var ticks := int(_tick_accumulated)
+	_tick_accumulated -= ticks
+	if ticks > GameConfig.MAX_TICKS_PER_FRAME:
+		ticks = GameConfig.MAX_TICKS_PER_FRAME
+		_tick_accumulated = 0.0
+	return ticks

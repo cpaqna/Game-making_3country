@@ -14,7 +14,8 @@ static func build(world: World, city_id: int, count: int, side: int) -> Array[Ba
 	var store := world.store
 	var ids: Array[int] = []
 	for id in store.size():
-		if store.alive[id] == 1 and store.city_id[id] == city_id and store.role[id] == PopulationStore.Role.SOLDIER:
+		if store.alive[id] == 1 and store.city_id[id] == city_id and store.role[id] == PopulationStore.Role.SOLDIER \
+				and store.army_id[id] < 0:  # 이미 출정한 군대의 병사는 빼고
 			ids.append(id)
 	# 계급 높은 사람(지휘관)이 각 백인단에 고루 들어가도록, 백부장을 먼저 골라 각 부대에 하나씩 배정
 	ids.sort_custom(func(a: int, b: int) -> bool: return _key(store, a) > _key(store, b))

@@ -1,0 +1,63 @@
+class_name Expedition
+extends RefCounted
+## 출정: 도시의 병사로 군대를 꾸려 목표 도시를 향해 길을 떠나게 합니다. (Phase 4-③)
+##
+## 1. 길 찾기 (Realms.find_path, 행군 일수 합이 가장 적은 길)
+## 2. 백인단 편성 (ArmyBuilder: 계급 높은 사람부터, 창고 병장기를 전열부터 나눠 줌)
+## 3. 부대원에게 군대 번호를 적음 (PopulationStore.army_id) → 도시 인구 조사에서 빠지고 군량을 먹음
+## 4. 군량을 고향 도시 식량에서 덜어 감 (가는 길 일수 + 여유분, 최대 고향 식량의 절반)
+
+
+## 출정할 수 없는 까닭 (할 수 있으면 빈 글자)
+static func problem(world: World, from_city: int, count: int, target: int) -> String:
+	if from_city == target:
+		return "같은 도시로는 출정할 수 없습니다."
+	if world.cities[from_city].realm == RealmData.NONE:
+		return "주인 없는 도시에서는 출정할 수 없습니다."
+	if count < GameConfig.EXPEDITION_STEP:
+		return "병사가 너무 적습니다 (최소 %d명)." % GameConfig.EXPEDITION_STEP
+	if Realms.find_path(world, from_city, target).is_empty():
+		return "길로 이어져 있지 않습니다."
+	return ""
+
+
+## 출정할 때 챙길 군량 (count 명, 길 days 일 기준)
+static func food_needed(count: int, days: int) -> float:
+	return count * GameConfig.FOOD_PER_PERSON_PER_DAY * GameConfig.MARCH_FOOD_MULTIPLIER \
+			* (days + GameConfig.MARCH_FOOD_EXTRA_DAYS)
+
+
+## 군대를 만들어 떠나보냅니다. 실패하면 null
+static func dispatch(world: World, from_city: int, count: int, target: int) -> Army:
+	if problem(world, from_city, count, target) != "":
+		return null
+	var city := world.cities[from_city]
+	var units := ArmyBuilder.build(world, from_city, count, 0)
+	if units.is_empty():
+		return null
+	var war := world.war
+	var army := Army.new()
+	army.id = war.next_army_id
+	war.next_army_id += 1
+	army.realm = city.realm
+	army.home_city = from_city
+	army.target_city = target
+	army.units = units
+	army.path = Realms.find_path(world, from_city, target)
+	army.prev_road_t = army.road_t()
+	army.label = "%s %s 출진" % [Realms.realm_name(world, city.realm), city.name]
+	var n := army.alive_count()
+	for pid in army.member_ids():
+		world.store.set_army(pid, army.id)
+	# 군량: 고향 식량에서 덜어 감
+	var food := minf(food_needed(n, Realms.path_days(world, army.path)), city.food * GameConfig.MARCH_FOOD_MAX_SHARE)
+	city.food -= food
+	army.food = food
+	# 도시 인구 조사 숫자에서 바로 빼 둠 (다음 달 인구 조사 때 다시 정확히 셈)
+	city.census.population -= n
+	city.census.adults -= n
+	city.census.soldiers -= n
+	war.armies.append(army)
+	war.add_log(world, "%s에서 %s %d명 출진 → %s (%d일 거리)" % [city.name, Realms.realm_name(world, city.realm), n,
+			world.cities[target].name, Realms.path_days(world, army.path)])
+	return army

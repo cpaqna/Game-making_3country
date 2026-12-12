@@ -47,6 +47,33 @@ static func create_field(p_world: World, attacker: int, a_count: int, defender: 
 	return b
 
 
+## 이미 편성된 백인단끼리 야전 (전국 지도 위에서 행군 중인 군대가 마주쳤을 때, Phase 4-③)
+## side_cities = [0쪽 고향 도시, 1쪽 고향 도시] (포로가 끌려갈 곳·이름표용)
+static func create_from_units(p_world: World, side_cities: Array, a_units: Array[BattleUnit], d_units: Array[BattleUnit]) -> Battle:
+	var b := Battle.new()
+	b.world = p_world
+	b.side_city = side_cities.duplicate()
+	for u in a_units:
+		prepare_unit(u, 0)
+	for u in d_units:
+		prepare_unit(u, 1)
+	b._deploy(a_units, 8.0, Vector2.RIGHT)
+	b._deploy(d_units, b.width - 8.0, Vector2.LEFT)
+	b.compute_hq()
+	return b
+
+
+## 행군하던 부대를 새 전투에 세우기 전에: 편(side), 상태·명령·적·이번 전투 타격 수를 처음으로
+static func prepare_unit(u: BattleUnit, side: int) -> void:
+	u.side = side
+	u.state = State.ADVANCE if u.alive_count > 0 else State.GONE
+	u.opponent = null
+	u.order = 0
+	u.flanked_this_tick = false
+	u.hits.resize(u.members.size())
+	u.hits.fill(0)
+
+
 ## 본진 = 처음 진을 친 부대들의 가운데 (전령이 여기서 출발)
 func compute_hq() -> void:
 	for side in 2:
@@ -272,13 +299,16 @@ func finish() -> void:
 			# 진 쪽 패주병 중 아직 전장에 남은 사람은 일부 붙잡힘 → 이긴 쪽 도시의 농민이 됨
 			if winner >= 0 and u.side != winner and u.state == State.ROUT and rng.randf() < GameConfig.CAPTURE_CHANCE:
 				captured[u.side] += 1
+				store.set_army(id, PopulationStore.NO_ID)  # 포로는 군대에서 빠짐 (병장기도 잃음)
 				store.set_city(id, side_city[winner])
 				store.set_role(id, PopulationStore.Role.FARMER, world.today)
 				store.set_rank(id, PopulationStore.Rank.COMMONER)
 				store.set_stamina(id, maxi(int(u.hp[i]), 1))
 				continue
 			escaped[u.side] += 1
-			Arms.return_item(world.cities[u.city_id], u, i)  # 살아 돌아온 사람의 병장기는 창고로
+			# 살아 돌아온 사람의 병장기는 창고로. 단, 행군 중인 군대(Phase 4-③)는 계속 들고 다님
+			if store.army_id[id] < 0:
+				Arms.return_item(world.cities[u.city_id], u, i)
 			store.set_stamina(id, maxi(int(u.hp[i]), 1))
 			store.set_morale(id, keep_morale)
 			if u.hits[i] > 0:

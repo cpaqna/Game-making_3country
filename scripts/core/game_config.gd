@@ -462,3 +462,26 @@ const FLY_TO_TILE_PX := 12.0
 const FLY_TO_SECONDS := 0.6
 ## 인재 명단에 보여줄 최대 인원
 const TALENT_SHOW_COUNT := 40
+
+
+# ─────────────────────────────────────────────
+# 실시간 군대 (Phase 4-③)
+# ─────────────────────────────────────────────
+
+## 전투 엔진 몇 틱이 하루인지. 전투는 언제나 하루에 이만큼 진행됩니다 (보든 안 보든 똑같음)
+## 내 전투가 벌어지는 동안은 세상 전체가 BATTLE_TICKS_PER_SECOND 속도로 느려짐 → 1배속에서 하루 = 10초
+const BATTLE_TICKS_PER_DAY := 60
+## 한 프레임에 너무 많은 틱을 돌리지 않도록 (느린 컴퓨터 보호)
+const MAX_TICKS_PER_FRAME := 30
+## 행군 중 식량: 평소의 1.5배 (설계서)
+const MARCH_FOOD_MULTIPLIER := 1.5
+## 출정할 때 챙기는 군량: 가는 길 일수 + 이 일수만큼. 단 고향 식량의 MARCH_FOOD_MAX_SHARE 까지만
+const MARCH_FOOD_EXTRA_DAYS := 30
+const MARCH_FOOD_MAX_SHARE := 0.5
+## 군량이 떨어지면 하루마다 사기·체력이 깎임
+const NO_FOOD_MORALE_LOSS := 3.0
+const NO_FOOD_STAMINA_LOSS := 2
+## 같은 길 위 두 적군이 이 거리(길 길이 대비 비율) 안이면 마주침
+const ENCOUNTER_RANGE := 0.04
+## 최근 소식(출발·전투·함락) 몇 줄을 기억할지
+const WAR_LOG_SIZE := 12

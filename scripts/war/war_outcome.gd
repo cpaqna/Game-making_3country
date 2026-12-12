@@ -1,0 +1,151 @@
+class_name WarOutcome
+extends RefCounted
+## 전투가 끝난 뒤 군대와 도시에 결과를 반영합니다. (Phase 4-③)
+##
+## 야전:  이긴 군대는 가던 길을 계속 가고, 진 군대(무승부면 둘 다)는 고향 쪽으로 물러남
+## 공성전: 공격 측이 이기면 도시를 점령 → 도시 주인이 바뀌고, 군대는 그 도시에 들어가 주둔.
+##         살아남은 수비병은 항복해 농민이 됨. 공격 측이 지면 고향으로 물러남
+## 사람 데이터(전사·포로·체력)는 이미 Battle.finish() 가 반영했고, 여기서는 군대·도시만 정리합니다.
+
+const Role := PopulationStore.Role
+
+
+## 끝난 전투 하나를 정리합니다.
+static func resolve(world: World, wb: WarBattle) -> void:
+	wb.resolved = true
+	if wb.kind == WarBattle.Kind.FIELD:
+		_resolve_field(world, wb)
+	else:
+		_resolve_siege(world, wb)
+
+
+static func _resolve_field(world: World, wb: WarBattle) -> void:
+	var w := wb.battle.winner
+	for side in wb.armies.size():
+		var army := wb.armies[side]
+		army.compact(world.store)
+		if army.units.is_empty():
+			army.state = Army.State.DONE
+			world.war.add_log(world, "%s 전멸" % army.label)
+			continue
+		if side == w:
+			army.state = Army.State.MARCH  # 이긴 쪽은 가던 길을 계속
+		else:
+			retreat(world, army)
+	var text := "무승부" if w < 0 else "%s 승리" % Realms.realm_name(world, wb.armies[w].realm)
+	world.war.add_log(world, "%s: %s (전사 %d · %d명)" % [wb.title(world), text, wb.battle.killed[0], wb.battle.killed[1]])
+
+
+static func _resolve_siege(world: World, wb: WarBattle) -> void:
+	var army := wb.armies[0]
+	var city := world.cities[wb.city]
+	army.compact(world.store)
+	if wb.battle.winner == 0 and not army.units.is_empty():
+		_surrender_defenders(world, wb.battle)
+		capture(world, army, wb.city)
+		return
+	world.war.add_log(world, "%s: %s 수비 성공 (공격군 전사 %d명)" % [wb.title(world),
+			Realms.realm_name(world, city.realm), wb.battle.killed[0]])
+	if army.units.is_empty():
+		army.state = Army.State.DONE
+		return
+	retreat(world, army)
+
+
+## 함락된 도시에서 살아남은 수비병은 항복해 농민이 됨
+static func _surrender_defenders(world: World, battle: Battle) -> void:
+	var store := world.store
+	for u in battle.units:
+		if u.side != 1:
+			continue
+		for i in u.members.size():
+			var pid := u.members[i]
+			if u.alive[i] == 1 and store.alive[pid] == 1 and store.role[pid] == Role.SOLDIER:
+				store.set_role(pid, Role.FARMER, world.today)
+				store.set_rank(pid, PopulationStore.Rank.COMMONER)
+
+
+## 도시를 점령: 주인을 바꾸고 군대를 그 도시에 들여보냄
+static func capture(world: World, army: Army, city_id: int) -> void:
+	var city := world.cities[city_id]
+	var old := Realms.realm_name(world, city.realm)
+	city.realm = army.realm
+	world.war.add_log(world, "%s 함락! %s → %s" % [city.name, old, Realms.realm_name(world, army.realm)])
+	enter_city(world, army, city_id)
+
+
+## 군대가 도시에 들어가 주둔: 부대원은 그 도시 사람이 되고, 병장기·남은 군량은 그 도시 창고로
+static func enter_city(world: World, army: Army, city_id: int) -> void:
+	var store := world.store
+	var city := world.cities[city_id]
+	for u in army.units:
+		for i in u.members.size():
+			var pid := u.members[i]
+			if u.alive[i] == 0 or store.alive[pid] == 0:
+				continue
+			store.set_army(pid, PopulationStore.NO_ID)
+			store.set_city(pid, city_id)
+			store.set_stamina(pid, maxi(int(u.hp[i]), 1))
+			Arms.return_item(city, u, i)
+	city.food += army.food
+	army.food = 0.0
+	army.state = Army.State.DONE
+	# 사람이 옮겨졌으니 인구 조사를 다시 함 (모든 도시. 가끔 있는 일이라 괜찮음)
+	EconomySystem.take_census(world)
+
+
+## 진 군대가 물러날 도시: 고향이 아직 내 것이면 고향, 아니면 길로 갈 수 있는 가장 가까운 내 도시 (없으면 -1)
+static func fallback_city(world: World, army: Army, from: int) -> int:
+	if world.cities[army.home_city].realm == army.realm and not Realms.find_path(world, from, army.home_city).is_empty():
+		return army.home_city
+	var best := -1
+	var best_days := 1 << 30
+	for c in Realms.cities_of(world, army.realm):
+		var p := Realms.find_path(world, from, c)
+		if not p.is_empty() and Realms.path_days(world, p) < best_days:
+			best = c
+			best_days = Realms.path_days(world, p)
+	return best
+
+
+## 물러나기: 길 위에 있으면 왔던 쪽으로 돌아서고, 도시에 있으면 그 도시에서 출발
+static func retreat(world: World, army: Army) -> void:
+	army.mission = Army.Mission.RETURN
+	army.state = Army.State.MARCH
+	if army.is_on_road() and army.progress > 0.0:
+		# 길 한가운데: 방향을 뒤집어 출발 도시 쪽으로
+		var back := army.from_city()
+		var ahead := army.to_city()
+		var dest := fallback_city(world, army, back)
+		if dest < 0:
+			_disband_lost(world, army, back)
+			return
+		var rest := Realms.find_path(world, back, dest)
+		army.path = [ahead, back] as Array[int]
+		for i in range(1, rest.size()):
+			army.path.append(rest[i])
+		army.leg = 0
+		army.progress = 1.0 - army.progress
+		army.target_city = dest
+	else:
+		var here := army.from_city() if army.progress <= 0.0 else army.to_city()
+		var dest := fallback_city(world, army, here)
+		if dest < 0:
+			_disband_lost(world, army, here)
+			return
+		army.path = Realms.find_path(world, here, dest)
+		army.leg = 0
+		army.progress = 0.0
+		army.target_city = dest
+	army.prev_road_t = army.road_t()
+	world.war.add_log(world, "%s, %s(으)로 물러남" % [army.label, world.cities[army.target_city].name])
+
+
+## 돌아갈 내 도시가 하나도 없음: 그 자리 도시에 흩어져 농민이 됨
+static func _disband_lost(world: World, army: Army, city_id: int) -> void:
+	var store := world.store
+	for pid in army.member_ids():
+		store.set_role(pid, Role.FARMER, world.today)
+		store.set_rank(pid, PopulationStore.Rank.COMMONER)
+	world.war.add_log(world, "%s, 돌아갈 곳이 없어 %s에 흩어짐" % [army.label, world.cities[city_id].name])
+	enter_city(world, army, city_id)

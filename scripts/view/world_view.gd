@@ -9,6 +9,7 @@ extends Control
 ##       칸 하나 = GameConfig.CITY_TILE_WORLD_UNITS 크기로 놓입니다.
 ## 조작: 휠 = 확대/축소(마우스 위치 기준), 오른쪽·가운데 버튼 끌기 = 이동,
 ##       왼쪽 클릭 = 도시 고르기 / 확대된 도시 칸 누르기(건설), 두 번 클릭 = 그 도시로 날아가기
+## 군대(Phase 4-③): 길 위의 세력 색 깃발 + 인원. 전투: 멀리서는 ⚔ 표시, 가까이서는 백인단 블록(BattlePainter)
 ## 이 화면은 World 를 읽기만 하고, 누른 것은 신호로만 알립니다.
 
 ## 도시(동그라미 또는 도시 안 칸)를 눌렀을 때
@@ -17,6 +18,8 @@ signal city_clicked(city_id: int)
 signal tile_clicked(city_id: int, x: int, y: int)
 ## 마우스 아래 도시·칸이 바뀌었을 때 (도시 없음 = -1, 칸 없음 = -1,-1)
 signal hover_changed(city_id: int, x: int, y: int)
+## 전투 표시(멀리서 본 ⚔)를 눌렀을 때 (Phase 4-③)
+signal battle_clicked(wb: WarBattle)
 
 const MAP_SIZE := Vector2(1000, 700)
 const LAND_COLOR := Color(0.36, 0.42, 0.28)
@@ -109,9 +112,13 @@ func zoom_at(screen_pos: Vector2, factor: float) -> void:
 
 ## 도시로 부드럽게 날아가기 (그 도시가 화면 가운데, 도시 칸이 FLY_TO_TILE_PX 크기)
 func fly_to(city_id: int) -> void:
+	fly_to_point(world.cities[city_id].world_pos)
+
+
+## 지도 위 한 점으로 날아가기 (전투 자리 등)
+func fly_to_point(center: Vector2) -> void:
 	_user_moved = true
 	var target_zoom := GameConfig.FLY_TO_TILE_PX / GameConfig.CITY_TILE_WORLD_UNITS
-	var center := world.cities[city_id].world_pos
 	var start_zoom := zoom
 	var start_center := to_world(size / 2.0)
 	var tween := create_tween()
@@ -160,6 +167,13 @@ func _gui_input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_dragging = mb.pressed
 		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			var wb := battle_at(mb.position)
+			if wb != null:
+				battle_clicked.emit(wb)
+				if mb.double_click:
+					fly_to_point(wb.world_pos)
+				accept_event()
+				return
 			var hit := pick(mb.position)
 			if hit.x >= 0:
 				if mb.double_click and hit.y < 0:
@@ -207,6 +221,11 @@ func _draw() -> void:
 			_draw_city_detail(city)
 		else:
 			_draw_city_dot(city)
+	for wb in world.war.battles:
+		_draw_battle(wb, detailed)
+	for army in world.war.armies:
+		if army.state == Army.State.MARCH or army.state == Army.State.WAIT:
+			_draw_army(army)
 
 
 func _draw_polygon(points: Array, color: Color) -> void:
@@ -292,3 +311,61 @@ func _label(pos: Vector2, text: String, font_size: int, color: Color) -> void:
 	var font := get_theme_default_font()
 	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0, 0, 0, 0.8))
 	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+
+# ─────────────────────────────────────────────
+# 군대와 전투 (Phase 4-③)
+# ─────────────────────────────────────────────
+
+## 전장 (0,0) 칸의 지도 좌표. 공성전 = 도시 격자 그대로, 야전 = 마주친 자리를 가운데로
+func battle_origin(wb: WarBattle) -> Vector2:
+	if wb.kind == WarBattle.Kind.SIEGE:
+		return city_map_origin(world.cities[wb.city])
+	return wb.world_pos - Vector2(wb.battle.width, wb.battle.height) * GameConfig.CITY_TILE_WORLD_UNITS / 2.0
+
+
+## 화면 위치 가까이의 전투 표시 (멀리서 볼 때만. 가까이서는 도시·칸을 누름)
+func battle_at(screen_pos: Vector2) -> WarBattle:
+	if world == null or is_detailed():
+		return null
+	for wb in world.war.battles:
+		if screen_pos.distance_to(to_screen(wb.world_pos) + _BATTLE_ICON_OFFSET) <= 14.0:
+			return wb
+	return null
+
+
+const _BATTLE_ICON_OFFSET := Vector2(0, -26)
+
+
+func _draw_battle(wb: WarBattle, detailed: bool) -> void:
+	if detailed:
+		BattlePainter.draw_battle(self, wb.battle, to_screen(battle_origin(wb)), tile_px())
+		return
+	# 멀리서: 빨간 동그라미 + ⚔ (끝난 전투는 회색)
+	var p := to_screen(wb.world_pos) + _BATTLE_ICON_OFFSET
+	var color := Color(0.85, 0.2, 0.15) if not wb.battle.finished else Color(0.5, 0.5, 0.5)
+	draw_circle(p, 12.0, color)
+	draw_arc(p, 12.0, 0, TAU, 24, Color.WHITE, 2.0, true)
+	draw_string(get_theme_default_font(), p + Vector2(-8, 6), "⚔", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+	_label(p + Vector2(15, 5), wb.title(world), 13, Color(1, 0.85, 0.8))
+
+
+## 행군 중인 군대: 세력 색 깃발 + 가는 쪽 화살표 + 인원
+func _draw_army(army: Army) -> void:
+	var p := to_screen(army.world_pos(world))
+	var color := Realms.realm_color(world, army.realm)
+	var dir := (world.cities[army.to_city()].world_pos - world.cities[army.from_city()].world_pos).normalized()
+	if dir != Vector2.ZERO:
+		draw_line(p, p + dir * 22.0, Color.WHITE, 2.0, true)
+		draw_circle(p + dir * 22.0, 3.0, Color.WHITE)
+	draw_line(p, p + Vector2(0, -24), Color(0.2, 0.15, 0.1), 2.0)
+	var flag := Rect2(p + Vector2(0, -24), Vector2(18, 12))
+	draw_rect(flag, color)
+	draw_rect(flag, Color.WHITE if army.realm == world.player_realm else Color(0, 0, 0, 0.7), false, 1.5)
+	var text := "%d" % army.alive_count()
+	if army.mission == Army.Mission.RETURN:
+		text += " (귀환)"
+	elif army.state == Army.State.WAIT:
+		text += " (대기)"
+	_label(p + Vector2(21, -14), text, 13, Color.WHITE)

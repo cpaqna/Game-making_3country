@@ -93,3 +93,48 @@ static func travel_days(world: World, a: int, b: int) -> int:
 static func set_player_realm(world: World, realm_id: int) -> void:
 	if realm_id >= 0 and realm_id < world.realms.size():
 		world.player_realm = realm_id
+
+
+## 길을 따라 a → b 로 가는 가장 짧은(행군 일수 합이 가장 적은) 도시 순서. 갈 수 없으면 빈 배열
+## (다익스트라 방식: 가까운 도시부터 하나씩 확정해 나감. 도시가 15곳뿐이라 단순하게 씀)
+static func find_path(world: World, a: int, b: int) -> Array[int]:
+	var n := world.cities.size()
+	var dist: Array[int] = []
+	var prev: Array[int] = []
+	var done: Array[bool] = []
+	for i in n:
+		dist.append(1 << 30)
+		prev.append(-1)
+		done.append(false)
+	dist[a] = 0
+	for _step in n:
+		var best := -1
+		for i in n:
+			if not done[i] and (best < 0 or dist[i] < dist[best]):
+				best = i
+		if best < 0 or dist[best] >= 1 << 30:
+			break
+		done[best] = true
+		if best == b:
+			break
+		for nb in world.cities[best].neighbors:
+			var d := dist[best] + travel_days(world, best, nb)
+			if d < dist[nb]:
+				dist[nb] = d
+				prev[nb] = best
+	var path: Array[int] = []
+	if dist[b] >= 1 << 30:
+		return path
+	var c := b
+	while c != -1:
+		path.push_front(c)
+		c = prev[c]
+	return path
+
+
+## 길 순서대로 갈 때 걸리는 행군 일수 합
+static func path_days(world: World, path: Array[int]) -> int:
+	var total := 0
+	for i in path.size() - 1:
+		total += travel_days(world, path[i], path[i + 1])
+	return total

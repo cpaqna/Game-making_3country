@@ -14,6 +14,8 @@ var date_label: Label
 var pause_button: Button
 var status_label: Label
 var speed_buttons: Array[Button] = []
+## 내 세력의 전투가 벌어져 세상 전체가 느려진 상태인지
+var battle_mode := false
 
 
 ## 시간 관리자를 연결하고 버튼들을 만듭니다. 처음 한 번만 부릅니다.
@@ -61,11 +63,19 @@ func refresh_controls() -> void:
 	for i in speed_buttons.size():
 		speed_buttons[i].button_pressed = GameConfig.SPEED_LEVELS[i] == time.speed
 	if not time.is_paused():
-		status_label.text = "진행 중 (스페이스바: 일시정지)"
+		status_label.text = "⚔ 내 전투 중: 온 세상이 전투 속도로 느려짐" if battle_mode else "진행 중 (스페이스바: 일시정지)"
 	elif time.is_manually_paused():
 		status_label.text = "일시정지됨 (스페이스바: 다시 흐르기)"
 	else:
 		status_label.text = "창이 열려 있어 일시정지됨 (창을 닫으면 다시 흐름)"
+
+
+## 전투 속도 표시를 켜고 끔 (바뀔 때만 글자를 다시 씀)
+func set_battle_mode(on: bool) -> void:
+	if on == battle_mode:
+		return
+	battle_mode = on
+	refresh_controls()
 
 
 func _on_pause_pressed() -> void:

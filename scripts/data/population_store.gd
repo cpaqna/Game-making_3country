@@ -55,6 +55,9 @@ var role := PackedByteArray()           # 직업 (Role)
 var rank := PackedByteArray()           # 계급 (Rank)
 var role_since := PackedInt32Array()    # 지금 직업을 시작한 날 (전환 적응 기간 계산용)
 var alive := PackedByteArray()          # 1 = 생존, 0 = 사망
+## 출정 중인 군대 번호 (Army.id). 없으면 -1. 군대에 있는 사람은 도시 인구 조사·직업 배분·유민에서 빠지고
+## 군대가 들고 간 식량을 먹습니다. city_id 는 고향(출발 도시) 그대로 둡니다.
+var army_id := PackedInt32Array()
 
 # 6대 능력치 (0~100, 소수점까지 저장해서 경험치가 조금씩 쌓이게 함)
 # 여기 저장되는 값은 "보정 전 원래 실력"입니다. 나이·성별 보정은 StatModifiers 에서 계산합니다.
@@ -98,6 +101,7 @@ func add_person(p_name: String, p_gender: int, p_birth_day: int, p_city: int) ->
 	rank.append(Rank.COMMONER)
 	role_since.append(LONG_AGO)
 	alive.append(1)
+	army_id.append(NO_ID)
 	leadership.append(0.0)
 	might.append(0.0)
 	politics.append(0.0)
@@ -188,6 +192,11 @@ func set_rank(id: int, new_rank: int) -> void:
 
 func set_city(id: int, new_city: int) -> void:
 	city_id[id] = new_city
+
+
+## 군대에 넣거나(군대 번호) 빼기(-1)
+func set_army(id: int, army: int) -> void:
+	army_id[id] = army
 
 
 func set_potential(id: int, value: int) -> void:
