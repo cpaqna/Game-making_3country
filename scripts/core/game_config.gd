@@ -252,9 +252,8 @@ const MOAT_GAP := 1
 const FARMERS_PER_FARM_TILE := 100
 ## 처음 지도의 농지는 지금 농민의 이만큼 배를 받아 줄 만큼 깜 (자라나는 아이들 몫으로 10% 여유)
 const START_FARM_HEADROOM := 1.1
-## 병사 몇 명당 병영 1칸, 상업력 몇 점당 공방 1칸 (초기 지도)
+## 병사 몇 명당 병영 1칸 (초기 지도)
 const SOLDIERS_PER_BARRACKS_TILE := 400
-const ARTISANS_PER_WORKSHOP_TILE := 400
 ## 교화도 몇 점당 학당 1칸
 const EDUCATION_PER_SCHOOL_TILE := 20
 ## 군창 칸 수
@@ -296,8 +295,6 @@ const ATTRACT_CROWDING_PENALTY := 30.0
 ## 농지가 없는 농민(농지 칸 × FARMERS_PER_FARM_TILE 을 넘는 농민)의 생산 효율
 ## (남의 땅 소작·황무지 개간이라 30%만 거둠)
 const LANDLESS_FARMER_EFFICIENCY := 0.3
-## 공방이 모자란 상업력(공방 칸 × ARTISANS_PER_WORKSHOP_TILE 을 넘는 몫)의 군수물자 생산 효율
-const NO_WORKSHOP_EFFICIENCY := 0.5
 
 ## 학당 1칸이 올려 주는 교화도 목표치는 EDUCATION_PER_SCHOOL_TILE (최대 100)
 ## 교화도는 목표치를 향해 한 달에 이만큼씩 천천히 움직임
@@ -517,9 +514,6 @@ const AI_SOLDIER_MIN := 0.03
 const AI_SOLDIER_MAX := 0.22
 ## 비축 식량이 이 일수보다 적으면 "식량 부족"으로 판단
 const AI_FOOD_LOW_DAYS := 90
-## AI 도시 한 곳에서 동시에 벌이는 공사 수 상한, 착공 후에도 남겨 둘 금
-const AI_MAX_SITES := 2
-const AI_GOLD_RESERVE := 500.0
 
 
 # ─────────────────────────────────────────────
@@ -695,3 +689,23 @@ const HORSE_PRICE_MULT_ELSEWHERE := 2.0
 const AI_CAVALRY_SHARE := 0.3
 ## 식량이 바닥난 채 달이 바뀌면 굶어 죽거나 팔려 나가는 말의 비율
 const HORSE_STARVE_LOSS := 0.1
+
+
+# ─────────────────────────────────────────────
+# 내정 건물 자연 발생 (사용자 결정 2026-12-12: 농경지·집·시장·나루터는 짓지 않고 인구에 맞춰 저절로 생김) - 임시값
+# ─────────────────────────────────────────────
+
+## 한 달에 한 종류당 생기는 칸 = 모자란 칸 × 이 비율 (최소 1칸). 천천히 따라감
+const NATURAL_GROWTH_SHARE := 0.25
+## 성마다 농업 한계(농경지 최대 칸) = 처음 농경지 × cities.json 의 agri(기본 1.0) × 이 배율
+const FARM_LIMIT_FACTOR := 1.6
+## 성마다 상업 한계(관시 최대 칸) = 처음 관시 × cities.json 의 commerce(기본 1.0) × 이 배율
+const MARKET_LIMIT_FACTOR := 2.0
+## 나루터 최대 칸 (강가 도시) = 이 값 × commerce
+const DOCK_LIMIT_BASE := 4.0
+## 이방(주거): 정착 인구 × 이 배율만큼 받아 줄 칸을 유지 (성안이 차면 성 밖에)
+const NATURAL_HOUSING_HEADROOM := 1.1
+## 군창: 인구가 이 일수만큼 먹을 식량을 쌓을 칸을 유지 (최소 GRANARY_TILES)
+const GRANARY_STORAGE_DAYS := 120.0
+## 인구 한계 (농업력으로 먹여 살릴 수 있는 인구)를 넘으면 결혼·출산 배율
+const POP_CAP_BIRTH_FACTOR := 0.4

@@ -1,5 +1,5 @@
 extends SceneTree
-## AI 군주(Phase 4-④) 점검 도구: 전국 지도에서 2년을 돌려 AI 의 내정·건설·전쟁을 확인합니다.
+## AI 군주(Phase 4-④) 점검 도구: 전국 지도에서 2년을 돌려 AI 의 내정·전쟁과 내정 건물 자연 발생을 확인합니다.
 ## 실행: godot --headless --path . --script res://tools/ai_check.gd   (약 1~2분, 실패 시 종료코드 1)
 ##
 ## 확인하는 것
@@ -49,6 +49,7 @@ func _run(seed: int, report: bool) -> String:
 	var built := 0
 	var dispatched := 0
 	var seen := {}
+	var tiles0 := _natural_tiles(world)
 	for d in YEARS * GameConfig.DAYS_PER_YEAR:
 		game.simulation.step_day()
 		for army in world.war.armies:
@@ -57,8 +58,7 @@ func _run(seed: int, report: bool) -> String:
 				dispatched += 1
 				if world.today < GameConfig.AI_WAR_START_DAY:
 					early_armies += 1
-	for city in world.cities:
-		built += city.this_year.get("built", 0) + city.last_year.get("built", 0)
+	built = _natural_tiles(world) - tiles0
 	var owners := PackedStringArray()
 	for city in world.cities:
 		owners.append("%s:%d" % [city.name, city.realm])
@@ -77,7 +77,7 @@ func _run(seed: int, report: bool) -> String:
 				and absf(city.role_targets.soldier - float(city.start_role_ratio.get("soldier", 0.0))) > 0.001:
 			changed += 1
 	_expect("AI 도시 병사 비율 조정", changed > 0, "%d곳" % changed)
-	_expect("AI 가 건물을 지음", built > 0, "완공 %d칸" % built)
+	_expect("내정 건물이 저절로 늘어남", built > 0, "%d칸 늘어남" % built)
 	_expect("처음 %d일은 출정 없음" % GameConfig.AI_WAR_START_DAY, early_armies == 0)
 	_expect("그 뒤 출정함", dispatched > 0, "출정 %d번" % dispatched)
 	print("  세력별 도시 수:")
@@ -88,3 +88,14 @@ func _run(seed: int, report: bool) -> String:
 		print("    " + line)
 	game.free()
 	return summary
+
+
+## 저절로 생기는 내정 건물 칸 수 합 (모든 도시)
+func _natural_tiles(world: World) -> int:
+	var n := 0
+	for city in world.cities:
+		var counts := city.map.count_structures()
+		for st in [CityMap.Structure.FARMLAND, CityMap.Structure.HOUSING, CityMap.Structure.MARKET,
+				CityMap.Structure.GRANARY, CityMap.Structure.BARRACKS, CityMap.Structure.DOCK]:
+			n += int(counts.get(st, 0))
+	return n

@@ -52,6 +52,14 @@ var carts := 0
 var boats := 0
 ## 말 수 (기병용, 매우 비쌈). 말 산지(horse_land)는 처음 많고 매달 새끼를 침. 이번 달 시장에서 산 말 수
 var horses := 0
+## 땅과 장삿길 (cities.json 의 agri·commerce, 기본 1.0). 농업·상업 한계(NaturalGrowth.init_limits)에 곱함
+var agri := 1.0
+var commerce := 1.0
+## 농경지·관시·나루터가 저절로 생길 수 있는 최대 칸, 농업 한계로 먹여 살릴 수 있는 인구 (NaturalGrowth)
+var farm_limit := 0
+var market_limit := 0
+var dock_limit := 0
+var pop_cap := 0
 var horse_land := false
 var horses_bought := 0
 
@@ -138,5 +146,7 @@ static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	c.carts = int(c.start_population * GameConfig.CARTS_PER_PERSON)
 	if str(c.map_settings.get("river", "none")) != "none":
 		c.boats = int(c.start_population * GameConfig.BOATS_PER_PERSON)
-	c.horse_land = bool(d.get("horse_land", false))  # 말 수는 병사가 정해진 뒤 Horses.give_start 가 채움
+	c.horse_land = bool(d.get("horse_land", false))
+	c.agri = float(d.get("agri", 1.0))
+	c.commerce = float(d.get("commerce", 1.0))  # 말 수는 병사가 정해진 뒤 Horses.give_start 가 채움
 	return c

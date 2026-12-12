@@ -54,7 +54,7 @@ func _match_marriages(world: World) -> void:
 		men.append([])
 		women.append([])
 		rates.append(clampf(GameConfig.BASE_YEARLY_MARRIAGE_RATE * c.security / 100.0 * food_factor(c)
-				* Facilities.crowding_factor(c), 0.0, 1.0))
+				* Facilities.crowding_factor(c) * NaturalGrowth.cap_factor(c), 0.0, 1.0))
 
 	for id in store.size():
 		if store.alive[id] == 0 or store.spouse_id[id] != NO_ID:
@@ -94,7 +94,7 @@ func _births(world: World) -> void:
 	var chances := PackedFloat32Array()
 	for c in world.cities:
 		chances.append(GameConfig.BASE_YEARLY_BIRTH_RATE / GameConfig.MONTHS_PER_YEAR
-				* security_factor(c) * food_factor(c) * Facilities.crowding_factor(c))
+				* security_factor(c) * food_factor(c) * Facilities.crowding_factor(c) * NaturalGrowth.cap_factor(c))
 
 	# 이번 달에 태어날 아이를 먼저 모은 뒤 한꺼번에 추가합니다.
 	# (돌고 있는 목록에 바로 추가하면 방금 태어난 아이까지 검사하게 됨)
