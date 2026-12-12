@@ -19,7 +19,7 @@ func _init() -> void:
 
 ## 전령은 본진에서 달려가므로, 가까운 부대부터 차례로 명령이 바뀜
 func _check_delay() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var b := Battle.create_field(world, 0, 2000, 1, 1000)
 	var sent := BattleOrders.dispatch(b, 0, O.HOLD)
 	var got := {}
@@ -38,7 +38,7 @@ func _check_delay() -> void:
 func _check_hold() -> void:
 	var ratios := []
 	for hold in [false, true]:
-		var world := World.create_new(190)
+		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		var b := Battle.create_field(world, 0, 1000, 1, 1000)
 		if hold:
 			for u in b.units:
@@ -54,7 +54,7 @@ func _check_hold() -> void:
 func _check_withdraw() -> void:
 	var escaped := []
 	for withdraw in [false, true]:
-		var world := World.create_new(190)
+		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		var b := Battle.create_field(world, 1, 600, 0, 2000)  # 제남 600 vs 진류 2,000 (질 싸움)
 		for t in 45:
 			b.step()
@@ -69,7 +69,7 @@ func _check_withdraw() -> void:
 func _check_fill() -> void:
 	var ticks := []
 	for fill in [false, true]:
-		var world := World.create_new(190)
+		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		EconomySystem.take_census(world)
 		var b := SiegeBattle.create_siege(world, 0, 2000, 2)
 		if fill:
@@ -84,7 +84,7 @@ func _check_fill() -> void:
 
 ## 성 밖 방화: 성 밖 건물이 영구히 사라지고, 근처 공격측이 불길에 피해
 func _check_burn() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	EconomySystem.take_census(world)
 	var farms_before: int = world.cities[2].map.count_structures().get(S.FARMLAND, 0)
 	var b := SiegeBattle.create_siege(world, 0, 2000, 2)

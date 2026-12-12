@@ -12,18 +12,29 @@ var store := PopulationStore.new()
 ## 오늘 생일인 사람을 빨리 찾는 색인 (생애주기 시스템이 사용)
 var birthdays := BirthdayIndex.new()
 var cities: Array[CityData] = []
+## 군웅 세력들 (배열 번호 = 세력 ID). 도시 주인은 CityData.realm
+var realms: Array[RealmData] = []
+## 도시끼리 이어진 길. Vector2i(도시A, 도시B)
+var roads: Array[Vector2i] = []
+## 플레이어가 맡은 세력 ID (내정·병장기 창에는 이 세력 도시만 나옴)
+var player_realm := 0
 var today := 0
 ## 모든 무작위 계산은 이 rng 하나를 씁니다. 같은 seed 면 언제나 같은 결과가 나옵니다.
 var rng := RandomNumberGenerator.new()
 
 
-## 새 게임 세계를 만듭니다. seed 가 같으면 똑같은 9만 명이 만들어집니다.
-static func create_new(seed: int) -> World:
+## 새 게임 세계를 만듭니다. seed 가 같으면 똑같은 사람들이 만들어집니다.
+## city_limit > 0 이면 앞 번호 도시만 만듭니다. (예: 3 → 진류·제남·평원 시험장. 점검 도구용)
+static func create_new(seed: int, city_limit: int = 0) -> World:
 	var w := World.new()
 	w.rng.seed = seed
-	w.cities = DataLoader.load_cities()
+	w.cities = DataLoader.load_cities(city_limit)
+	w.roads = DataLoader.load_roads(w.cities.size())
+	w.realms = DataLoader.load_realms()
+	w.player_realm = DataLoader.load_player_realm()
 	PopulationGenerator.generate(w)
 	w.birthdays.rebuild(w.store)
+	Realms.link_rulers(w)
 	MapGenerator.generate_all(w)
 	Arms.give_start_stock(w)
 	return w

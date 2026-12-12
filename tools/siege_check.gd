@@ -17,7 +17,7 @@ func _init() -> void:
 
 ## 진류 병사 2,000명이 평원(병사 약 360명)을 치면 함락, 해자가 메워지고 약탈
 func _check_strong_attacker() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	EconomySystem.take_census(world)
 	var moats_before: int = world.cities[2].map.count_structures().get(S.MOAT, 0)
 	var gold_before := world.cities[0].gold
@@ -35,7 +35,7 @@ func _check_strong_attacker() -> void:
 
 ## 제남 병사 1,000명이 진류(병사 약 2,400명)를 치면 수비 성공, 성벽 사격으로 공격측 피해가 큼
 func _check_weak_attacker() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	EconomySystem.take_census(world)
 	var b := SiegeBattle.create_siege(world, 1, 1000, 0)
 	b.run_to_end()
@@ -48,7 +48,7 @@ func _check_weak_attacker() -> void:
 func _check_no_goods() -> void:
 	var ticks := []
 	for empty in [false, true]:
-		var world := World.create_new(190)
+		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		EconomySystem.take_census(world)
 		if empty:
 			world.cities[0].goods = 0.0
@@ -61,7 +61,7 @@ func _check_no_goods() -> void:
 
 ## 해자·성벽은 막힘: 성 밖에서 성안으로 가는 길이 없음 (성문·다리를 거둔 상태)
 func _check_path_blocked() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sm := SiegeMap.new(world.cities[0].map)
 	var c := sm.map.center
 	var p := sm.path(c + Vector2i(0, 20), c)

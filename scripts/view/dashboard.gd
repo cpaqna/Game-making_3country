@@ -1,5 +1,9 @@
 extends Control
-## 인구 대시보드 화면 (View). 설계서 Phase 1 의 "대시보드 UI" 입니다.
+## 게임의 바탕 화면 (View). 위쪽 버튼으로 세 화면을 오갑니다.
+##   - 전국 지도 (WorldScreen, Phase 4): 15개 도시와 세력, 길
+##   - 도시 현황 (설계서 Phase 1 의 "대시보드 UI"): 고른 도시 하나의 인구·물자 + 같은 세력 도시 목록
+##   - 도시 지도 (MapScreen, Phase 2): 고른 도시의 격자 지도와 건설
+## "지금 보는 도시"(selected_city)는 세 화면이 함께 씁니다.
 ##
 ## 이 파일은 화면 그리기만 담당합니다. 계산은 모두 sim 폴더 코드가 하고,
 ## 여기서는 World 와 PopulationStats 의 결과를 "읽어서 글자로 보여주기"만 합니다.
@@ -7,9 +11,10 @@ extends Control
 ## 화면 요소를 코드 한곳(_build_ui)에서 만듭니다.
 ##
 ## 시간은 GameLoop 가 흘려 보내고, 이 화면은 하루가 지날 때마다 숫자를 다시 그립니다.
-## 9만 명 통계 계산은 무거우므로 GameConfig.DASHBOARD_REFRESH_INTERVAL 보다 자주 하지 않습니다.
+## 인구 통계 계산은 무거우므로 GameConfig.DASHBOARD_REFRESH_INTERVAL 보다 자주 하지 않고,
+## 보이는 화면만 다시 그립니다.
 
-## 같은 숫자면 언제나 같은 9만 명이 만들어집니다. [다시 생성] 버튼은 숫자를 하나씩 올립니다.
+## 같은 숫자면 언제나 같은 사람들이 만들어집니다. [다시 생성] 버튼은 숫자를 하나씩 올립니다.
 var world_seed := 190
 ## 인재 명단에 보여줄 최대 인원
 const TALENT_SHOW_COUNT := 40
@@ -18,14 +23,20 @@ var game: GameLoop
 var world: World
 var time_bar: TimeBar
 var info_label: Label
-var city_labels: Array[RichTextLabel] = []
+var city_label: RichTextLabel
+## 도시 현황 오른쪽: 같은 세력 도시 목록 (누르면 그 도시로)
+var realm_cities_label: RichTextLabel
 var talent_label: RichTextLabel
+var world_screen: WorldScreen
+## 화면 전환 버튼 [전국 지도] [도시 현황] [도시 지도]
+var screen_buttons: Array[Button] = []
+## 지금 보는 도시 ID
+var selected_city := 0
 var admin_window: PausingWindow
 var admin_panel: AdminPanel
 var arms_panel: ArmsPanel
 var cities_row: HBoxContainer
 var map_screen: MapScreen
-var view_toggle: Button
 var expedition_window: PausingWindow
 var expedition_panel: ExpeditionPanel
 var battle_screen: BattleScreen
@@ -46,7 +57,12 @@ func _ready() -> void:
 	_generate_world()
 
 
-## 화면 뼈대: 시간 막대 + 정보줄 + 가운데 도시 3칸 + 아래 인재 명단 + (숨겨진) 내정 창
+## 화면 종류 (screen_buttons 순서)
+enum Screen { WORLD, CITY, CITY_MAP }
+var current_screen := Screen.WORLD
+
+
+## 화면 뼈대: 시간 막대 + 정보줄 + 가운데 (전국 지도 | 도시 현황 + 인재 명단 | 도시 지도) + (숨겨진) 내정·출정 창
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var root := VBoxContainer.new()
@@ -60,8 +76,11 @@ func _build_ui() -> void:
 	time_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(time_bar)
 	time_bar.setup(game.time)
-	view_toggle = _make_button("지도 보기", _on_view_toggle_pressed)
-	top.add_child(view_toggle)
+	for title in ["전국 지도", "도시 현황", "도시 지도"]:
+		var b := _make_button(title, show_screen.bind(screen_buttons.size()))
+		b.toggle_mode = true
+		top.add_child(b)
+		screen_buttons.append(b)
 	top.add_child(_make_button("내정 (창 열면 일시정지)", _on_admin_pressed))
 	top.add_child(_make_button("출정", _on_expedition_pressed))
 	top.add_child(_make_button("다시 생성", _on_regenerate_pressed))
@@ -69,14 +88,32 @@ func _build_ui() -> void:
 	info_label = Label.new()
 	root.add_child(info_label)
 
+	# 전국 지도 화면 (처음 화면)
+	world_screen = WorldScreen.new()
+	root.add_child(world_screen)
+	world_screen.setup(game)
+	world_screen.city_selected.connect(func(c: int) -> void: selected_city = c)
+	world_screen.open_dashboard_requested.connect(func(c: int) -> void:
+		selected_city = c
+		show_screen(Screen.CITY))
+	world_screen.open_city_map_requested.connect(func(c: int) -> void:
+		selected_city = c
+		show_screen(Screen.CITY_MAP))
+	world_screen.player_realm_changed.connect(_on_player_realm_changed)
+
+	# 도시 현황 화면: 왼쪽 고른 도시 자세히, 오른쪽 같은 세력 도시 목록, 아래 인재 명단
 	cities_row = HBoxContainer.new()
 	cities_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cities_row.size_flags_stretch_ratio = 2.0
 	root.add_child(cities_row)
-	for i in 3:
-		var label := _make_text_panel()
-		cities_row.add_child(label)
-		city_labels.append(label)
+	city_label = _make_text_panel()
+	city_label.size_flags_stretch_ratio = 1.6
+	cities_row.add_child(city_label)
+	realm_cities_label = _make_text_panel()
+	realm_cities_label.meta_clicked.connect(func(meta: Variant) -> void:
+		selected_city = int(str(meta))
+		_refresh())
+	cities_row.add_child(realm_cities_label)
 
 	talent_label = _make_text_panel()
 	root.add_child(talent_label)
@@ -86,12 +123,13 @@ func _build_ui() -> void:
 	map_screen.visible = false
 	root.add_child(map_screen)
 	map_screen.setup(game)
+	map_screen.city_changed.connect(func(c: int) -> void: selected_city = c)
 
 	# 내정 창: 화면 전체를 덮고 가운데에 뜨는 임시 창 (다음 단계에서 내용을 채움)
 	admin_window = PausingWindow.new()
 	add_child(admin_window)
 	admin_window.setup(game.time, "내정")
-	admin_window.add_text("도시마다 성인 중 병사·역부·상인 비율을 정합니다. 나머지는 농민입니다.\n바뀐 사람은 %d일 동안 적응 기간이라 효율이 절반입니다. 이 창이 열려 있는 동안 시간이 멈춥니다." % GameConfig.ROLE_ADAPT_DAYS)
+	admin_window.add_text("내 세력 도시마다 성인 중 병사·역부·상인 비율을 정합니다. 나머지는 농민입니다.\n바뀐 사람은 %d일 동안 적응 기간이라 효율이 절반입니다. 이 창이 열려 있는 동안 시간이 멈춥니다." % GameConfig.ROLE_ADAPT_DAYS)
 	admin_panel = AdminPanel.new()
 	admin_panel.setup(game)
 	admin_window.body.add_child(admin_panel)
@@ -144,7 +182,9 @@ func _on_world_created() -> void:
 	arms_panel.rebuild()
 	map_screen.rebuild()
 	expedition_panel.rebuild()
-	_refresh()
+	selected_city = mini(selected_city, world.cities.size() - 1)
+	world_screen.rebuild()
+	show_screen(current_screen)
 
 
 func _on_days_advanced() -> void:
@@ -183,16 +223,29 @@ func _on_battle_requested(attacker: int, count: int, defender: int, siege: bool)
 	battle_screen.start(Battle.create_field(world, attacker, count, defender, defenders))
 
 
-## 대시보드 ↔ 지도 화면 전환
-func _on_view_toggle_pressed() -> void:
-	var show_map := not map_screen.visible
-	map_screen.visible = show_map
-	cities_row.visible = not show_map
-	talent_label.visible = not show_map
-	view_toggle.text = "대시보드 보기" if show_map else "지도 보기"
-	if not show_map:
-		map_screen.leave()
-		_refresh()
+## 화면 전환: 전국 지도 / 도시 현황 / 도시 지도 중 하나만 보여 줌
+func show_screen(screen: int) -> void:
+	if current_screen == Screen.CITY_MAP and screen != Screen.CITY_MAP:
+		map_screen.leave()  # 건설 모드 끝내기 (일시정지 해제)
+	current_screen = screen
+	world_screen.visible = screen == Screen.WORLD
+	cities_row.visible = screen == Screen.CITY
+	talent_label.visible = screen == Screen.CITY
+	map_screen.visible = screen == Screen.CITY_MAP
+	for i in screen_buttons.size():
+		screen_buttons[i].set_pressed_no_signal(i == screen)
+	if screen == Screen.WORLD:
+		world_screen.select_city(selected_city)
+	elif screen == Screen.CITY_MAP:
+		map_screen.select_city(selected_city)
+	_refresh()
+
+
+## 내 세력이 바뀌면 내정·병장기·출정 창의 도시 목록을 다시 만듦
+func _on_player_realm_changed() -> void:
+	admin_panel.rebuild()
+	arms_panel.rebuild()
+	expedition_panel.rebuild()
 
 
 func _on_regenerate_pressed() -> void:
@@ -207,14 +260,19 @@ func _refresh() -> void:
 	time_bar.set_date_text(world.date_text())
 	info_label.text = "총 인구 %s명   |   생성 시간 %.1f초   |   seed %d   |   키보드: 스페이스바 일시정지, 1·2·3 배속" % [
 		_comma(world.store.alive_count), _generation_seconds, world_seed]
-	var summaries := PopulationStats.summarize(world)
-	for i in mini(world.cities.size(), city_labels.size()):
-		city_labels[i].text = _city_text(world.cities[i], summaries[i])
-	talent_label.text = _talent_text()
+	if current_screen == Screen.WORLD:
+		world_screen.refresh()
+	elif current_screen == Screen.CITY:
+		# 고른 도시 한 곳만 자세히 셈 (30만 명 전체 통계보다 훨씬 가벼움)
+		var summaries := PopulationStats.summarize(world, selected_city)
+		city_label.text = _city_text(world.cities[selected_city], summaries[selected_city])
+		realm_cities_label.text = _realm_cities_text()
+		talent_label.text = _talent_text()
 
 
 func _city_text(city: CityData, s: Dictionary) -> String:
-	var t := "[font_size=20][b]%s[/b][/font_size]  (%s)\n" % [city.name, city.description]
+	var t := "[font_size=20][b]%s[/b][/font_size]  [color=#%s]■[/color] %s  (%s)\n" % [city.name,
+		Realms.realm_color(world, city.realm).to_html(false), Realms.realm_name(world, city.realm), city.description]
 	t += "인구 %s명  (남 %s / 여 %s)\n" % [_comma(s.total), _comma(s.male), _comma(s.female)]
 	t += "기혼 %s명 (%s쌍)\n" % [_comma(s.married), _comma(s.married / 2)]
 	t += "올해  출생 %s / 사망 %s / 결혼 %s쌍 / 성인 %s\n" % _yearly_values(city.this_year)
@@ -260,18 +318,42 @@ func _city_text(city: CityData, s: Dictionary) -> String:
 	return t
 
 
-## 잠재력 85 이상 인재 명단 (역사 인물 + 무명 인재)
+## 고른 도시가 속한 세력의 도시 목록. 도시 이름을 누르면 그 도시로 바뀜
+func _realm_cities_text() -> String:
+	var city := world.cities[selected_city]
+	var t := "[b]%s 도시[/b]   (이름을 누르면 그 도시를 봅니다)\n" % Realms.realm_name(world, city.realm)
+	t += "군주: %s\n\n" % Realms.ruler_text(world, city.realm)
+	for id in Realms.cities_of(world, city.realm):
+		var c := world.cities[id]
+		var mark := "▶ " if id == selected_city else "　"
+		t += "%s[url=%d]%s[/url]  인구 %s · 병사 %s · 식량 %d일 · 금 %s\n" % [mark, id, c.name,
+			_comma(c.census.population), _comma(c.census.soldiers), int(c.food_reserve_days()), _comma(int(c.gold))]
+	var s := Realms.totals(world, city.realm)
+	t += "\n[b]합계[/b] 도시 %d · 인구 %s · 병사 %s\n" % [s.cities, _comma(s.population), _comma(s.soldiers)]
+	t += "\n길로 이어진 도시: "
+	var parts := PackedStringArray()
+	for n in city.neighbors:
+		parts.append("[url=%d]%s[/url](%s, %d일)" % [n, world.cities[n].name, Realms.realm_name(world, world.cities[n].realm),
+			Realms.travel_days(world, city.id, n)])
+	t += ", ".join(parts)
+	return t
+
+
+## 고른 도시의 잠재력 85 이상 인재 명단 (역사 인물 + 무명 인재)
 func _talent_text() -> String:
 	var store := world.store
-	var ids := FamousPeopleLoader.find_talents(world, 85)
+	var ids := PackedInt32Array()
+	for id in FamousPeopleLoader.find_talents(world, 85):
+		if store.city_id[id] == selected_city:
+			ids.append(id)
 	# 잠재력 높은 순으로 정렬해서 상위 TALENT_SHOW_COUNT 명만 보여줍니다.
 	var sorted: Array[Vector2i] = []
 	for id in ids:
 		sorted.append(Vector2i(store.potential[id], id))
 	sorted.sort()
 	sorted.reverse()
-	var t := "[b]인재 명단 (잠재력 85 이상 %d명 중 상위 %d명)[/b]   이름(도시, 나이, 직업/계급) 잠재력 · 현재 통솔/무력/모사/행정\n" % [
-		ids.size(), mini(ids.size(), TALENT_SHOW_COUNT)]
+	var t := "[b]%s 인재 명단 (잠재력 85 이상 %d명 중 상위 %d명)[/b]   이름(도시, 나이, 직업/계급) 잠재력 · 현재 통솔/무력/모사/행정\n" % [
+		world.cities[selected_city].name, ids.size(), mini(ids.size(), TALENT_SHOW_COUNT)]
 	var parts := PackedStringArray()
 	for entry in sorted.slice(0, TALENT_SHOW_COUNT):
 		var id: int = entry.y

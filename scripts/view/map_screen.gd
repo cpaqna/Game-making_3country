@@ -1,10 +1,13 @@
 class_name MapScreen
 extends VBoxContainer
-## "지도" 화면: 도시 고르기 버튼 + 건설 도구 + 공사 현황 + 탑뷰 지도 + 범례.
+## "도시 지도" 화면: 도시 고르기 목록 + 건설 도구 + 공사 현황 + 탑뷰 지도 + 범례.
 ## 화면은 지도 데이터를 직접 바꾸지 않고, 착공·취소는 ConstructionSystem 에 요청만 합니다.
 
+## 목록에서 다른 도시를 골랐을 때 (대시보드의 "지금 보는 도시"를 맞춤)
+signal city_changed(city_id: int)
+
 var game: GameLoop
-var city_buttons: Array[Button] = []
+var city_pick: OptionButton
 var info_label: Label
 var summary_label: Label
 var view: MapView
@@ -20,13 +23,13 @@ func setup(p_game: GameLoop) -> void:
 
 	var top := HBoxContainer.new()
 	add_child(top)
-	for i in 3:
-		var b := Button.new()
-		b.toggle_mode = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(select_city.bind(i))
-		top.add_child(b)
-		city_buttons.append(b)
+	city_pick = OptionButton.new()
+	city_pick.focus_mode = Control.FOCUS_NONE
+	city_pick.item_selected.connect(func(index: int) -> void:
+		var id := city_pick.get_item_id(index)
+		select_city(id)
+		city_changed.emit(id))
+	top.add_child(city_pick)
 	var center_button := Button.new()
 	center_button.text = "성 가운데로"
 	center_button.focus_mode = Control.FOCUS_NONE
@@ -67,17 +70,15 @@ func setup(p_game: GameLoop) -> void:
 
 ## 세계가 새로 만들어졌을 때 호출
 func rebuild() -> void:
-	for i in city_buttons.size():
-		city_buttons[i].visible = i < game.world.cities.size()
-		if city_buttons[i].visible:
-			city_buttons[i].text = game.world.cities[i].name
+	city_pick.clear()
+	for city in game.world.cities:
+		city_pick.add_item("%s (%s)" % [city.name, Realms.realm_name(game.world, city.realm)], city.id)
 	select_city(mini(current_city, game.world.cities.size() - 1))
 
 
 func select_city(i: int) -> void:
 	current_city = i
-	for j in city_buttons.size():
-		city_buttons[j].button_pressed = j == i
+	city_pick.select(city_pick.get_item_index(i))
 	var city := game.world.cities[i]
 	view.show_map(city.map)
 	summary_label.text = _summary_text(city)

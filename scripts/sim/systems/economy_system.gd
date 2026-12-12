@@ -100,6 +100,10 @@ static func take_census(world: World) -> void:
 	var birth := store.birth_day
 	var farm_power := PackedFloat64Array(); farm_power.resize(n_cities)
 	var artisan_power := PackedFloat64Array(); artisan_power.resize(n_cities)
+	# 도시별 공방 책임자 = 상인·장인 중 행정력 최고인 사람 (병장기 등급 해금에 씀)
+	var manager := PackedInt32Array(); manager.resize(n_cities); manager.fill(PopulationStore.NO_ID)
+	var manager_admin := PackedFloat32Array(); manager_admin.resize(n_cities); manager_admin.fill(-1.0)
+	var admin := store.admin
 
 	var alive := store.alive
 	var city_of := store.city_id
@@ -133,6 +137,9 @@ static func take_census(world: World) -> void:
 		elif r == Role.ARTISAN:
 			artisan_power[c] += (male_com if is_male else female_com) * eff
 			artisans[c] += 1
+			if admin[id] > manager_admin[c]:
+				manager_admin[c] = admin[id]
+				manager[c] = id
 		elif r == Role.SOLDIER:
 			soldiers[c] += 1
 		elif r == Role.LABORER:
@@ -146,7 +153,7 @@ static func take_census(world: World) -> void:
 		world.cities[i].census = {"population": population[i], "adults": adults[i],
 				"farm_power": farm_power[i], "artisan_power": artisan_power[i], "farmers": farmers[i],
 				"soldiers": soldiers[i], "laborers": laborers[i], "artisans": artisans[i], "refugees": refugees[i],
-				"labor_power": labor_power[i]}
+				"labor_power": labor_power[i], "workshop_manager": manager[i]}
 		# 인원이 바뀌었으니 농지·공방 가동률과 주거 과밀도도 다시 계산
 		Facilities.refresh(world.cities[i])
 
@@ -194,6 +201,15 @@ func _apply_month_end(world: World) -> void:
 		drill.append(Facilities.barracks_efficiency(city))
 	var adult_days := GameConfig.ADULT_AGE * GameConfig.DAYS_PER_YEAR
 	var old_days := (GameConfig.MIDDLE_END_AGE + 1) * GameConfig.DAYS_PER_YEAR
+	var xp_farming := GameConfig.MONTHLY_XP_FARMING
+	var xp_labor := GameConfig.MONTHLY_XP_LABOR
+	var xp_might := GameConfig.MONTHLY_XP_MIGHT
+	var xp_leadership := GameConfig.MONTHLY_XP_LEADERSHIP
+	var xp_admin := GameConfig.MONTHLY_XP_ADMIN
+	var xp_politics := GameConfig.MONTHLY_XP_POLITICS
+	var fed_stamina := GameConfig.FED_STAMINA_RECOVERY
+	var fed_morale := GameConfig.FED_MORALE_RECOVERY
+	var start_morale := GameConfig.START_MORALE
 
 	for id in store.size():
 		if alive[id] == 0:
@@ -210,24 +226,32 @@ func _apply_month_end(world: World) -> void:
 				to_kill.append(id)
 				continue
 		else:
-			stamina[id] = mini(stamina[id] + GameConfig.FED_STAMINA_RECOVERY, 100)
-			if morale[id] < GameConfig.START_MORALE:
-				morale[id] = mini(morale[id] + GameConfig.FED_MORALE_RECOVERY, GameConfig.START_MORALE)
+			if stamina[id] < 100:
+				stamina[id] = mini(stamina[id] + fed_stamina, 100)
+			if morale[id] < start_morale:
+				morale[id] = mini(morale[id] + fed_morale, start_morale)
 
 		# 한 달 일한 경험을 능력치에 더함 (설계서 2-A). 잠재력을 넘어서는 오르지 않음
+		# [속도] 30만 명 반복이라 _grow 함수 호출 대신 같은 계산을 바로 씁니다 (min(값 + 경험치, 잠재력))
 		var cap := float(potential[id])
-		match roles[id]:
-			Role.FARMER:
-				farming[id] = _grow(farming[id], GameConfig.MONTHLY_XP_FARMING, cap)
-			Role.LABORER:
-				labor[id] = _grow(labor[id], GameConfig.MONTHLY_XP_LABOR, cap)
-			Role.SOLDIER:
-				var k := drill[city_of[id]]
-				might[id] = _grow(might[id], GameConfig.MONTHLY_XP_MIGHT * k, cap)
-				leadership[id] = _grow(leadership[id], GameConfig.MONTHLY_XP_LEADERSHIP * k, cap)
-			Role.ARTISAN:
-				admin[id] = _grow(admin[id], GameConfig.MONTHLY_XP_ADMIN, cap)
-				politics[id] = _grow(politics[id], GameConfig.MONTHLY_XP_POLITICS, cap)
+		var r := roles[id]
+		if r == Role.FARMER:
+			if farming[id] < cap:
+				farming[id] = minf(farming[id] + xp_farming, cap)
+		elif r == Role.LABORER:
+			if labor[id] < cap:
+				labor[id] = minf(labor[id] + xp_labor, cap)
+		elif r == Role.SOLDIER:
+			var k := drill[city_of[id]]
+			if might[id] < cap:
+				might[id] = minf(might[id] + xp_might * k, cap)
+			if leadership[id] < cap:
+				leadership[id] = minf(leadership[id] + xp_leadership * k, cap)
+		elif r == Role.ARTISAN:
+			if admin[id] < cap:
+				admin[id] = minf(admin[id] + xp_admin, cap)
+			if politics[id] < cap:
+				politics[id] = minf(politics[id] + xp_politics, cap)
 
 	store.stamina = stamina
 	store.morale = morale
@@ -241,10 +265,3 @@ func _apply_month_end(world: World) -> void:
 	for id in to_kill:
 		world.cities[city_of[id]].count("starved")
 		LifecycleSystem.die(world, id)
-
-
-## 능력치 value 에 amount 만큼 더하되 cap(잠재력)을 넘지 않게. 이미 넘었으면 그대로.
-static func _grow(value: float, amount: float, cap: float) -> float:
-	if value >= cap:
-		return value
-	return minf(value + amount, cap)

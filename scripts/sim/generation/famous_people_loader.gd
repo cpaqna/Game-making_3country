@@ -37,6 +37,8 @@ const STAT_BY_KEY := {
 static func add_all(world: World) -> PackedInt32Array:
 	var added := PackedInt32Array()
 	for d in DataLoader.load_famous_people():
+		if int(d.get("city", 0)) >= world.cities.size():
+			continue  # 시험장(도시 일부만 만든 세계)에 없는 도시의 인물은 건너뜀
 		added.append(_add_one(world, d))
 	return added
 
@@ -59,7 +61,9 @@ static func _add_one(world: World, d: Dictionary) -> int:
 static func find_talents(world: World, min_potential: int) -> PackedInt32Array:
 	var store := world.store
 	var result := PackedInt32Array()
+	var alive := store.alive  # [속도] 30만 명 반복이라 배열을 지역 변수로 꺼내 읽음
+	var potential := store.potential
 	for id in store.size():
-		if store.alive[id] == 1 and store.potential[id] >= min_potential:
+		if alive[id] == 1 and potential[id] >= min_potential:
 			result.append(id)
 	return result

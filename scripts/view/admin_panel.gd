@@ -2,7 +2,7 @@ class_name AdminPanel
 extends GridContainer
 ## 내정 창의 내용: 도시별 직업 비율을 조정하는 표입니다. (설계서 3-A 인구 배분)
 ##
-## 줄 = 도시, 칸 = 병사 / 역부 / 상인·장인 목표 비율과 [−] [+] 버튼.
+## 줄 = 내 세력(플레이어) 도시, 칸 = 병사 / 역부 / 상인·장인 목표 비율과 [−] [+] 버튼.
 ## 버튼을 누르면 RoleAllocator 에게 "목표 비율을 바꿔 달라"고 요청만 하고,
 ## 실제로 누구를 바꿀지는 sim 쪽 코드가 정합니다. (화면은 데이터를 직접 고치지 않음)
 
@@ -10,9 +10,9 @@ const KEYS := ["soldier", "laborer", "artisan"]
 const KEY_NAMES := {"soldier": "병사", "laborer": "역부", "artisan": "상인·장인"}
 
 var game: GameLoop
-## _value_labels[도시ID][키] = 비율과 인원을 보여주는 Label
-var _value_labels: Array = []
-var _farmer_labels: Array[Label] = []
+## _value_labels[도시ID][키] = 비율과 인원을 보여주는 Label (내 세력 도시만)
+var _value_labels: Dictionary = {}
+var _farmer_labels: Dictionary = {}
 
 
 func setup(p_game: GameLoop) -> void:
@@ -34,7 +34,8 @@ func rebuild() -> void:
 		add_child(_header("%s (성인 중 비율)" % KEY_NAMES[key]))
 	add_child(_header("농민"))
 
-	for city in game.world.cities:
+	for city_id in Realms.cities_of(game.world, game.world.player_realm):
+		var city := game.world.cities[city_id]
 		add_child(_header(city.name))
 		var labels := {}
 		for key in KEYS:
@@ -47,20 +48,21 @@ func rebuild() -> void:
 			cell.add_child(_small_button("+", _on_change.bind(city.id, key, GameConfig.ROLE_RATIO_STEP)))
 			add_child(cell)
 			labels[key] = value
-		_value_labels.append(labels)
+		_value_labels[city.id] = labels
 		var farmer := Label.new()
 		add_child(farmer)
-		_farmer_labels.append(farmer)
+		_farmer_labels[city.id] = farmer
 	refresh()
 
 
 ## 표의 숫자를 최신 상태로 고칩니다.
 func refresh() -> void:
 	var world := game.world
-	if world == null or _value_labels.size() != world.cities.size():
+	if world == null or _value_labels.is_empty():
 		return
 	var summaries := PopulationStats.summarize(world)
-	for city in world.cities:
+	for city_id in _value_labels:
+		var city := world.cities[city_id]
 		var s: Dictionary = summaries[city.id]
 		for key in KEYS:
 			var role: int = RoleAllocator.RULES[key].role

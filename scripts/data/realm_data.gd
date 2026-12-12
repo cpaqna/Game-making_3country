@@ -1,0 +1,29 @@
+class_name RealmData
+extends RefCounted
+## 세력(군웅) 하나의 데이터입니다. (Phase 4 전국 지도)
+##
+## 세력은 "어느 도시가 누구 것인가"를 묶는 이름표일 뿐, 사람이나 도시를 직접 담지 않습니다.
+## 도시의 주인은 CityData.realm (세력 ID) 에 적혀 있고, 이 세력의 도시 목록은
+## Realms.cities_of(world, 세력ID) 로 그때그때 찾습니다. (도시를 빼앗기면 숫자 하나만 바뀜)
+
+## 주인 없는 도시(공백지)를 뜻하는 세력 ID
+const NONE := -1
+
+var id := 0
+var name := ""          # 예) "조조군"
+var ruler_name := ""    # 군주 이름. 예) "조조"
+## 군주 본인의 사람 ID (PopulationStore). 같은 이름의 역사 인물이 없거나 죽으면 -1
+var ruler_id := PopulationStore.NO_ID
+var color := Color.GRAY # 전국 지도에서 이 세력 도시를 칠할 색
+var description := ""
+
+
+## realms.json 의 항목(Dictionary) 하나로 RealmData 를 만듭니다.
+static func from_dict(d: Dictionary) -> RealmData:
+	var r := RealmData.new()
+	r.id = int(d.get("id", 0))
+	r.name = str(d.get("name", "이름없는 세력"))
+	r.ruler_name = str(d.get("ruler", ""))
+	r.color = Color.from_string(str(d.get("color", "#888888")), Color.GRAY)
+	r.description = str(d.get("description", ""))
+	return r

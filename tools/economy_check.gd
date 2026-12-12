@@ -19,7 +19,7 @@ func _expect(label: String, ok: bool, detail: String) -> void:
 
 
 func _new_sim() -> Array:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := Simulation.new(world)
 	sim.add_system(LifecycleSystem.new())
 	sim.add_system(FamilySystem.new())

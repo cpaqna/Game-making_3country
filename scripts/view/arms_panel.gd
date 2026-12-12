@@ -2,11 +2,11 @@ class_name ArmsPanel
 extends GridContainer
 ## 내정 창 아래쪽: 도시별 병장기(무기·갑옷) 창고와 공방 제작 켜기/끄기 (설계서 3-B)
 ##
-## 줄 = 도시. 칸 = [제작] 체크 / 만들 수 있는 최고 티어(공방 칸 수·책임자 행정력) / 무기 / 갑옷 / 지난달 제작
+## 줄 = 내 세력(플레이어) 도시. 칸 = [제작] 체크 / 만들 수 있는 최고 티어(공방 칸 수·책임자 행정력) / 무기 / 갑옷 / 지난달 제작
 ## 체크를 바꾸면 city.make_arms 만 바꾸고, 실제 제작은 매달 1일 ArmsSystem 이 합니다.
 
 var game: GameLoop
-var _rows: Array = []  # [체크박스, 티어 Label, 무기 Label, 갑옷 Label, 제작 Label]
+var _rows: Dictionary = {}  # 도시ID → [체크박스, 티어 Label, 무기 Label, 갑옷 Label, 제작 Label]
 
 
 func setup(p_game: GameLoop) -> void:
@@ -22,7 +22,8 @@ func rebuild() -> void:
 	_rows.clear()
 	for h in ["병장기", "공방 제작", "만들 수 있는 최고 등급", "무기 창고", "갑옷 창고", "지난달 제작"]:
 		add_child(_label(h, 16))
-	for city in game.world.cities:
+	for city_id in Realms.cities_of(game.world, game.world.player_realm):
+		var city := game.world.cities[city_id]
 		add_child(_label(city.name, 16))
 		var check := CheckBox.new()
 		check.text = "제작"
@@ -34,15 +35,16 @@ func rebuild() -> void:
 			var l := _label("", 14)
 			add_child(l)
 			labels.append(l)
-		_rows.append(labels)
+		_rows[city.id] = labels
 	refresh()
 
 
 func refresh() -> void:
 	var world := game.world
-	if world == null or _rows.size() != world.cities.size():
+	if world == null or _rows.is_empty():
 		return
-	for city in world.cities:
+	for city_id in _rows:
+		var city := world.cities[city_id]
 		var row: Array = _rows[city.id]
 		row[0].set_pressed_no_signal(city.make_arms)
 		var m := Arms.workshop_manager(world, city.id)

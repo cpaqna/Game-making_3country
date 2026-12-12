@@ -20,8 +20,13 @@ var security := 50.0   # 치안: 결혼·출산·유민 발생에 영향
 var base_security := 50.0  # 평소 치안 수준. 굶주림으로 떨어진 치안은 여기까지만 회복
 var education := 0.0   # 학당 교화도: 14세 성인 발현 시 능력치·인재 출현 보정
 
-## 인접 도시 ID 목록 (유민이 이동할 수 있는 곳)
+## 인접 도시 ID 목록 (길로 바로 이어진 곳. 유민 이동·행군). cities.json 의 roads 로 채움
 var neighbors: Array[int] = []
+
+## 주인 세력 ID (RealmData). -1 = 주인 없는 공백지. 도시를 빼앗기면 이 값만 바뀜
+var realm := RealmData.NONE
+## 전국 지도 위 위치 (가로 0~1000, 세로 0~700)
+var world_pos := Vector2.ZERO
 
 ## 격자 지도 (MapGenerator 가 만듦). 성벽·해자·농지·건물이 여기 있음
 var map: CityMap
@@ -34,9 +39,10 @@ var role_targets := {"soldier": 0.0, "laborer": 0.0, "artisan": 0.0}
 
 ## 월간 인구 조사 결과 (EconomySystem 이 매달 1일 갱신). 매일 생산량 계산에 씀
 ## population(인구), adults(성인), farm_power(농민 농업력 합), artisan_power(상인 생산력 합),
-## farmers(농민 수), soldiers(병사 수), laborers(역부 수), artisans(상인·장인 수), refugees(유민 수), labor_power(역부 작업력 합)
+## farmers(농민 수), soldiers(병사 수), laborers(역부 수), artisans(상인·장인 수), refugees(유민 수), labor_power(역부 작업력 합),
+## workshop_manager(공방 책임자 ID = 상인·장인 중 행정력 최고, 없으면 -1)
 var census := {"population": 0, "adults": 0, "farm_power": 0.0, "artisan_power": 0.0, "farmers": 0,
-		"soldiers": 0, "laborers": 0, "artisans": 0, "refugees": 0, "labor_power": 0.0}
+		"soldiers": 0, "laborers": 0, "artisans": 0, "refugees": 0, "labor_power": 0.0, "workshop_manager": -1}
 
 ## 병장기 창고 (Arms): {"weapon": [0, 1급, 2급, 3급], "armor": [...]}, 공방 제작 여부, 지난달 만든 수
 var arms: Dictionary = {"weapon": [0, 0, 0, 0], "armor": [0, 0, 0, 0]}
@@ -103,8 +109,9 @@ static func from_dict(d: Dictionary) -> CityData:
 	c.security = float(d.get("security", 50))
 	c.base_security = c.security
 	c.education = float(d.get("education", 0))
-	for n in d.get("neighbors", []):
-		c.neighbors.append(int(n))
+	c.realm = int(d.get("realm", RealmData.NONE))
+	var pos: Array = d.get("pos", [0, 0])
+	c.world_pos = Vector2(float(pos[0]), float(pos[1]))
 	c.map_settings = d.get("map", {})
 	c.start_population = int(d.get("population", 0))
 	c.start_role_ratio = d.get("role_ratio", {})

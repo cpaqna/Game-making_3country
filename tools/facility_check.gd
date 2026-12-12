@@ -22,7 +22,7 @@ func _init() -> void:
 
 ## 시작 지도는 농지·공방이 모든 인원을 받아 주고, 집은 20% 여유
 func _check_start() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	EconomySystem.take_census(world)
 	for city in world.cities:
 		var f := city.facilities
@@ -36,7 +36,7 @@ func _check_start() -> void:
 
 ## 농지 절반을 없애면 식량 생산이 줄고, 다시 지으면 회복
 func _check_farmland() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := _sim(world)
 	var city := world.cities[0]
 	sim.step_day()
@@ -56,7 +56,7 @@ func _check_farmland() -> void:
 
 ## 공방을 모두 없애면 군수물자 생산이 절반
 func _check_workshop() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := _sim(world)
 	var city := world.cities[0]
 	sim.step_day()
@@ -70,7 +70,7 @@ func _check_workshop() -> void:
 
 ## 평원(교화 20)에 학당 3칸을 더 지으면 교화도가 매달 오름
 func _check_school() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := _sim(world)
 	var city := world.cities[2]
 	var start := city.education
@@ -91,7 +91,7 @@ func _check_housing() -> void:
 	var births := []
 	var settled := []
 	for crowd in [false, true]:
-		var world := World.create_new(190)
+		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		var sim := _sim(world)
 		var city := world.cities[2]  # 평원: 유민이 많음
 		if crowd:
@@ -111,7 +111,7 @@ func _check_housing() -> void:
 func _check_barracks() -> void:
 	var gains := []
 	for remove in [false, true]:
-		var world := World.create_new(190)
+		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		var sim := _sim(world)
 		var city := world.cities[0]
 		if remove:
@@ -126,7 +126,7 @@ func _check_barracks() -> void:
 
 ## 평원은 식량이 남아돌아도 군창 한도를 넘으면 썩음. 군창을 늘리면 덜 썩음
 func _check_granary() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := _sim(world)
 	var city := world.cities[2]
 	city.food = city.facilities.food_capacity * 2.0
@@ -147,7 +147,7 @@ func _check_granary() -> void:
 
 ## 관시를 없애면 세금이 줄고, 나루터를 없애면 교역 수입이 사라짐
 func _check_market_dock() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := _sim(world)
 	var city := world.cities[0]
 	sim.step_day()
@@ -164,7 +164,7 @@ func _check_market_dock() -> void:
 
 ## 철거: 농지는 허물 수 있고 성벽은 안 됨
 func _check_demolish() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	EconomySystem.take_census(world)
 	var city := world.cities[0]
 	var m := city.map
