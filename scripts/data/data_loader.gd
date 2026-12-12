@@ -6,6 +6,8 @@ extends RefCounted
 const CITIES_PATH := "res://data/cities.json"
 const FAMOUS_PEOPLE_PATH := "res://data/famous_people.json"
 const REALMS_PATH := "res://data/realms.json"
+## 점검 도구 전용 3개 성 시험장 (Phase 1~3 숫자 고정)
+const TESTBED_PATH := "res://data/testbed_cities.json"
 
 
 ## JSON 파일 하나를 읽어서 Dictionary 로 돌려줍니다. 실패하면 빈 사전을 돌려주고 오류를 출력합니다.
@@ -22,31 +24,37 @@ static func load_json(path: String) -> Dictionary:
 
 
 ## 도시 목록을 읽어 CityData 배열로 돌려줍니다. 배열 순서 = 도시 ID 순서.
-## city_limit > 0 이면 ID가 그보다 작은 도시만 읽습니다. (점검 도구가 옛 3개 성 시험장만 쓸 때)
+## city_limit > 0 이면 점검 도구용 3개 성 시험장(testbed_cities.json)에서 ID가 그보다 작은 도시만 읽습니다.
 ## 각 도시의 neighbors(인접 도시)는 roads(길) 목록으로 채웁니다.
 static func load_cities(city_limit: int = 0) -> Array[CityData]:
 	var result: Array[CityData] = []
-	var data := load_json(CITIES_PATH)
+	var data := load_json(_cities_path(city_limit))
+	# 실제 인구(historical_population)를 게임 속 개인 수로 줄이는 비율
+	var scale := float(data.get("population_scale", 1.0))
 	for d in data.get("cities", []):
-		var c := CityData.from_dict(d)
+		var c := CityData.from_dict(d, scale)
 		if city_limit <= 0 or c.id < city_limit:
 			result.append(c)
 	result.sort_custom(func(a: CityData, b: CityData) -> bool: return a.id < b.id)
-	for road in load_roads(result.size()):
+	for road in load_roads(result.size(), city_limit):
 		result[road.x].neighbors.append(road.y)
 		result[road.y].neighbors.append(road.x)
 	return result
 
 
 ## 길 목록. 각 길은 Vector2i(도시A, 도시B). city_count 이상 번호가 섞인 길은 뺍니다.
-static func load_roads(city_count: int) -> Array[Vector2i]:
+static func load_roads(city_count: int, city_limit: int = 0) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
-	for pair in load_json(CITIES_PATH).get("roads", []):
+	for pair in load_json(_cities_path(city_limit)).get("roads", []):
 		var a := int(pair[0])
 		var b := int(pair[1])
 		if a < city_count and b < city_count and a != b:
 			result.append(Vector2i(a, b))
 	return result
+
+
+static func _cities_path(city_limit: int) -> String:
+	return TESTBED_PATH if city_limit > 0 else CITIES_PATH
 
 
 ## 세력 목록 (배열 순서 = 세력 ID)

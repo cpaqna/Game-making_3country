@@ -97,15 +97,28 @@ func roll_yearly_counts() -> void:
 	this_year = new_yearly_counts()
 
 
+## 실제 군 이름 (예: "남양군")과 140년 호구 조사 인구 (화면 표시용)
+var commandery := ""
+var historical_population := 0
+
+
 ## cities.json 의 도시 한 개 항목(Dictionary)으로부터 CityData 를 만듭니다.
-static func from_dict(d: Dictionary) -> CityData:
+## historical_population 이 있으면 인구 = 실제 인구 × scale (반올림), 없으면 population 값 그대로.
+## food_per_person 등이 있으면 물자 = 인구 × 1인당 값, 없으면 food 등 값 그대로.
+static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	var c := CityData.new()
 	c.id = int(d.get("id", 0))
 	c.name = str(d.get("name", "이름없음"))
 	c.description = str(d.get("description", ""))
-	c.food = float(d.get("food", 0))
-	c.goods = float(d.get("goods", 0))
-	c.gold = float(d.get("gold", 0))
+	c.commandery = str(d.get("commandery", ""))
+	c.historical_population = int(d.get("historical_population", 0))
+	if c.historical_population > 0:
+		c.start_population = roundi(c.historical_population * scale)
+	else:
+		c.start_population = int(d.get("population", 0))
+	c.food = float(d.get("food", 0)) if not d.has("food_per_person") else c.start_population * float(d.food_per_person)
+	c.goods = float(d.get("goods", 0)) if not d.has("goods_per_person") else c.start_population * float(d.goods_per_person)
+	c.gold = float(d.get("gold", 0)) if not d.has("gold_per_person") else c.start_population * float(d.gold_per_person)
 	c.security = float(d.get("security", 50))
 	c.base_security = c.security
 	c.education = float(d.get("education", 0))
@@ -113,7 +126,6 @@ static func from_dict(d: Dictionary) -> CityData:
 	var pos: Array = d.get("pos", [0, 0])
 	c.world_pos = Vector2(float(pos[0]), float(pos[1]))
 	c.map_settings = d.get("map", {})
-	c.start_population = int(d.get("population", 0))
 	c.start_role_ratio = d.get("role_ratio", {})
 	for key in c.role_targets:
 		c.role_targets[key] = float(c.start_role_ratio.get(key, 0.0))

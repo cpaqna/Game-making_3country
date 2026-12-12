@@ -38,8 +38,8 @@
 - 건설: `ConstructionSystem.order()`로 착공(비용 선납, `CityMap.site_*`와 `site_queue`), 매일 `census.labor_power`로 진행. 건물 목록·비용은 `data/buildings.json`(`BuildingCatalog`).
 - 건물 효과: `Facilities.refresh(city)`가 지도 칸 수로 `city.facilities`(농지·공방 가동률, 이방 수용·과밀률, 학당 교화 목표)를 계산. 매달 인구 조사 끝과 완공 때 갱신. 경제(식량·군수 효율), 결혼·출산(과밀 배율), 유민(매력도·빈집 수만큼 정착), 교화도(매달 목표 쪽으로), 병사 훈련 경험치(병영), 식량 부패(군창 한도), 세금(관시), 교역 수입(나루터)이 이 값을 읽는다. 철거는 `ConstructionSystem.demolish()`.
 - 병장기: 도시 창고 `city.arms`(티어별 무기·갑옷 수). 사람별로 저장하지 않고 출정 때 `Arms.equip_units()`로 나눠 주고, 생존자만 반납. 제작은 `ArmsSystem`(매달 1일).
-- 전국 지도 (Phase 4): 도시 15곳·약 31만 명. 도시 주인은 `CityData.realm`(세력 ID, -1 = 공백지), 세력은 `World.realms`(`RealmData`, `data/realms.json`), 길은 `World.roads`와 `CityData.neighbors`(cities.json 의 roads 로 채움). 세력 계산은 `Realms`(도시 목록·합계·군주·행군 일수). 플레이어 세력은 `World.player_realm`; 내정·병장기·출정 창은 플레이어 도시만 보여 준다.
-- 속도: 30만 명이라 매달 1일 계산이 무겁다(약 0.3초). 전체를 훑는 반복문은 반드시 지역 배열 사용, 함수 호출 최소화. 도시별 정보가 필요하면 인구 조사(`census`)에 모아 두고 재사용(예: 공방 책임자 `census.workshop_manager`). 화면 통계는 `PopulationStats.summarize(world, 도시ID)`로 한 도시만.
+- 전국 지도 (Phase 4): 도시 15곳·약 30만 명(cities.json 의 historical_population × population_scale). 시험장 숫자는 data/testbed_cities.json 에 고정. 도시 주인은 `CityData.realm`(세력 ID, -1 = 공백지), 세력은 `World.realms`(`RealmData`, `data/realms.json`), 길은 `World.roads`와 `CityData.neighbors`(cities.json 의 roads 로 채움). 세력 계산은 `Realms`(도시 목록·합계·군주·행군 일수). 플레이어 세력은 `World.player_realm`; 내정·병장기·출정 창은 플레이어 도시만 보여 준다.
+- 속도: 약 30만 명이라 매달 1일 계산이 무겁다(약 0.3초). 전체를 훑는 반복문은 반드시 지역 배열 사용, 함수 호출 최소화. 도시별 정보가 필요하면 인구 조사(`census`)에 모아 두고 재사용(예: 공방 책임자 `census.workshop_manager`). 화면 통계는 `PopulationStats.summarize(world, 도시ID)`로 한 도시만.
 - 일시정지는 사유 이름으로 관리한다. 시간을 멈추는 창은 `PausingWindow`를 쓴다.
 
 ## 확인 방법

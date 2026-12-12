@@ -32,6 +32,7 @@ func _expect(title: String, ok: bool, detail: String = "") -> void:
 ## 도시 15곳, 총 인구 약 31만, 모든 도시 주인이 올바른 세력(또는 공백지)
 func _check_data(world: World) -> void:
 	print("[데이터]")
+	EconomySystem.take_census(world)  # 세력 합계(인구·병사)는 인구 조사 값을 씀
 	_expect("도시 15곳", world.cities.size() == 15, str(world.cities.size()))
 	_expect("총 인구 28만~34만", world.store.alive_count > 280000 and world.store.alive_count < 340000, str(world.store.alive_count))
 	var bad := 0
@@ -39,6 +40,17 @@ func _check_data(world: World) -> void:
 		if c.realm < RealmData.NONE or c.realm >= world.realms.size():
 			bad += 1
 	_expect("도시 주인 세력 번호가 올바름", bad == 0, "잘못 %d곳" % bad)
+	var biggest := 0
+	var smallest := 0
+	for c in world.cities:
+		if c.start_population > world.cities[biggest].start_population:
+			biggest = c.id
+		if c.start_population < world.cities[smallest].start_population:
+			smallest = c.id
+	_expect("역사 인구 비율: 가장 큰 곳 완(남양), 가장 작은 곳 북평(우북평)",
+			world.cities[biggest].name == "완" and world.cities[smallest].name == "북평",
+			"%s %d / %s %d" % [world.cities[biggest].name, world.cities[biggest].start_population,
+			world.cities[smallest].name, world.cities[smallest].start_population])
 	_expect("공백지(영천) 있음", world.cities[14].realm == RealmData.NONE, Realms.realm_name(world, world.cities[14].realm))
 	for r in world.realms:
 		var s := Realms.totals(world, r.id)

@@ -133,6 +133,8 @@ func _show_city_info(city_id: int) -> void:
 	var t := "[font_size=22][b]%s[/b][/font_size]  [color=#%s]■[/color] %s\n" % [
 		city.name, color, Realms.realm_name(world, city.realm)]
 	t += "%s\n" % city.description
+	if city.historical_population > 0:
+		t += "[color=#bbbbbb]실제 %s 인구 %s명 (140년 호구 조사)[/color]\n" % [city.commandery, _comma(city.historical_population)]
 	t += "인구 %s · 병사 %s · 성인 %s\n" % [_comma(city.census.population), _comma(city.census.soldiers), _comma(city.census.adults)]
 	t += "식량 %s (비축 %d일) · 군수 %s · 금 %s\n" % [_comma(int(city.food)), int(city.food_reserve_days()),
 		_comma(int(city.goods)), _comma(int(city.gold))]
