@@ -3,7 +3,7 @@ extends RefCounted
 ## 전국 지도 위를 움직이는 군대 하나 (Phase 4-③).
 ##
 ## 군대 = 백인단(BattleUnit) 묶음 + 길 위의 위치 + 군량.
-## 출정할 때 ArmyBuilder 로 편성한 백인단을 그대로 들고 다니므로, 행군 중에도 사람·체력·군수품이 유지되고
+## 출정할 때 ArmyBuilder 로 편성한 백인단을 그대로 들고 다니므로, 행군 중에도 사람·체력·말이 유지되고
 ## 길에서 적을 만나면 그 백인단 그대로 전투(Battle)에 들어갑니다.
 ## 부대원은 PopulationStore.army_id 에 이 군대 번호가 적혀 도시 인구 조사·직업 배분·유민에서 빠집니다.
 ##
@@ -219,16 +219,13 @@ func compact(store: PopulationStore) -> void:
 		var members := PackedInt32Array()
 		var hp := PackedFloat32Array()
 		var alive := PackedByteArray()
-		var gear := PackedByteArray()
 		for i in keep:
 			members.append(u.members[i])
 			hp.append(u.hp[i])
 			alive.append(1)
-			gear.append(u.gear[i] if i < u.gear.size() else 0)
 		u.members = members
 		u.hp = hp
 		u.alive = alive
-		u.gear = gear
 		u.hits = PackedInt32Array()
 		u.hits.resize(members.size())
 		u.alive_count = members.size()

@@ -82,7 +82,7 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 	enter_city(world, army, city_id)
 
 
-## 군대가 도시에 들어가 주둔: 부대원은 그 도시 사람이 되고, 남은 군량은 그 도시 창고로, 말은 그 도시 마구간으로 (군수품은 각자 지님)
+## 군대가 도시에 들어가 주둔: 부대원은 그 도시 사람이 되고, 남은 군량은 그 도시 창고로, 말은 그 도시 마구간으로
 static func enter_city(world: World, army: Army, city_id: int) -> void:
 	var store := world.store
 	var city := world.cities[city_id]

@@ -32,7 +32,6 @@ func _new_world() -> Array:
 	sim.add_system(LifecycleSystem.new())
 	sim.add_system(FamilySystem.new())
 	sim.add_system(EconomySystem.new(world))
-	sim.add_system(GearSystem.new())
 	sim.add_system(MigrationSystem.new())
 	sim.add_system(ConstructionSystem.new())
 	sim.add_system(WarSystem.new())
@@ -87,8 +86,11 @@ func _check_convoy() -> void:
 	var world: World = pair[0]
 	var sim: Simulation = pair[1]
 	var jl := world.cities[JINLIU]
-	# 진류군을 내 도시 제남으로 보내지 않고, 길 위에서 오래 머무는 상황 대신: 영천을 미리 우리 땅으로 만들고 그 앞에서 기다리게 함
+	# 낙양으로 가는 길 위에 진을 치고 머물게 함 (공성전 결과와 상관없이 수송대가 찾아오는지만 봄)
 	var army := Expedition.dispatch(world, JINLIU, 300, LUOYANG, false)
+	army.state = Army.State.CAMP
+	army.progress = 0.5
+	army.prev_road_t = army.road_t()
 	army.food = army.daily_food() * 3  # 군량이 거의 바닥
 	sim.step_day()
 	var convoy: Army = null

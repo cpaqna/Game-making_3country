@@ -30,7 +30,6 @@ func _new_world() -> Array:
 	sim.add_system(LifecycleSystem.new())
 	sim.add_system(FamilySystem.new())
 	sim.add_system(EconomySystem.new(world))
-	sim.add_system(GearSystem.new())
 	sim.add_system(MigrationSystem.new())
 	sim.add_system(ConstructionSystem.new())
 	sim.add_system(WarSystem.new())

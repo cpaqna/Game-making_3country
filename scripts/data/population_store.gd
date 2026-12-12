@@ -72,8 +72,6 @@ var stamina := PackedByteArray()        # 체력 (0~100). 0이 되면 사망
 var morale := PackedByteArray()         # 사기 (0~150, 100 = 보통)
 var potential := PackedByteArray()      # 잠재력 (0~100). 능력치가 자랄 수 있는 한계
 var merits := PackedInt32Array()        # 공적
-## 군수품(병장기 한 벌)이 닳아 못 쓰게 되는 날. 이 날 이전이면 군수품을 갖춘 것 (-1 = 없음). Gear 가 다룸
-var gear_until := PackedInt32Array()
 
 ## 현재 살아 있는 사람 수 (매번 세지 않도록 따로 기록)
 var alive_count := 0
@@ -114,7 +112,6 @@ func add_person(p_name: String, p_gender: int, p_birth_day: int, p_city: int) ->
 	morale.append(GameConfig.START_MORALE)
 	potential.append(0)
 	merits.append(0)
-	gear_until.append(NO_ID)
 	alive_count += 1
 	return id
 
@@ -208,11 +205,6 @@ func set_potential(id: int, value: int) -> void:
 
 func set_stamina(id: int, value: int) -> void:
 	stamina[id] = clampi(value, 0, 100)
-
-
-## 군수품을 새로 갖춤 (until = 닳는 날, -1 = 빼앗김·잃음)
-func set_gear(id: int, until: int) -> void:
-	gear_until[id] = until
 
 
 func set_morale(id: int, value: int) -> void:

@@ -1,6 +1,6 @@
 class_name Horses
 extends RefCounted
-## 말 (사용자 결정 2026-12-12: 말은 매우 비싸서 군수품과 따로 셈. 기병에 쓰고, 수레는 지금처럼 소가 끔)
+## 말 (사용자 결정 2026-12-12: 말은 매우 비싸서 따로 셈. 기병에 쓰고, 수레는 지금처럼 소가 끔)
 ##
 ## 도시마다 말 수(CityData.horses)만 셉니다. 사람처럼 한 마리씩 기록하지는 않습니다.
 ##   - 처음 말 수 = 그 도시 병사 수 × HORSE_START_SHARE (말 산지 horse_land 는 HORSE_LAND_START_SHARE)

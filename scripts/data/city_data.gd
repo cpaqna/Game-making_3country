@@ -12,7 +12,7 @@ var description := ""
 
 # 물자 3종 (설계서 3-B)
 var food := 0.0     # 식량: 1인당 하루 1단위 소비
-var goods := 0.0    # 군수물자: 군수품·수레·토낭 제작
+var goods := 0.0    # 군수물자: 수레·토낭 제작
 var gold := 0.0     # 재화(금): 급여·외교·첩보 비용
 
 # 도시 상태 지표 (0~100)
@@ -41,13 +41,11 @@ var role_targets := {"soldier": 0.0, "laborer": 0.0, "artisan": 0.0}
 ## population(인구), adults(성인), farm_power(농민 농업력 합), artisan_power(상인 생산력 합),
 ## farmers(농민 수), soldiers(병사 수), laborers(역부 수), artisans(상인·장인 수), refugees(유민 수), labor_power(역부 작업력 합),
 ## workshop_manager(공방 책임자 ID = 상인·장인 중 행정력 최고, 없으면 -1),
-## soldier_might(병사 평균 무력 = 훈련도), soldier_morale(병사 평균 사기, 100 = 보통), soldiers_geared(군수품을 갖춘 병사 수)
+## soldier_might(병사 평균 무력 = 훈련도), soldier_morale(병사 평균 사기, 100 = 보통)
 var census := {"population": 0, "adults": 0, "farm_power": 0.0, "artisan_power": 0.0, "farmers": 0,
 		"soldiers": 0, "laborers": 0, "artisans": 0, "refugees": 0, "labor_power": 0.0, "workshop_manager": -1,
-		"soldier_might": 0.0, "soldier_morale": 100.0, "soldiers_geared": 0}
+		"soldier_might": 0.0, "soldier_morale": 100.0}
 
-## 군수품 보급 (Gear): 매달 공방이 곧 닳을 병사에게 새 군수품을 갖춰 줄지 (내정 창에서 켜고 끔)
-var make_arms := true
 ## 소 수레 수 (치중대·수송대용, Phase 4-⑤). 출정·수송 때 빠져나가고 돌아오면 다시 들어옴
 var carts := 0
 ## 배 수 (강가 도시만, 물길 수송용)
@@ -56,9 +54,6 @@ var boats := 0
 var horses := 0
 var horse_land := false
 var horses_bought := 0
-## 지난달 새로 갖춰 준 군수품 수 / 군수물자·공방이 모자라 못 갖춘 병사 수
-var last_gear_made := 0
-var gear_short := 0
 
 ## 건물 효과 (Facilities.refresh 가 매달·완공 때 갱신). 농지·공방 가동률, 이방 수용 인원, 학당 교화도 목표 등
 var facilities: Dictionary = Facilities.empty()

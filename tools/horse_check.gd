@@ -1,5 +1,5 @@
 extends SceneTree
-## 말과 기병을 화면 없이 점검하는 도구입니다.
+## 말과 기병, 출정 비용(금)을 화면 없이 점검하는 도구입니다.
 ## 실행: godot --headless --path . --script res://tools/horse_check.gd   (실패 시 종료코드 1)
 
 const JINLIU := 0
@@ -68,11 +68,17 @@ func _check_buy(world: World) -> void:
 func _check_expedition(world: World) -> void:
 	var jl := world.cities[JINLIU]
 	jl.horses = 500
+	jl.gold = 10.0
+	_expect("금이 모자라면 출정 못 함", Expedition.dispatch(world, JINLIU, 300, 3, false, -1, 300) == null and jl.horses == 500,
+		Expedition.problem(world, JINLIU, 300, 3, 300))
+	jl.gold = 10000.0
+	var expect_cost := 300 * (GameConfig.DISPATCH_GOLD_PER_SOLDIER + GameConfig.CAVALRY_GOLD_EXTRA)
 	var army := Expedition.dispatch(world, JINLIU, 300, 3, false, -1, 300)
 	_expect("기병 출정", army != null and army.cavalry_count() == 300 and army.horses() == 300 and jl.horses == 200,
 		"기병 %d · 말 %d · 남은 말 %d" % [army.cavalry_count() if army else 0, army.horses() if army else 0, jl.horses])
 	if army == null:
 		return
+	_expect("출정 비용 (기병은 더 비쌈)", is_equal_approx(jl.gold, 10000.0 - expect_cost), "금 %d 씀" % int(10000.0 - jl.gold))
 	_expect("모두 기병이면 빠름", is_equal_approx(army.speed_factor(), GameConfig.CAVALRY_MARCH_FACTOR), "%.1f배" % army.speed_factor())
 	_expect("말도 군량을 먹음", army.daily_food() > 300 * GameConfig.FOOD_PER_PERSON_PER_DAY * GameConfig.MARCH_FOOD_MULTIPLIER,
 		"하루 %.0f" % army.daily_food())

@@ -39,8 +39,6 @@ var flanked_this_tick := false
 var order := 0
 ## 이번 전투에서 이 부대가 친 횟수 (사람별, 무력 경험치용)
 var hits := PackedInt32Array()
-## 사람마다 군수품을 갖췄는지 (1 = 갖춤, 0 = 맨몸). 편성 때 PopulationStore.gear_until 로 정함 (Gear)
-var gear := PackedByteArray()
 ## 기병 백인단인지 (부대 전체가 말을 탐, Horses) / 데리고 있는 말 수 (말을 잃으면 줄고, 돌아오면 도시 마구간으로)
 var cavalry := false
 var horses := 0

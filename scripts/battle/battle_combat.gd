@@ -4,8 +4,7 @@ extends RefCounted
 ##
 ## 공격하는 부대의 전열(앞쪽 30명)이 한 사람씩 한 번 칩니다.
 ##   피해 = HIT_DAMAGE × 2 × 내 실력 ÷ (내 실력 + 상대 실력) × 충돌 각도 배율 × 무작위(0.5~1.5)
-##   실력 = (실전 무력(나이·성별 보정) + 군수품 보너스) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
-##   실력의 군수품 보너스 = 군수품을 갖췄으면 +GEAR_MIGHT_BONUS. 맞는 사람이 군수품을 갖췄으면 피해 -GEAR_DAMAGE_CUT
+##   실력 = 실전 무력(나이·성별 보정) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
 ##   기병 돌격: 기병이 교전을 시작한 뒤 CAVALRY_CHARGE_TICKS 틱 동안 피해 × CAVALRY_CHARGE_MULT
 ##     (들판 전투만. 진형 사수 중인 상대에게는 돌격이 먹히지 않음 = 창벽)
 ## 맞는 쪽:
@@ -89,8 +88,6 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 		var a_pow := _power(store, atk, ai, atk_morale, today)
 		var d_pow := _power(store, def, di, def_morale, today)
 		var dmg := GameConfig.HIT_DAMAGE * 2.0 * a_pow / maxf(a_pow + d_pow, 0.01) * mult * cut * rng.randf_range(0.5, 1.5)
-		if def.gear[di] == 1:
-			dmg *= 1.0 - GameConfig.GEAR_DAMAGE_CUT  # 군수품(갑옷)이 피해를 줄임
 		def.hp[di] -= dmg
 		atk.hits[ai] += 1
 		atk.hp[ai] = maxf(atk.hp[ai] - GameConfig.FATIGUE_PER_TICK, 1.0)
@@ -100,8 +97,7 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 
 ## 한 사람(부대 u 의 i 번째)의 실전 전투력
 static func _power(store: PopulationStore, u: BattleUnit, i: int, morale_factor: float, today: int) -> float:
-	var bonus: float = GameConfig.GEAR_MIGHT_BONUS if u.gear[i] == 1 else 0.0
-	var p := (StatModifiers.effective_might(store, u.members[i], today) + bonus) * morale_factor
+	var p := StatModifiers.effective_might(store, u.members[i], today) * morale_factor
 	if u.hp[i] <= GameConfig.EXHAUSTED_STAMINA:
 		p *= GameConfig.EXHAUSTED_FACTOR
 	return maxf(p, 0.1)

@@ -127,7 +127,7 @@ func _update_info() -> void:
 	var a := attacker_pick.get_selected_id()
 	var t := target_pick.get_selected_id()
 	var count := int(count_box.value)
-	var problem := Expedition.problem(world, a, count, t)
+	var problem := Expedition.problem(world, a, count, t, int(cavalry_box.value))
 	if problem == "" and _soldiers(a) < count:
 		problem = "%s의 병사는 %d명뿐입니다." % [world.cities[a].name, _soldiers(a)]
 	go_button.disabled = problem != ""
@@ -157,9 +157,10 @@ func _update_info() -> void:
 	var train := "치중대: 수레 %d대 · 수송인 %d명 (%s 수레 %d대 중). 병사 휴대 %d일분 + 수레 %d일분." % [carts,
 			carts * GameConfig.CART_CREW, src.name, src.carts, GameConfig.SOLDIER_CARRY_DAYS, GameConfig.TRAIN_DAYS] if carts > 0 else \
 			"치중대 없이 빠르게 갑니다. 병사가 들고 가는 %d일분뿐이라 오래 버티지 못합니다." % GameConfig.SOLDIER_CARRY_DAYS
-	info_label.text = ("%s 병사 %d명 중 %d명(백인단 %d개) 출정.\n길: %s (약 %d일)\n%s\n%s\n군량 %d (약 %d일분). 군량이 %d일분 아래로 줄면 가까운 내 도시에서 수송대가 찾아옵니다.\n%s\n" +
+	info_label.text = ("%s 병사 %d명 중 %d명(백인단 %d개) 출정. 비용 금 %d (%s 금 %d).\n길: %s (약 %d일)\n%s\n%s\n군량 %d (약 %d일분). 군량이 %d일분 아래로 줄면 가까운 내 도시에서 수송대가 찾아옵니다.\n%s\n" +
 			"가는 길에 다른 세력 군대와 마주치면 그 자리에서 야전. 이기면 도시를 차지하고 주둔, 지면 고향으로 퇴각합니다.") % [
-		src.name, _soldiers(a), count, ceili(count / float(GameConfig.UNIT_SIZE)), " → ".join(names), days,
+		src.name, _soldiers(a), count, ceili(count / float(GameConfig.UNIT_SIZE)),
+		int(Expedition.cost(src, count, cav)), src.name, int(src.gold), " → ".join(names), days,
 		horse, train, int(food), int(food / maxf(daily, 1.0)), GameConfig.SUPPLY_REORDER_DAYS, what]
 
 

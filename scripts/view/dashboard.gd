@@ -24,7 +24,7 @@ var build_label: Label
 var hover_label: Label
 var admin_window: PausingWindow
 var admin_panel: AdminPanel
-var gear_panel: GearPanel
+var horse_panel: HorsePanel
 var expedition_window: PausingWindow
 var expedition_panel: ExpeditionPanel
 ## 백성의 보고 팝업 (지도 왼쪽 위)
@@ -123,14 +123,11 @@ func _build_ui() -> void:
 	admin_panel = AdminPanel.new()
 	admin_panel.setup(game)
 	admin_window.body.add_child(admin_panel)
-	admin_window.add_text("\n군수품: 병사마다 한 벌씩 지니고 쓰면 닳습니다 (주둔 중 약 %d일, 출정 중엔 %.0f배 빨리). 매달 1일 공방이 군수물자(한 벌 %d, 그달 보유량의 최대 %d%%)로 곧 닳을 병사부터 새로 갖춰 줍니다. 공방 1칸이 한 달 %d벌.\n갖춘 병사는 무력 +%d, 받는 피해 %d%% 감소. 전사하면 잃고 포로가 되면 빼앗깁니다." % [
-		GameConfig.GEAR_LIFE_DAYS, GameConfig.GEAR_MARCH_WEAR, int(GameConfig.GEAR_GOODS_COST), int(GameConfig.GEAR_GOODS_SHARE * 100),
-		GameConfig.GEAR_PER_WORKSHOP_TILE, int(GameConfig.GEAR_MIGHT_BONUS), int(GameConfig.GEAR_DAMAGE_CUT * 100)])
-	admin_window.add_text("말: 기병에 씁니다. 말 산지(장안·북평)는 한 필 금 %d에 사고 매달 새끼를 치며, 다른 도시는 %.0f배 값입니다 (한 달 %d필까지). 말은 하루 식량 %.0f을 먹습니다." % [
+	admin_window.add_text("\n말: 기병에 씁니다. 말 산지(장안·북평)는 한 필 금 %d에 사고 매달 새끼를 치며, 다른 도시는 %.0f배 값입니다 (한 달 %d필까지). 말은 하루 식량 %.0f을 먹습니다." % [
 		int(GameConfig.HORSE_GOLD_COST), GameConfig.HORSE_PRICE_MULT_ELSEWHERE, GameConfig.HORSE_BUY_PER_MONTH, GameConfig.HORSE_FOOD_PER_DAY])
-	gear_panel = GearPanel.new()
-	gear_panel.setup(game)
-	admin_window.body.add_child(gear_panel)
+	horse_panel = HorsePanel.new()
+	horse_panel.setup(game)
+	admin_window.body.add_child(horse_panel)
 
 	# 출정 창 (Phase 4-③: 군대가 길을 따라 실시간으로 행군)
 	expedition_window = PausingWindow.new()
@@ -161,7 +158,7 @@ func _on_world_created() -> void:
 	world = game.world
 	selected_city = mini(selected_city, world.cities.size() - 1)
 	admin_panel.rebuild()
-	gear_panel.rebuild()
+	horse_panel.rebuild()
 	expedition_panel.rebuild()
 	world_view.show_world(world)
 	report_toast.reset(world)
@@ -196,7 +193,7 @@ func _on_admin_pressed() -> void:
 	admin_window.toggle_window()
 	if admin_window.visible:
 		admin_panel.refresh()
-		gear_panel.refresh()
+		horse_panel.refresh()
 	else:
 		_refresh_all()  # 창을 닫으면 바뀐 직업 인원을 바로 반영
 
@@ -222,10 +219,10 @@ func _on_ticks_advanced() -> void:
 	time_bar.set_battle_mode(game.in_battle_time())
 
 
-## 내 세력이 바뀌면 내정·군수품·출정 창의 도시 목록을 다시 만듦
+## 내 세력이 바뀌면 내정·말·출정 창의 도시 목록을 다시 만듦
 func _on_player_realm_changed() -> void:
 	admin_panel.rebuild()
-	gear_panel.rebuild()
+	horse_panel.rebuild()
 	expedition_panel.rebuild()
 	world_view.queue_redraw()
 
