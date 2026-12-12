@@ -133,10 +133,16 @@ func _armies_text() -> String:
 	if world.war.armies.is_empty():
 		return t + "  없음\n"
 	for a in world.war.armies:
-		var days_food := int(a.food / maxf(a.daily_food(), 1.0))
-		t += "　[color=#%s]■[/color] [url=a%d]%s[/url]  %d명 · %s · %s → %s · 군량 %d일\n" % [
-			Realms.realm_color(world, a.realm).to_html(false), a.id, a.label, a.alive_count(),
-			Army.STATE_NAMES[a.state], Army.MISSION_NAMES[a.mission], world.cities[a.target_city].name, days_food]
+		var mark := "[color=#%s]■[/color]" % Realms.realm_color(world, a.realm).to_html(false)
+		if a.is_convoy():
+			var to := world.war.find_army(a.supply_for)
+			t += "　%s [url=a%d]%s[/url]  수레 %d · 수송인 %d · %s → %s · 싣고 가는 군량 %d\n" % [mark, a.id, a.label, a.carts,
+				a.crew.size(), Army.MISSION_NAMES[a.mission], to.label if to != null and a.mission == Army.Mission.SUPPLY
+				else world.cities[a.target_city].name, int(a.cargo)]
+			continue
+		var carts := "수레 %d" % a.carts + (" + 약탈 수레 %d" % a.hauled_carts if a.hauled_carts > 0 else "")
+		t += "　%s [url=a%d]%s[/url]  %d명 · %s · %s · %s → %s · 군량 %d일\n" % [mark, a.id, a.label, a.alive_count(), carts,
+			Army.STATE_NAMES[a.state], Army.MISSION_NAMES[a.mission], world.cities[a.target_city].name, int(a.food_days())]
 	return t
 
 

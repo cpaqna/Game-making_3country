@@ -5,7 +5,8 @@ extends RefCounted
 ## 1. 길 찾기 (Realms.find_path, 행군 일수 합이 가장 적은 길)
 ## 2. 백인단 편성 (ArmyBuilder: 계급 높은 사람부터, 창고 병장기를 전열부터 나눠 줌)
 ## 3. 부대원에게 군대 번호를 적음 (PopulationStore.army_id) → 도시 인구 조사에서 빠지고 군량을 먹음
-## 4. 군량을 고향 도시 식량에서 덜어 감 (가는 길 일수 + 여유분, 최대 고향 식량의 절반)
+## 4. 치중대(Supply): 소 수레와 수송인을 붙임 (with_train 이 false 면 병사 휴대분만 들고 빠르게)
+## 5. 군량을 고향 도시 식량에서 덜어 감 (병사 휴대분 + 수레 적재량, 최대 고향 식량의 절반)
 
 
 ## 출정할 수 없는 까닭 (할 수 있으면 빈 글자)
@@ -21,14 +22,10 @@ static func problem(world: World, from_city: int, count: int, target: int) -> St
 	return ""
 
 
-## 출정할 때 챙길 군량 (count 명, 길 days 일 기준)
-static func food_needed(count: int, days: int) -> float:
-	return count * GameConfig.FOOD_PER_PERSON_PER_DAY * GameConfig.MARCH_FOOD_MULTIPLIER \
-			* (days + GameConfig.MARCH_FOOD_EXTRA_DAYS)
-
-
 ## 군대를 만들어 떠나보냅니다. 실패하면 null
-static func dispatch(world: World, from_city: int, count: int, target: int) -> Army:
+## with_train: 치중대(소 수레) 동행 여부. 동행하면 군량이 넉넉하지만 수레 속도로 느려짐
+## raid_policy: 적 수송대를 만났을 때의 방식. -1 이면 치중대가 있으면 수레째, 없으면(빠른 기습) 일부만 챙김
+static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1) -> Army:
 	if problem(world, from_city, count, target) != "":
 		return null
 	var city := world.cities[from_city]
@@ -49,8 +46,11 @@ static func dispatch(world: World, from_city: int, count: int, target: int) -> A
 	var n := army.alive_count()
 	for pid in army.member_ids():
 		world.store.set_army(pid, army.id)
+	if with_train:
+		Supply.attach_train(world, army, from_city, Supply.carts_needed(n))
+	army.raid_policy = raid_policy if raid_policy >= 0 else (Army.RaidPolicy.HAUL if army.carts > 0 else Army.RaidPolicy.SKIM)
 	# 군량: 고향 식량에서 덜어 감
-	var food := minf(food_needed(n, Realms.path_days(world, army.path)), city.food * GameConfig.MARCH_FOOD_MAX_SHARE)
+	var food := Supply.starting_food(n, army.carts, city.food)
 	city.food -= food
 	army.food = food
 	# 도시 인구 조사 숫자에서 바로 빼 둠 (다음 달 인구 조사 때 다시 정확히 셈)
@@ -58,6 +58,7 @@ static func dispatch(world: World, from_city: int, count: int, target: int) -> A
 	city.census.adults -= n
 	city.census.soldiers -= n
 	war.armies.append(army)
-	war.add_log(world, "%s에서 %s %d명 출진 → %s (%d일 거리)" % [city.name, Realms.realm_name(world, city.realm), n,
-			world.cities[target].name, Realms.path_days(world, army.path)])
+	var days := ceili(Realms.path_days(world, army.path) / army.speed_factor())
+	war.add_log(world, "%s에서 %s %d명 출진 → %s (약 %d일, 수레 %d대·수송인 %d명, 군량 %d일분)" % [city.name,
+			Realms.realm_name(world, city.realm), n, world.cities[target].name, days, army.carts, army.crew.size(), int(army.food_days())])
 	return army

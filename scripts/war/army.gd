@@ -8,6 +8,10 @@ extends RefCounted
 ## 부대원은 PopulationStore.army_id 에 이 군대 번호가 적혀 도시 인구 조사·직업 배분·유민에서 빠집니다.
 ##
 ## 위치: path(지나갈 도시 ID 목록)의 leg 번째 도시 → leg+1 번째 도시 사이, progress(0~1) 만큼 간 곳
+##
+## 보급 (Phase 4-⑤): 군대는 치중대(소 수레 carts 대 + 수송인 crew)를 데리고 다닐 수 있습니다.
+##   수레가 있으면 행군 속도가 수레 속도(CART_SPEED_FACTOR)로 묶입니다. 수송인은 싸우지 않고 먹기만 합니다.
+##   수송대(kind = CONVOY)는 병사 없이 수레·수송인·실어 나를 군량(cargo)만 있는 같은 Army 입니다.
 
 enum State {
 	MARCH,   # 길 위를 걷는 중
@@ -19,9 +23,23 @@ const STATE_NAMES := ["행군", "전투", "대기", "끝"]
 
 enum Mission {
 	ATTACK,  # 목표 도시를 공격 (적 도시면 공성전, 내 도시면 들어가 주둔)
-	RETURN,  # 싸움에 져서 고향으로 돌아가는 중
+	RETURN,  # 싸움에 져서(또는 수송을 마치고) 고향으로 돌아가는 중
+	SUPPLY,  # 수송대: supply_for 군대에게 군량을 가져가는 중
 }
-const MISSION_NAMES := ["공격", "귀환"]
+const MISSION_NAMES := ["공격", "귀환", "수송"]
+
+## 적 수송대를 덮쳤을 때 어떻게 할지 (Phase 4-⑤)
+enum RaidPolicy {
+	HAUL,  # 수레째 끌고 감: 군량을 모두 차지하지만 수레 때문에 느려지고, 쫓아온 적에게 지면 되찾김
+	SKIM,  # 일부만 챙김: 병사가 들 수 있는 만큼만 갖고 나머지는 불태움 (빠르게 빠짐)
+	BURN,  # 모두 불태움: 아무것도 갖지 않고 바로 빠짐
+}
+const RAID_POLICY_NAMES := ["수레째 끌고 감", "일부만 챙기고 불태움", "모두 불태움"]
+
+enum Kind {
+	FIELD,   # 싸우는 군대 (백인단 + 치중대)
+	CONVOY,  # 수송대 (수레 + 수송인 + 실어 나르는 군량)
+}
 
 var id := 0
 var realm := RealmData.NONE
@@ -40,6 +58,22 @@ var prev_road_t := 0.0
 var food := 0.0
 ## 이름표. 예) "조조군 진류 출진"
 var label := ""
+var kind := Kind.FIELD
+## 치중대: 소 수레 수와 수송인 ID (수송인도 PopulationStore.army_id 에 이 군대 번호가 적힘)
+var carts := 0
+var crew := PackedInt32Array()
+## 수송대가 실어 나르는 군량 (수송인 자신이 먹을 몫인 food 와 따로)
+var cargo := 0.0
+## 수송대가 군량을 가져다줄 군대 번호
+var supply_for := 0
+## 이 군대에 수송대를 보낼 수 없다는 소식을 이미 남겼는지 (같은 소식 반복 방지)
+var supply_warned := false
+## 적 수송대를 덮쳤을 때의 방식
+var raid_policy := RaidPolicy.HAUL
+## 빼앗아 끌고 가는 적 수레 (병사들이 끌므로 수송인 없음, 행군이 느려짐) / 그 수레로 빼앗은 군량 / 원래 주인 세력
+var hauled_carts := 0
+var hauled_food := 0.0
+var hauled_from := RealmData.NONE
 
 
 ## 살아 있는 부대원 수
@@ -80,7 +114,7 @@ func road_key() -> Vector2i:
 	return Vector2i(mini(from_city(), to_city()), maxi(from_city(), to_city()))
 
 
-## 모든 부대원 ID (살아 있는 사람만)
+## 모든 부대원 ID (살아 있는 사람만, 수송인 제외)
 func member_ids() -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for u in units:
@@ -90,14 +124,46 @@ func member_ids() -> PackedInt32Array:
 	return out
 
 
-## 하루 군량 소비량
+## 죽은 수송인을 빼고, 수송인이 줄면 몰 수 없는 수레도 버림
+func compact_crew(store: PopulationStore) -> void:
+	var keep := PackedInt32Array()
+	for pid in crew:
+		if store.alive[pid] == 1 and store.army_id[pid] == id:
+			keep.append(pid)
+	crew = keep
+	carts = mini(carts, crew.size() / GameConfig.CART_CREW)
+
+
+## 하루 군량 소비량 (병사는 행군 배율, 수송인은 평소만큼)
 func daily_food() -> float:
-	return alive_count() * GameConfig.FOOD_PER_PERSON_PER_DAY * GameConfig.MARCH_FOOD_MULTIPLIER
+	return GameConfig.FOOD_PER_PERSON_PER_DAY * (alive_count() * GameConfig.MARCH_FOOD_MULTIPLIER
+			+ crew.size() * GameConfig.CREW_FOOD_MULTIPLIER)
+
+
+## 남은 군량으로 버틸 수 있는 일수
+func food_days() -> float:
+	return food / maxf(daily_food(), 0.001)
+
+
+## 행군 속도 배율: 수레(내 치중대든 빼앗은 수레든)가 있으면 수레 속도
+func speed_factor() -> float:
+	return GameConfig.CART_SPEED_FACTOR if carts > 0 or hauled_carts > 0 else 1.0
+
+
+func is_convoy() -> bool:
+	return kind == Kind.CONVOY
+
+
+## 수송대가 찾아갈 도시: 길 위면 가고 있는 도시(곧 닿을 곳), 도시에 있으면 그 도시
+## (같은 길 위에서 가까워지면 그 자리에서 건넴: Supply.find_raids)
+func anchor_city() -> int:
+	return to_city()
 
 
 ## 전투·자연사로 죽은 사람과 포로로 빠진 사람을 부대에서 정리하고, 빈 부대를 지움.
 ## (부대 안의 배열을 살아 있는 사람만 남기도록 새로 만듦)
 func compact(store: PopulationStore) -> void:
+	compact_crew(store)
 	var kept: Array[BattleUnit] = []
 	for u in units:
 		var keep := PackedInt32Array()
