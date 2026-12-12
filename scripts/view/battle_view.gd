@@ -5,6 +5,7 @@ extends Control
 ## 백인단 하나 = 바라보는 방향으로 돌린 네모 블록. 남은 인원이 줄수록 블록이 작아집니다.
 ##   빨강 = 공격측, 파랑 = 방어측. 후퇴 중이면 옅게, 패주 중이면 회색.
 ##   블록 위 막대 = 사기 (초록 → 빨강), 안쪽 점 = 지휘관 생존 표시
+## 공성전이면 수비측 도시 지도를 바닥에 그리고, 성문 앞 해자 매립 진행도와 성문 내구도를 막대로 보여 줍니다.
 ## 화면은 Battle 데이터를 읽기만 합니다.
 
 signal unit_hovered(unit: BattleUnit)
@@ -15,18 +16,26 @@ const GRID_LINE := Color(0, 0, 0, 0.08)
 
 var battle: Battle
 var _hovered: BattleUnit = null
+## 화면에 보여 줄 전장 영역 (칸 단위). 야전은 전체, 공성전은 성 주변
+var view_rect := Rect2()
 
 
 func show_battle(b: Battle) -> void:
 	battle = b
 	_hovered = null
+	view_rect = Rect2(0, 0, b.width, b.height)
+	if b is SiegeBattle:
+		var m: CityMap = (b as SiegeBattle).siege.map
+		var r := m.wall_radius + 13
+		view_rect = Rect2(m.center.x - r, m.center.y - r, r * 2, r * 2).intersection(view_rect)
 	queue_redraw()
 
 
-## 전장 1칸의 화면 크기와 왼쪽 위 위치 (화면에 꽉 차게, 가로세로 비율 유지)
+## 전장 1칸의 화면 크기와 왼쪽 위 위치 (보여 줄 영역이 화면에 꽉 차게, 가로세로 비율 유지)
+## 돌려주는 origin 은 "전장 (0,0) 칸의 화면 위치"
 func _layout() -> Array:
-	var tile := minf(size.x / battle.width, size.y / battle.height)
-	var origin := (size - Vector2(battle.width, battle.height) * tile) / 2.0
+	var tile := minf(size.x / view_rect.size.x, size.y / view_rect.size.y)
+	var origin := (size - view_rect.size * tile) / 2.0 - view_rect.position * tile
 	return [tile, origin]
 
 
@@ -36,6 +45,12 @@ func _draw() -> void:
 	var l := _layout()
 	var tile: float = l[0]
 	var origin: Vector2 = l[1]
+	if battle is SiegeBattle:
+		_draw_siege_ground(battle as SiegeBattle, tile, origin)
+		for u in battle.units:
+			if u.is_on_field():
+				_draw_unit(u, tile, origin)
+		return
 	draw_rect(Rect2(origin, Vector2(battle.width, battle.height) * tile), GROUND)
 	for x in range(0, battle.width + 1, 5):
 		draw_line(origin + Vector2(x * tile, 0), origin + Vector2(x * tile, battle.height * tile), GRID_LINE)
@@ -44,6 +59,37 @@ func _draw() -> void:
 	for u in battle.units:
 		if u.is_on_field():
 			_draw_unit(u, tile, origin)
+
+
+## 공성전 바닥: 도시 지도 칸 + 거둔 다리(해자) + 매립 진행도 + 성문 내구도
+func _draw_siege_ground(b: SiegeBattle, tile: float, origin: Vector2) -> void:
+	var sm := b.siege
+	var m := sm.map
+	var x0 := int(view_rect.position.x)
+	var y0 := int(view_rect.position.y)
+	for y in range(y0, y0 + int(view_rect.size.y)):
+		for x in range(x0, x0 + int(view_rect.size.x)):
+			var p := Vector2i(x, y)
+			var color: Color = MapView.TERRAIN_COLORS[m.get_terrain(x, y)]
+			var s := m.get_structure(x, y)
+			if sm.is_moat(p):
+				color = MapView.STRUCTURE_COLORS[CityMap.Structure.MOAT]
+			elif s == CityMap.Structure.GATE and not sm.is_intact_gate(p):
+				color = Color(0.25, 0.2, 0.15)  # 부서진 성문
+			elif s != CityMap.Structure.NONE and MapView.STRUCTURE_COLORS.has(s):
+				color = MapView.STRUCTURE_COLORS[s]
+			draw_rect(Rect2(origin + Vector2(x, y) * tile, Vector2(tile, tile)), color)
+	# 목표 해자 매립 진행 막대, 성문 내구도 막대
+	var fill: float = sm.moat_fill.get(m.index(b.moat_tile.x, b.moat_tile.y), 0.0) / GameConfig.MOAT_FILL_WORK
+	_bar(origin + Vector2(b.moat_tile) * tile, tile, clampf(fill, 0.0, 1.0), Color(0.85, 0.75, 0.35))
+	var hp: float = sm.gate_hp.get(m.index(b.gate_tile.x, b.gate_tile.y), 0.0) / GameConfig.GATE_HP
+	_bar(origin + Vector2(b.gate_tile) * tile, tile, clampf(hp, 0.0, 1.0), Color(0.9, 0.3, 0.2))
+
+
+func _bar(top_left: Vector2, tile: float, ratio: float, color: Color) -> void:
+	var pos := top_left + Vector2(-tile, -tile * 0.4)
+	draw_rect(Rect2(pos, Vector2(tile * 3.0, tile * 0.25)), Color(0, 0, 0, 0.6))
+	draw_rect(Rect2(pos, Vector2(tile * 3.0 * ratio, tile * 0.25)), color)
 
 
 func _draw_unit(u: BattleUnit, tile: float, origin: Vector2) -> void:

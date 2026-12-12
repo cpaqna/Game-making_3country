@@ -166,8 +166,11 @@ func _on_expedition_pressed() -> void:
 
 
 ## 출정 창에서 [출정!] → 창을 닫고 전투 화면을 엶
-func _on_battle_requested(attacker: int, count: int, defender: int) -> void:
+func _on_battle_requested(attacker: int, count: int, defender: int, siege: bool) -> void:
 	expedition_window.close_window()
+	if siege:
+		battle_screen.start(SiegeBattle.create_siege(world, attacker, count, defender))
+		return
 	var defenders: int = world.cities[defender].census.soldiers
 	battle_screen.start(Battle.create_field(world, attacker, count, defender, defenders))
 

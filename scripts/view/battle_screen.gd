@@ -71,7 +71,7 @@ func setup(p_game: GameLoop) -> void:
 	unit_label.text = "백인단 위에 마우스를 올리면 정보가 나옵니다."
 	root.add_child(unit_label)
 	var legend := Label.new()
-	legend.text = "빨강 = 공격측, 파랑 = 방어측 · 진한 테두리 쪽이 바라보는 방향 · 옅은 색 = 질서 후퇴, 회색 = 패주 · 막대 = 사기 · 노란 점 = 지휘관"
+	legend.text = "빨강 = 공격측, 파랑 = 방어측 · 진한 테두리 쪽이 바라보는 방향 · 옅은 색 = 질서 후퇴, 회색 = 패주 · 막대 = 사기 · 노란 점 = 지휘관 · (공성전) 해자 위 노란 막대 = 매립 진행, 성문 위 빨간 막대 = 성문 내구도"
 	root.add_child(legend)
 
 	# 결과 상자 (전투가 끝나면 나타남)
@@ -92,7 +92,7 @@ func start(b: Battle) -> void:
 	_accum = 0.0
 	result_box.visible = false
 	var names := [game.world.cities[b.side_city[0]].name, game.world.cities[b.side_city[1]].name]
-	title_label.text = "전투: %s → %s (야전)" % names
+	title_label.text = "전투: %s → %s (%s)" % [names[0], names[1], "공성전" if b is SiegeBattle else "야전"]
 	view.show_battle(b)
 	visible = true
 	game.time.request_pause(PAUSE_REASON)
@@ -145,6 +145,13 @@ func _refresh_texts() -> void:
 		t[side] = "%s: 전장에 %d명 · 싸우는 백인단 %d/%d · 전사 %d" % [
 			game.world.cities[battle.side_city[side]].name, alive, fighting, units, battle.killed[side]]
 	totals_label.text = "%d틱   |   %s   |   %s" % [battle.tick, t[0], t[1]]
+	if battle is SiegeBattle:
+		var sb := battle as SiegeBattle
+		var m := sb.siege.map
+		var fill: float = sb.siege.moat_fill.get(m.index(sb.moat_tile.x, sb.moat_tile.y), 0.0) / GameConfig.MOAT_FILL_WORK
+		var hp: float = sb.siege.gate_hp.get(m.index(sb.gate_tile.x, sb.gate_tile.y), 0.0) / GameConfig.GATE_HP
+		totals_label.text += "   |   해자 매립 %d%% · 성문 내구도 %d%%%s · 매립에 쓴 군수 %d" % [
+			int(minf(fill, 1.0) * 100), int(hp * 100), " (돌파!)" if sb.breached else "", int(sb.goods_used)]
 
 
 func _on_unit_hovered(u: BattleUnit) -> void:
