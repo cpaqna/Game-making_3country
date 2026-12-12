@@ -97,7 +97,8 @@ static func city_text(world: World, city: CityData, s: Dictionary) -> String:
 static func realm_cities_text(world: World, selected_city: int) -> String:
 	var city := world.cities[selected_city]
 	var t := "[b]%s 도시[/b]   (이름을 누르면 그 도시를 봅니다)\n" % Realms.realm_name(world, city.realm)
-	t += "군주: %s\n\n" % Realms.ruler_text(world, city.realm)
+	t += "군주: %s\n" % Realms.ruler_text(world, city.realm)
+	t += "%s\n\n" % ai_text(world, city.realm)
 	for id in Realms.cities_of(world, city.realm):
 		var c := world.cities[id]
 		var mark := "▶ " if id == selected_city else "　"
@@ -111,6 +112,20 @@ static func realm_cities_text(world: World, selected_city: int) -> String:
 		parts.append("[url=%d]%s[/url](%s, %d일)" % [n, world.cities[n].name, Realms.realm_name(world, world.cities[n].realm),
 			Realms.travel_days(world, city.id, n)])
 	t += ", ".join(parts)
+	return t
+
+
+## 세력을 누가 움직이는지: 플레이어 / AI 군주와 그 성향 (Phase 4-④)
+static func ai_text(world: World, realm_id: int) -> String:
+	if realm_id == RealmData.NONE:
+		return "주인 없는 땅 (스스로 움직이지 않음)"
+	if realm_id == world.player_realm:
+		return "내 세력 (플레이어가 다스림)"
+	var r := world.realms[realm_id]
+	var mood := "호전적" if r.aggression >= 0.65 else ("신중함" if r.aggression >= 0.4 else "수비적")
+	var t := "AI 군주 · 성향 %s (호전성 %d%%) · 매달 %d일에 내정·건설·출정을 판단" % [mood, int(r.aggression * 100), GameConfig.AI_THINK_DAY]
+	if world.today < GameConfig.AI_WAR_START_DAY:
+		t += " · %d일 뒤부터 출정" % (GameConfig.AI_WAR_START_DAY - world.today)
 	return t
 
 

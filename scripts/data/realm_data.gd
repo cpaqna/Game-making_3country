@@ -16,6 +16,10 @@ var ruler_name := ""    # 군주 이름. 예) "조조"
 var ruler_id := PopulationStore.NO_ID
 var color := Color.GRAY # 전국 지도에서 이 세력 도시를 칠할 색
 var description := ""
+## AI 군주의 호전성 (0~1). 높을수록 병사를 늘리고, 더 자주·더 불리한 싸움에도 출정 (Phase 4-④)
+var aggression := 0.5
+## AI: 이 날짜 전에는 새로 출정하지 않음 (한 번 출정한 뒤 쉬는 기간)
+var ai_next_war_day := 0
 
 
 ## realms.json 의 항목(Dictionary) 하나로 RealmData 를 만듭니다.
@@ -26,4 +30,5 @@ static func from_dict(d: Dictionary) -> RealmData:
 	r.ruler_name = str(d.get("ruler", ""))
 	r.color = Color.from_string(str(d.get("color", "#888888")), Color.GRAY)
 	r.description = str(d.get("description", ""))
+	r.aggression = clampf(float(d.get("aggression", 0.5)), 0.0, 1.0)
 	return r
