@@ -67,7 +67,7 @@ static func load_realms() -> Array[RealmData]:
 	return result
 
 
-## 전국 지도 지형 그림 데이터 (바다·강·산·호수). 화면 그리기용
+## 전국 지도 지형 데이터 (지도 크기·바탕 그림·강·호수·지명). 화면 그리기용
 static func load_world_map() -> Dictionary:
 	return load_json(WORLD_MAP_PATH)
 
