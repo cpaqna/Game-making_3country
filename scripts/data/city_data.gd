@@ -38,6 +38,11 @@ var role_targets := {"soldier": 0.0, "laborer": 0.0, "artisan": 0.0}
 var census := {"population": 0, "adults": 0, "farm_power": 0.0, "artisan_power": 0.0, "farmers": 0,
 		"soldiers": 0, "laborers": 0, "artisans": 0, "refugees": 0, "labor_power": 0.0}
 
+## 병장기 창고 (Arms): {"weapon": [0, 1급, 2급, 3급], "armor": [...]}, 공방 제작 여부, 지난달 만든 수
+var arms: Dictionary = {"weapon": [0, 0, 0, 0], "armor": [0, 0, 0, 0]}
+var make_arms := true
+var last_arms_made := {"weapon": 0, "armor": 0}
+
 ## 건물 효과 (Facilities.refresh 가 매달·완공 때 갱신). 농지·공방 가동률, 이방 수용 인원, 학당 교화도 목표 등
 var facilities: Dictionary = Facilities.empty()
 

@@ -209,9 +209,14 @@ func _on_unit_hovered(u: BattleUnit) -> void:
 	if u.commander >= 0:
 		var cid := u.commander_id()
 		cmd = "%s (통솔 %d · 무력 %d)" % [store.names[cid], int(store.leadership[cid]), int(store.might[cid])]
-	unit_label.text = "%s · %s · %d/%d명 · 사기 %d · 평균 체력 %d · 지휘관 %s · 받은 명령: %s" % [
+	var w := 0.0
+	var a := 0.0
+	for i in u.members.size():
+		w += u.weapon[i]
+		a += u.armor[i]
+	unit_label.text = "%s · %s · %d/%d명 · 사기 %d · 평균 체력 %d · 지휘관 %s · 받은 명령: %s · 평균 무기 %.1f급 · 갑옷 %.1f급" % [
 		u.label, BattleUnit.STATE_NAMES[u.state], u.alive_count, u.start_count, int(u.morale), int(u.average_hp()), cmd,
-		BattleOrders.ORDER_NAMES[u.order]]
+		BattleOrders.ORDER_NAMES[u.order], w / maxi(u.members.size(), 1), a / maxi(u.members.size(), 1)]
 
 
 func _toggle_pause() -> void:

@@ -406,3 +406,24 @@ const BURN_RADIUS_EXTRA := 7
 const FIRE_TICKS := 15
 const FIRE_DAMAGE := 1.5
 const FIRE_MORALE_LOSS := 1.0
+
+
+# ─────────────────────────────────────────────
+# 병장기 (설계서 3-B 군수물자, 2-A 실전 무력, Phase 3-⑤) - 임시값
+# ─────────────────────────────────────────────
+
+## 티어별(0 = 맨손/맨몸, 1~3급) 무기의 실전 무력 보너스와 갑옷의 피해 감소율
+const WEAPON_MIGHT_BONUS := [0.0, 5.0, 10.0, 18.0]
+const ARMOR_DAMAGE_CUT := [0.0, 0.1, 0.2, 0.3]
+## 티어별 한 벌(자루) 제작에 드는 군수물자 [무기, 갑옷 같음]
+const ARMS_GOODS_COST := [0.0, 2.0, 5.0, 10.0]
+## 공방 1칸이 한 달에 만드는 병장기 수 (무기와 갑옷을 번갈아)
+const ARMS_PER_WORKSHOP_TILE := 60
+## 한 달에 병장기 제작에 쓸 수 있는 군수물자 비율 (나머지는 해자 매립 등에 남겨 둠)
+const ARMS_GOODS_SHARE := 0.5
+## 상위 티어 해금 조건: [공방 칸 수, 공방 책임자(상인·장인 중 행정력 최고)의 행정력]
+const ARMS_TIER2_REQ := [4, 50.0]
+const ARMS_TIER3_REQ := [8, 70.0]
+## 게임 시작 때 병사 수 대비 갖춰진 1급 무기·갑옷 비율
+const START_WEAPON_RATIO := 1.0
+const START_ARMOR_RATIO := 0.5

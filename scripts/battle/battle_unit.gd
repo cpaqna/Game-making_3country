@@ -39,6 +39,9 @@ var flanked_this_tick := false
 var order := 0
 ## 이번 전투에서 이 부대가 친 횟수 (사람별, 무력 경험치용)
 var hits := PackedInt32Array()
+## 사람마다 들고 나온 무기·갑옷 티어 (0 = 없음). 출정 때 도시 창고에서 나눠 받음 (Arms.equip_units)
+var weapon := PackedByteArray()
+var armor := PackedByteArray()
 
 
 func is_fighting() -> bool:

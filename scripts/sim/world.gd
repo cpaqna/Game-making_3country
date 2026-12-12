@@ -25,6 +25,7 @@ static func create_new(seed: int) -> World:
 	PopulationGenerator.generate(w)
 	w.birthdays.rebuild(w.store)
 	MapGenerator.generate_all(w)
+	Arms.give_start_stock(w)
 	return w
 
 
