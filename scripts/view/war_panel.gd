@@ -97,9 +97,26 @@ func _refresh_army_row() -> void:
 	army_row.visible = selected_army != null
 	if selected_army == null:
 		return
-	army_label.text = "고른 군대: %s (%d명, 군량 %d일분)" % [selected_army.label, selected_army.alive_count(), int(selected_army.food_days())]
+	army_label.text = "고른 군대: %s (%d명, 군량 %d일분, 사기 %d)" % [selected_army.label, selected_army.alive_count(),
+		int(selected_army.food_days()), int(selected_army.avg_morale())] + _units_text(selected_army)
 	depot_button.disabled = selected_army.mission != Army.Mission.ATTACK or not selected_army.is_on_road() \
 			or selected_army.state == Army.State.BATTLE
+
+
+## 백인단마다: 지휘관·인원·훈련도(평균 무력)·사기
+func _units_text(army: Army) -> String:
+	var store := game.world.store
+	var t := ""
+	for i in army.units.size():
+		var u := army.units[i]
+		var might := 0.0
+		for k in u.members.size():
+			if u.alive[k] == 1:
+				might += store.might[u.members[k]]
+		var cid := u.commander_id()
+		t += "\n  %d백인단 (%s) %d명 · 훈련도 %d · 사기 %d" % [i + 1, store.names[cid] if cid >= 0 else "지휘관 없음",
+			u.alive_count, int(might / maxi(u.alive_count, 1)), int(u.morale)]
+	return t
 
 
 func _on_build_depot() -> void:
@@ -243,8 +260,8 @@ func _armies_text() -> String:
 				else world.cities[a.target_city].name, int(a.cargo)]
 			continue
 		var carts := "수레 %d" % a.carts + (" + 약탈 수레 %d" % a.hauled_carts if a.hauled_carts > 0 else "")
-		t += "　%s [url=a%d]%s[/url]  %d명 · %s · %s · %s → %s · 군량 %d일\n" % [mark, a.id, a.label, a.alive_count(), carts,
-			Army.STATE_NAMES[a.state], Army.MISSION_NAMES[a.mission], world.cities[a.target_city].name, int(a.food_days())]
+		t += "　%s [url=a%d]%s[/url]  %d명 · 사기 %d · %s · %s · %s → %s · 군량 %d일\n" % [mark, a.id, a.label, a.alive_count(),
+			int(a.avg_morale()), carts, Army.STATE_NAMES[a.state], Army.MISSION_NAMES[a.mission], world.cities[a.target_city].name, int(a.food_days())]
 	return t
 
 

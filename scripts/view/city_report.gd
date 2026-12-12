@@ -26,6 +26,7 @@ static func city_brief(world: World, city_id: int) -> String:
 		t += "식량 %s (비축 %d일) · 군수 %s · 금 %s\n" % [comma(int(city.food)), int(city.food_reserve_days()),
 			comma(int(city.goods)), comma(int(city.gold))]
 		t += "치안 %d · 교화도 %d · 무기 %s\n" % [int(city.security), int(city.education), Arms.stock_text(city.arms.weapon)]
+		t += "병사 훈련도(평균 무력) %d · 사기 %d\n" % [int(city.census.get("soldier_might", 0.0)), int(city.census.get("soldier_morale", 100.0))]
 	if city.realm == world.player_realm and world.player_realm != RealmData.NONE:
 		t += "정보망 %s (교화도 %d + 상업 %d)\n" % [_range_text(Intel.intel_range(city)), int(city.education), int(Intel.commerce(city))]
 	var roads := PackedStringArray()

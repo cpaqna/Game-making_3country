@@ -96,6 +96,11 @@ static func take_census(world: World) -> void:
 	var refugees := PackedInt32Array(); refugees.resize(n_cities)
 	var farmers := PackedInt32Array(); farmers.resize(n_cities)
 	var labor_power := PackedFloat64Array(); labor_power.resize(n_cities)
+	# 병사 훈련도(평균 무력)·사기 합계 (화면 표시용)
+	var soldier_might := PackedFloat64Array(); soldier_might.resize(n_cities)
+	var soldier_morale := PackedFloat64Array(); soldier_morale.resize(n_cities)
+	var might_arr := store.might
+	var morale_arr := store.morale
 	var labor := store.labor
 	var birth := store.birth_day
 	var farm_power := PackedFloat64Array(); farm_power.resize(n_cities)
@@ -143,6 +148,8 @@ static func take_census(world: World) -> void:
 				manager[c] = id
 		elif r == Role.SOLDIER:
 			soldiers[c] += 1
+			soldier_might[c] += might_arr[id]
+			soldier_morale[c] += morale_arr[id]
 		elif r == Role.LABORER:
 			laborers[c] += 1
 			# 역부 작업력 = 역부 능력 × 나이 배율 × 성별 배율 × 적응 효율 (공사 진행에 씀)
@@ -154,7 +161,8 @@ static func take_census(world: World) -> void:
 		world.cities[i].census = {"population": population[i], "adults": adults[i],
 				"farm_power": farm_power[i], "artisan_power": artisan_power[i], "farmers": farmers[i],
 				"soldiers": soldiers[i], "laborers": laborers[i], "artisans": artisans[i], "refugees": refugees[i],
-				"labor_power": labor_power[i], "workshop_manager": manager[i]}
+				"labor_power": labor_power[i], "workshop_manager": manager[i],
+				"soldier_might": soldier_might[i] / maxi(soldiers[i], 1), "soldier_morale": soldier_morale[i] / maxi(soldiers[i], 1)}
 		# 인원이 바뀌었으니 농지·공방 가동률과 주거 과밀도도 다시 계산
 		Facilities.refresh(world.cities[i])
 
