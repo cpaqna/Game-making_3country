@@ -1,0 +1,52 @@
+class_name ArmyPainter
+extends RefCounted
+## 전국 지도 위에 군대·수송대·영채를 그립니다. (WorldView 가 부름, Phase 4-③·⑤)
+## 그리기만 하고 값은 바꾸지 않습니다. 무엇을 그릴지(시야)는 WorldView 가 Vision 으로 정합니다.
+
+
+## 행군 중인 군대: 세력 색 깃발 + 가는 쪽 화살표 + 인원 (수레가 있으면 "+수레"). 수송대는 작은 수레 모양
+static func draw_army(v: WorldView, world: World, army: Army) -> void:
+	var p := v.to_screen(army.world_pos(world))
+	var color := Realms.realm_color(world, army.realm)
+	if army.is_convoy():
+		var box := Rect2(p + Vector2(-7, -9), Vector2(14, 8))
+		v.draw_rect(box, Color(0.55, 0.38, 0.2))
+		v.draw_rect(box, color, false, 2.0)
+		v.draw_circle(p + Vector2(-4, 1), 2.5, Color(0.2, 0.15, 0.1))
+		v.draw_circle(p + Vector2(4, 1), 2.5, Color(0.2, 0.15, 0.1))
+		v.draw_label(p + Vector2(9, -2), "보급 %d" % (army.carts + army.boats), 11, Color(1, 0.9, 0.7))
+		return
+	var dir := (world.cities[army.to_city()].world_pos - world.cities[army.from_city()].world_pos).normalized()
+	if dir != Vector2.ZERO:
+		v.draw_line(p, p + dir * 22.0, Color.WHITE, 2.0, true)
+		v.draw_circle(p + dir * 22.0, 3.0, Color.WHITE)
+	v.draw_line(p, p + Vector2(0, -24), Color(0.2, 0.15, 0.1), 2.0)
+	var flag := Rect2(p + Vector2(0, -24), Vector2(18, 12))
+	v.draw_rect(flag, color)
+	v.draw_rect(flag, Color.WHITE if army.realm == world.player_realm else Color(0, 0, 0, 0.7), false, 1.5)
+	var text := "%d" % army.alive_count()
+	if army.carts > 0:
+		text += "+수레"
+	if army.hauled_carts > 0:
+		text += " (약탈 수레 %d)" % army.hauled_carts
+	if army.mission == Army.Mission.RETURN:
+		text += " (귀환)"
+	elif army.state == Army.State.WAIT:
+		text += " (대기)"
+	elif army.state == Army.State.CAMP:
+		text += " (영채 수비)"
+	v.draw_label(p + Vector2(21, -14), text, 13, Color.WHITE)
+
+
+## 영채: 나무 울타리 네모 + 세력 색 테두리 + 창고 군량 (수비대가 없으면 회색)
+static func draw_depot(v: WorldView, world: World, depot: Depot) -> void:
+	var p := v.to_screen(depot.world_pos(world))
+	var color := Realms.realm_color(world, depot.realm)
+	var guarded := depot.guard(world) != null
+	var box := Rect2(p + Vector2(-9, -9), Vector2(18, 18))
+	v.draw_rect(box, Color(0.45, 0.32, 0.18) if guarded else Color(0.4, 0.4, 0.4))
+	v.draw_rect(box, color, false, 2.5)
+	for i in 4:
+		v.draw_line(p + Vector2(-9 + i * 6, -12), p + Vector2(-9 + i * 6, -9), Color(0.3, 0.2, 0.1), 2.0)
+	var text := "영채 %d일분" % int(depot.food / maxf(Depots.consumption(world, depot), 1.0)) if depot.realm == world.player_realm else "적 영채"
+	v.draw_label(p + Vector2(12, 14), text, 11, Color(1, 0.9, 0.7))

@@ -54,6 +54,18 @@ static func load_roads(city_count: int, city_limit: int = 0) -> Array[Vector2i]:
 	return result
 
 
+## 물길 목록 (data/waterways.json). 돌려주는 값: Vector2i(작은 ID, 큰 ID) → 물길 이름
+const WATERWAYS_PATH := "res://data/waterways.json"
+static func load_waterways(city_count: int) -> Dictionary:
+	var result := {}
+	for r in load_json(WATERWAYS_PATH).get("routes", []):
+		var a := int(r[0])
+		var b := int(r[1])
+		if a < city_count and b < city_count and a != b:
+			result[Vector2i(mini(a, b), maxi(a, b))] = str(r[2]) if r.size() > 2 else "물길"
+	return result
+
+
 static func _cities_path(city_limit: int) -> String:
 	return TESTBED_PATH if city_limit > 0 else CITIES_PATH
 

@@ -8,7 +8,7 @@ extends SimSystem
 ##   어느 쪽이든 전투 결과는 똑같습니다. (설계서 4-D: 보든 안 보든 같은 엔진)
 ##
 ## [하루 순서] (날짜 넘기기 전 남은 전투 틱: Simulation.step_day) → 끝난 전투 정리(WarOutcome) → 자연사 정리
-##   → 군량 → 행군(수송대는 Supply.march_convoy) → 마주침 → 도착 → 수송대 약탈·마중 → 새 수송대 보내기
+##   → 현지 조달·군량 → 행군(수송대는 Convoys.march) → 마주침 → 도착 → 영채(꺼내기·둔전·적 도착) → 수송대 약탈·마중 → 새 수송대
 
 
 func get_system_name() -> String:
@@ -32,7 +32,7 @@ func on_day(world: World) -> void:
 			WarOutcome.resolve(world, wb)
 	war.battles = war.battles.filter(func(wb: WarBattle) -> bool: return not wb.resolved)
 	for army in war.armies:
-		if army.state == Army.State.MARCH or army.state == Army.State.WAIT:
+		if army.state == Army.State.MARCH or army.state == Army.State.WAIT or army.state == Army.State.CAMP:
 			army.compact(world.store)  # 자연사한 사람 정리
 			if army.is_convoy() and army.crew.is_empty():
 				army.state = Army.State.DONE
@@ -42,17 +42,19 @@ func on_day(world: World) -> void:
 	for army in war.armies:
 		if army.is_convoy():
 			if army.state == Army.State.MARCH:
-				Supply.march_convoy(world, army)
+				Convoys.march(world, army)
 		elif army.state == Army.State.MARCH:
 			_supply(world, army)
 			_march(world, army)
-		elif army.state == Army.State.WAIT or army.state == Army.State.BATTLE:
-			_supply(world, army)  # 기다리거나 싸우는 동안에도 먹음
+		elif army.state == Army.State.WAIT or army.state == Army.State.BATTLE or army.state == Army.State.CAMP:
+			Depots.forage(world, army)  # 적 도시 앞이면 들판에서 거둠
+			_supply(world, army)  # 기다리거나 싸우거나 영채를 지키는 동안에도 먹음
 			if army.state == Army.State.WAIT:
 				_arrive_hostile(world, army, army.from_city())
 	_find_encounters(world)
-	Supply.find_raids(world)
-	Supply.order_convoys(world)
+	Depots.daily(world)
+	Convoys.find_meetings(world)
+	Convoys.order_convoys(world)
 	war.armies = war.armies.filter(func(a: Army) -> bool: return a.state != Army.State.DONE)
 
 
@@ -161,10 +163,11 @@ static func _find_encounters(world: World) -> void:
 			var now := a.road_t() - b.road_t()
 			var before := a.prev_road_t - b.prev_road_t
 			if absf(now) <= GameConfig.ENCOUNTER_RANGE or now * before < 0.0:
-				_start_field(world, a, b)
+				start_field(world, a, b)
 
 
-static func _start_field(world: World, a: Army, b: Army) -> void:
+## 두 군대가 그 자리에서 야전을 시작함 (영채 수비대와 적군이 맞붙을 때 Depots 도 부름)
+static func start_field(world: World, a: Army, b: Army) -> void:
 	var wb := WarBattle.new()
 	wb.kind = WarBattle.Kind.FIELD
 	wb.armies = [a, b] as Array[Army]

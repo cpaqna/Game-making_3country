@@ -49,6 +49,8 @@ var arms: Dictionary = {"weapon": [0, 0, 0, 0], "armor": [0, 0, 0, 0]}
 var make_arms := true
 ## 소 수레 수 (치중대·수송대용, Phase 4-⑤). 출정·수송 때 빠져나가고 돌아오면 다시 들어옴
 var carts := 0
+## 배 수 (강가 도시만, 물길 수송용)
+var boats := 0
 var last_arms_made := {"weapon": 0, "armor": 0}
 
 ## 건물 효과 (Facilities.refresh 가 매달·완공 때 갱신). 농지·공방 가동률, 이방 수용 인원, 학당 교화도 목표 등
@@ -132,4 +134,6 @@ static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	for key in c.role_targets:
 		c.role_targets[key] = float(c.start_role_ratio.get(key, 0.0))
 	c.carts = int(c.start_population * GameConfig.CARTS_PER_PERSON)
+	if str(c.map_settings.get("river", "none")) != "none":
+		c.boats = int(c.start_population * GameConfig.BOATS_PER_PERSON)
 	return c

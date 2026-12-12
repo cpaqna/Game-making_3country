@@ -4,6 +4,8 @@ extends VBoxContainer
 ##
 ## 전투·군대 이름을 누르면 지도가 그 자리로 날아갑니다.
 ## 전령 명령은 내 세력이 낀 전투에서만, 내 편 부대에게 보낼 수 있습니다. (BattleOrders 에 요청만 함)
+## 내 군대 이름을 누르면 그 군대를 고르고 [영채 세우기]를 할 수 있습니다. (Depots.build 에 요청만 함, Phase 4-⑤)
+## 적 군대·수송대·영채·전투는 내 시야 안에 있을 때만 보입니다. (Vision)
 
 ## 지도를 이 자리로 옮겨 달라는 요청
 signal fly_requested(world_pos: Vector2)
@@ -18,6 +20,11 @@ var selected: WarBattle = null
 var _buttons_for: WarBattle = null
 var _buttons_finished := false
 var _buttons_built := false
+## 고른 내 군대 (영채 세우기 대상)
+var selected_army: Army = null
+var army_row: HBoxContainer
+var army_label: Label
+var depot_button: Button
 
 
 func setup(p_game: GameLoop) -> void:
@@ -29,6 +36,18 @@ func setup(p_game: GameLoop) -> void:
 	add_child(order_buttons)
 	order_label = Label.new()
 	add_child(order_label)
+	army_row = HBoxContainer.new()
+	add_child(army_row)
+	army_label = Label.new()
+	army_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	army_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	army_row.add_child(army_label)
+	depot_button = Button.new()
+	depot_button.text = "영채 세우기"
+	depot_button.tooltip_text = "그 자리에 군량 기지를 세움: 백인단 일부를 수비대로 남기고, 남는 군량은 창고에, 치중대는 고향으로"
+	depot_button.focus_mode = Control.FOCUS_NONE
+	depot_button.pressed.connect(_on_build_depot)
+	army_row.add_child(depot_button)
 	text_label = RichTextLabel.new()
 	text_label.bbcode_enabled = true
 	text_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -55,7 +74,48 @@ func refresh() -> void:
 				selected = wb
 				break
 	_rebuild_buttons()
-	text_label.text = _battles_text() + "\n" + _armies_text() + "\n" + _log_text()
+	_refresh_army_row()
+	text_label.text = _battles_text() + "\n" + _armies_text() + "\n" + _depots_text() + "\n" + _log_text()
+
+
+## 고른 내 군대 한 줄과 [영채 세우기] 버튼
+func _refresh_army_row() -> void:
+	if selected_army != null and (selected_army.state == Army.State.DONE or not game.world.war.armies.has(selected_army)):
+		selected_army = null
+	army_row.visible = selected_army != null
+	if selected_army == null:
+		return
+	army_label.text = "고른 군대: %s (%d명, 군량 %d일분)" % [selected_army.label, selected_army.alive_count(), int(selected_army.food_days())]
+	depot_button.disabled = selected_army.mission != Army.Mission.ATTACK or not selected_army.is_on_road() \
+			or selected_army.state == Army.State.BATTLE
+
+
+func _on_build_depot() -> void:
+	if selected_army == null:
+		return
+	var problem := Depots.build(game.world, selected_army)
+	order_label.text = problem if problem != "" else "영채를 세웠습니다."
+	refresh()
+
+
+## 영채 목록: 내 영채는 창고·수비대, 적 영채는 시야에 들어온 것만
+func _depots_text() -> String:
+	var world := game.world
+	var t := "[b]영채[/b]\n"
+	var any := false
+	for d in world.war.depots:
+		if not Vision.sees_depot(world, world.player_realm, d):
+			continue
+		any = true
+		var g := d.guard(world)
+		var mark := "[color=#%s]■[/color]" % Realms.realm_color(world, d.realm).to_html(false)
+		if d.realm == world.player_realm:
+			var farm := " · 둔전 중" if world.today - d.built_day >= GameConfig.DUNTIAN_START_DAYS and g != null else ""
+			t += "　%s [url=d%d]%s[/url]  창고 %d (약 %d일분) · 수비대 %s%s\n" % [mark, d.id, d.label, int(d.food),
+				int(d.food / Depots.consumption(world, d)), ("%d명" % g.alive_count()) if g != null else "없음", farm]
+		else:
+			t += "　%s [url=d%d]%s[/url]  (척후가 발견) 수비대 %s\n" % [mark, d.id, d.label, "있음" if g != null else "없음"]
+	return t if any else t + "  없음\n"
 
 
 ## 명령 버튼: 고른 전투에 내 편이 있을 때만
@@ -103,6 +163,8 @@ func _battles_text() -> String:
 		return t + "  없음\n"
 	for i in world.war.battles.size():
 		var wb := world.war.battles[i]
+		if not Vision.sees_battle(world, world.player_realm, wb):
+			continue
 		var mark := "▶ " if wb == selected else "　"
 		t += "%s[url=b%d]%s[/url]  %s\n" % [mark, i, wb.title(world), _battle_status(wb)]
 	return t
@@ -133,10 +195,13 @@ func _armies_text() -> String:
 	if world.war.armies.is_empty():
 		return t + "  없음\n"
 	for a in world.war.armies:
+		if not Vision.sees_army(world, world.player_realm, a):
+			continue
 		var mark := "[color=#%s]■[/color]" % Realms.realm_color(world, a.realm).to_html(false)
 		if a.is_convoy():
 			var to := world.war.find_army(a.supply_for)
-			t += "　%s [url=a%d]%s[/url]  수레 %d · 수송인 %d · %s → %s · 싣고 가는 군량 %d\n" % [mark, a.id, a.label, a.carts,
+			t += "　%s [url=a%d]%s[/url]  %s · 수송인 %d · %s → %s · 싣고 가는 군량 %d\n" % [mark, a.id, a.label,
+				("배 %d척" % a.boats) if a.boats > 0 else ("수레 %d" % a.carts),
 				a.crew.size(), Army.MISSION_NAMES[a.mission], to.label if to != null and a.mission == Army.Mission.SUPPLY
 				else world.cities[a.target_city].name, int(a.cargo)]
 			continue
@@ -167,3 +232,10 @@ func _on_meta(meta: Variant) -> void:
 		var a := world.war.find_army(int(key.substr(1)))
 		if a != null:
 			fly_requested.emit(a.world_pos(world))
+			if a.realm == world.player_realm and not a.is_convoy():
+				selected_army = a
+				refresh()
+	elif key.begins_with("d"):
+		var d := world.war.find_depot(int(key.substr(1)))
+		if d != null:
+			fly_requested.emit(d.world_pos(world))
