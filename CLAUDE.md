@@ -34,10 +34,11 @@
 - 새 규칙(생애주기, 경제, 유민 등)은 `SimSystem`을 상속한 파일로 만들고 `GameLoop._register_systems()`에 등록한다.
 - 게임 도중 사람을 추가할 때는 `world.add_person()`을 쓴다 (생일 색인 `BirthdayIndex`에도 등록됨).
 - 도시별 연간 집계는 `CityData.count("births")` 등으로 올리고, 새해에 `LifecycleSystem`이 작년 칸으로 옮긴다.
-- 시스템 실행 순서: 생애주기 → 결혼·출산 → 경제 → 유민 → 건설. 유민은 경제 결산(`last_month_hunger`, `census`)을 보고 판단한다.
+- 시스템 실행 순서: 생애주기 → 결혼·출산 → 경제 → 말 → 자연 발생 → 유민 → 건설(방어건물). 유민은 경제 결산(`last_month_hunger`, `census`)을 보고 판단한다.
 - 도시 지도는 `CityData.map`(`CityMap`: 지형 + 구조물 두 겹, 칸 번호 = y*width+x). 처음 지도는 `MapGenerator`가 인구를 보고 만든다. 이 지도가 Phase 3 공성전 전장이 된다.
-- 건설: `ConstructionSystem.order()`로 착공(비용 선납, `CityMap.site_*`와 `site_queue`), 매일 `census.labor_power`로 진행. 건물 목록·비용은 `data/buildings.json`(`BuildingCatalog`).
-- 건물 효과: `Facilities.refresh(city)`가 지도 칸 수로 `city.facilities`(농지·공방 가동률, 이방 수용·과밀률, 학당 교화 목표)를 계산. 매달 인구 조사 끝과 완공 때 갱신. 경제(식량·군수 효율), 결혼·출산(과밀 배율), 유민(매력도·빈집 수만큼 정착), 교화도(매달 목표 쪽으로), 병사 훈련 경험치(병영), 식량 부패(군창 한도), 세금(관시), 교역 수입(나루터)이 이 값을 읽는다. 철거는 `ConstructionSystem.demolish()`.
+- 건설 (사용자 결정 2026-12-12: 플레이어·AI 모두 방어건물만 지음. `data/buildings.json` = 판축성벽·해자): `ConstructionSystem.order()`로 착공(비용 선납, `CityMap.site_*`와 `site_queue`), 매일 `census.labor_power`로 진행. 건물 목록·비용은 `data/buildings.json`(`BuildingCatalog`).
+- 내정 건물 자연 발생: 농경지·이방·관시·나루터·병영·군창은 짓지 않고 매달 `NaturalGrowthSystem`(`NaturalGrowth.monthly`)이 인구·병사 수에 맞춰 가까운 빈 칸에 조금씩 놓는다. 성마다 농업 한계 `farm_limit`·상업 한계 `market_limit`·`dock_limit`(처음 지도 × cities.json 의 `agri`·`commerce`, `NaturalGrowth.init_limits`), 인구 한계 `pop_cap`(농업 한계로 먹여 살릴 인구, 넘으면 결혼·출산 `cap_factor`). 공방은 없앴다.
+- 건물 효과: `Facilities.refresh(city)`가 지도 칸 수로 `city.facilities`(농지 가동률, 이방 수용·과밀률, 학당 교화 목표)를 계산. 매달 인구 조사 끝과 완공 때 갱신. 경제(식량 효율), 결혼·출산(과밀 배율), 유민(매력도·빈집 수만큼 정착), 교화도(매달 목표 쪽으로), 병사 훈련 경험치(병영), 식량 부패(군창 한도), 세금(관시), 교역 수입(나루터)이 이 값을 읽는다. 철거는 `ConstructionSystem.demolish()`.
 - 병장기 없음 (사용자 결정 2026-12-12): 무기·갑옷·군수품 개념이 없다. 대신 출정할 때 병사 1명당 금 `DISPATCH_GOLD_PER_SOLDIER`(기병은 `CAVALRY_GOLD_EXTRA` 더)를 쓴다(`Expedition.cost`, 모자라면 `Expedition.problem`이 막음).
 - 말·기병 (사용자 결정 2026-12-12: 말은 매우 비싸 따로 셈, 기병에 쓰고 수레는 소): 도시별 `CityData.horses`(마릿수만), 말 산지 `horse_land`(cities.json: 장안·북평). 규칙은 `Horses`(시작 수·번식·굶주림·시장 구매), 매달 `HorseSystem`. 말은 하루 식량 HORSE_FOOD_PER_DAY(도시 EconomySystem, 출정 중 `Army.daily_food`). 출정 때 `Expedition.mount`가 백인단 단위로 태움 → `BattleUnit.cavalry`/`horses`; 들판에서 속도·돌격 배율(공성전은 해당 없음), 쓰러지면 말도 확률로 죽음, 도시에 들어가면 말은 그 도시로. 물자 교환 종류 "horses".
 - 전국 지도 (Phase 4): 도시 15곳·약 30만 명(cities.json 의 historical_population × population_scale). 시험장 숫자는 data/testbed_cities.json 에 고정. 도시 주인은 `CityData.realm`(세력 ID, -1 = 공백지), 세력은 `World.realms`(`RealmData`, `data/realms.json`), 길은 `World.roads`와 `CityData.neighbors`(cities.json 의 roads 로 채움). 세력 계산은 `Realms`(도시 목록·합계·군주·행군 일수). 플레이어 세력은 `World.player_realm`; 내정·말·출정 창은 플레이어 도시만 보여 준다.
@@ -47,7 +48,7 @@
 - 보급 (Phase 4-⑤): `Supply`(scripts/war/supply.gd). 군대는 치중대(`Army.carts`, 수송인 `Army.crew` = 실제 사람, army_id 표시)를 데리고 다니며 수레가 있으면 `CART_SPEED_FACTOR`로 느려진다. 수송대는 `Army.kind = CONVOY`(병사 없음, `cargo` 운반, `supply_for` 군대). 도시 수레는 `CityData.carts`(매달 군수물자로 보충). 수치 근거(거연한간)는 game_config.gd 보급 구역 주석. 수송대 움직임·전달은 `Convoys`, 영채(`Depot`, `World.war.depots`)·둔전·현지 조달은 `Depots`, 시야는 `Vision`(화면이 플레이어 기준으로 거름), 물길은 `World.waterways`(data/waterways.json). 영채 수비대는 `Army.Mission.GUARD`/`State.CAMP`. 군대·영채 그림은 `ArmyPainter`.
 - 정보와 척후 (Phase 4-⑥): `scripts/intel/`. `Intel`(정보망 거리 = 교화도 + 상업, `knows_city`로 화면이 자세한 숫자를 가림. 주인·대략 인구는 공개), `Scouts`/`Scout`(척후: 실제 병사, army_id 는 군대와 같은 번호 줄 `next_army_id`, `World.war.scouts`), `FarmerWatch`(성 밖 들판의 적을 농민이 늦게 보고 → `war.pending_reports` → `war.reports`·`report_serial`, 화면은 `ReportToast` 팝업). 도시 시야 VISION_CITY 는 성루 거리뿐. AI 도 같은 제한: `Intel.believed_soldiers`(모르는 성은 기억 `RealmData.known_soldiers` 또는 인구 어림), `Intel.sees_threat`(시야 또는 백성이 볼 거리 안의 적군만), 척후는 `AiScouts`(매달, 모르는 이웃 성으로).
 - 외교 (Phase 4-⑥ 2부): `scripts/diplomacy/`. `World.diplomacy`(`DiplomacyState`: 동맹·원한·포로 명단), 신의는 `RealmData.trust`. `Alliances`(제안·배신·파기·기한), `AiDiplomacy`(상대가 이해관계로 판단, 이윤 배율), `Prisoners`(Battle.finish·Scouts 가 기록, 교환·몸값), `Trade`(물자 교환), `Treasury`(세력 단위로 물자 내고 받기), `DiplomacySystem`(매달). 적인지 판단은 `world.diplomacy.friendly(a, b)`(같은 세력 또는 동맹)를 쓴다. 지금은 플레이어만 제안하고 AI 끼리는 동맹하지 않음. 화면은 `DiplomacyPanel`(옆 패널 외교 탭).
-- AI 군주 (Phase 4-④): `scripts/ai/`. `AiLordSystem`이 매달 `AI_THINK_DAY`일에 플레이어 외 세력마다 `AiDomestic`(직업 목표 비율 `role_targets`, 건설 `ConstructionSystem.order`)과 `AiWar`(이웃 도시 공격 판단 → `Expedition.dispatch`)를 부른다. AI 는 플레이어와 같은 규칙만 쓴다. 세력 성향은 `RealmData.aggression`(realms.json).
+- AI 군주 (Phase 4-④): `scripts/ai/`. `AiLordSystem`이 매달 `AI_THINK_DAY`일에 플레이어 외 세력마다 `AiDomestic`(직업 목표 비율 `role_targets`)과 `AiWar`(이웃 도시 공격 판단 → `Expedition.dispatch`)를 부른다. AI 는 플레이어와 같은 규칙만 쓴다. 세력 성향은 `RealmData.aggression`(realms.json).
 - 일시정지는 사유 이름으로 관리한다. 시간을 멈추는 창은 `PausingWindow`를 쓴다.
 
 ## 확인 방법
@@ -59,7 +60,7 @@
   `godot --headless --path . --script res://tools/economy_check.gd` (직업 비율, 기근. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/migration_check.gd` (유민 정착·기근 탈출·징병 이탈·잠재력 분포. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/construction_check.gd` (착공 규칙·완공·휴농기 노역과 공사 속도·취소. 실패 시 종료코드 1)
-  `godot --headless --path . --script res://tools/facility_check.gd` (농지·공방·학당·이방 효과. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/facility_check.gd` (농지·학당·이방·병영·군창·관시 효과와 내정 건물 자연 발생·농업 한계·인구 한계. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/battle_check.gd` (백인단 전투: 편성·전사·병력·사기·각도·승계·재현성. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/orders_check.gd` (전령 명령: 도착 시간차·사수·후퇴·매립·방화. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/horse_check.gd` (말·기병과 출정 비용: 산지·번식·굶주림·구매 한도·기병 출정·행군 속도·말 귀환·교환·돌격 효과. 실패 시 종료코드 1)
@@ -69,6 +70,6 @@
   `godot --headless --path . --script res://tools/depot_check.gd` (보급 2부: 영채·꺼내기·영채 수송대·수비대 야전·빼앗김·둔전·배·현지 조달·시야. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/intel_check.gd` (정보와 척후: 정보망 거리·척후 다녀오기·잡힘·군량·백성의 보고. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/diplomacy_check.gd` (외교: 동맹·예물·위협·시야 공유·배신·파기·기한·거절·포로·물자 교환. 실패 시 종료코드 1)
-  `godot --headless --path . --script res://tools/ai_check.gd` (AI 군주 3년: 플레이어 도시 불간섭·직업 조정·건설·출정 시점·재현성. 약 1분. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/ai_check.gd` (AI 군주 3년: 플레이어 도시 불간섭·직업 조정·내정 건물 자연 발생·출정 시점·재현성. 약 1분. 실패 시 종료코드 1)
   (처음 한 번은 `godot --headless --editor --quit --path .`로 클래스 목록을 만들어야 한다)
 - 화면 확인: Godot 에디터에서 프로젝트를 열고 F5.

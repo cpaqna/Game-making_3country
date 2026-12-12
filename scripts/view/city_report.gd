@@ -22,7 +22,7 @@ static func city_brief(world: World, city_id: int) -> String:
 		t += "인구 %s명\n" % Intel.rough_count(city.census.population)
 		t += "[color=#bbbbbb]정보망 밖이라 병력·군량을 모릅니다. (교화도·상업이 높은 도시는 더 멀리 알고, 척후를 보내면 보입니다)[/color]\n"
 	else:
-		t += "인구 %s · 병사 %s · 성인 %s\n" % [comma(city.census.population), comma(city.census.soldiers), comma(city.census.adults)]
+		t += "인구 %s / 한계 %s · 병사 %s · 성인 %s\n" % [comma(city.census.population), comma(city.pop_cap), comma(city.census.soldiers), comma(city.census.adults)]
 		t += "식량 %s (비축 %d일) · 군수 %s · 금 %s\n" % [comma(int(city.food)), int(city.food_reserve_days()),
 			comma(int(city.goods)), comma(int(city.gold))]
 		t += "치안 %d · 교화도 %d · 말 %d필\n" % [int(city.security), int(city.education), city.horses]

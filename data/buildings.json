@@ -1,15 +1,6 @@
 {
-	"_설명": "지을 수 있는 건물 목록. work = 필요한 공사량(역부 작업력이 매일 채움), gold·goods = 착공할 때 내는 금·군수물자, place = 지을 수 있는 곳 (inside: 성안만, outside: 성 밖만, any: 어디든, riverside: 성 밖 강가). key 는 CityMap.Structure 이름과 같아야 합니다.",
+	"_설명": "플레이어가 지을 수 있는 건물 목록 (사용자 결정 2026-12-12: 방어건물만 짓고, 농경지·이방·관시·나루터·병영·군창 같은 내정 건물은 인구에 맞춰 저절로 생김 = NaturalGrowth). work = 필요한 공사량(백성 노역 작업력이 매일 채움), gold·goods = 착공할 때 내는 금·군수물자, place = 지을 수 있는 곳 (inside: 성안만, outside: 성 밖만, any: 어디든, riverside: 성 밖 강가). key 는 CityMap.Structure 이름과 같아야 합니다.",
 	"buildings": [
-		{ "key": "HOUSING",  "name": "이방(주거)", "work": 400,  "gold": 100, "goods": 50,  "place": "inside" },
-		{ "key": "BARRACKS", "name": "병영",       "work": 600,  "gold": 200, "goods": 150, "place": "inside" },
-		{ "key": "GRANARY",  "name": "군창",       "work": 500,  "gold": 150, "goods": 100, "place": "inside" },
-		{ "key": "WORKSHOP", "name": "공방",       "work": 600,  "gold": 250, "goods": 100, "place": "inside" },
-		{ "key": "SCHOOL",   "name": "학당",       "work": 800,  "gold": 400, "goods": 50,  "place": "inside" },
-		{ "key": "FARMLAND", "name": "농경지",     "work": 200,  "gold": 20,  "goods": 0,   "place": "outside" },
-		{ "key": "MARKET",   "name": "관시",       "work": 300,  "gold": 150, "goods": 50,  "place": "outside" },
-		{ "key": "DOCK",     "name": "나루터",     "work": 500,  "gold": 200, "goods": 100, "place": "riverside" },
-		{ "key": "ROAD",     "name": "길",         "work": 50,   "gold": 5,   "goods": 0,   "place": "any" },
 		{ "key": "WALL",     "name": "판축성벽",   "work": 8000, "gold": 100, "goods": 50,  "place": "any" },
 		{ "key": "MOAT",     "name": "해자",       "work": 3000, "gold": 50,  "goods": 0,   "place": "outside" }
 	]

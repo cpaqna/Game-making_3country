@@ -10,11 +10,11 @@ extends SimSystem
 ##
 ## [매일] census 의 합계로 생산·소비 계산 (가벼움)
 ##   - 식량: 백성 농업력 × 상수 × 농지 효율 만큼 생산, 전 인구가 1인당 1씩 소비
-##   - 군수물자·금: 백성의 상업력으로 생산(군수물자는 공방 효율을 곱함), 성인 세금(문관이 늘려 줌), 병사 급여 지출
+##   - 군수물자·금: 백성의 상업력으로 생산성인 세금(문관이 늘려 줌), 병사 급여 지출
 ## 직업은 백성·병사·문관뿐 (사용자 결정 2026-12-12). 백성 한 사람이 농사·장사·노역을 나눠 합니다:
 ##   - 노역: 남자 CORVEE_MIN_AGE~MAX 세가 그달 CORVEE_SHARE_BY_MONTH 만큼 노역 → labor_power (공사), 그만큼 농사는 덜 함
 ##   - 장사: 성인 백성 모두 COMMONER_COMMERCE_SHARE 만큼 → commerce_power
-##   (농지·공방 효율은 Facilities 가 지도 위 건물 칸 수로 계산)
+##   (농지 효율은 Facilities 가 지도 위 건물 칸 수로 계산)
 ##   - 식량이 바닥나면 그날을 "굶은 날"로 셈
 
 const Role := PopulationStore.Role
@@ -60,7 +60,7 @@ func _daily_city(city: CityData) -> void:
 	var d := city.daily
 	d.food_in = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city)
 	d.food_out = c.population * GameConfig.FOOD_PER_PERSON_PER_DAY + city.horses * GameConfig.HORSE_FOOD_PER_DAY  # 말도 먹음
-	d.goods_in = c.commerce_power * GameConfig.GOODS_PER_COMMERCE_POINT * Facilities.workshop_efficiency(city)
+	d.goods_in = c.commerce_power * GameConfig.GOODS_PER_COMMERCE_POINT
 	var f := city.facilities
 	d.goods_in += f.dock_tiles * GameConfig.DOCK_GOODS_PER_DAY  # 나루터 교역
 	d.gold_in = c.commerce_power * GameConfig.GOLD_PER_COMMERCE_POINT \
@@ -187,8 +187,9 @@ static func take_census(world: World) -> void:
 				"soldiers": soldiers[i], "officers": officers[i], "officials": officials[i], "official_admin": official_admin[i],
 				"refugees": refugees[i], "corvee": int(corvee[i]), "labor_power": labor_power[i],
 				"soldier_might": soldier_might[i] / maxi(soldiers[i], 1), "soldier_morale": soldier_morale[i] / maxi(soldiers[i], 1)}
-		# 인원이 바뀌었으니 농지·공방 가동률과 주거 과밀도도 다시 계산
+		# 인원이 바뀌었으니 농지 가동률과 주거 과밀도, 인구 한계도 다시 계산
 		Facilities.refresh(world.cities[i])
+		NaturalGrowth.update_pop_cap(world.cities[i])
 
 
 # ─────────────────────────────────────────────

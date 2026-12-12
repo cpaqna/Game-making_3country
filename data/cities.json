@@ -1,5 +1,5 @@
 {
-	"_설명": "도시(성) 목록. 배열 순서 = 도시 ID. 숫자를 바꾸면 다음 실행부터 반영됩니다. 인구는 후한서 군국지의 140년 군별 호구 조사(historical_population, 군 전체 인구)에 population_scale 을 곱한 수만큼 개인을 만듭니다. 식량·군수·금은 그렇게 만든 인구 1명당 값(*_per_person)입니다. realm = 처음 주인 세력 ID(data/realms.json, -1 = 주인 없는 공백지), pos = 전국 지도 위치(1칸 = 1.4km, lonlat = 실제 경도·위도를 data/world_map.json 의 projection 식으로 바꾼 값), commandery = 실제 군 이름. role_ratio는 '성인' 중 각 직업 비율이며, 나머지는 모두 농민이 됩니다. map은 격자 지도 설정: wall_radius = 성 중심에서 성벽까지 칸 수(내성 크기), river = 강이 흐르는 쪽(north/south/east/west/none), manors = 성 밖 호족 장원(오벽) 수. horse_land = 말 산지(처음 말이 많고 매달 새끼를 침: 서량·관중의 장안, 유주의 북평). 인접 도시(유민 이동·행군)는 맨 아래 roads(길) 목록에서 자동으로 정해집니다.",
+	"_설명": "도시(성) 목록. 배열 순서 = 도시 ID. 숫자를 바꾸면 다음 실행부터 반영됩니다. 인구는 후한서 군국지의 140년 군별 호구 조사(historical_population, 군 전체 인구)에 population_scale 을 곱한 수만큼 개인을 만듭니다. 식량·군수·금은 그렇게 만든 인구 1명당 값(*_per_person)입니다. realm = 처음 주인 세력 ID(data/realms.json, -1 = 주인 없는 공백지), pos = 전국 지도 위치(1칸 = 1.4km, lonlat = 실제 경도·위도를 data/world_map.json 의 projection 식으로 바꾼 값), commandery = 실제 군 이름. role_ratio는 '성인' 중 병사·유민 비율이며(laborer·artisan 은 옛 값으로 무시), 나머지는 모두 백성이 됩니다. map은 격자 지도 설정: wall_radius = 성 중심에서 성벽까지 칸 수(내성 크기), river = 강이 흐르는 쪽(north/south/east/west/none), manors = 성 밖 호족 장원(오벽) 수. horse_land = 말 산지(처음 말이 많고 매달 새끼를 침: 서량·관중의 장안, 유주의 북평). agri·commerce = 땅의 비옥함과 장삿길 (기본 1.0, 임시값): 농업 한계(농경지가 저절로 생길 수 있는 최대 칸)와 상업 한계(관시·나루터 최대 칸)에 곱함. 농업 한계가 그 성의 인구 한계를 정함. 인접 도시(유민 이동·행군)는 맨 아래 roads(길) 목록에서 자동으로 정해집니다.",
 	"_축소_설명": "population_scale: 실제 인구를 게임 속 개인 수로 줄이는 비율. 1/45(0.0222)이면 15개 군 합계 약 1,355만 명 → 약 30만 명. 키우면 도시가 커지지만 매달 1일 계산이 그만큼 느려집니다.",
 	"population_scale": 0.0222,
 	"cities": [
@@ -49,6 +49,7 @@
 			"security": 45,
 			"education": 20,
 			"map": { "wall_radius": 7, "river": "west", "manors": 1 },
+			"agri": 0.9, "commerce": 0.8,
 			"role_ratio": { "soldier": 0.06, "laborer": 0.06, "artisan": 0.05, "refugee": 0.12 }
 		},
 		{
@@ -65,6 +66,7 @@
 			"security": 55,
 			"education": 60,
 			"map": { "wall_radius": 8, "river": "south", "manors": 2 },
+			"agri": 1.0, "commerce": 1.5,
 			"role_ratio": { "soldier": 0.1, "laborer": 0.08, "artisan": 0.14, "refugee": 0.02 }
 		},
 		{
@@ -82,6 +84,7 @@
 			"security": 60,
 			"education": 50,
 			"map": { "wall_radius": 6, "river": "north", "manors": 2 },
+			"agri": 1.1, "commerce": 1.2,
 			"role_ratio": { "soldier": 0.1, "laborer": 0.08, "artisan": 0.12, "refugee": 0.0 }
 		},
 		{
@@ -98,6 +101,7 @@
 			"security": 65,
 			"education": 50,
 			"map": { "wall_radius": 7, "river": "north", "manors": 3 },
+			"agri": 1.2, "commerce": 1.1,
 			"role_ratio": { "soldier": 0.07, "laborer": 0.08, "artisan": 0.1, "refugee": 0.0 }
 		},
 		{
@@ -131,6 +135,7 @@
 			"security": 60,
 			"education": 25,
 			"map": { "wall_radius": 5, "river": "none", "manors": 1 },
+			"agri": 0.8, "commerce": 0.9,
 			"role_ratio": { "soldier": 0.1, "laborer": 0.07, "artisan": 0.06, "refugee": 0.0 }
 		},
 		{
@@ -163,6 +168,7 @@
 			"security": 55,
 			"education": 40,
 			"map": { "wall_radius": 6, "river": "north", "manors": 2 },
+			"agri": 1.2, "commerce": 1.0,
 			"role_ratio": { "soldier": 0.07, "laborer": 0.08, "artisan": 0.1, "refugee": 0.0 }
 		},
 		{
@@ -179,6 +185,7 @@
 			"security": 60,
 			"education": 30,
 			"map": { "wall_radius": 7, "river": "west", "manors": 1 },
+			"agri": 1.1, "commerce": 0.9,
 			"role_ratio": { "soldier": 0.09, "laborer": 0.06, "artisan": 0.07, "refugee": 0.0 }
 		},
 		{
@@ -195,6 +202,7 @@
 			"security": 70,
 			"education": 55,
 			"map": { "wall_radius": 7, "river": "north", "manors": 2 },
+			"agri": 1.2, "commerce": 1.2,
 			"role_ratio": { "soldier": 0.07, "laborer": 0.07, "artisan": 0.11, "refugee": 0.0 }
 		},
 		{
@@ -211,6 +219,7 @@
 			"security": 70,
 			"education": 45,
 			"map": { "wall_radius": 8, "river": "south", "manors": 3 },
+			"agri": 1.4, "commerce": 1.0,
 			"role_ratio": { "soldier": 0.06, "laborer": 0.07, "artisan": 0.1, "refugee": 0.0 }
 		},
 		{
@@ -227,6 +236,7 @@
 			"security": 65,
 			"education": 45,
 			"map": { "wall_radius": 6, "river": "west", "manors": 2 },
+			"agri": 1.0, "commerce": 1.2,
 			"role_ratio": { "soldier": 0.07, "laborer": 0.07, "artisan": 0.09, "refugee": 0.0 }
 		},
 		{

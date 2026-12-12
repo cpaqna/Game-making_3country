@@ -32,8 +32,9 @@ func _register_systems() -> void:
 	simulation.add_system(FamilySystem.new())     # 결혼·출산
 	simulation.add_system(EconomySystem.new(world))  # 식량·물자·금, 직업 경험치, 월간 직업 인원 맞추기
 	simulation.add_system(HorseSystem.new())      # 말: 산지는 새끼를 치고, 굶으면 줄어듦
+	simulation.add_system(NaturalGrowthSystem.new())  # 농경지·이방·관시·나루터·병영·군창이 인구에 맞춰 저절로 생김
 	simulation.add_system(MigrationSystem.new())  # 유민 발생·이동·정착 (경제 결산 결과를 보고 판단)
-	simulation.add_system(ConstructionSystem.new())  # 역부 작업력으로 공사 진행
+	simulation.add_system(ConstructionSystem.new())  # 백성 노역으로 방어건물 공사 진행
 	simulation.add_system(DiplomacySystem.new())  # 외교: 동맹 기한·신의 회복·포로 명단 (매달)
 	simulation.add_system(AiLordSystem.new())     # AI 군주: 매달 내정·건설·출정 판단
 	simulation.add_system(WarSystem.new())        # 전투 틱·행군·마주침·공성·점령 (맨 끝)

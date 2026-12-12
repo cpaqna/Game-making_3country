@@ -6,7 +6,7 @@ extends RefCounted
 
 
 const BURNABLE := [CityMap.Structure.MARKET, CityMap.Structure.FARMLAND, CityMap.Structure.DOCK,
-		CityMap.Structure.MANOR, CityMap.Structure.HOUSING, CityMap.Structure.WORKSHOP,
+		CityMap.Structure.MANOR, CityMap.Structure.HOUSING,
 		CityMap.Structure.BARRACKS, CityMap.Structure.GRANARY, CityMap.Structure.SCHOOL]
 
 

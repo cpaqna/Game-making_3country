@@ -19,7 +19,6 @@ enum Structure {
 	GOVERNOR,   # 태수부 (내성)
 	BARRACKS,   # 병영 (내성)
 	GRANARY,    # 군창 (내성)
-	WORKSHOP,   # 공방 (내성)
 	HOUSING,    # 이방 = 주거 (내성)
 	SCHOOL,     # 학당 (내성)
 	MARKET,     # 관시 = 성문 앞 시장 (곽외)
@@ -30,7 +29,7 @@ enum Structure {
 }
 
 const TERRAIN_NAMES := ["평지", "강", "숲", "언덕"]
-const STRUCTURE_NAMES := ["없음", "판축성벽", "성문", "해자", "태수부", "병영", "군창", "공방",
+const STRUCTURE_NAMES := ["없음", "판축성벽", "성문", "해자", "태수부", "병영", "군창",
 		"이방(주거)", "학당", "관시", "농경지", "나루터", "오벽", "길"]
 
 var width := 0

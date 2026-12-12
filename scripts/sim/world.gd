@@ -45,6 +45,7 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 	w.birthdays.rebuild(w.store)
 	Realms.link_rulers(w)
 	MapGenerator.generate_all(w)
+	NaturalGrowth.init_limits(w)
 	Horses.give_start(w)
 	return w
 

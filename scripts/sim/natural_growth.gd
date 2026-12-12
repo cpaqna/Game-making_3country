@@ -1,0 +1,103 @@
+class_name NaturalGrowth
+extends RefCounted
+## 내정 건물이 인구에 맞춰 저절로 생깁니다. (사용자 결정 2026-12-12: 내정 건물은 짓지 않고, 방어건물만 지음)
+##
+## 매달 1일 인구 조사 뒤(NaturalGrowthSystem) 도시마다 필요한 칸 수를 계산해서, 모자란 만큼의
+## NATURAL_GROWTH_SHARE (최소 1칸)씩 가까운 빈 칸에 생깁니다. 줄어들지는 않습니다.
+##   - 농경지: 백성 수 ÷ FARMERS_PER_FARM_TILE. 단 성마다 농업 한계(farm_limit)까지만
+##   - 이방(주거): 정착 인구 × NATURAL_HOUSING_HEADROOM ÷ PEOPLE_PER_HOUSING_TILE (성안이 차면 성 밖에)
+##   - 관시(시장): 정착 인구 ÷ PEOPLE_PER_MARKET_TILE. 성마다 상업 한계(market_limit)까지만
+##   - 나루터: 강가 도시만, 관시 수에 맞춰 (dock_limit 까지)
+##   - 병영: 병사 ÷ SOLDIERS_PER_BARRACKS_TILE / 군창: 인구가 GRANARY_STORAGE_DAYS 일 먹을 식량을 쌓을 만큼
+## 성마다 땅(agri)과 장삿길(commerce)이 다르므로 한계가 다릅니다 (cities.json, 없으면 1.0).
+## 인구 한계(pop_cap) = 농업 한계까지 농사지을 때 먹여 살릴 수 있는 인구. 넘으면 결혼·출산이 줄어듦.
+
+const S := CityMap.Structure
+
+
+## 게임 시작: 처음 지도를 바탕으로 성마다 농업·상업 한계를 정함 (MapGenerator 뒤에 부름)
+static func init_limits(world: World) -> void:
+	for city in world.cities:
+		if city.map == null:
+			continue
+		var counts := city.map.count_structures()
+		city.farm_limit = int(maxi(int(counts.get(S.FARMLAND, 0)), 1) * city.agri * GameConfig.FARM_LIMIT_FACTOR)
+		city.market_limit = maxi(int(maxi(int(counts.get(S.MARKET, 0)), 1) * city.commerce * GameConfig.MARKET_LIMIT_FACTOR), 1)
+		city.dock_limit = int(GameConfig.DOCK_LIMIT_BASE * city.commerce) if int(counts.get(S.DOCK, 0)) > 0 else 0
+		update_pop_cap(city)
+
+
+## 매달: 모자란 건물을 조금씩 생기게 함
+static func monthly(world: World) -> void:
+	for city in world.cities:
+		if city.map == null:
+			continue
+		var c := city.census
+		var settled := Facilities.settled_people(city)
+		var counts := city.map.count_structures()
+		var farms := mini(ceili(float(c.farmers) / GameConfig.FARMERS_PER_FARM_TILE), city.farm_limit)
+		_grow(city, S.FARMLAND, farms, counts, ["outside"])
+		_grow(city, S.HOUSING, ceili(settled * GameConfig.NATURAL_HOUSING_HEADROOM / GameConfig.PEOPLE_PER_HOUSING_TILE),
+				counts, ["inside", "outside"])
+		var markets := mini(ceili(settled / GameConfig.PEOPLE_PER_MARKET_TILE), city.market_limit)
+		_grow(city, S.MARKET, markets, counts, ["outside"])
+		if city.dock_limit > 0:
+			_grow(city, S.DOCK, mini(ceili(markets / 2.0), city.dock_limit), counts, ["riverside"])
+		_grow(city, S.BARRACKS, ceili(float(c.soldiers) / GameConfig.SOLDIERS_PER_BARRACKS_TILE), counts, ["inside", "outside"])
+		var granaries := maxi(GameConfig.GRANARY_TILES, ceili(c.population * GameConfig.GRANARY_STORAGE_DAYS
+				* GameConfig.FOOD_PER_PERSON_PER_DAY / GameConfig.FOOD_PER_GRANARY_TILE))
+		_grow(city, S.GRANARY, granaries, counts, ["inside", "outside"])
+		Facilities.refresh(city)
+		update_pop_cap(city)
+
+
+## 인구 한계 = 농업 한계까지 땅이 있을 때 거둘 식량 ÷ 1인당 식량 (지금 백성의 평균 농업력 기준)
+static func update_pop_cap(city: CityData) -> void:
+	var c := city.census
+	var per_farmer: float = c.farm_power / maxf(c.farmers, 1.0) * GameConfig.FOOD_PER_FARMING_POINT
+	var fed_by_land := city.farm_limit * GameConfig.FARMERS_PER_FARM_TILE * per_farmer
+	city.pop_cap = int(fed_by_land / GameConfig.FOOD_PER_PERSON_PER_DAY)
+
+
+## 결혼·출산 배율: 인구 한계 안이면 1.0, 넘으면 POP_CAP_BIRTH_FACTOR
+static func cap_factor(city: CityData) -> float:
+	if city.pop_cap <= 0 or city.census.population <= city.pop_cap:
+		return 1.0
+	return GameConfig.POP_CAP_BIRTH_FACTOR
+
+
+## structure 를 target 칸이 될 때까지 (이번 달 몫만큼) 가까운 빈 칸에 놓음. places 를 차례로 시도
+static func _grow(city: CityData, structure: int, target: int, counts: Dictionary, places: Array) -> void:
+	var have := int(counts.get(structure, 0))
+	var lack := target - have
+	if lack <= 0:
+		return
+	var n := maxi(ceili(lack * GameConfig.NATURAL_GROWTH_SHARE), 1)
+	for i in n:
+		var tile := Vector2i(-1, -1)
+		for place in places:
+			tile = find_tile(city.map, place)
+			if tile.x >= 0:
+				break
+		if tile.x < 0:
+			return  # 빈 땅이 없음
+		city.map.set_structure(tile.x, tile.y, structure)
+	counts[structure] = have + n
+
+
+## 놓을 수 있는 가장 가까운 빈 칸 (없으면 (-1, -1)). 성 중심에서 네모 고리 모양으로 넓혀 가며 찾음
+static func find_tile(m: CityMap, place: String) -> Vector2i:
+	var first := 0
+	if place == "outside" or place == "riverside":
+		first = m.wall_radius + GameConfig.MOAT_GAP + 2  # 해자 바깥부터
+	var last := maxi(m.width, m.height) / 2
+	for r in range(first, last + 1):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue  # 고리 테두리만
+				var x := m.center.x + dx
+				var y := m.center.y + dy
+				if ConstructionSystem.placement_problem(m, x, y, place) == "":
+					return Vector2i(x, y)
+	return Vector2i(-1, -1)

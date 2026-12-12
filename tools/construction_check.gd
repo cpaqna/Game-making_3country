@@ -17,22 +17,23 @@ func _init() -> void:
 	var city := world.cities[0]
 	var m := city.map
 
-	# 자리 규칙: 성안 건물은 성 밖에 못 지음, 성벽 칸에는 못 지음
+	# 자리 규칙: 내정 건물은 지을 수 없음(저절로 생김), 해자는 성 밖에만, 성벽 칸에는 못 지음
 	var outside := _find(m, false)
 	var inside_free := _find(m, true)
-	_expect("성안 건물을 성 밖에", ConstructionSystem.order(world, 0, outside.x, outside.y, S.HOUSING) != "", "거절됨")
-	_expect("성벽 위에", ConstructionSystem.order(world, 0, m.center.x + m.wall_radius, m.center.y + 1, S.FARMLAND) != "", "거절됨")
+	_expect("내정 건물(농지)은 직접 못 지음", ConstructionSystem.order(world, 0, outside.x, outside.y, S.FARMLAND) != "", "거절됨")
+	_expect("해자를 성안에", ConstructionSystem.order(world, 0, inside_free.x, inside_free.y, S.MOAT) != "", "거절됨")
+	_expect("성벽 위에", ConstructionSystem.order(world, 0, m.center.x + m.wall_radius, m.center.y + 1, S.WALL) != "", "거절됨")
 
-	# 성 밖 농지 착공 → 공사 진행 → 완공
+	# 성 밖 해자 착공 → 공사 진행 → 완공
 	var gold_before := city.gold
-	var err := ConstructionSystem.order(world, 0, outside.x, outside.y, S.FARMLAND)
-	_expect("농지 착공", err == "" and city.gold < gold_before, "오류 '%s', 금 %d → %d" % [err, gold_before, city.gold])
+	var err := ConstructionSystem.order(world, 0, outside.x, outside.y, S.MOAT)
+	_expect("해자 착공", err == "" and city.gold < gold_before, "오류 '%s', 금 %d → %d" % [err, gold_before, city.gold])
 	var power: float = city.census.labor_power * GameConfig.WORK_PER_LABOR_POINT
 	var days := 0
 	while m.has_site(outside.x, outside.y) and days < 100:
 		sim.step_day()
 		days += 1
-	_expect("농지 완공", m.get_structure(outside.x, outside.y) == S.FARMLAND and days > 0, "%d일 걸림 (하루 작업력 %.0f, 공사량 %.0f)" % [days, power, BuildingCatalog.info(S.FARMLAND).work])
+	_expect("해자 완공", m.get_structure(outside.x, outside.y) == S.MOAT and days > 0, "%d일 걸림 (하루 작업력 %.0f, 공사량 %.0f)" % [days, power, BuildingCatalog.info(S.MOAT).work])
 
 	# 성벽 1칸: 공사량이 커서 오래 걸림. 백성이 노역에 많이 나가는 휴농기(겨울)에 시작하면 빨리 끝남
 	var wall_days := []
@@ -53,10 +54,10 @@ func _init() -> void:
 
 	# 취소: 비용 절반 반환
 	var g := city.gold
-	var e2 := ConstructionSystem.order(world, 0, inside_free.x, inside_free.y, S.SCHOOL)
+	var e2 := ConstructionSystem.order(world, 0, inside_free.x, inside_free.y, S.WALL)
 	var paid := g - city.gold
 	ConstructionSystem.cancel(world, 0, inside_free.x, inside_free.y)
-	_expect("성안 빈터에 학당 착공 후 취소", e2 == "" and paid > 0 and not m.has_site(inside_free.x, inside_free.y) \
+	_expect("성안 빈터에 성벽 착공 후 취소", e2 == "" and paid > 0 and not m.has_site(inside_free.x, inside_free.y) \
 			and absf((g - city.gold) - paid * 0.5) < 1.0, "낸 금 %d, 돌려받은 금 %d" % [paid, paid - (g - city.gold)])
 
 	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
