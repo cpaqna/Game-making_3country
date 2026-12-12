@@ -1,5 +1,5 @@
 extends SceneTree
-## 정보와 척후(Phase 4-⑥) 점검 도구: 정보망 거리·척후 보내기/살피기/불러들이기/잡힘/군량 떨어짐·백성의 보고
+## 정보와 척후(Phase 4-⑥) 점검 도구: 정보망 거리·척후 보내기/살피기/불러들이기/잡힘/군량 떨어짐·백성의 보고·AI 의 정보와 척후
 ## 실행: godot --headless --path . --script res://tools/intel_check.gd   (약 1분, 실패 시 종료코드 1)
 
 const JINLIU := 0
@@ -15,6 +15,7 @@ func _init() -> void:
 	_check_scout_caught()
 	_check_scout_food()
 	_check_farmer_report()
+	_check_ai_intel()
 	print("결과: %s" % ("모두 통과" if _failed == 0 else "%d개 실패" % _failed))
 	quit(1 if _failed > 0 else 0)
 
@@ -187,3 +188,54 @@ func _check_farmer_report() -> void:
 		if e2.state != Army.State.MARCH:
 			break
 	_expect("이미 척후가 보고 있는 적은 백성이 따로 보고하지 않음", not reported)
+
+
+## AI 도 아는 만큼만: 모르는 성은 어림, 척후를 보내 알아내고 기억, 못 본 적군은 위협으로 세지 않음
+func _check_ai_intel() -> void:
+	print("[AI 의 정보]")
+	var pair := _new_world()
+	var world: World = pair[0]
+	var sim: Simulation = pair[1]
+	var liuyan := world.realms[7]  # 유언군: 성도 하나
+	var changan := 4
+	_expect("유언군은 먼 장안을 모름", not Intel.knows_city(world, liuyan.id, changan))
+	var guess := Intel.believed_soldiers(world, liuyan.id, changan)
+	_expect("모르는 성은 인구로 어림", absf(guess - world.cities[changan].census.population * GameConfig.AI_GUESS_SOLDIER_SHARE) < 0.01,
+		"어림 %d (실제 %d)" % [int(guess), world.cities[changan].census.soldiers])
+	AiScouts.plan(world, liuyan)
+	var mine: Scout = null
+	for sc in world.war.scouts:
+		if sc.realm == liuyan.id:
+			mine = sc
+	_expect("모르는 이웃 성에 AI 척후를 보냄", mine != null)
+	if mine == null:
+		return
+	var target := Scouts._nearest_city(world, world.cities[changan].realm, mine.target, false)
+	for d in 20:
+		sim.step_day()
+		if mine.state == Scout.State.WATCH:
+			break
+	_expect("AI 척후가 자리에 닿음", mine.state == Scout.State.WATCH, Scout.STATE_NAMES[mine.state])
+	var watched := -1
+	for c in world.cities:
+		if c.realm != liuyan.id and Intel.knows_city(world, liuyan.id, c.id) and c.world_pos.distance_to(mine.pos) < GameConfig.VISION_SCOUT:
+			watched = c.id
+	_expect("척후 덕분에 그 성을 알게 됨", watched >= 0 and target >= 0, world.cities[watched].name if watched >= 0 else "")
+	Intel.remember(world, liuyan)
+	_expect("알아낸 병력을 기억함", watched >= 0 and liuyan.known_soldiers.has(watched))
+	# 멀리서 오는 적군은 아직 모름 → 위협으로 세지 않음. 들판에 들어오면 알아챔
+	var dong := world.cities[LUOYANG].realm
+	var t0 := AiWar.threat_to(world, LUOYANG)
+	var army := Expedition.dispatch(world, JINLIU, 500, LUOYANG, false)
+	_expect("진류에서 막 떠난 군대는 낙양이 아직 모름", army != null and not Intel.sees_threat(world, dong, army)
+		and AiWar.threat_to(world, LUOYANG) <= t0)  # (진류 병사가 빠져나가 오히려 줄어듦)
+	var t1 := AiWar.threat_to(world, LUOYANG)
+	var noticed := false
+	for d in 10:
+		sim.step_day()
+		if army.state != Army.State.MARCH:
+			break
+		if Intel.sees_threat(world, dong, army):
+			noticed = AiWar.threat_to(world, LUOYANG) >= t1 + army.alive_count() - 1
+			break
+	_expect("낙양 들판에 들어오면 알아채고 위협으로 셈", noticed)

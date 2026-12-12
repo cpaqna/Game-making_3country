@@ -37,6 +37,11 @@ func is_manually_paused() -> bool:
 	return _pause_reasons.has(MANUAL_REASON)
 
 
+## 이 사유의 일시정지가 걸려 있는지
+func has_pause_reason(reason: String) -> bool:
+	return _pause_reasons.has(reason)
+
+
 ## 스페이스바: 수동 일시정지를 켜고 끕니다.
 ## (창 때문에 멈춘 상태는 스페이스바로 풀리지 않습니다. 창을 닫아야 풀립니다.)
 func toggle_manual_pause() -> void:

@@ -8,7 +8,8 @@ extends RefCounted
 ##   내 도시마다 정보망 거리가 있고(교화도와 상업이 높을수록 멀리 앎), 그 거리 안의 성은 자세히 압니다.
 ##   또 내 척후·군대의 시야(Vision) 안에 성이 들어와도 자세히 압니다.
 ## 계산만 하는 곳입니다. 화면(CityReport·WorldView)이 무엇을 보여 줄지 정할 때 씁니다.
-## AI 군주는 지금은 이 제한 없이 판단합니다(나중에 바꿀 수 있음).
+## AI 군주도 같은 제한을 받습니다: 지금 아는 성은 실제 숫자, 모르는 성은 기억해 둔 옛 숫자나 어림값으로 판단하고(believed_soldiers),
+## 다가오는 적군은 시야 안이거나 들판의 백성이 볼 거리(FARMER_WATCH_RANGE)에 들어와야 압니다(sees_threat).
 
 
 ## 상업 점수 0~100: 성인 중 상인·장인 비율 (COMMERCE_FULL_SHARE 이면 100)
@@ -55,3 +56,31 @@ static func rough_count(n: int) -> String:
 	if n >= 100:
 		return "약 %d백" % int(round(n / 100.0))
 	return "수십"
+
+
+## AI 가 지금 아는 성의 병사 수를 기억해 둠 (매달 생각하기 전에 AiLordSystem 이 부름)
+static func remember(world: World, realm: RealmData) -> void:
+	for c in world.cities:
+		if c.realm != realm.id and knows_city(world, realm.id, c.id):
+			realm.known_soldiers[c.id] = [c.census.soldiers, world.today]
+
+
+## realm 이 믿는 그 성의 병사 수: 지금 알면 실제, 아니면 기억, 그것도 없으면 인구로 어림
+static func believed_soldiers(world: World, realm: int, city_id: int) -> float:
+	var c := world.cities[city_id]
+	if knows_city(world, realm, city_id):
+		return float(c.census.soldiers)
+	if realm >= 0 and world.realms[realm].known_soldiers.has(city_id):
+		return float(world.realms[realm].known_soldiers[city_id][0])
+	return c.census.population * GameConfig.AI_GUESS_SOLDIER_SHARE
+
+
+## realm 이 이 적군을 알아챘는지: 시야 안이거나, 자기 도시 들판(백성이 볼 거리) 안
+static func sees_threat(world: World, realm: int, army: Army) -> bool:
+	if Vision.sees_army(world, realm, army):
+		return true
+	var pos := army.world_pos(world)
+	for c in world.cities:
+		if c.realm == realm and c.world_pos.distance_to(pos) <= GameConfig.FARMER_WATCH_RANGE:
+			return true
+	return false

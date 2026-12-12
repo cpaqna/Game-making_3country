@@ -40,7 +40,7 @@ static func send(world: World, realm: int, target: Vector2) -> String:
 	city.census.adults -= ids.size()
 	city.census.soldiers -= ids.size()
 	war.scouts.append(s)
-	war.add_log(world, "%s에서 척후 %d명 출발 (약 %d일 거리)" % [city.name, ids.size(), ceili(s.days_to(target))])
+	_log(world, s, "%s에서 척후 %d명 출발 (약 %d일 거리)" % [city.name, ids.size(), ceili(s.days_to(target))])
 	return ""
 
 
@@ -73,7 +73,7 @@ static func daily(world: World) -> void:
 				s.pos = s.pos.move_toward(s.target, GameConfig.SCOUT_SPEED)
 				if s.pos.distance_to(s.target) < 0.01:
 					s.state = Scout.State.WATCH
-					war.add_log(world, "%s, 살필 자리에 닿아 숨음" % s.label)
+					_log(world, s, "%s, 살필 자리에 닿아 숨음" % s.label)
 			Scout.State.BACK:
 				s.pos = s.pos.move_toward(home_pos, GameConfig.SCOUT_SPEED)
 				if s.pos.distance_to(home_pos) < 0.01:
@@ -111,7 +111,7 @@ static func _lost(world: World, s: Scout, why: String) -> void:
 		if world.store.alive[pid] == 1 and world.store.army_id[pid] == s.id:
 			LifecycleSystem.die(world, pid)
 	s.state = Scout.State.DONE
-	world.war.add_log(world, "%s %s" % [s.label, why])
+	_log(world, s, "%s %s" % [s.label, why])
 
 
 ## 돌아옴: 척후병은 그 도시 사람으로, 남은 군량은 도시 창고로
@@ -122,7 +122,7 @@ static func _come_home(world: World, s: Scout, city_id: int) -> void:
 			world.store.set_city(pid, city_id)
 	world.cities[city_id].food += maxf(s.food, 0.0)
 	s.state = Scout.State.DONE
-	world.war.add_log(world, "%s, %s로 돌아옴" % [s.label, world.cities[city_id].name])
+	_log(world, s, "%s, %s로 돌아옴" % [s.label, world.cities[city_id].name])
 
 
 ## 돌아갈 도시: 고향이 아직 내 땅이면 고향, 아니면 가장 가까운 내 도시
@@ -163,3 +163,9 @@ static func _pick_soldiers(world: World, city_id: int, n: int) -> PackedInt32Arr
 					and role_arr[id] == PopulationStore.Role.SOLDIER and (rank_arr[id] == 0) == want_plain:
 				out.append(id)
 	return out
+
+
+## 소식은 플레이어의 척후 것만 남김 (AI 척후는 조용히 움직임)
+static func _log(world: World, s: Scout, text: String) -> void:
+	if s.realm == world.player_realm:
+		world.war.add_log(world, text)

@@ -621,3 +621,10 @@ const FARMER_RUN_SPEED := 30.0
 const FARMER_REPORT_COOLDOWN := 5
 ## 보고받은 자리를 지도에 표시해 두는 일수
 const REPORT_MARK_DAYS := 4
+
+## AI 의 정보 (Phase 4-⑥): AI 도 정보망·시야 안의 성만 병력을 정확히 알고, 모르는 성은 기억해 둔 옛 숫자,
+## 한 번도 본 적 없으면 인구 × AI_GUESS_SOLDIER_SHARE 로 어림잡음
+const AI_GUESS_SOLDIER_SHARE := 0.05
+## AI 가 한 번에 내보내는 척후 수 / 척후를 적 성에서 이만큼 떨어진 자리(잡히는 거리 밖, 시야 안)에 둠
+const AI_SCOUT_MAX := 2
+const AI_SCOUT_STANDOFF := 25.0

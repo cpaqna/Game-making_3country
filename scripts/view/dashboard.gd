@@ -95,6 +95,7 @@ func _build_ui() -> void:
 	left.add_child(palette)
 	palette.setup(game.time)
 	palette.tool_changed.connect(func(_t: int) -> void: _update_build_label())
+	time_bar.build_mode_exit_requested.connect(func() -> void: palette.select_tool(BuildPalette.NO_TOOL))
 	build_label = Label.new()
 	build_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	left.add_child(build_label)
