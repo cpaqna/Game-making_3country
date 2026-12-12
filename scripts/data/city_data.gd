@@ -25,7 +25,7 @@ var neighbors: Array[int] = []
 
 ## 주인 세력 ID (RealmData). -1 = 주인 없는 공백지. 도시를 빼앗기면 이 값만 바뀜
 var realm := RealmData.NONE
-## 전국 지도 위 위치 (가로 0~1000, 세로 0~700)
+## 전국 지도 위 위치 (지도 좌표, 1칸 = 1.4km. cities.json 의 pos = 실제 경위도 lonlat 을 바꾼 값)
 var world_pos := Vector2.ZERO
 
 ## 격자 지도 (MapGenerator 가 만듦). 성벽·해자·농지·건물이 여기 있음

@@ -2,10 +2,10 @@ class_name WorldView
 extends Control
 ## 하나로 이어진 지도 (Phase 4-②). 전국 지도와 도시 지도가 한 화면에 이어져 있습니다.
 ##
-## - 멀리서 보면: 땅·바다·강·산, 도시 사이 길, 세력 색 동그라미(도시)
+## - 멀리서 보면: 실제 지형 바탕 그림·후한 시대 강줄기·지명(TerrainPainter), 도시 사이 길, 세력 색 동그라미(도시)
 ## - 휠로 확대하면: 도시 동그라미 자리에 그 도시의 격자 지도(성벽·해자·농지·건물)가 그대로 나타남
 ##   (도시 칸 하나가 CITY_DETAIL_MIN_TILE_PX 픽셀보다 커질 때부터)
-## 좌표: 전국 지도 좌표(가로 0~1000, 세로 0~700). 도시 지도는 도시 위치를 가운데로 하여
+## 좌표: 전국 지도 좌표(1칸 = 1.4km, 크기는 world_map.json 의 size). 도시 지도는 도시 위치를 가운데로 하여
 ##       칸 하나 = GameConfig.CITY_TILE_WORLD_UNITS 크기로 놓입니다.
 ## 조작: 휠 = 확대/축소(마우스 위치 기준), 오른쪽·가운데 버튼 끌기 = 이동,
 ##       왼쪽 클릭 = 도시 고르기 / 확대된 도시 칸 누르기(건설), 두 번 클릭 = 그 도시로 날아가기
@@ -21,11 +21,8 @@ signal hover_changed(city_id: int, x: int, y: int)
 ## 전투 표시(멀리서 본 ⚔)를 눌렀을 때 (Phase 4-③)
 signal battle_clicked(wb: WarBattle)
 
-const MAP_SIZE := Vector2(1000, 700)
-const LAND_COLOR := Color(0.36, 0.42, 0.28)
-const SEA_COLOR := Color(0.16, 0.24, 0.36)
-const RIVER_COLOR := Color(0.30, 0.50, 0.80, 0.85)
-const MOUNTAIN_COLOR := Color(0.45, 0.36, 0.25, 0.75)
+## 지도 바깥(빈 곳) 색: 바다 색과 비슷하게
+const SEA_COLOR := Color(0.14, 0.22, 0.34)
 const ROAD_COLOR := Color(0.80, 0.75, 0.62, 0.7)
 const LABEL_COLOR := Color(0.95, 0.92, 0.8, 0.85)
 const PLAYER_RING_COLOR := Color(1.0, 0.82, 0.2)
@@ -40,7 +37,10 @@ var zoom := 1.0
 ## 지도 좌표 (0,0) 이 화면 어디에 그려지는지
 var origin := Vector2.ZERO
 
-var _terrain: Dictionary = {}
+## 지도 전체 크기 (지도 좌표). world_map.json 의 size 에서 읽음
+var map_size := Vector2(1000, 700)
+## 지형(바탕 그림·강·호수·지명)을 그리는 붓
+var _terrain := TerrainPainter.new()
 var _dragging := false
 var _hover_city := -1
 var _hover_tile := Vector2i(-1, -1)
@@ -50,9 +50,12 @@ var _user_moved := false
 
 func _init() -> void:
 	clip_contents = true
+	# 바탕 그림을 크게 줄여 볼 때도 자글거리지 않게 밉맵 사용
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_NONE
-	_terrain = DataLoader.load_world_map()
+	_terrain.setup(DataLoader.load_world_map())
+	map_size = _terrain.map_size
 	resized.connect(func() -> void:
 		if not _user_moved and size.x > 0:
 			fit_all())
@@ -91,13 +94,13 @@ func is_detailed() -> bool:
 
 
 func _min_zoom() -> float:
-	return minf(size.x / MAP_SIZE.x, size.y / MAP_SIZE.y) * 0.9
+	return minf(size.x / map_size.x, size.y / map_size.y) * 0.9
 
 
 ## 전국이 한눈에 보이게
 func fit_all() -> void:
-	zoom = minf(size.x / MAP_SIZE.x, size.y / MAP_SIZE.y)
-	origin = (size - MAP_SIZE * zoom) / 2.0
+	zoom = minf(size.x / map_size.x, size.y / map_size.y)
+	origin = (size - map_size * zoom) / 2.0
 	queue_redraw()
 
 
@@ -203,15 +206,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), SEA_COLOR)
-	draw_rect(Rect2(origin, MAP_SIZE * zoom), LAND_COLOR)
-	_draw_polygon(_terrain.get("sea", []), SEA_COLOR)
-	for m in _terrain.get("mountains", []):
-		_draw_polygon(m.points, MOUNTAIN_COLOR)
-		_draw_area_name(m.points, m.name, Color(0.9, 0.8, 0.6, 0.8))
-	for l in _terrain.get("lakes", []):
-		_draw_polygon(l.points, SEA_COLOR.lightened(0.2))
-	for r in _terrain.get("rivers", []):
-		_draw_river(r.points, r.name)
+	_terrain.draw(self, origin, zoom, size, get_theme_default_font())
 	if world == null:
 		return
 	_draw_roads()
@@ -226,35 +221,6 @@ func _draw() -> void:
 	for army in world.war.armies:
 		if army.state == Army.State.MARCH or army.state == Army.State.WAIT:
 			_draw_army(army)
-
-
-func _draw_polygon(points: Array, color: Color) -> void:
-	if points.size() < 3:
-		return
-	var poly := PackedVector2Array()
-	for p in points:
-		poly.append(to_screen(Vector2(p[0], p[1])))
-	draw_colored_polygon(poly, color)
-
-
-## 산 이름: 다각형 점들의 평균 위치에
-func _draw_area_name(points: Array, text: String, color: Color) -> void:
-	var c := Vector2.ZERO
-	for p in points:
-		c += Vector2(p[0], p[1])
-	c /= maxf(points.size(), 1)
-	draw_string(get_theme_default_font(), to_screen(c) - Vector2(16, -5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)
-
-
-## 강: 확대할수록 굵어짐 (실제 강폭 약 300m)
-func _draw_river(points: Array, label: String) -> void:
-	var line := PackedVector2Array()
-	for p in points:
-		line.append(to_screen(Vector2(p[0], p[1])))
-	draw_polyline(line, RIVER_COLOR, clampf(zoom * 0.2, 2.0, 40.0), true)
-	if line.size() > 1:
-		draw_string(get_theme_default_font(), line[1] + Vector2(4, -8), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
-				RIVER_COLOR.lightened(0.3))
 
 
 ## 길: 선 + 가운데 행군 일수 (도시 안이 보일 만큼 확대하면 숫자는 숨김)
