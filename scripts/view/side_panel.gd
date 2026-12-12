@@ -3,7 +3,7 @@ extends VBoxContainer
 ## 하나로 이어진 지도 오른쪽의 정보 패널입니다. (Phase 4-②)
 ##
 ## 위: [내 세력] 고르기, 고른 도시 짧은 요약, [이 도시로] [전국 보기] 버튼
-## 아래 탭: 도시 현황(자세한 인구 통계) / 세력(같은 세력 도시·세력 합계 표) / 인재 / 전쟁(WarPanel)
+## 아래 탭: 도시 현황(자세한 인구 통계) / 세력(같은 세력 도시·세력 합계 표) / 인재 / 전쟁(WarPanel) / 외교(DiplomacyPanel)
 ## 글자는 CityReport 가 만들고, 이 패널은 보여 주기만 합니다.
 ## 무거운 통계(도시 현황, 인재)는 그 탭이 열려 있을 때만 계산합니다.
 
@@ -17,7 +17,7 @@ signal point_requested(world_pos: Vector2)
 ## 내 세력을 바꿨을 때
 signal player_realm_changed
 
-enum Tab { CITY, REALM, TALENT, WAR }
+enum Tab { CITY, REALM, TALENT, WAR, DIPLOMACY }
 
 var game: GameLoop
 var player_pick: OptionButton
@@ -27,6 +27,7 @@ var city_label: RichTextLabel
 var realm_label: RichTextLabel
 var talent_label: RichTextLabel
 var war_panel: WarPanel
+var diplomacy_panel: DiplomacyPanel
 var selected_city := 0
 
 
@@ -74,6 +75,10 @@ func setup(p_game: GameLoop) -> void:
 	war_panel.setup(game)
 	war_panel.fly_requested.connect(func(p: Vector2) -> void: point_requested.emit(p))
 	tabs.add_child(war_panel)
+	diplomacy_panel = DiplomacyPanel.new()
+	diplomacy_panel.name = "외교"
+	diplomacy_panel.setup(game)
+	tabs.add_child(diplomacy_panel)
 
 
 func _text_label() -> RichTextLabel:
@@ -105,6 +110,8 @@ func rebuild() -> void:
 
 func show_city(city_id: int) -> void:
 	selected_city = city_id
+	diplomacy_panel.city_id = city_id
+	diplomacy_panel.pick_realm(game.world.cities[city_id].realm)  # 다른 세력 도시를 누르면 외교 상대로
 	refresh()
 
 
@@ -126,6 +133,8 @@ func refresh() -> void:
 			talent_label.text = CityReport.talent_text(world, selected_city)
 		Tab.WAR:
 			war_panel.refresh()
+		Tab.DIPLOMACY:
+			diplomacy_panel.refresh()
 
 
 ## 전쟁 탭을 열고 이 전투를 고름 (지도에서 전투 표시를 눌렀을 때)

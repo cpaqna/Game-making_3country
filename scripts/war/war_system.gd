@@ -104,8 +104,11 @@ static func _march(world: World, army: Army) -> void:
 ## 도시에 닿았을 때: 적 도시 → 공성(또는 무혈 입성), 내 도시이고 목적지 → 주둔, 내 도시인데 지나가는 길 → 계속
 static func _arrive(world: World, army: Army, city_id: int) -> void:
 	var city := world.cities[city_id]
-	if city.realm != army.realm:
+	if not world.diplomacy.friendly(city.realm, army.realm):
 		_arrive_hostile(world, army, city_id)
+	elif city.realm != army.realm:
+		if not army.is_on_road():  # 가는 사이 목표가 동맹이 됨 → 돌아감 (지나가는 동맹 도시는 그냥 지나감)
+			WarOutcome.retreat(world, army)
 	elif not army.is_on_road():
 		world.war.add_log(world, "%s, %s에 도착해 주둔" % [army.label, city.name])
 		WarOutcome.enter_city(world, army, city_id)
@@ -115,8 +118,8 @@ static func _arrive(world: World, army: Army, city_id: int) -> void:
 static func _arrive_hostile(world: World, army: Army, city_id: int) -> void:
 	var war := world.war
 	var city := world.cities[city_id]
-	if city.realm == army.realm:
-		army.state = Army.State.MARCH  # 기다리는 사이 우리 편이 점령함 → 계속 감
+	if world.diplomacy.friendly(city.realm, army.realm):
+		army.state = Army.State.MARCH  # 기다리는 사이 우리 편(또는 동맹)이 점령함 → 계속 감
 		return
 	if war.siege_at(city_id) != null:
 		army.state = Army.State.WAIT
@@ -158,7 +161,7 @@ static func _find_encounters(world: World) -> void:
 			var b := marching[j]
 			if a.state != Army.State.MARCH or b.state != Army.State.MARCH:
 				continue
-			if a.realm == b.realm or a.road_key() != b.road_key():
+			if world.diplomacy.friendly(a.realm, b.realm) or a.road_key() != b.road_key():
 				continue
 			# 마주 오는 군대끼리만 부딪힘 (같은 쪽으로 가는 군대 = 이긴 쪽이 물러나는 쪽을 따라가는 경우는 싸우지 않음)
 			if (a.from_city() < a.to_city()) == (b.from_city() < b.to_city()):

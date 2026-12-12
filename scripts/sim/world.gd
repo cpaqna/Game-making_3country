@@ -22,6 +22,8 @@ var waterways := {}
 var player_realm := 0
 ## 움직이는 군대와 벌어지는 전투 (Phase 4-③)
 var war := WarState.new()
+## 외교: 동맹·원한·포로 (Phase 4-⑥)
+var diplomacy := DiplomacyState.new()
 var today := 0
 ## 모든 무작위 계산은 이 rng 하나를 씁니다. 같은 seed 면 언제나 같은 결과가 나옵니다.
 var rng := RandomNumberGenerator.new()

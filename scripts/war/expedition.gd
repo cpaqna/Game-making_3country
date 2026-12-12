@@ -29,6 +29,9 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	if problem(world, from_city, count, target) != "":
 		return null
 	var city := world.cities[from_city]
+	# 동맹 중인 세력의 도시로 출정 = 배신 (신의가 크게 깎이고 상대는 원한을 품음, Phase 4-⑥)
+	if world.diplomacy.allied(city.realm, world.cities[target].realm):
+		Alliances.betray(world, city.realm, world.cities[target].realm)
 	var units := ArmyBuilder.build(world, from_city, count, 0)
 	if units.is_empty():
 		return null

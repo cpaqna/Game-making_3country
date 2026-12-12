@@ -22,6 +22,8 @@ var aggression := 0.5
 var ai_next_war_day := 0
 ## AI 가 기억하는 다른 성의 병사 수: 도시 ID → [병사 수, 알아낸 날] (Phase 4-⑥, Intel.remember)
 var known_soldiers := {}
+## 신의 (0~100, Phase 4-⑥ 외교). 동맹을 배신하면 크게 깎이고, 낮으면 아무도 동맹을 맺지 않거나 더 큰 예물을 요구
+var trust := GameConfig.TRUST_START
 
 
 ## realms.json 의 항목(Dictionary) 하나로 RealmData 를 만듭니다.

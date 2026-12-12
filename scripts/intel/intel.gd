@@ -28,10 +28,10 @@ static func intel_range(city: CityData) -> float:
 ## realm 세력이 이 도시를 자세히 아는지
 static func knows_city(world: World, realm: int, city_id: int) -> bool:
 	var target := world.cities[city_id]
-	if target.realm == realm:
-		return true
+	if world.diplomacy.friendly(target.realm, realm):
+		return true  # 내 도시와 동맹의 도시
 	for c in world.cities:
-		if c.realm == realm and c.world_pos.distance_to(target.world_pos) <= intel_range(c):
+		if world.diplomacy.friendly(c.realm, realm) and c.world_pos.distance_to(target.world_pos) <= intel_range(c):
 			return true
 	# 척후·군대·영채의 시야 안 (도시 시야는 성루 거리라 위에서 이미 셈)
 	return Vision.sees(world, realm, target.world_pos)

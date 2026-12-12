@@ -240,7 +240,7 @@ static func find_meetings(world: World) -> void:
 				continue
 			if other.road_key() != convoy.road_key() or not close(convoy, other):
 				continue
-			if other.realm != convoy.realm and (other.state == Army.State.MARCH or other.state == Army.State.CAMP):
+			if not world.diplomacy.friendly(other.realm, convoy.realm) and (other.state == Army.State.MARCH or other.state == Army.State.CAMP):
 				Supply.raid(world, convoy, other)
 				done = true
 				break

@@ -628,3 +628,41 @@ const AI_GUESS_SOLDIER_SHARE := 0.05
 ## AI 가 한 번에 내보내는 척후 수 / 척후를 적 성에서 이만큼 떨어진 자리(잡히는 거리 밖, 시야 안)에 둠
 const AI_SCOUT_MAX := 2
 const AI_SCOUT_STANDOFF := 25.0
+
+# ─────────────────────────────────────────────
+# 외교 (Phase 4-⑥ 2부): 동맹·신의, 포로 교환, 물자 교환
+# 동맹은 호감이 아니라 이해관계로 맺고, 가장 큰 쓸모는 그 국경의 병력을 빼 다른 전선에 쓰는 것
+# ─────────────────────────────────────────────
+
+## 신의 (0~100): 처음 값, 이보다 낮으면 어느 세력도 동맹을 맺지 않음
+const TRUST_START := 60.0
+const ALLY_MIN_TRUST := 25.0
+## 신의 회복: 매달 이만큼씩 TRUST_START 까지 / 동맹 기한을 끝까지 지키면 더함
+const TRUST_RECOVERY_PER_MONTH := 0.5
+const TRUST_KEPT_BONUS := 5.0
+## 동맹 중 상대를 치면(배신) 깎이는 신의 (상대는 다시는 동맹을 맺지 않음) / 미리 알리고 파기하면 깎이는 신의
+const TRUST_BETRAYAL_LOSS := 40.0
+const TRUST_BREAK_LOSS := 10.0
+## 동맹 기한 (일). 끝나면 다시 맺어야 함
+const ALLY_DAYS := 720
+## 동맹 예물(금): 기본값 × (1 + 신의가 TRUST_START 보다 낮은 만큼 / ALLY_PRICE_TRUST_STEP). 상대가 동맹이 몹시 필요하면 절반
+const ALLY_BASE_PRICE := 2000.0
+const ALLY_PRICE_TRUST_STEP := 20.0
+## 상대가 동맹을 원하는 까닭: 다른 세력의 위협이 자기 병력의 이 비율을 넘음 / 내가 이 배 이상 강함(두려움)
+## 상대가 나보다 ALLY_GREED_RATIO 배 이상 강하고 호전성이 ALLY_GREED_AGGRESSION 이상이면 동맹 대신 치려 함
+const ALLY_THREAT_SHARE := 0.5
+const ALLY_FEAR_RATIO := 1.5
+const ALLY_GREED_RATIO := 2.0
+const ALLY_GREED_AGGRESSION := 0.6
+
+## 포로 한 명의 값어치(금). 계급이 높을수록 몇 배 (평민·십인장·백부장·천인장·장군·문관)
+const PRISONER_VALUE := 20.0
+const PRISONER_RANK_MULT := [1.0, 2.0, 5.0, 15.0, 50.0, 10.0]
+## 몸값을 받고 풀어 줄 때 상대가 내는 비율 (값어치 × 이 비율)
+const RANSOM_SHARE := 0.8
+
+## 물자 교환: 1단위의 값어치 (식량 기준). 상대는 이윤 TRADE_MARGIN 을 붙이고(동맹이면 없음), 신의가 낮으면 더 붙임
+const TRADE_VALUE := {"food": 1.0, "goods": 25.0, "gold": 25.0}
+const TRADE_MARGIN := 0.25
+## 상대가 내줄 수 있는 양: 자기 비축의 이 비율까지만
+const TRADE_MAX_SHARE := 0.3
