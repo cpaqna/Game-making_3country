@@ -39,13 +39,20 @@ var flanked_this_tick := false
 var order := 0
 ## 이번 전투에서 이 부대가 친 횟수 (사람별, 무력 경험치용)
 var hits := PackedInt32Array()
-## 사람마다 들고 나온 무기·갑옷 티어 (0 = 없음). 출정 때 도시 창고에서 나눠 받음 (Arms.equip_units)
-var weapon := PackedByteArray()
-var armor := PackedByteArray()
+## 기병 백인단인지 (부대 전체가 말을 탐, Horses) / 데리고 있는 말 수 (말을 잃으면 줄고, 돌아오면 도시 마구간으로)
+var cavalry := false
+var horses := 0
+## 기병 돌격: 이번 교전을 시작한 뒤 지난 틱 수 (CAVALRY_CHARGE_TICKS 안이면 돌격 배율)
+var engaged_ticks := 0
 
 
 func is_fighting() -> bool:
 	return state == State.ADVANCE or state == State.ENGAGED or state == State.HOLD
+
+
+## 지금 돌격 중인지 (기병이 교전을 막 시작했을 때)
+func is_charging() -> bool:
+	return cavalry and state == State.ENGAGED and engaged_ticks < GameConfig.CAVALRY_CHARGE_TICKS
 
 
 func is_on_field() -> bool:

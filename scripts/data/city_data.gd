@@ -12,7 +12,7 @@ var description := ""
 
 # 물자 3종 (설계서 3-B)
 var food := 0.0     # 식량: 1인당 하루 1단위 소비
-var goods := 0.0    # 군수물자: 병장기·공성병기·토낭 제작
+var goods := 0.0    # 군수물자: 수레·토낭 제작
 var gold := 0.0     # 재화(금): 급여·외교·첩보 비용
 
 # 도시 상태 지표 (0~100)
@@ -46,14 +46,14 @@ var census := {"population": 0, "adults": 0, "farm_power": 0.0, "artisan_power":
 		"soldiers": 0, "laborers": 0, "artisans": 0, "refugees": 0, "labor_power": 0.0, "workshop_manager": -1,
 		"soldier_might": 0.0, "soldier_morale": 100.0}
 
-## 병장기 창고 (Arms): {"weapon": [0, 1급, 2급, 3급], "armor": [...]}, 공방 제작 여부, 지난달 만든 수
-var arms: Dictionary = {"weapon": [0, 0, 0, 0], "armor": [0, 0, 0, 0]}
-var make_arms := true
 ## 소 수레 수 (치중대·수송대용, Phase 4-⑤). 출정·수송 때 빠져나가고 돌아오면 다시 들어옴
 var carts := 0
 ## 배 수 (강가 도시만, 물길 수송용)
 var boats := 0
-var last_arms_made := {"weapon": 0, "armor": 0}
+## 말 수 (기병용, 매우 비쌈). 말 산지(horse_land)는 처음 많고 매달 새끼를 침. 이번 달 시장에서 산 말 수
+var horses := 0
+var horse_land := false
+var horses_bought := 0
 
 ## 건물 효과 (Facilities.refresh 가 매달·완공 때 갱신). 농지·공방 가동률, 이방 수용 인원, 학당 교화도 목표 등
 var facilities: Dictionary = Facilities.empty()
@@ -138,4 +138,5 @@ static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	c.carts = int(c.start_population * GameConfig.CARTS_PER_PERSON)
 	if str(c.map_settings.get("river", "none")) != "none":
 		c.boats = int(c.start_population * GameConfig.BOATS_PER_PERSON)
+	c.horse_land = bool(d.get("horse_land", false))  # 말 수는 병사가 정해진 뒤 Horses.give_start 가 채움
 	return c

@@ -37,8 +37,9 @@
 - 도시 지도는 `CityData.map`(`CityMap`: 지형 + 구조물 두 겹, 칸 번호 = y*width+x). 처음 지도는 `MapGenerator`가 인구를 보고 만든다. 이 지도가 Phase 3 공성전 전장이 된다.
 - 건설: `ConstructionSystem.order()`로 착공(비용 선납, `CityMap.site_*`와 `site_queue`), 매일 `census.labor_power`로 진행. 건물 목록·비용은 `data/buildings.json`(`BuildingCatalog`).
 - 건물 효과: `Facilities.refresh(city)`가 지도 칸 수로 `city.facilities`(농지·공방 가동률, 이방 수용·과밀률, 학당 교화 목표)를 계산. 매달 인구 조사 끝과 완공 때 갱신. 경제(식량·군수 효율), 결혼·출산(과밀 배율), 유민(매력도·빈집 수만큼 정착), 교화도(매달 목표 쪽으로), 병사 훈련 경험치(병영), 식량 부패(군창 한도), 세금(관시), 교역 수입(나루터)이 이 값을 읽는다. 철거는 `ConstructionSystem.demolish()`.
-- 병장기: 도시 창고 `city.arms`(티어별 무기·갑옷 수). 사람별로 저장하지 않고 출정 때 `Arms.equip_units()`로 나눠 주고, 생존자만 반납. 제작은 `ArmsSystem`(매달 1일).
-- 전국 지도 (Phase 4): 도시 15곳·약 30만 명(cities.json 의 historical_population × population_scale). 시험장 숫자는 data/testbed_cities.json 에 고정. 도시 주인은 `CityData.realm`(세력 ID, -1 = 공백지), 세력은 `World.realms`(`RealmData`, `data/realms.json`), 길은 `World.roads`와 `CityData.neighbors`(cities.json 의 roads 로 채움). 세력 계산은 `Realms`(도시 목록·합계·군주·행군 일수). 플레이어 세력은 `World.player_realm`; 내정·병장기·출정 창은 플레이어 도시만 보여 준다.
+- 병장기 없음 (사용자 결정 2026-12-12): 무기·갑옷·군수품 개념이 없다. 대신 출정할 때 병사 1명당 금 `DISPATCH_GOLD_PER_SOLDIER`(기병은 `CAVALRY_GOLD_EXTRA` 더)를 쓴다(`Expedition.cost`, 모자라면 `Expedition.problem`이 막음).
+- 말·기병 (사용자 결정 2026-12-12: 말은 매우 비싸 따로 셈, 기병에 쓰고 수레는 소): 도시별 `CityData.horses`(마릿수만), 말 산지 `horse_land`(cities.json: 장안·북평). 규칙은 `Horses`(시작 수·번식·굶주림·시장 구매), 매달 `HorseSystem`. 말은 하루 식량 HORSE_FOOD_PER_DAY(도시 EconomySystem, 출정 중 `Army.daily_food`). 출정 때 `Expedition.mount`가 백인단 단위로 태움 → `BattleUnit.cavalry`/`horses`; 들판에서 속도·돌격 배율(공성전은 해당 없음), 쓰러지면 말도 확률로 죽음, 도시에 들어가면 말은 그 도시로. 물자 교환 종류 "horses".
+- 전국 지도 (Phase 4): 도시 15곳·약 30만 명(cities.json 의 historical_population × population_scale). 시험장 숫자는 data/testbed_cities.json 에 고정. 도시 주인은 `CityData.realm`(세력 ID, -1 = 공백지), 세력은 `World.realms`(`RealmData`, `data/realms.json`), 길은 `World.roads`와 `CityData.neighbors`(cities.json 의 roads 로 채움). 세력 계산은 `Realms`(도시 목록·합계·군주·행군 일수). 플레이어 세력은 `World.player_realm`; 내정·말·출정 창은 플레이어 도시만 보여 준다.
 - 속도: 약 30만 명이라 매달 1일 계산이 무겁다(약 0.3초). 전체를 훑는 반복문은 반드시 지역 배열 사용, 함수 호출 최소화. 도시별 정보가 필요하면 인구 조사(`census`)에 모아 두고 재사용(예: 공방 책임자 `census.workshop_manager`). 화면 통계는 `PopulationStats.summarize(world, 도시ID)`로 한 도시만.
 - 화면 (Phase 4-②): 화면은 하나. `WorldView`가 전국 지도와 도시 격자 지도를 한 좌표계로 그린다(도시 칸 = `CITY_TILE_WORLD_UNITS`, 도시 칸이 `CITY_DETAIL_MIN_TILE_PX`보다 크면 동그라미 대신 격자). 칸 그리기는 `CityTilePainter`(전투 화면도 같이 씀), 지형은 `TerrainPainter`가 `data/world_map.json`(지도 크기·경위도 투영·후한 시대 강줄기·호수·지명)과 바탕 그림 `assets/map/terrain.jpg`(실제 고도 음영, 후한 해안선)로 그림. 지도 1칸 = 1.4km, 도시 `pos`는 실제 경위도(`lonlat`)를 투영한 값. 바탕 그림·강 데이터는 저장소 밖 파이썬 스크립트로 만들었으니 손으로 고칠 땐 world_map.json 만 고친다, 옆 패널은 `SidePanel`, 패널 글자는 `CityReport`.
 - 전쟁 (Phase 4-③): `World.war`(`WarState`: 군대 `Army`, 전투 `WarBattle`, 소식). 규칙은 `scripts/war/` (`Expedition` 출정, `WarSystem` 행군·마주침·도착, `WarOutcome` 점령·퇴각). 출정한 사람은 `PopulationStore.army_id >= 0`이고 인구 조사·직업 배분·유민에서 빠진다. 전투는 하루에 정확히 `BATTLE_TICKS_PER_DAY` 틱 (평소엔 `Simulation.step_day`가 날짜 넘기기 전에 남은 틱을 돌리고, 내 전투 중엔 `GameLoop`가 프레임마다 틱을 나눠 돌림 → 결과 동일). 전투 그림은 `BattlePainter`(WorldView 안), 목록·명령은 `WarPanel`(옆 패널 전쟁 탭).
@@ -60,7 +61,7 @@
   `godot --headless --path . --script res://tools/facility_check.gd` (농지·공방·학당·이방 효과. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/battle_check.gd` (백인단 전투: 편성·전사·병력·사기·각도·승계·재현성. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/orders_check.gd` (전령 명령: 도착 시간차·사수·후퇴·매립·방화. 실패 시 종료코드 1)
-  `godot --headless --path . --script res://tools/arms_check.gd` (병장기: 시작 창고·해금·제작·전투 효과·반납과 손실. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/horse_check.gd` (말·기병과 출정 비용: 산지·번식·굶주림·구매 한도·기병 출정·행군 속도·말 귀환·교환·돌격 효과. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/siege_check.gd` (공성전: 함락·수비 성공·군수 없을 때 매립 속도·성벽 차단. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/war_check.gd` (실시간 군대: 행군·공성·빈 도시 점령·길 위 야전·퇴각·시계 하나 재현성. 전국 지도 사용. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/supply_check.gd` (보급: 치중대 수레 수·수송인·수레 속도·수송대 전달·약탈·수레 만들기. 실패 시 종료코드 1)

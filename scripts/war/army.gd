@@ -3,7 +3,7 @@ extends RefCounted
 ## 전국 지도 위를 움직이는 군대 하나 (Phase 4-③).
 ##
 ## 군대 = 백인단(BattleUnit) 묶음 + 길 위의 위치 + 군량.
-## 출정할 때 ArmyBuilder 로 편성한 백인단을 그대로 들고 다니므로, 행군 중에도 사람·체력·병장기가 유지되고
+## 출정할 때 ArmyBuilder 로 편성한 백인단을 그대로 들고 다니므로, 행군 중에도 사람·체력·말이 유지되고
 ## 길에서 적을 만나면 그 백인단 그대로 전투(Battle)에 들어갑니다.
 ## 부대원은 PopulationStore.army_id 에 이 군대 번호가 적혀 도시 인구 조사·직업 배분·유민에서 빠집니다.
 ##
@@ -11,6 +11,7 @@ extends RefCounted
 ##
 ## 보급 (Phase 4-⑤): 군대는 치중대(소 수레 carts 대 + 수송인 crew)를 데리고 다닐 수 있습니다.
 ##   수레가 있으면 행군 속도가 수레 속도(CART_SPEED_FACTOR)로 묶입니다. 수송인은 싸우지 않고 먹기만 합니다.
+##   기병 백인단(BattleUnit.cavalry)은 말을 데리고 다니고(말도 군량을 먹음), 수레 없이 모두 기병이면 더 빨리 걷습니다.
 ##   수송대(kind = CONVOY)는 병사 없이 수레·수송인·실어 나를 군량(cargo)만 있는 같은 Army 입니다.
 
 enum State {
@@ -142,6 +143,23 @@ func compact_crew(store: PopulationStore) -> void:
 	boats = mini(boats, crew.size() / GameConfig.BOAT_CREW)
 
 
+## 데리고 다니는 말 수 (기병 백인단들의 말 합)
+func horses() -> int:
+	var n := 0
+	for u in units:
+		n += u.horses
+	return n
+
+
+## 기병 부대원 수
+func cavalry_count() -> int:
+	var n := 0
+	for u in units:
+		if u.cavalry:
+			n += u.alive_count
+	return n
+
+
 ## 백인단 평균 사기 (인원 가중)
 func avg_morale() -> float:
 	var n := 0
@@ -152,10 +170,10 @@ func avg_morale() -> float:
 	return sum / maxi(n, 1)
 
 
-## 하루 군량 소비량 (병사는 행군 배율, 수송인은 평소만큼)
+## 하루 군량 소비량 (병사는 행군 배율, 수송인은 평소만큼, 말은 HORSE_FOOD_PER_DAY)
 func daily_food() -> float:
 	return GameConfig.FOOD_PER_PERSON_PER_DAY * (alive_count() * GameConfig.MARCH_FOOD_MULTIPLIER
-			+ crew.size() * GameConfig.CREW_FOOD_MULTIPLIER)
+			+ crew.size() * GameConfig.CREW_FOOD_MULTIPLIER) + horses() * GameConfig.HORSE_FOOD_PER_DAY
 
 
 ## 남은 군량으로 버틸 수 있는 일수
@@ -163,11 +181,15 @@ func food_days() -> float:
 	return food / maxf(daily_food(), 0.001)
 
 
-## 행군 속도 배율: 수레(내 치중대든 빼앗은 수레든)가 있으면 수레 속도
+## 행군 속도 배율: 수레(내 치중대든 빼앗은 수레든)가 있으면 수레 속도.
+## 수레 없이 모두 기병이면 CAVALRY_MARCH_FACTOR 배 빠름
 func speed_factor() -> float:
 	if carts > 0 or hauled_carts > 0:
 		return GameConfig.CART_SPEED_FACTOR
-	return GameConfig.BOAT_SPEED_FACTOR if boats > 0 else 1.0
+	if boats > 0:
+		return GameConfig.BOAT_SPEED_FACTOR
+	var n := alive_count()
+	return GameConfig.CAVALRY_MARCH_FACTOR if n > 0 and cavalry_count() == n else 1.0
 
 
 func is_convoy() -> bool:
@@ -192,24 +214,18 @@ func compact(store: PopulationStore) -> void:
 			if u.alive[i] == 1 and store.alive[pid] == 1 and store.army_id[pid] == id:
 				keep.append(i)
 		if keep.is_empty():
-			continue
+			continue  # 부대원이 모두 사라진 백인단의 말은 흩어져 잃음
 		var commander_pid := u.commander_id()
 		var members := PackedInt32Array()
 		var hp := PackedFloat32Array()
 		var alive := PackedByteArray()
-		var weapon := PackedByteArray()
-		var armor := PackedByteArray()
 		for i in keep:
 			members.append(u.members[i])
 			hp.append(u.hp[i])
 			alive.append(1)
-			weapon.append(u.weapon[i] if i < u.weapon.size() else 0)
-			armor.append(u.armor[i] if i < u.armor.size() else 0)
 		u.members = members
 		u.hp = hp
 		u.alive = alive
-		u.weapon = weapon
-		u.armor = armor
 		u.hits = PackedInt32Array()
 		u.hits.resize(members.size())
 		u.alive_count = members.size()

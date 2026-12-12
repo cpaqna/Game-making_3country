@@ -3,14 +3,23 @@ extends RefCounted
 ## 출정: 도시의 병사로 군대를 꾸려 목표 도시를 향해 길을 떠나게 합니다. (Phase 4-③)
 ##
 ## 1. 길 찾기 (Realms.find_path, 행군 일수 합이 가장 적은 길)
-## 2. 백인단 편성 (ArmyBuilder: 계급 높은 사람부터, 창고 병장기를 전열부터 나눠 줌)
+## 2. 백인단 편성 (ArmyBuilder: 계급 높은 사람부터)
 ## 3. 부대원에게 군대 번호를 적음 (PopulationStore.army_id) → 도시 인구 조사에서 빠지고 군량을 먹음
 ## 4. 치중대(Supply): 소 수레와 수송인을 붙임 (with_train 이 false 면 병사 휴대분만 들고 빠르게)
 ## 5. 군량을 고향 도시 식량에서 덜어 감 (병사 휴대분 + 수레 적재량, 최대 고향 식량의 절반)
+## 6. 출정 비용: 병사 1명당 금 DISPATCH_GOLD_PER_SOLDIER (기병은 CAVALRY_GOLD_EXTRA 더). 병장기를 만들거나 사는 값
+##    (사용자 결정 2026-12-12: 병장기·군수품 개념을 없애고 출정할 때 금을 씀)
+## 7. 기병(cavalry 명): 도시의 말을 태워 앞쪽 백인단부터 기병으로 (백인단 하나를 다 태울 말이 있을 때만)
+
+
+## 출정 비용 (금): 병사 count 명 중 기병 cavalry 명 (도시의 말 수까지만 셈)
+static func cost(city: CityData, count: int, cavalry: int = 0) -> float:
+	var cav := mini(cavalry, mini(city.horses, count))
+	return count * GameConfig.DISPATCH_GOLD_PER_SOLDIER + cav * GameConfig.CAVALRY_GOLD_EXTRA
 
 
 ## 출정할 수 없는 까닭 (할 수 있으면 빈 글자)
-static func problem(world: World, from_city: int, count: int, target: int) -> String:
+static func problem(world: World, from_city: int, count: int, target: int, cavalry: int = 0) -> String:
 	if from_city == target:
 		return "같은 도시로는 출정할 수 없습니다."
 	if world.cities[from_city].realm == RealmData.NONE:
@@ -19,14 +28,19 @@ static func problem(world: World, from_city: int, count: int, target: int) -> St
 		return "병사가 너무 적습니다 (최소 %d명)." % GameConfig.EXPEDITION_STEP
 	if Realms.find_path(world, from_city, target).is_empty():
 		return "길로 이어져 있지 않습니다."
+	var city := world.cities[from_city]
+	if city.gold < cost(city, count, cavalry):
+		return "출정 비용 금 %d이 필요한데 %s에는 금이 %d뿐입니다." % [int(cost(city, count, cavalry)), city.name, int(city.gold)]
 	return ""
 
 
 ## 군대를 만들어 떠나보냅니다. 실패하면 null
 ## with_train: 치중대(소 수레) 동행 여부. 동행하면 군량이 넉넉하지만 수레 속도로 느려짐
 ## raid_policy: 적 수송대를 만났을 때의 방식. -1 이면 치중대가 있으면 수레째, 없으면(빠른 기습) 일부만 챙김
-static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1) -> Army:
-	if problem(world, from_city, count, target) != "":
+## cavalry: 말을 태울 병사 수 (도시의 말 수까지. 백인단 단위로 태움)
+static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1,
+		cavalry: int = 0) -> Army:
+	if problem(world, from_city, count, target, cavalry) != "":
 		return null
 	var city := world.cities[from_city]
 	# 동맹 중인 세력의 도시로 출정 = 배신 (신의가 크게 깎이고 상대는 원한을 품음, Phase 4-⑥)
@@ -35,6 +49,14 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	var units := ArmyBuilder.build(world, from_city, count, 0)
 	if units.is_empty():
 		return null
+	mount(city, units, cavalry)
+	var n_units := 0
+	var n_cav := 0
+	for u in units:
+		n_units += u.alive_count
+		n_cav += u.alive_count if u.cavalry else 0
+	var gold := n_units * GameConfig.DISPATCH_GOLD_PER_SOLDIER + n_cav * GameConfig.CAVALRY_GOLD_EXTRA
+	city.gold -= gold  # 출정 비용 (병장기·채비 값)
 	var war := world.war
 	var army := Army.new()
 	army.id = war.next_army_id
@@ -62,6 +84,19 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	city.census.soldiers -= n
 	war.armies.append(army)
 	var days := ceili(Realms.path_days(world, army.path) / army.speed_factor())
-	war.add_log(world, "%s에서 %s %d명 출진 → %s (약 %d일, 수레 %d대·수송인 %d명, 군량 %d일분)" % [city.name,
-			Realms.realm_name(world, city.realm), n, world.cities[target].name, days, army.carts, army.crew.size(), int(army.food_days())])
+	var horse_text := (", 기병 %d" % army.cavalry_count()) if army.horses() > 0 else ""
+	war.add_log(world, "%s에서 %s %d명%s 출진 → %s (금 %d, 약 %d일, 수레 %d대·수송인 %d명, 군량 %d일분)" % [city.name,
+			Realms.realm_name(world, city.realm), n, horse_text, world.cities[target].name, int(gold), days, army.carts, army.crew.size(), int(army.food_days())])
 	return army
+
+
+## 앞쪽 백인단부터 말을 태움: 부대원 수만큼 말이 있고 cavalry 명을 넘지 않을 때까지
+static func mount(city: CityData, units: Array[BattleUnit], cavalry: int) -> void:
+	var left := mini(cavalry, city.horses)
+	for u in units:
+		if u.alive_count > left:
+			break
+		u.cavalry = true
+		u.horses = u.alive_count
+		left -= u.alive_count
+		city.horses -= u.alive_count

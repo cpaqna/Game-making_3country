@@ -2,7 +2,7 @@ class_name CityReport
 extends RefCounted
 ## 옆 패널에 보여 줄 글자(BBCode)를 만드는 곳입니다. (화면 전용, 데이터를 읽기만 함)
 ##   - city_brief: 도시 짧은 요약 (실제 군 인구, 물자, 길)
-##   - city_text: 도시 자세한 현황 (인구 통계, 연간 집계, 건물, 병장기, 연령·직업·능력치)
+##   - city_text: 도시 자세한 현황 (인구 통계, 연간 집계, 건물, 말, 연령·직업·능력치)
 ##   - realm_cities_text: 그 도시 세력의 도시 목록 (이름을 누르면 그 도시로)
 ##   - realm_table: 세력별 합계 표
 ##   - talent_text: 그 도시의 인재 명단
@@ -25,7 +25,7 @@ static func city_brief(world: World, city_id: int) -> String:
 		t += "인구 %s · 병사 %s · 성인 %s\n" % [comma(city.census.population), comma(city.census.soldiers), comma(city.census.adults)]
 		t += "식량 %s (비축 %d일) · 군수 %s · 금 %s\n" % [comma(int(city.food)), int(city.food_reserve_days()),
 			comma(int(city.goods)), comma(int(city.gold))]
-		t += "치안 %d · 교화도 %d · 무기 %s\n" % [int(city.security), int(city.education), Arms.stock_text(city.arms.weapon)]
+		t += "치안 %d · 교화도 %d · 말 %d필\n" % [int(city.security), int(city.education), city.horses]
 		t += "병사 훈련도(평균 무력) %d · 사기 %d\n" % [int(city.census.get("soldier_might", 0.0)), int(city.census.get("soldier_morale", 100.0))]
 	if city.realm == world.player_realm and world.player_realm != RealmData.NONE:
 		t += "정보망 %s (교화도 %d + 상업 %d)\n" % [_range_text(Intel.intel_range(city)), int(city.education), int(Intel.commerce(city))]
@@ -82,7 +82,8 @@ static func city_text(world: World, city: CityData, s: Dictionary) -> String:
 	t += "　　 " + FacilityText.summary2(city) + "\n"
 	for w in FacilityText.warnings(city):
 		t += "[color=orange]⚠ %s[/color]\n" % w
-	t += "[b]병장기[/b] 무기 %s / 갑옷 %s\n" % [Arms.stock_text(city.arms.weapon), Arms.stock_text(city.arms.armor)]
+	t += "[b]말[/b] %d필%s (하루 식량 %d)\n" % [city.horses, " · 말 산지: 매달 새끼를 침" if city.horse_land else "",
+		int(city.horses * GameConfig.HORSE_FOOD_PER_DAY)]
 	t += "치안 %d / 교화도 %d" % [int(city.security), int(city.education)]
 	if city.starving_days > 0:
 		t += "   [color=red]이번 달 굶은 날 %d일[/color]" % city.starving_days

@@ -4,8 +4,9 @@ extends RefCounted
 ##
 ## 공격하는 부대의 전열(앞쪽 30명)이 한 사람씩 한 번 칩니다.
 ##   피해 = HIT_DAMAGE × 2 × 내 실력 ÷ (내 실력 + 상대 실력) × 충돌 각도 배율 × 무작위(0.5~1.5)
-##   실력 = (실전 무력(나이·성별 보정) + 무기 티어 보너스) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
-##   맞는 사람이 갑옷을 입었으면 티어에 따라 피해가 10~30% 줄어듦
+##   실력 = 실전 무력(나이·성별 보정) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
+##   기병 돌격: 기병이 교전을 시작한 뒤 CAVALRY_CHARGE_TICKS 틱 동안 피해 × CAVALRY_CHARGE_MULT
+##     (들판 전투만. 진형 사수 중인 상대에게는 돌격이 먹히지 않음 = 창벽)
 ## 맞는 쪽:
 ##   정면이면 상대 전열 30명 중 한 명이 맞음
 ##   측면·후방이면 대열이 무너져 부대원 누구나 맞을 수 있음 (중·후열 약체도 피해)
@@ -76,6 +77,8 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 		cut = 1.0 - GameConfig.RETREAT_DAMAGE_CUT * lead / 100.0
 	if def.state == State.HOLD:
 		cut *= GameConfig.HOLD_DAMAGE_TAKEN  # 진형 사수: 대열을 굳게 지켜 덜 맞음
+	elif atk.is_charging() and not (battle is SiegeBattle):
+		cut *= GameConfig.CAVALRY_CHARGE_MULT  # 기병 돌격 (사수 중인 창벽에는 먹히지 않음)
 	for ai in atk_front:
 		if def.alive_count == 0:
 			return
@@ -85,7 +88,6 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 		var a_pow := _power(store, atk, ai, atk_morale, today)
 		var d_pow := _power(store, def, di, def_morale, today)
 		var dmg := GameConfig.HIT_DAMAGE * 2.0 * a_pow / maxf(a_pow + d_pow, 0.01) * mult * cut * rng.randf_range(0.5, 1.5)
-		dmg *= 1.0 - GameConfig.ARMOR_DAMAGE_CUT[def.armor[di]]
 		def.hp[di] -= dmg
 		atk.hits[ai] += 1
 		atk.hp[ai] = maxf(atk.hp[ai] - GameConfig.FATIGUE_PER_TICK, 1.0)
@@ -95,8 +97,7 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 
 ## 한 사람(부대 u 의 i 번째)의 실전 전투력
 static func _power(store: PopulationStore, u: BattleUnit, i: int, morale_factor: float, today: int) -> float:
-	var bonus: float = GameConfig.WEAPON_MIGHT_BONUS[u.weapon[i]]
-	var p := (StatModifiers.effective_might(store, u.members[i], today) + bonus) * morale_factor
+	var p := StatModifiers.effective_might(store, u.members[i], today) * morale_factor
 	if u.hp[i] <= GameConfig.EXHAUSTED_STAMINA:
 		p *= GameConfig.EXHAUSTED_FACTOR
 	return maxf(p, 0.1)

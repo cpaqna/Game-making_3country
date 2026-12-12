@@ -1,5 +1,5 @@
 {
-	"_설명": "도시(성) 목록. 배열 순서 = 도시 ID. 숫자를 바꾸면 다음 실행부터 반영됩니다. 인구는 후한서 군국지의 140년 군별 호구 조사(historical_population, 군 전체 인구)에 population_scale 을 곱한 수만큼 개인을 만듭니다. 식량·군수·금은 그렇게 만든 인구 1명당 값(*_per_person)입니다. realm = 처음 주인 세력 ID(data/realms.json, -1 = 주인 없는 공백지), pos = 전국 지도 위치(1칸 = 1.4km, lonlat = 실제 경도·위도를 data/world_map.json 의 projection 식으로 바꾼 값), commandery = 실제 군 이름. role_ratio는 '성인' 중 각 직업 비율이며, 나머지는 모두 농민이 됩니다. map은 격자 지도 설정: wall_radius = 성 중심에서 성벽까지 칸 수(내성 크기), river = 강이 흐르는 쪽(north/south/east/west/none), manors = 성 밖 호족 장원(오벽) 수. 인접 도시(유민 이동·행군)는 맨 아래 roads(길) 목록에서 자동으로 정해집니다.",
+	"_설명": "도시(성) 목록. 배열 순서 = 도시 ID. 숫자를 바꾸면 다음 실행부터 반영됩니다. 인구는 후한서 군국지의 140년 군별 호구 조사(historical_population, 군 전체 인구)에 population_scale 을 곱한 수만큼 개인을 만듭니다. 식량·군수·금은 그렇게 만든 인구 1명당 값(*_per_person)입니다. realm = 처음 주인 세력 ID(data/realms.json, -1 = 주인 없는 공백지), pos = 전국 지도 위치(1칸 = 1.4km, lonlat = 실제 경도·위도를 data/world_map.json 의 projection 식으로 바꾼 값), commandery = 실제 군 이름. role_ratio는 '성인' 중 각 직업 비율이며, 나머지는 모두 농민이 됩니다. map은 격자 지도 설정: wall_radius = 성 중심에서 성벽까지 칸 수(내성 크기), river = 강이 흐르는 쪽(north/south/east/west/none), manors = 성 밖 호족 장원(오벽) 수. horse_land = 말 산지(처음 말이 많고 매달 새끼를 침: 서량·관중의 장안, 유주의 북평). 인접 도시(유민 이동·행군)는 맨 아래 roads(길) 목록에서 자동으로 정해집니다.",
 	"_축소_설명": "population_scale: 실제 인구를 게임 속 개인 수로 줄이는 비율. 1/45(0.0222)이면 15개 군 합계 약 1,355만 명 → 약 30만 명. 키우면 도시가 커지지만 매달 1일 계산이 그만큼 느려집니다.",
 	"population_scale": 0.0222,
 	"cities": [
@@ -70,6 +70,7 @@
 		{
 			"id": 4,
 			"name": "장안",
+			"horse_land": true,
 			"description": "서경. 140년 무렵부터 인구가 줄어든 관중",
 			"realm": 0,
 			"pos": [432, 571], "lonlat": [108.9, 34.32],
@@ -118,6 +119,7 @@
 		{
 			"id": 7,
 			"name": "북평",
+			"horse_land": true,
 			"description": "유주 변경의 작은 군. 공손찬의 기병 근거지",
 			"realm": 2,
 			"pos": [1055, 131], "lonlat": [118.15, 39.85],

@@ -31,7 +31,7 @@ func _register_systems() -> void:
 	simulation.add_system(LifecycleSystem.new())  # 나이·성인 발현·사망 (새해 집계 정리도 먼저)
 	simulation.add_system(FamilySystem.new())     # 결혼·출산
 	simulation.add_system(EconomySystem.new(world))  # 식량·물자·금, 직업 경험치, 월간 직업 인원 맞추기
-	simulation.add_system(ArmsSystem.new())       # 공방에서 병장기 제작 (인구 조사 직후)
+	simulation.add_system(HorseSystem.new())      # 말: 산지는 새끼를 치고, 굶으면 줄어듦
 	simulation.add_system(MigrationSystem.new())  # 유민 발생·이동·정착 (경제 결산 결과를 보고 판단)
 	simulation.add_system(ConstructionSystem.new())  # 역부 작업력으로 공사 진행
 	simulation.add_system(DiplomacySystem.new())  # 외교: 동맹 기한·신의 회복·포로 명단 (매달)

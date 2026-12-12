@@ -24,7 +24,7 @@ var build_label: Label
 var hover_label: Label
 var admin_window: PausingWindow
 var admin_panel: AdminPanel
-var arms_panel: ArmsPanel
+var horse_panel: HorsePanel
 var expedition_window: PausingWindow
 var expedition_panel: ExpeditionPanel
 ## 백성의 보고 팝업 (지도 왼쪽 위)
@@ -123,11 +123,11 @@ func _build_ui() -> void:
 	admin_panel = AdminPanel.new()
 	admin_panel.setup(game)
 	admin_window.body.add_child(admin_panel)
-	admin_window.add_text("\n병장기: 공방이 매달 1일 군수물자(그달 보유량의 최대 %d%%)로 무기·갑옷을 만듭니다. 상위 등급은 공방 칸 수와 공방 책임자(상인·장인 중 행정력 최고)로 열립니다.\n2급: 공방 %d칸 + 행정 %d, 3급: 공방 %d칸 + 행정 %d. 출정할 때 전열부터 좋은 것을 나눠 주고, 전사하면 잃습니다." % [
-		int(GameConfig.ARMS_GOODS_SHARE * 100), GameConfig.ARMS_TIER2_REQ[0], GameConfig.ARMS_TIER2_REQ[1], GameConfig.ARMS_TIER3_REQ[0], GameConfig.ARMS_TIER3_REQ[1]])
-	arms_panel = ArmsPanel.new()
-	arms_panel.setup(game)
-	admin_window.body.add_child(arms_panel)
+	admin_window.add_text("\n말: 기병에 씁니다. 말 산지(장안·북평)는 한 필 금 %d에 사고 매달 새끼를 치며, 다른 도시는 %.0f배 값입니다 (한 달 %d필까지). 말은 하루 식량 %.0f을 먹습니다." % [
+		int(GameConfig.HORSE_GOLD_COST), GameConfig.HORSE_PRICE_MULT_ELSEWHERE, GameConfig.HORSE_BUY_PER_MONTH, GameConfig.HORSE_FOOD_PER_DAY])
+	horse_panel = HorsePanel.new()
+	horse_panel.setup(game)
+	admin_window.body.add_child(horse_panel)
 
 	# 출정 창 (Phase 4-③: 군대가 길을 따라 실시간으로 행군)
 	expedition_window = PausingWindow.new()
@@ -158,7 +158,7 @@ func _on_world_created() -> void:
 	world = game.world
 	selected_city = mini(selected_city, world.cities.size() - 1)
 	admin_panel.rebuild()
-	arms_panel.rebuild()
+	horse_panel.rebuild()
 	expedition_panel.rebuild()
 	world_view.show_world(world)
 	report_toast.reset(world)
@@ -193,7 +193,7 @@ func _on_admin_pressed() -> void:
 	admin_window.toggle_window()
 	if admin_window.visible:
 		admin_panel.refresh()
-		arms_panel.refresh()
+		horse_panel.refresh()
 	else:
 		_refresh_all()  # 창을 닫으면 바뀐 직업 인원을 바로 반영
 
@@ -219,10 +219,10 @@ func _on_ticks_advanced() -> void:
 	time_bar.set_battle_mode(game.in_battle_time())
 
 
-## 내 세력이 바뀌면 내정·병장기·출정 창의 도시 목록을 다시 만듦
+## 내 세력이 바뀌면 내정·말·출정 창의 도시 목록을 다시 만듦
 func _on_player_realm_changed() -> void:
 	admin_panel.rebuild()
-	arms_panel.rebuild()
+	horse_panel.rebuild()
 	expedition_panel.rebuild()
 	world_view.queue_redraw()
 

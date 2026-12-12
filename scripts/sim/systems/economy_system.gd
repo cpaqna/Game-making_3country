@@ -56,7 +56,7 @@ func _daily_city(city: CityData) -> void:
 	var security_rate := clampf(city.security / 100.0, 0.0, 1.0)
 	var d := city.daily
 	d.food_in = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city)
-	d.food_out = c.population * GameConfig.FOOD_PER_PERSON_PER_DAY
+	d.food_out = c.population * GameConfig.FOOD_PER_PERSON_PER_DAY + city.horses * GameConfig.HORSE_FOOD_PER_DAY  # 말도 먹음
 	d.goods_in = c.artisan_power * GameConfig.GOODS_PER_ARTISAN * Facilities.workshop_efficiency(city)
 	var f := city.facilities
 	d.goods_in += f.dock_tiles * GameConfig.DOCK_GOODS_PER_DAY  # 나루터 교역
@@ -105,7 +105,7 @@ static func take_census(world: World) -> void:
 	var birth := store.birth_day
 	var farm_power := PackedFloat64Array(); farm_power.resize(n_cities)
 	var artisan_power := PackedFloat64Array(); artisan_power.resize(n_cities)
-	# 도시별 공방 책임자 = 상인·장인 중 행정력 최고인 사람 (병장기 등급 해금에 씀)
+	# 도시별 공방 책임자 = 상인·장인 중 행정력 최고인 사람 (화면 표시용)
 	var manager := PackedInt32Array(); manager.resize(n_cities); manager.fill(PopulationStore.NO_ID)
 	var manager_admin := PackedFloat32Array(); manager_admin.resize(n_cities); manager_admin.fill(-1.0)
 	var admin := store.admin

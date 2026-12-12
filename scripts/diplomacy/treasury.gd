@@ -1,7 +1,7 @@
 class_name Treasury
 extends RefCounted
 ## 세력 전체의 물자를 다루는 도우미 (Phase 4-⑥ 외교). 물자는 도시마다 따로 있으므로,
-## 세력이 금·식량·군수를 내거나 받을 때 여러 도시에 나눠 처리합니다.
+## 세력이 금·식량·군수·말을 내거나 받을 때 여러 도시에 나눠 처리합니다.
 ##   - 낼 때: 가진 것이 많은 도시부터
 ##   - 받을 때: 그 세력에서 인구가 가장 많은 도시(도읍 역할)로
 
@@ -62,6 +62,8 @@ static func get_amount(c: CityData, kind: String) -> float:
 			return c.food
 		"goods":
 			return c.goods
+		"horses":
+			return float(c.horses)
 		_:
 			return c.gold
 
@@ -72,5 +74,7 @@ static func set_amount(c: CityData, kind: String, v: float) -> void:
 			c.food = v
 		"goods":
 			c.goods = v
+		"horses":
+			c.horses = roundi(v)  # 말은 한 필 단위
 		_:
 			c.gold = v
