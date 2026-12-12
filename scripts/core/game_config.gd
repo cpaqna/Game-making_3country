@@ -440,3 +440,25 @@ const MAP_UNITS_PER_MARCH_DAY := 18.0
 const NO_REALM_COLOR := Color(0.55, 0.55, 0.55)
 ## 점검 도구가 옛 3개 성 시험장(진류·제남·평원)만 만들 때 쓰는 도시 수
 const TESTBED_CITY_COUNT := 3
+
+
+# ─────────────────────────────────────────────
+# 하나로 이어진 지도 (Phase 4-②)
+# ─────────────────────────────────────────────
+
+## 도시 격자 지도 한 칸이 전국 지도 좌표로 얼마인지. 64칸 도시 = 4칸 넓이
+## (실제 비율보다 도시를 크게 그려서, 확대 단계가 너무 많지 않게 함)
+const CITY_TILE_WORLD_UNITS := 0.0625
+## 확대 한도: 지도 1칸이 화면 몇 픽셀까지 커질 수 있는지 (640 = 도시 칸 하나가 40픽셀)
+const WORLD_ZOOM_MAX := 640.0
+## 마우스 휠 한 칸당 확대 배율
+const WORLD_ZOOM_STEP := 1.25
+## 도시 칸 하나가 화면에서 이 픽셀보다 커지면 동그라미 대신 도시 안(격자)을 그림
+const CITY_DETAIL_MIN_TILE_PX := 1.5
+## 이 픽셀 이상이면 지도 칸을 눌러 건설할 수 있음
+const BUILD_MIN_TILE_PX := 6.0
+## 도시로 날아가기(두 번 클릭) 할 때 도시 칸 하나의 화면 크기와 걸리는 시간(초)
+const FLY_TO_TILE_PX := 12.0
+const FLY_TO_SECONDS := 0.6
+## 인재 명단에 보여줄 최대 인원
+const TALENT_SHOW_COUNT := 40
