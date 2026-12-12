@@ -2,15 +2,17 @@ class_name ExpeditionPanel
 extends VBoxContainer
 ## 출정 창의 내용: 어느 도시가 어느 도시로, 병사 몇 명을 보낼지 고릅니다. (설계서 4-C 전투 전 편제)
 ##
-## 지금(3-②)은 야전만 있습니다. 목표 도시의 병사 전원이 성 밖으로 나와 맞서 싸웁니다.
+## 야전: 목표 도시의 병사 전원이 성 밖 들판으로 나와 맞서 싸움
+## 공성전: 목표 도시 지도 위에서, 해자를 메우고 성문을 부숴 성안으로 돌입 (수비측은 성벽 위에서 사격)
 ## [출정] 을 누르면 start_requested 신호만 보내고, 실제 전투는 대시보드가 BattleScreen 에서 시작합니다.
 
-signal start_requested(attacker: int, count: int, defender: int)
+signal start_requested(attacker: int, count: int, defender: int, siege: bool)
 
 var game: GameLoop
 var attacker_pick: OptionButton
 var defender_pick: OptionButton
 var count_box: SpinBox
+var mode_pick: OptionButton
 var info_label: Label
 var go_button: Button
 
@@ -32,6 +34,13 @@ func setup(p_game: GameLoop) -> void:
 	defender_pick = OptionButton.new()
 	defender_pick.item_selected.connect(func(_i: int) -> void: refresh())
 	grid.add_child(defender_pick)
+
+	grid.add_child(_label("싸움 방식"))
+	mode_pick = OptionButton.new()
+	mode_pick.add_item("야전 (들판에서 맞섬)", 0)
+	mode_pick.add_item("공성전 (해자 매립 → 성문 공격)", 1)
+	mode_pick.item_selected.connect(func(_i: int) -> void: _update_info())
+	grid.add_child(mode_pick)
 
 	grid.add_child(_label("보낼 병사 수"))
 	count_box = SpinBox.new()
@@ -84,14 +93,17 @@ func _update_info() -> void:
 	if a == d:
 		info_label.text = "같은 도시끼리는 싸울 수 없습니다."
 		return
-	info_label.text = ("%s 병사 %d명 중 %d명(백인단 %d개)이 출정합니다.\n%s 병사 %d명 전원이 성 밖 들판에서 맞섭니다. (공성전은 다음 단계)\n" +
+	var how := "성 밖 들판에서 맞섭니다." if mode_pick.selected == 0 else \
+			"성안에서 지킵니다. 공격측은 해자를 메우고(군수물자 %d 보유) 성문을 부숴야 합니다. 함락하면 금·군수·식량의 %d%%를 빼앗습니다." % [
+				int(world.cities[a].goods), int(GameConfig.PLUNDER_RATIO * 100)]
+	info_label.text = ("%s 병사 %d명 중 %d명(백인단 %d개)이 출정합니다.\n%s 병사 %d명 전원이 %s\n" +
 			"전사자는 인구에서 영구히 사라지고, 끝까지 전장에 남은 패주병은 일부 포로가 되어 이긴 쪽 농민이 됩니다.") % [
 		world.cities[a].name, _soldiers(a), int(count_box.value), ceili(count_box.value / GameConfig.UNIT_SIZE),
-		world.cities[d].name, _soldiers(d)]
+		world.cities[d].name, _soldiers(d), how]
 
 
 func _on_go() -> void:
-	start_requested.emit(attacker_pick.get_selected_id(), int(count_box.value), defender_pick.get_selected_id())
+	start_requested.emit(attacker_pick.get_selected_id(), int(count_box.value), defender_pick.get_selected_id(), mode_pick.selected == 1)
 
 
 func _soldiers(city_id: int) -> int:

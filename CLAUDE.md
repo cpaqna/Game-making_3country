@@ -13,7 +13,7 @@
 - 로직과 화면을 분리한다.
   - `scripts/data/`: 순수 데이터 (인구 저장소, 도시, JSON 로더)
   - `scripts/sim/`: 데이터를 바꾸는 시뮬레이션 규칙 (생성, 생애주기, 경제 등)
-  - `scripts/battle/`: 전투 엔진 (`Battle`, `BattleUnit`, `BattleCombat`, `ArmyBuilder`). 화면과 무관하게 `step()` 한 틱씩 진행 (설계서 4-D 관찰자 효과 없음)
+  - `scripts/battle/`: 전투 엔진 (`Battle`, `BattleUnit`, `BattleCombat`, `ArmyBuilder`, 공성전 `SiegeBattle`·`SiegeMap`(AStarGrid2D 길찾기)). 화면과 무관하게 `step()` 한 틱씩 진행 (설계서 4-D 관찰자 효과 없음)
   - `scripts/view/`: 화면. World를 읽기만 하고 값을 바꾸지 않는다.
 - 조정 가능한 숫자는 `scripts/core/game_config.gd` 또는 `data/*.json`에 모은다. 코드 중간에 숫자를 직접 쓰지 않는다.
 - 변수와 함수 이름은 영어(snake_case), 화면 글자는 한국어.
@@ -48,5 +48,6 @@
   `godot --headless --path . --script res://tools/construction_check.gd` (착공 규칙·완공·역부 수와 공사 속도·취소. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/facility_check.gd` (농지·공방·학당·이방 효과. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/battle_check.gd` (백인단 전투: 편성·전사·병력·사기·각도·승계·재현성. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/siege_check.gd` (공성전: 함락·수비 성공·군수 없을 때 매립 속도·성벽 차단. 실패 시 종료코드 1)
   (처음 한 번은 `godot --headless --editor --quit --path .`로 클래스 목록을 만들어야 한다)
 - 화면 확인: Godot 에디터에서 프로젝트를 열고 F5.

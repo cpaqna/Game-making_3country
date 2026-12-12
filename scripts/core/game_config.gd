@@ -360,3 +360,29 @@ const MAX_BATTLE_TICKS := 3000
 const BATTLE_TICKS_PER_SECOND := 6.0
 ## 출정 창에서 병력을 고르는 단위
 const EXPEDITION_STEP := 100
+
+
+# ─────────────────────────────────────────────
+# 공성전 (설계서 4-A, 4-C, Phase 3-③) - 임시값
+# ─────────────────────────────────────────────
+
+## 해자 한 칸을 메우는 데 드는 작업량과 군수물자(토낭·목재)
+## 작업량은 매립 부대원의 실제 역부 능력 합 × MOAT_FILL_PER_LABOR 만큼 매 틱 채워짐
+const MOAT_FILL_WORK := 2500.0
+const MOAT_FILL_GOODS := 300.0
+const MOAT_FILL_PER_LABOR := 0.01
+## 군수물자가 떨어지면 흙만 퍼 나르므로 매립 속도가 이 배율로 느려짐
+const MOAT_FILL_NO_GOODS := 0.3
+## 동시에 해자를 메우는 / 성문을 치는 공격측 백인단 수
+const SIEGE_WORK_UNITS := 3
+## 성문 내구도, 전열 1명의 실전 무력 1점이 한 틱에 깎는 양
+const GATE_HP := 4000.0
+const GATE_DAMAGE_PER_MIGHT := 0.05
+## 성벽 위 수비군 사격: 사거리(칸), 한 발의 피해 배율(HIT_DAMAGE 기준). 공격측은 맞받아칠 수 없음
+const WALL_SHOOT_RANGE := 6.0
+const WALL_SHOT_FACTOR := 0.35
+## 성벽 위에 설 수 있는 수비 백인단 수 (성문 하나당). 나머지는 성안에서 대기
+const WALL_DEFENDERS_PER_GATE := 6
+## 성이 함락되면 이긴 쪽이 빼앗는 금·군수물자·식량 비율과, 함락된 도시의 치안 하락
+const PLUNDER_RATIO := 0.3
+const FALL_SECURITY_LOSS := 25.0
