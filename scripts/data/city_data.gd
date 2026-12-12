@@ -40,9 +40,11 @@ var role_targets := {"soldier": 0.0, "laborer": 0.0, "artisan": 0.0}
 ## 월간 인구 조사 결과 (EconomySystem 이 매달 1일 갱신). 매일 생산량 계산에 씀
 ## population(인구), adults(성인), farm_power(농민 농업력 합), artisan_power(상인 생산력 합),
 ## farmers(농민 수), soldiers(병사 수), laborers(역부 수), artisans(상인·장인 수), refugees(유민 수), labor_power(역부 작업력 합),
-## workshop_manager(공방 책임자 ID = 상인·장인 중 행정력 최고, 없으면 -1)
+## workshop_manager(공방 책임자 ID = 상인·장인 중 행정력 최고, 없으면 -1),
+## soldier_might(병사 평균 무력 = 훈련도), soldier_morale(병사 평균 사기, 100 = 보통)
 var census := {"population": 0, "adults": 0, "farm_power": 0.0, "artisan_power": 0.0, "farmers": 0,
-		"soldiers": 0, "laborers": 0, "artisans": 0, "refugees": 0, "labor_power": 0.0, "workshop_manager": -1}
+		"soldiers": 0, "laborers": 0, "artisans": 0, "refugees": 0, "labor_power": 0.0, "workshop_manager": -1,
+		"soldier_might": 0.0, "soldier_morale": 100.0}
 
 ## 병장기 창고 (Arms): {"weapon": [0, 1급, 2급, 3급], "armor": [...]}, 공방 제작 여부, 지난달 만든 수
 var arms: Dictionary = {"weapon": [0, 0, 0, 0], "armor": [0, 0, 0, 0]}

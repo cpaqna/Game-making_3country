@@ -9,6 +9,16 @@ var next_army_id := 1
 ## 영채 창고 (Phase 4-⑤)
 var depots: Array[Depot] = []
 var next_depot_id := 1
+## 척후 (Phase 4-⑥). 번호는 next_army_id 를 같이 씀 (사람의 army_id 가 겹치지 않게)
+var scouts: Array[Scout] = []
+## 백성이 달려오는 중인 보고 (FarmerWatch). 사전: day(닿는 날), city, realm(보고받는 세력), text, pos
+var pending_reports: Array[Dictionary] = []
+## 이미 닿은 보고 (새것이 앞, 지도 표시·팝업용). 사전: day(닿은 날), city, text, pos
+var reports: Array[Dictionary] = []
+## 닿은 보고 수 (화면이 새 보고가 왔는지 알아보는 번호)
+var report_serial := 0
+## 같은 군대를 같은 도시가 언제 마지막으로 보고했는지: "군대번호:도시번호" → 날짜
+var last_sighting: Dictionary = {}
 ## 오늘 이미 진행한 전투 틱 수 (0 ~ BATTLE_TICKS_PER_DAY). 내 전투를 볼 때는 프레임마다 조금씩 진행
 var tick_in_day := 0
 ## 최근 소식 (새것이 앞). 예) "190년 2월 3일 영천 함락 — 조조군 차지"

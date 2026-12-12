@@ -20,6 +20,8 @@ signal tile_clicked(city_id: int, x: int, y: int)
 signal hover_changed(city_id: int, x: int, y: int)
 ## 전투 표시(멀리서 본 ⚔)를 눌렀을 때 (Phase 4-③)
 signal battle_clicked(wb: WarBattle)
+## 자리 고르기 모드에서 지도를 눌렀을 때 (척후 보낼 자리, Phase 4-⑥)
+signal point_picked(world_pos: Vector2)
 
 ## 지도 바깥(빈 곳) 색: 바다 색과 비슷하게
 const SEA_COLOR := Color(0.14, 0.22, 0.34)
@@ -46,6 +48,8 @@ var _hover_city := -1
 var _hover_tile := Vector2i(-1, -1)
 ## 사용자가 확대·이동을 한 번이라도 했는지 (하기 전에는 창 크기가 바뀔 때마다 전국에 맞춤)
 var _user_moved := false
+## true 면 다음 왼쪽 클릭이 도시 고르기 대신 point_picked 를 보냄 (척후 자리 고르기)
+var pick_point_mode := false
 
 
 func _init() -> void:
@@ -169,6 +173,9 @@ func _gui_input(event: InputEvent) -> void:
 			zoom_at(mb.position, 1.0 / GameConfig.WORLD_ZOOM_STEP)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_dragging = mb.pressed
+		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and pick_point_mode:
+			pick_point_mode = false
+			point_picked.emit(to_world(mb.position))
 		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			var wb := battle_at(mb.position)
 			if wb != null:
@@ -228,6 +235,12 @@ func _draw() -> void:
 		if (army.state == Army.State.MARCH or army.state == Army.State.WAIT or army.state == Army.State.CAMP) \
 				and Vision.sees_army(world, me, army):
 			ArmyPainter.draw_army(self, world, army)
+	# 척후(내 것만)와 백성이 알려 온 적의 자리 (Phase 4-⑥)
+	for scout in world.war.scouts:
+		if scout.realm == me:
+			ArmyPainter.draw_scout(self, scout)
+	for r in world.war.reports:
+		ArmyPainter.draw_report(self, world, r)
 
 
 ## 길: 선 + 가운데 행군 일수 (도시 안이 보일 만큼 확대하면 숫자는 숨김)
@@ -259,6 +272,8 @@ func _draw_city_dot(city: CityData) -> void:
 		draw_arc(p, r + 5.0, 0, TAU, 32, Color(1, 1, 1, 0.5), 1.5, true)
 	_label(p + Vector2(r + 4.0, -2), city.name, 16, Color.WHITE)
 	_label(p + Vector2(r + 4.0, 14), "%.1f만" % (city.census.population / 10000.0), 12, Color(0.9, 0.9, 0.9))
+	if city.realm != world.player_realm and not Intel.knows_city(world, world.player_realm, city.id):
+		_label(p + Vector2(-4, 5), "?", 14, Color(1, 1, 1, 0.8))  # 정보망 밖 (Phase 4-⑥)
 
 
 ## 가까이서: 도시 격자 지도 + 세력 색 테두리 + 위쪽에 이름

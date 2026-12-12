@@ -142,6 +142,16 @@ func compact_crew(store: PopulationStore) -> void:
 	boats = mini(boats, crew.size() / GameConfig.BOAT_CREW)
 
 
+## 백인단 평균 사기 (인원 가중)
+func avg_morale() -> float:
+	var n := 0
+	var sum := 0.0
+	for u in units:
+		sum += u.morale * u.alive_count
+		n += u.alive_count
+	return sum / maxi(n, 1)
+
+
 ## 하루 군량 소비량 (병사는 행군 배율, 수송인은 평소만큼)
 func daily_food() -> float:
 	return GameConfig.FOOD_PER_PERSON_PER_DAY * (alive_count() * GameConfig.MARCH_FOOD_MULTIPLIER

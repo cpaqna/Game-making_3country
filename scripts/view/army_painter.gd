@@ -1,6 +1,6 @@
 class_name ArmyPainter
 extends RefCounted
-## 전국 지도 위에 군대·수송대·영채를 그립니다. (WorldView 가 부름, Phase 4-③·⑤)
+## 전국 지도 위에 군대·수송대·영채·척후·백성의 보고를 그립니다. (WorldView 가 부름, Phase 4-③·⑤·⑥)
 ## 그리기만 하고 값은 바꾸지 않습니다. 무엇을 그릴지(시야)는 WorldView 가 Vision 으로 정합니다.
 
 
@@ -50,3 +50,25 @@ static func draw_depot(v: WorldView, world: World, depot: Depot) -> void:
 		v.draw_line(p + Vector2(-9 + i * 6, -12), p + Vector2(-9 + i * 6, -9), Color(0.3, 0.2, 0.1), 2.0)
 	var text := "영채 %d일분" % int(depot.food / maxf(Depots.consumption(world, depot), 1.0)) if depot.realm == world.player_realm else "적 영채"
 	v.draw_label(p + Vector2(12, 14), text, 11, Color(1, 0.9, 0.7))
+
+
+## 척후: 작은 눈 모양 + 시야 둘레 점선 + 가는 쪽 선 (내 척후만 그림)
+static func draw_scout(v: WorldView, scout: Scout) -> void:
+	var p := v.to_screen(scout.pos)
+	var r := GameConfig.VISION_SCOUT * v.zoom
+	v.draw_arc(p, r, 0, TAU, 48, Color(1, 1, 0.8, 0.35), 1.5, true)
+	if scout.state == Scout.State.GO:
+		v.draw_dashed_line(p, v.to_screen(scout.target), Color(1, 1, 0.8, 0.6), 1.5, 6.0)
+	v.draw_circle(p, 6.0, Color(0.15, 0.15, 0.15))
+	v.draw_circle(p, 3.0, Color(1, 1, 0.7))
+	v.draw_label(p + Vector2(8, -6), "척후 (%s)" % Scout.STATE_NAMES[scout.state], 11, Color(1, 1, 0.8))
+
+
+## 백성이 알려 온 적의 자리: 붉은 느낌표 (본 날의 자리라 지금은 옮겨 갔을 수 있음)
+static func draw_report(v: WorldView, world: World, report: Dictionary) -> void:
+	var p := v.to_screen(report.pos)
+	v.draw_circle(p, 9.0, Color(0.75, 0.1, 0.1, 0.85))
+	v.draw_arc(p, 9.0, 0, TAU, 24, Color.WHITE, 1.5, true)
+	v.draw_label(p + Vector2(-3, 5), "!", 15, Color.WHITE)
+	var ago := world.today - int(report.seen_day)
+	v.draw_label(p + Vector2(12, 4), "적 목격 (%s)" % ("오늘" if ago <= 0 else "%d일 전" % ago), 11, Color(1, 0.8, 0.8))

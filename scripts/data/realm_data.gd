@@ -20,6 +20,8 @@ var description := ""
 var aggression := 0.5
 ## AI: 이 날짜 전에는 새로 출정하지 않음 (한 번 출정한 뒤 쉬는 기간)
 var ai_next_war_day := 0
+## AI 가 기억하는 다른 성의 병사 수: 도시 ID → [병사 수, 알아낸 날] (Phase 4-⑥, Intel.remember)
+var known_soldiers := {}
 
 
 ## realms.json 의 항목(Dictionary) 하나로 RealmData 를 만듭니다.

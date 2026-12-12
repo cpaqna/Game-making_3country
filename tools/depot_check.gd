@@ -187,7 +187,8 @@ func _check_vision() -> void:
 	var pair := _new_world()
 	var world: World = pair[0]
 	var me := world.player_realm
-	_expect("내 도시 곁은 보임", Vision.sees(world, me, world.cities[JINLIU].world_pos + Vector2(10, 0)))
+	_expect("내 도시 성루 거리는 보임", Vision.sees(world, me, world.cities[JINLIU].world_pos + Vector2(GameConfig.VISION_CITY - 1.0, 0)))
+	_expect("성 밖 들판은 안 보임 (Phase 4-⑥)", not Vision.sees(world, me, world.cities[JINLIU].world_pos + Vector2(20, 0)))
 	_expect("멀리 성도 곁은 안 보임", not Vision.sees(world, me, world.cities[12].world_pos + Vector2(10, 0)))
 	var enemy := Expedition.dispatch(world, 12, 300, 4, false)  # 성도 → 장안 (멀리)
 	_expect("멀리 있는 적군은 안 보임", enemy != null and not Vision.sees_army(world, me, enemy))

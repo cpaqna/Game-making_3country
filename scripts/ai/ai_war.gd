@@ -5,7 +5,7 @@ extends RefCounted
 ## 매달 한 번, 출정을 쉬는 기간이 아니면 호전성 확률로 출정을 고민합니다.
 ##   - 후보: 내 도시와 길로 바로 이어진 다른 세력(또는 공백지) 도시
 ##   - 보낼 병력 = 출발 도시 병사 × (1 - 남길 비율). 위협받는 도시는 더 많이 남김
-##   - 수비 힘 = 목표 도시 병사 × AI_SIEGE_DEFENSE_FACTOR (성벽·해자)
+##   - 수비 힘 = 목표 도시 병사(아는 만큼: Intel.believed_soldiers) × AI_SIEGE_DEFENSE_FACTOR (성벽·해자)
 ##   - 보낼 병력 ÷ 수비 힘 이 (기준 - 호전성 × 감소폭) 이상이어야 출정
 ##   - 그런 후보 중 "힘의 비율 × 목표 인구 ÷ 거리" 가 가장 큰 곳 한 곳만 공격
 ## 이미 출정한 도시, 이미 노리는 목표, 다른 군대가 공성 중인 도시는 건너뜁니다.
@@ -33,7 +33,8 @@ static func plan(world: World, realm: RealmData) -> void:
 			var target := world.cities[dst]
 			if target.realm == realm.id or _targeted(world, realm.id, dst) or world.war.siege_at(dst) != null:
 				continue
-			var defense := maxf(target.census.soldiers * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)
+			# 수비 병력은 아는 만큼만 (정보망·척후로 알면 실제, 아니면 기억·어림, Phase 4-⑥)
+			var defense := maxf(Intel.believed_soldiers(world, realm.id, dst) * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)
 			var ratio := count / defense
 			if ratio < need:
 				continue
@@ -56,9 +57,10 @@ static func threat_to(world: World, city_id: int) -> float:
 	for n in city.neighbors:
 		var other := world.cities[n]
 		if other.realm != city.realm and other.realm != RealmData.NONE:
-			t += other.census.soldiers * GameConfig.AI_NEIGHBOR_THREAT_SHARE
+			t += Intel.believed_soldiers(world, city.realm, n) * GameConfig.AI_NEIGHBOR_THREAT_SHARE
 	for a in world.war.armies:
-		if a.realm != city.realm and a.mission == Army.Mission.ATTACK and a.target_city == city_id:
+		if a.realm != city.realm and a.mission == Army.Mission.ATTACK and a.target_city == city_id \
+				and Intel.sees_threat(world, city.realm, a):  # 알아챈 적군만
 			t += a.alive_count()
 	return t
 

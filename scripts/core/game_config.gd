@@ -570,8 +570,8 @@ const DEPOT_REORDER_DAYS := 20
 const DUNTIAN_START_DAYS := 90
 const DUNTIAN_FOOD_PER_GUARD := 1.8
 ## 시야 (지도 좌표 거리): 내 도시·군대·영채 둘레만 보임. 산 속에 있는 것은 이 배율만큼 가까이 가야 보임
-## 도시 자체(큰 성)는 언제나 보임
-const VISION_CITY := 45.0
+## 도시 자체(큰 성)는 언제나 보임. 도시 시야는 성루에서 보이는 만큼(약 8km)뿐이고, 그 밖은 척후·백성 보고로 앎 (Phase 4-⑥)
+const VISION_CITY := 6.0
 const VISION_ARMY := 30.0
 const VISION_DEPOT := 25.0
 const VISION_MOUNTAIN_FACTOR := 0.5
@@ -586,3 +586,45 @@ const BOATS_PER_PERSON := 0.002
 const FORAGE_PER_SOLDIER := 0.3
 const FORAGE_MAX_SHARE := 0.002
 const FORAGE_SECURITY_LOSS := 0.05
+
+
+# ─────────────────────────────────────────────
+# 정보와 척후 (Phase 4-⑥)
+# 거리는 전국 지도 좌표 (1칸 = 1.4km, 보병 하루 행군 = 18)
+# ─────────────────────────────────────────────
+
+## 정보망: 누구 땅인지·대략 인구는 누구나 알지만, 병력·군량 같은 자세한 숫자는 정보망 안의 도시만 앎.
+## 도시 하나의 정보망 거리 = 기본 + (교화도 + 상업) × 점수당 거리. 교화도·상업은 0~100
+## (예: 교화도 50·상업 60 → 60 + 110 × 1.2 = 192 ≈ 길 두 번 거리, 교화도 20·상업 30 → 이웃 도시 정도)
+const INTEL_RANGE_BASE := 60.0
+const INTEL_RANGE_PER_POINT := 1.2
+## 상업 점수: 성인 중 상인·장인 비율이 이만큼이면 100
+const COMMERCE_FULL_SHARE := 0.2
+
+## 척후: 내 도시의 병사 SCOUT_SIZE 명이 지도 위 한 자리로 가서 머물며 둘레를 봄 (샛길로 곧장 감)
+const SCOUT_SIZE := 5
+## 하루 이동 거리 (보병 행군의 1.5배) / 들고 가는 군량 일수 (돌아올 몫까지 남으면 돌아옴)
+const SCOUT_SPEED := 27.0
+const SCOUT_FOOD_DAYS := 40
+## 척후 둘레 시야
+const VISION_SCOUT := 40.0
+## 적 군대·적 도시가 이 거리 안에 있으면 하루 SCOUT_CATCH_CHANCE 확률로 잡힘 (산 속이면 VISION_MOUNTAIN_FACTOR 배)
+const SCOUT_CATCH_RANGE := 10.0
+const SCOUT_CATCH_CHANCE := 0.12
+
+## 백성의 보고: 성 밖 들판(도시에서 이 거리 안)에 적군이 들어오면 농민이 보고 달려와 알림
+## 산 속이면 VISION_MOUNTAIN_FACTOR 배 가까이 와야 눈에 띔
+const FARMER_WATCH_RANGE := 30.0
+## 달려오는 속도 (하루 거리). 보고는 거리 ÷ 속도 만큼 (최소 1일) 늦게 닿음
+const FARMER_RUN_SPEED := 30.0
+## 같은 군대를 같은 도시가 다시 보고하기까지 걸리는 일수
+const FARMER_REPORT_COOLDOWN := 5
+## 보고받은 자리를 지도에 표시해 두는 일수
+const REPORT_MARK_DAYS := 4
+
+## AI 의 정보 (Phase 4-⑥): AI 도 정보망·시야 안의 성만 병력을 정확히 알고, 모르는 성은 기억해 둔 옛 숫자,
+## 한 번도 본 적 없으면 인구 × AI_GUESS_SOLDIER_SHARE 로 어림잡음
+const AI_GUESS_SOLDIER_SHARE := 0.05
+## AI 가 한 번에 내보내는 척후 수 / 척후를 적 성에서 이만큼 떨어진 자리(잡히는 거리 밖, 시야 안)에 둠
+const AI_SCOUT_MAX := 2
+const AI_SCOUT_STANDOFF := 25.0

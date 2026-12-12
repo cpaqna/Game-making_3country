@@ -6,8 +6,12 @@ extends HBoxContainer
 ##   스페이스바 = 일시정지 / 다시 흐르기
 ##   1, 2, 3   = 1배속, 2배속, 4배속
 ##
+## 건설 모드라 멈췄을 때 [▶ 다시 흐르기]·스페이스바를 누르면 건설 모드를 끝내 달라고 알림 (build_mode_exit_requested)
 ## 버튼은 키보드 초점(focus)을 받지 않게 해 두었습니다.
 ## 그렇지 않으면 스페이스바가 "버튼 누르기"로 먹혀 버립니다.
+
+## 건설 모드 때문에 멈춘 상태에서 다시 흐르기를 눌렀을 때 (Dashboard 가 건설 도구를 내려놓음)
+signal build_mode_exit_requested
 
 var time: TimeManager
 var date_label: Label
@@ -66,6 +70,8 @@ func refresh_controls() -> void:
 		status_label.text = "⚔ 내 전투 중: 온 세상이 전투 속도로 느려짐" if battle_mode else "진행 중 (스페이스바: 일시정지)"
 	elif time.is_manually_paused():
 		status_label.text = "일시정지됨 (스페이스바: 다시 흐르기)"
+	elif time.has_pause_reason(BuildPalette.PAUSE_REASON):
+		status_label.text = "건설 모드라 멈춤 (Esc·스페이스바·▶ 다시 흐르기로 해제)"
 	else:
 		status_label.text = "창이 열려 있어 일시정지됨 (창을 닫으면 다시 흐름)"
 
@@ -79,7 +85,19 @@ func set_battle_mode(on: bool) -> void:
 
 
 func _on_pause_pressed() -> void:
-	time.toggle_manual_pause()
+	toggle_pause()
+
+
+## 일시정지 / 다시 흐르기. 멈춰 있을 때는 수동 정지를 풀고, 건설 모드 때문에 멈췄으면 건설 모드도 끝냄
+## (창 때문에 멈춘 것은 창을 닫아야 풀림)
+func toggle_pause() -> void:
+	if not time.is_paused():
+		time.toggle_manual_pause()
+		return
+	if time.is_manually_paused():
+		time.toggle_manual_pause()
+	if time.has_pause_reason(BuildPalette.PAUSE_REASON):
+		build_mode_exit_requested.emit()
 
 
 func _on_speed_pressed(s: int) -> void:
@@ -93,7 +111,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_SPACE:
-			time.toggle_manual_pause()
+			toggle_pause()
 		KEY_1:
 			time.set_speed(GameConfig.SPEED_LEVELS[0])
 		KEY_2:
