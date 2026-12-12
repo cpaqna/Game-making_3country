@@ -8,7 +8,8 @@ extends RefCounted
 ## [수송대] 군대의 군량이 SUPPLY_REORDER_DAYS 일보다 적게 남으면, 가장 가까운 내 도시가 수레를 보내
 ##   SUPPLY_CONVOY_DAYS 일분을 가져다줍니다. 수송인은 오가는 길 내내 먹으므로, 먼 곳일수록 실제로 닿는 양이 줄고
 ##   너무 멀면 보낼 수 없습니다. 수송대는 내 도시만 지나는 길로 다니고, 군량을 건넨 뒤 빈 수레로 돌아옵니다.
-## [약탈] 길 위에서 적군이 수송대를 만나면 군량을 빼앗고 수레를 불태웁니다. 수송인은 흩어져 고향으로 도망칩니다.
+## [약탈] 길 위에서 적군이 수송대를 만나면 덮칩니다. 수송인은 흩어져 고향으로 도망치고, 덮친 군대의 방식(Army.raid_policy)에 따라
+##   수레째 끌고 감(군량 전부, 대신 느려지고 쫓아온 주인에게 야전에서 지면 되찾김) / 일부만 챙기고 불태움 / 모두 불태움
 ## [수레 만들기] 매달 1일, 도시마다 모자란 수레를 군수물자로 조금씩 만듭니다 (한도 = 인구 × CARTS_PER_PERSON).
 
 const Role := PopulationStore.Role
@@ -79,9 +80,10 @@ static func release_train(world: World, army: Army, city_id: int) -> void:
 		if world.store.alive[pid] == 1:
 			world.store.set_army(pid, PopulationStore.NO_ID)
 			world.store.set_city(pid, city_id)
-	world.cities[city_id].carts += army.carts
+	world.cities[city_id].carts += army.carts + army.hauled_carts
 	army.crew = PackedInt32Array()
 	army.carts = 0
+	army.hauled_carts = 0
 
 
 ## 군대가 전멸했을 때: 수송인은 수레를 버리고 가장 가까운 내 도시(없으면 그 자리 도시)로 흩어짐
@@ -91,6 +93,7 @@ static func scatter_train(world: World, army: Army) -> void:
 	var here := army.from_city()
 	var dest: int = WarOutcome.fallback_city(world, army, here)
 	army.carts = 0
+	army.hauled_carts = 0
 	release_train(world, army, dest if dest >= 0 else here)
 
 
@@ -276,16 +279,49 @@ static func _close(a: Army, b: Army) -> bool:
 	return absf(now) <= GameConfig.ENCOUNTER_RANGE or now * before < 0.0
 
 
-## 적군이 수송대를 덮침: 군량은 적군 차지, 수레는 불타고, 수송인은 흩어져 도망침
+## 적군이 수송대를 덮침. 수송인은 흩어져 도망치고, 군량·수레는 덮친 군대의 방식대로
 static func raid(world: World, convoy: Army, raider: Army) -> void:
 	var seized := convoy.cargo + convoy.food
-	raider.food += seized
-	world.war.add_log(world, "%s, %s에게 약탈당함! 군량 %d · 수레 %d대 불탐" % [convoy.label, Realms.realm_name(world, raider.realm),
-			int(seized), convoy.carts])
+	var taken := 0.0
+	var text := ""
+	match raider.raid_policy:
+		Army.RaidPolicy.HAUL:
+			taken = seized
+			raider.hauled_carts += convoy.carts
+			raider.hauled_food += taken
+			raider.hauled_from = convoy.realm
+			text = "수레 %d대째 끌고 감 (군량 %d, 느려짐)" % [convoy.carts, int(taken)]
+		Army.RaidPolicy.SKIM:
+			taken = minf(seized, carry_capacity(raider))
+			text = "군량 %d만 챙기고 수레 %d대 불태움" % [int(taken), convoy.carts]
+		_:
+			text = "수레 %d대와 군량 %d 모두 불태움" % [convoy.carts, int(seized)]
+	raider.food += taken
+	world.war.add_log(world, "%s, %s에게 약탈당함! %s" % [convoy.label, Realms.realm_name(world, raider.realm), text])
 	convoy.cargo = 0.0
 	convoy.food = 0.0
-	scatter_train(world, convoy)
+	scatter_train(world, convoy)  # 수송인은 도망치고, 수송대의 수레는 주인을 잃음
 	convoy.state = Army.State.DONE
+
+
+## 병사들이 몸에 지고 갈 수 있는 군량 (SOLDIER_CARRY_DAYS 일분)
+static func carry_capacity(army: Army) -> float:
+	return army.alive_count() * GameConfig.SOLDIER_CARRY_DAYS * GameConfig.MARCH_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY
+
+
+## 야전에서 진 군대가 빼앗아 끌고 가던 수레를, 원래 주인 세력의 이긴 군대가 되찾음
+static func recapture(world: World, loser: Army, winner: Army) -> void:
+	if loser.hauled_carts <= 0 or loser.hauled_from != winner.realm:
+		return
+	var back := minf(loser.hauled_food, loser.food)
+	loser.food -= back
+	winner.food += back
+	winner.hauled_carts += loser.hauled_carts
+	winner.hauled_from = RealmData.NONE  # 제 것을 되찾았으니 다시 빼앗긴 것으로 치지 않음
+	world.war.add_log(world, "%s, 빼앗겼던 수레 %d대·군량 %d 재탈환!" % [winner.label, loser.hauled_carts, int(back)])
+	loser.hauled_carts = 0
+	loser.hauled_food = 0.0
+	loser.hauled_from = RealmData.NONE
 
 
 # ─────────────────────────────────────────────

@@ -28,6 +28,14 @@ enum Mission {
 }
 const MISSION_NAMES := ["공격", "귀환", "수송"]
 
+## 적 수송대를 덮쳤을 때 어떻게 할지 (Phase 4-⑤)
+enum RaidPolicy {
+	HAUL,  # 수레째 끌고 감: 군량을 모두 차지하지만 수레 때문에 느려지고, 쫓아온 적에게 지면 되찾김
+	SKIM,  # 일부만 챙김: 병사가 들 수 있는 만큼만 갖고 나머지는 불태움 (빠르게 빠짐)
+	BURN,  # 모두 불태움: 아무것도 갖지 않고 바로 빠짐
+}
+const RAID_POLICY_NAMES := ["수레째 끌고 감", "일부만 챙기고 불태움", "모두 불태움"]
+
 enum Kind {
 	FIELD,   # 싸우는 군대 (백인단 + 치중대)
 	CONVOY,  # 수송대 (수레 + 수송인 + 실어 나르는 군량)
@@ -60,6 +68,12 @@ var cargo := 0.0
 var supply_for := 0
 ## 이 군대에 수송대를 보낼 수 없다는 소식을 이미 남겼는지 (같은 소식 반복 방지)
 var supply_warned := false
+## 적 수송대를 덮쳤을 때의 방식
+var raid_policy := RaidPolicy.HAUL
+## 빼앗아 끌고 가는 적 수레 (병사들이 끌므로 수송인 없음, 행군이 느려짐) / 그 수레로 빼앗은 군량 / 원래 주인 세력
+var hauled_carts := 0
+var hauled_food := 0.0
+var hauled_from := RealmData.NONE
 
 
 ## 살아 있는 부대원 수
@@ -131,9 +145,9 @@ func food_days() -> float:
 	return food / maxf(daily_food(), 0.001)
 
 
-## 행군 속도 배율: 수레가 있으면 수레 속도
+## 행군 속도 배율: 수레(내 치중대든 빼앗은 수레든)가 있으면 수레 속도
 func speed_factor() -> float:
-	return GameConfig.CART_SPEED_FACTOR if carts > 0 else 1.0
+	return GameConfig.CART_SPEED_FACTOR if carts > 0 or hauled_carts > 0 else 1.0
 
 
 func is_convoy() -> bool:

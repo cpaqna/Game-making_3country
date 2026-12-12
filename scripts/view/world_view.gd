@@ -374,6 +374,8 @@ func _draw_army(army: Army) -> void:
 	var text := "%d" % army.alive_count()
 	if army.carts > 0:
 		text += "+수레"
+	if army.hauled_carts > 0:
+		text += " (약탈 수레 %d)" % army.hauled_carts
 	if army.mission == Army.Mission.RETURN:
 		text += " (귀환)"
 	elif army.state == Army.State.WAIT:

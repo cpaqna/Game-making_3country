@@ -118,13 +118,32 @@ func _check_convoy() -> void:
 			"진류 수레 %d대" % jl.carts)
 
 
-## 적군이 길에서 수송대를 만나면 군량을 빼앗고 수레를 불태움
+## 적군이 길에서 수송대를 만나면 덮침: 세 가지 방식 (수레째 / 일부만 / 모두 불태움)
 func _check_raid() -> void:
 	print("[약탈]")
+	for policy in [Army.RaidPolicy.HAUL, Army.RaidPolicy.SKIM, Army.RaidPolicy.BURN]:
+		_raid_once(policy)
+	# 재탈환: 수레째 끌고 가던 군대가 원래 주인 군대에게 지면 수레·군량을 되찾김
+	var loser := Army.new()
+	loser.hauled_carts = 10
+	loser.hauled_food = 2000.0
+	loser.food = 2500.0
+	loser.hauled_from = 3
+	loser.label = "약탈군"
+	var winner := Army.new()
+	winner.realm = 3
+	winner.label = "추격군"
+	var pair := _new_world()
+	Supply.recapture(pair[0], loser, winner)
+	_expect("재탈환: 수레·군량을 되찾음", winner.hauled_carts == 10 and winner.food == 2000.0 and loser.hauled_carts == 0,
+			"수레 %d대 · 군량 %d" % [winner.hauled_carts, int(winner.food)])
+
+
+func _raid_once(policy: int) -> void:
 	var pair := _new_world()
 	var world: World = pair[0]
 	var sim: Simulation = pair[1]
-	# 진류 → 낙양 쪽으로 가는 진류군(경장, 굶주림) 뒤로 수송대가 오고, 낙양 동탁군이 마주 옴
+	# 진류 → 영천으로 가는 굶주린 진류군 뒤로 수송대가 오고, 영천(동탁군으로 꾸밈)에서 적군이 마주 옴
 	var army := Expedition.dispatch(world, JINLIU, 200, YINGCHUAN, false)
 	army.food = 0.0
 	sim.step_day()
@@ -135,20 +154,31 @@ func _check_raid() -> void:
 	if convoy == null:
 		_expect("수송대 출발", false)
 		return
-	# 수송대가 가는 길(진류 → 영천)에 적군을 마주 보냄: 영천에서 출발한 동탁군으로 꾸밈
 	world.cities[YINGCHUAN].realm = 0
-	var raider := Expedition.dispatch(world, YINGCHUAN, 100, JINLIU, false)
+	var raider := Expedition.dispatch(world, YINGCHUAN, 100, JINLIU, false, policy)
 	army.state = Army.State.DONE  # 지켜 줄 본대는 없는 것으로
 	var jl_carts := world.cities[JINLIU].carts
+	var food0 := raider.food
+	var carts := convoy.carts
 	var raided := false
 	for d in 12:
 		sim.step_day()
 		if convoy.state == Army.State.DONE:
 			raided = world.war.log.any(func(l: String) -> bool: return l.contains("약탈"))
 			break
-	_expect("수송대가 약탈당함", raided, world.war.log[0] if not world.war.log.is_empty() else "")
-	_expect("빼앗긴 군량은 적군 차지", raider == null or raider.food > raider.daily_food() * 15, "%.0f일분" % (raider.food_days() if raider else 0.0))
-	_expect("수레는 불타 돌아오지 않음", world.cities[JINLIU].carts == jl_carts, "%d대" % world.cities[JINLIU].carts)
+	var name: String = Army.RAID_POLICY_NAMES[policy]
+	_expect("[%s] 수송대가 약탈당함" % name, raided, world.war.log[0] if not world.war.log.is_empty() else "")
+	var gain := raider.food - food0 + raider.daily_food() * 2  # 그사이 먹은 양을 대략 더함
+	match policy:
+		Army.RaidPolicy.HAUL:
+			_expect("[%s] 수레를 끌고 가서 느려짐" % name, raider.hauled_carts == carts and raider.speed_factor() < 1.0,
+					"수레 %d대 · 군량 %d일분" % [raider.hauled_carts, int(raider.food_days())])
+		Army.RaidPolicy.SKIM:
+			_expect("[%s] 병사가 질 수 있는 만큼만" % name, gain > 0.0 and gain <= Supply.carry_capacity(raider) + 1.0 \
+					and raider.speed_factor() == 1.0, "얻은 군량 약 %d" % int(gain))
+		_:
+			_expect("[%s] 아무것도 갖지 않음" % name, raider.food <= food0 and raider.hauled_carts == 0)
+	_expect("[%s] 진류 수레는 돌아오지 않음" % name, world.cities[JINLIU].carts == jl_carts, "%d대" % world.cities[JINLIU].carts)
 
 
 ## 매달 1일 모자란 수레를 군수물자로 만듦

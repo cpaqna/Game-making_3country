@@ -140,7 +140,8 @@ func _armies_text() -> String:
 				a.crew.size(), Army.MISSION_NAMES[a.mission], to.label if to != null and a.mission == Army.Mission.SUPPLY
 				else world.cities[a.target_city].name, int(a.cargo)]
 			continue
-		t += "　%s [url=a%d]%s[/url]  %d명 · 수레 %d · %s · %s → %s · 군량 %d일\n" % [mark, a.id, a.label, a.alive_count(), a.carts,
+		var carts := "수레 %d" % a.carts + (" + 약탈 수레 %d" % a.hauled_carts if a.hauled_carts > 0 else "")
+		t += "　%s [url=a%d]%s[/url]  %d명 · %s · %s · %s → %s · 군량 %d일\n" % [mark, a.id, a.label, a.alive_count(), carts,
 			Army.STATE_NAMES[a.state], Army.MISSION_NAMES[a.mission], world.cities[a.target_city].name, int(a.food_days())]
 	return t
 

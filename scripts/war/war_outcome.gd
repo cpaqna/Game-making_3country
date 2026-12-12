@@ -24,6 +24,8 @@ static func _resolve_field(world: World, wb: WarBattle) -> void:
 	for side in wb.armies.size():
 		var army := wb.armies[side]
 		army.compact(world.store)
+		if w >= 0 and side != w:
+			Supply.recapture(world, army, wb.armies[w])  # 진 쪽이 빼앗아 끌고 가던 수레를 원래 주인이 되찾음
 		if army.units.is_empty():
 			Supply.scatter_train(world, army)
 			army.state = Army.State.DONE

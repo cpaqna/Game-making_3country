@@ -17,6 +17,7 @@ var attacker_pick: OptionButton
 var target_pick: OptionButton
 var count_box: SpinBox
 var train_check: CheckBox
+var raid_pick: OptionButton
 var info_label: Label
 var go_button: Button
 
@@ -54,6 +55,14 @@ func setup(p_game: GameLoop) -> void:
 	train_check.focus_mode = Control.FOCUS_NONE
 	train_check.toggled.connect(func(_on: bool) -> void: _update_info())
 	grid.add_child(train_check)
+
+	grid.add_child(_label("적 수송대를 만나면"))
+	raid_pick = OptionButton.new()
+	raid_pick.focus_mode = Control.FOCUS_NONE
+	raid_pick.add_item("자동 (치중대가 있으면 수레째, 없으면 일부만)", 0)
+	for i in Army.RAID_POLICY_NAMES.size():
+		raid_pick.add_item(Army.RAID_POLICY_NAMES[i], i + 1)
+	grid.add_child(raid_pick)
 
 	info_label = Label.new()
 	info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -140,7 +149,7 @@ func _update_info() -> void:
 
 func _on_go() -> void:
 	var army := Expedition.dispatch(game.world, attacker_pick.get_selected_id(), int(count_box.value), target_pick.get_selected_id(),
-			train_check.button_pressed)
+			train_check.button_pressed, raid_pick.get_selected_id() - 1)
 	if army != null:
 		dispatched.emit(army)
 	else:

@@ -24,7 +24,8 @@ static func problem(world: World, from_city: int, count: int, target: int) -> St
 
 ## 군대를 만들어 떠나보냅니다. 실패하면 null
 ## with_train: 치중대(소 수레) 동행 여부. 동행하면 군량이 넉넉하지만 수레 속도로 느려짐
-static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true) -> Army:
+## raid_policy: 적 수송대를 만났을 때의 방식. -1 이면 치중대가 있으면 수레째, 없으면(빠른 기습) 일부만 챙김
+static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1) -> Army:
 	if problem(world, from_city, count, target) != "":
 		return null
 	var city := world.cities[from_city]
@@ -47,6 +48,7 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 		world.store.set_army(pid, army.id)
 	if with_train:
 		Supply.attach_train(world, army, from_city, Supply.carts_needed(n))
+	army.raid_policy = raid_policy if raid_policy >= 0 else (Army.RaidPolicy.HAUL if army.carts > 0 else Army.RaidPolicy.SKIM)
 	# 군량: 고향 식량에서 덜어 감
 	var food := Supply.starting_food(n, army.carts, city.food)
 	city.food -= food
