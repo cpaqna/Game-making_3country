@@ -126,15 +126,22 @@ func _check_year(world: World) -> void:
 	game.simulation = Simulation.new(world)
 	game._register_systems()
 	var before := world.store.alive_count
+	var owners := []
+	for c in world.cities:
+		owners.append(c.realm)
 	var t := Time.get_ticks_msec()
 	game.simulation.step_days(GameConfig.DAYS_PER_YEAR)
 	print("    1년 진행 %d ms, 인구 %d → %d" % [Time.get_ticks_msec() - t, before, world.store.alive_count])
 	_expect("인구 ±5% 안", absf(world.store.alive_count - before) < before * 0.05)
+	# 함락된 성은 점령군·수송인이 몰려들어 땅이 모자라 기근이 들 수 있으므로 뺌 (사용자 결정 2026-12-12: 기근·유민)
 	var starving := PackedStringArray()
+	var captured := PackedStringArray()
 	for c in world.cities:
-		if c.last_year.starved > 0 or c.food <= 0.0:
+		if c.realm != owners[c.id]:
+			captured.append("%s(굶어 죽음 %d)" % [c.name, c.last_year.starved])
+		elif c.last_year.starved > 0 or c.food <= 0.0:
 			starving.append(c.name)
-	_expect("굶는 도시 없음", starving.is_empty(), ", ".join(starving))
+	_expect("굶는 도시 없음 (함락된 성 빼고)", starving.is_empty(), ", ".join(starving) + "  함락: " + ", ".join(captured))
 	game.free()
 
 

@@ -65,6 +65,8 @@ var farm_limit := 0
 var market_limit := 0
 var dock_limit := 0
 var pop_cap := 0
+## 백성 한 사람이 하루 거두는 식량 (인구 한계 계산용, 천천히 따라가는 평균)
+var farm_yield := 0.0
 var horse_land := false
 var horses_bought := 0
 
@@ -78,6 +80,11 @@ var daily := {"food_in": 0.0, "food_out": 0.0, "food_spoiled": 0.0, "goods_in": 
 var starving_days := 0
 ## 지난달 굶은 날 비율 (0~1). 유민 발생·매력도 계산에 씀
 var last_month_hunger := 0.0
+## 지난달 기근 비율 (0~1): 인구가 땅이 먹일 수 있는 수를 넘어 백성이 굶은 몫 (NaturalGrowth.famine_share)
+## 군창 식량은 세금으로 먼저 걷었으므로 병사·문관은 굶지 않고 백성만 굶음
+var last_month_famine := 0.0
+## 알림 종류별 마지막으로 알린 날 (FoodRelief, 같은 알림이 너무 자주 뜨지 않게)
+var alert_days := {}
 
 ## 올해 집계 (매년 1월 1일에 last_year 로 옮기고 0부터 다시 셈)
 ## 키: births(출생), deaths(사망, 굶주림 포함), marriages(결혼한 쌍), adults(14세 성인 발현), starved(굶어 죽음),
@@ -98,6 +105,11 @@ func food_reserve_days() -> float:
 	if out <= 0.0:
 		out = maxf(census.population, 1) * GameConfig.FOOD_PER_PERSON_PER_DAY
 	return food / out
+
+
+## 백성이 겪는 어려움 (0~1): 군창이 빈 굶주림과 땅이 모자란 기근 중 큰 쪽. 유민 발생·매력도·정착에 씀
+func hardship() -> float:
+	return maxf(last_month_hunger, last_month_famine)
 
 
 static func new_yearly_counts() -> Dictionary:

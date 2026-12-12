@@ -240,7 +240,8 @@ func _draw() -> void:
 		if scout.realm == me:
 			ArmyPainter.draw_scout(self, scout)
 	for r in world.war.reports:
-		ArmyPainter.draw_report(self, world, r)
+		if r.get("kind", "") != "domestic":  # 식량·기근 알림은 적 표시가 아니므로 지도에 안 그림
+			ArmyPainter.draw_report(self, world, r)
 
 
 ## 길: 선 + 가운데 행군 일수 (도시 안이 보일 만큼 확대하면 숫자는 숨김)

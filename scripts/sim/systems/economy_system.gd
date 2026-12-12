@@ -4,6 +4,7 @@ extends SimSystem
 ##
 ## [매달 1일] 인구 조사 + 한 달 결산
 ##   1. 지난달 굶주림 효과 적용 (체력·사기·치안 하락, 약한 사람 사망) 또는 배부른 달 회복
+##      굶주림 = 군창이 빈 날 비율. 백성은 여기에 기근(인구가 땅의 한계를 넘은 몫)도 겪음
 ##   2. 직업별 경험치 누적 (백성 → 농업·노역, 병사 → 무력·통솔, 문관 → 행정·모사)
 ##   3. 도시별 "직업별 실력 합계"를 다시 계산해서 census 에 저장
 ##   (9만 명을 훑는 무거운 작업이라 한 달에 한 번만 합니다)
@@ -59,7 +60,9 @@ func _daily_city(city: CityData) -> void:
 	var security_rate := clampf(city.security / 100.0, 0.0, 1.0)
 	var d := city.daily
 	d.food_in = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city)
-	d.food_out = c.population * GameConfig.FOOD_PER_PERSON_PER_DAY + city.horses * GameConfig.HORSE_FOOD_PER_DAY  # 말도 먹음
+	# 세금을 먼저 걷으므로, 인구 한계(땅이 먹일 수 있는 수)를 넘은 사람 몫은 군창에서 나가지 않고 백성이 굶음
+	var fed: int = c.population if city.pop_cap <= 0 else mini(c.population, city.pop_cap)
+	d.food_out = fed * GameConfig.FOOD_PER_PERSON_PER_DAY + city.horses * GameConfig.HORSE_FOOD_PER_DAY  # 말도 먹음
 	d.goods_in = c.commerce_power * GameConfig.GOODS_PER_COMMERCE_POINT
 	var f := city.facilities
 	d.goods_in += f.dock_tiles * GameConfig.DOCK_GOODS_PER_DAY  # 나루터 교역
@@ -202,12 +205,18 @@ func _apply_month_end(world: World) -> void:
 	var today := world.today
 	# 도시별 "지난달 굶은 날 비율" (0 = 배부름, 1 = 한 달 내내 굶음)
 	var hunger := PackedFloat32Array()
+	var civil_hunger := PackedFloat32Array()  # 백성·아동·유민이 겪는 굶주림 (기근 포함)
 	for city in world.cities:
 		var h := clampf(float(city.starving_days) / GameConfig.DAYS_PER_MONTH, 0.0, 1.0)
 		hunger.append(h)
 		city.last_month_hunger = h
-		if h > 0.0:
-			city.security = maxf(city.security - GameConfig.STARVE_SECURITY_LOSS * h, 0.0)
+		# 기근: 인구가 땅이 먹일 수 있는 수를 넘으면 백성(병사·문관 말고)이 굶음 (세금을 먼저 걷으므로)
+		var famine := minf(NaturalGrowth.famine_share(city) * GameConfig.FAMINE_HUNGER_WEIGHT, 1.0)
+		city.last_month_famine = famine
+		civil_hunger.append(maxf(h, famine))
+		var worst := maxf(h, famine)
+		if worst > 0.0:
+			city.security = maxf(city.security - GameConfig.STARVE_SECURITY_LOSS * worst, 0.0)
 		elif city.security < city.base_security:
 			# 배불리 먹으면 치안이 평소 수준까지 천천히 회복
 			city.security = minf(city.security + GameConfig.FED_SECURITY_RECOVERY, city.base_security)
@@ -249,7 +258,8 @@ func _apply_month_end(world: World) -> void:
 	for id in store.size():
 		if alive[id] == 0:
 			continue
-		var h := hunger[city_of[id]]
+		var r := roles[id]
+		var h := hunger[city_of[id]] if r == Role.SOLDIER or r == Role.OFFICIAL else civil_hunger[city_of[id]]
 		if h > 0.0:
 			stamina[id] = maxi(stamina[id] - int(GameConfig.STARVE_STAMINA_LOSS * h), 0)
 			morale[id] = maxi(morale[id] - int(GameConfig.STARVE_MORALE_LOSS * h), 0)
@@ -269,7 +279,6 @@ func _apply_month_end(world: World) -> void:
 		# 한 달 일한 경험을 능력치에 더함 (설계서 2-A). 잠재력을 넘어서는 오르지 않음
 		# [속도] 30만 명 반복이라 _grow 함수 호출 대신 같은 계산을 바로 씁니다 (min(값 + 경험치, 잠재력))
 		var cap := float(potential[id])
-		var r := roles[id]
 		if r == Role.FARMER:
 			if farming[id] < cap:
 				farming[id] = minf(farming[id] + xp_farming, cap)
