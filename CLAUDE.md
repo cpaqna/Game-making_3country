@@ -44,6 +44,7 @@
 - 전쟁 (Phase 4-③): `World.war`(`WarState`: 군대 `Army`, 전투 `WarBattle`, 소식). 규칙은 `scripts/war/` (`Expedition` 출정, `WarSystem` 행군·마주침·도착, `WarOutcome` 점령·퇴각). 출정한 사람은 `PopulationStore.army_id >= 0`이고 인구 조사·직업 배분·유민에서 빠진다. 전투는 하루에 정확히 `BATTLE_TICKS_PER_DAY` 틱 (평소엔 `Simulation.step_day`가 날짜 넘기기 전에 남은 틱을 돌리고, 내 전투 중엔 `GameLoop`가 프레임마다 틱을 나눠 돌림 → 결과 동일). 전투 그림은 `BattlePainter`(WorldView 안), 목록·명령은 `WarPanel`(옆 패널 전쟁 탭).
 - 보급 (Phase 4-⑤): `Supply`(scripts/war/supply.gd). 군대는 치중대(`Army.carts`, 수송인 `Army.crew` = 실제 사람, army_id 표시)를 데리고 다니며 수레가 있으면 `CART_SPEED_FACTOR`로 느려진다. 수송대는 `Army.kind = CONVOY`(병사 없음, `cargo` 운반, `supply_for` 군대). 도시 수레는 `CityData.carts`(매달 군수물자로 보충). 수치 근거(거연한간)는 game_config.gd 보급 구역 주석. 수송대 움직임·전달은 `Convoys`, 영채(`Depot`, `World.war.depots`)·둔전·현지 조달은 `Depots`, 시야는 `Vision`(화면이 플레이어 기준으로 거름), 물길은 `World.waterways`(data/waterways.json). 영채 수비대는 `Army.Mission.GUARD`/`State.CAMP`. 군대·영채 그림은 `ArmyPainter`.
 - 정보와 척후 (Phase 4-⑥): `scripts/intel/`. `Intel`(정보망 거리 = 교화도 + 상업, `knows_city`로 화면이 자세한 숫자를 가림. 주인·대략 인구는 공개), `Scouts`/`Scout`(척후: 실제 병사, army_id 는 군대와 같은 번호 줄 `next_army_id`, `World.war.scouts`), `FarmerWatch`(성 밖 들판의 적을 농민이 늦게 보고 → `war.pending_reports` → `war.reports`·`report_serial`, 화면은 `ReportToast` 팝업). 도시 시야 VISION_CITY 는 성루 거리뿐. AI 도 같은 제한: `Intel.believed_soldiers`(모르는 성은 기억 `RealmData.known_soldiers` 또는 인구 어림), `Intel.sees_threat`(시야 또는 백성이 볼 거리 안의 적군만), 척후는 `AiScouts`(매달, 모르는 이웃 성으로).
+- 외교 (Phase 4-⑥ 2부): `scripts/diplomacy/`. `World.diplomacy`(`DiplomacyState`: 동맹·원한·포로 명단), 신의는 `RealmData.trust`. `Alliances`(제안·배신·파기·기한), `AiDiplomacy`(상대가 이해관계로 판단, 이윤 배율), `Prisoners`(Battle.finish·Scouts 가 기록, 교환·몸값), `Trade`(물자 교환), `Treasury`(세력 단위로 물자 내고 받기), `DiplomacySystem`(매달). 적인지 판단은 `world.diplomacy.friendly(a, b)`(같은 세력 또는 동맹)를 쓴다. 지금은 플레이어만 제안하고 AI 끼리는 동맹하지 않음. 화면은 `DiplomacyPanel`(옆 패널 외교 탭).
 - AI 군주 (Phase 4-④): `scripts/ai/`. `AiLordSystem`이 매달 `AI_THINK_DAY`일에 플레이어 외 세력마다 `AiDomestic`(직업 목표 비율 `role_targets`, 건설 `ConstructionSystem.order`)과 `AiWar`(이웃 도시 공격 판단 → `Expedition.dispatch`)를 부른다. AI 는 플레이어와 같은 규칙만 쓴다. 세력 성향은 `RealmData.aggression`(realms.json).
 - 일시정지는 사유 이름으로 관리한다. 시간을 멈추는 창은 `PausingWindow`를 쓴다.
 
@@ -65,6 +66,7 @@
   `godot --headless --path . --script res://tools/supply_check.gd` (보급: 치중대 수레 수·수송인·수레 속도·수송대 전달·약탈·수레 만들기. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/depot_check.gd` (보급 2부: 영채·꺼내기·영채 수송대·수비대 야전·빼앗김·둔전·배·현지 조달·시야. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/intel_check.gd` (정보와 척후: 정보망 거리·척후 다녀오기·잡힘·군량·백성의 보고. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/diplomacy_check.gd` (외교: 동맹·예물·위협·시야 공유·배신·파기·기한·거절·포로·물자 교환. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/ai_check.gd` (AI 군주 3년: 플레이어 도시 불간섭·직업 조정·건설·출정 시점·재현성. 약 1분. 실패 시 종료코드 1)
   (처음 한 번은 `godot --headless --editor --quit --path .`로 클래스 목록을 만들어야 한다)
 - 화면 확인: Godot 에디터에서 프로젝트를 열고 F5.

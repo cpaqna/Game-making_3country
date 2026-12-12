@@ -34,6 +34,7 @@ func _register_systems() -> void:
 	simulation.add_system(ArmsSystem.new())       # 공방에서 병장기 제작 (인구 조사 직후)
 	simulation.add_system(MigrationSystem.new())  # 유민 발생·이동·정착 (경제 결산 결과를 보고 판단)
 	simulation.add_system(ConstructionSystem.new())  # 역부 작업력으로 공사 진행
+	simulation.add_system(DiplomacySystem.new())  # 외교: 동맹 기한·신의 회복·포로 명단 (매달)
 	simulation.add_system(AiLordSystem.new())     # AI 군주: 매달 내정·건설·출정 판단
 	simulation.add_system(WarSystem.new())        # 전투 틱·행군·마주침·공성·점령 (맨 끝)
 

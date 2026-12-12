@@ -23,7 +23,7 @@ static func daily(world: World) -> void:
 static func _spot(world: World, realm: int) -> void:
 	var war := world.war
 	for a in war.armies:
-		if a.realm == realm or a.state == Army.State.DONE:
+		if world.diplomacy.friendly(a.realm, realm) or a.state == Army.State.DONE:
 			continue
 		var pos := a.world_pos(world)
 		var reach := GameConfig.FARMER_WATCH_RANGE

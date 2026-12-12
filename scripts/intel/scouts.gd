@@ -9,7 +9,7 @@ extends RefCounted
 ##   - 살피는 중에는 그 자리 둘레(VISION_SCOUT)를 봄 (Vision)
 ##   - 군량이 돌아갈 몫만 남으면 돌아옴. 돌아오면 다시 그 도시 사람이 됨
 ##   - 적 군대·적 도시 SCOUT_CATCH_RANGE 안에 있으면 하루 SCOUT_CATCH_CHANCE 확률로 잡힘 (산 속이면 덜 잡힘)
-##     잡힌 척후병은 지금은 목숨을 잃습니다 (포로 교환은 외교 단계에서 붙임)
+##     잡힌 척후병은 그 세력의 포로가 됩니다 (Prisoners: 교환·몸값으로 되찾을 수 있음)
 ## [불러들이기] recall: 바로 돌아오게 함
 
 
@@ -83,29 +83,51 @@ static func daily(world: World) -> void:
 	war.scouts = war.scouts.filter(func(s: Scout) -> bool: return s.state != Scout.State.DONE)
 
 
-## 적 군대·적 도시 가까이 있으면 잡힐 수 있음
+## 적 군대·적 도시 가까이 있으면 잡힐 수 있음. 잡히면 그 세력의 포로가 됨 (Prisoners)
 static func _check_caught(world: World, s: Scout) -> void:
-	var near := false
+	var captor := RealmData.NONE
 	for c in world.cities:
-		if c.realm != s.realm and c.realm != RealmData.NONE and c.world_pos.distance_to(s.pos) <= GameConfig.SCOUT_CATCH_RANGE:
-			near = true
+		if not world.diplomacy.friendly(c.realm, s.realm) and c.realm != RealmData.NONE \
+				and c.world_pos.distance_to(s.pos) <= GameConfig.SCOUT_CATCH_RANGE:
+			captor = c.realm
 			break
-	if not near:
+	if captor == RealmData.NONE:
 		for a in world.war.armies:
-			if a.realm != s.realm and a.state != Army.State.DONE and not a.is_convoy() \
-					and a.world_pos(world).distance_to(s.pos) <= GameConfig.SCOUT_CATCH_RANGE:
-				near = true
+			if not world.diplomacy.friendly(a.realm, s.realm) and a.realm != RealmData.NONE and a.state != Army.State.DONE \
+					and not a.is_convoy() and a.world_pos(world).distance_to(s.pos) <= GameConfig.SCOUT_CATCH_RANGE:
+				captor = a.realm
 				break
-	if not near:
+	if captor == RealmData.NONE:
 		return
 	var chance := GameConfig.SCOUT_CATCH_CHANCE
 	if Vision.in_mountain(s.pos):
 		chance *= GameConfig.VISION_MOUNTAIN_FACTOR
 	if world.rng.randf() < chance:
-		_lost(world, s, "적에게 들켜 잡힘")
+		_captured(world, s, captor)
 
 
-## 척후가 사라짐 (잡히거나 흩어짐): 척후병은 목숨을 잃음
+## 잡힘: 척후병은 붙잡은 세력의 가장 가까운 도시로 끌려가 포로(농민)가 됨
+static func _captured(world: World, s: Scout, captor: int) -> void:
+	var jail := _nearest_city(world, captor, s.pos, false)
+	if jail < 0:
+		_lost(world, s, "적에게 들켜 흩어짐")
+		return
+	var store := world.store
+	for pid in s.members:
+		if store.alive[pid] == 1 and store.army_id[pid] == s.id:
+			Prisoners.record(world, pid, s.realm, captor, store.rank[pid])
+			store.set_army(pid, PopulationStore.NO_ID)
+			store.set_city(pid, jail)
+			store.set_role(pid, PopulationStore.Role.FARMER, world.today)
+			store.set_rank(pid, PopulationStore.Rank.COMMONER)
+	s.state = Scout.State.DONE
+	if s.realm == world.player_realm:
+		world.war.add_log(world, "%s 적에게 들켜 잡힘 → %s의 포로 (%s)" % [s.label, Realms.realm_name(world, captor), world.cities[jail].name])
+	elif captor == world.player_realm:
+		world.war.add_log(world, "%s 척후 %d명을 붙잡아 %s에 가둠" % [Realms.realm_name(world, s.realm), s.members.size(), world.cities[jail].name])
+
+
+## 척후가 사라짐 (돌아갈 곳이 없어 흩어짐): 척후병은 목숨을 잃음
 static func _lost(world: World, s: Scout, why: String) -> void:
 	for pid in s.members:
 		if world.store.alive[pid] == 1 and world.store.army_id[pid] == s.id:

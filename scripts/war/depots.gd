@@ -136,7 +136,7 @@ static func _draw(world: World, depot: Depot) -> void:
 ## 적군이 영채에 닿았는지: 수비대가 있으면 야전, 없으면 빼앗김
 static func _check_enemies(world: World, depot: Depot) -> void:
 	for a in world.war.armies:
-		if a.realm == depot.realm or a.is_convoy() or a.state != Army.State.MARCH or not a.is_on_road():
+		if world.diplomacy.friendly(a.realm, depot.realm) or a.is_convoy() or a.state != Army.State.MARCH or not a.is_on_road():
 			continue
 		if a.road_key() != depot.road_key() or not Convoys.close_to(a, depot.t):
 			continue
@@ -171,7 +171,7 @@ static func forage(world: World, army: Army) -> void:
 	if army.state != Army.State.WAIT and army.state != Army.State.BATTLE:
 		return
 	var city := world.cities[army.from_city()]
-	if city.realm == army.realm:
+	if world.diplomacy.friendly(city.realm, army.realm):
 		return
 	var take := minf(army.alive_count() * GameConfig.FORAGE_PER_SOLDIER * GameConfig.FOOD_PER_PERSON_PER_DAY,
 			city.food * GameConfig.FORAGE_MAX_SHARE)

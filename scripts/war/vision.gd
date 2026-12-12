@@ -19,35 +19,40 @@ static func sees(world: World, realm: int, pos: Vector2) -> bool:
 	var f := GameConfig.VISION_MOUNTAIN_FACTOR if in_mountain(pos) else 1.0
 	var r := GameConfig.VISION_CITY * f
 	for c in world.cities:
-		if c.realm == realm and c.world_pos.distance_to(pos) <= r:
+		if friend(world, realm, c.realm) and c.world_pos.distance_to(pos) <= r:
 			return true
 	r = GameConfig.VISION_ARMY * f
 	for a in world.war.armies:
-		if a.realm == realm and a.state != Army.State.DONE and a.world_pos(world).distance_to(pos) <= r:
+		if friend(world, realm, a.realm) and a.state != Army.State.DONE and a.world_pos(world).distance_to(pos) <= r:
 			return true
 	r = GameConfig.VISION_DEPOT * f
 	for d in world.war.depots:
-		if d.realm == realm and d.world_pos(world).distance_to(pos) <= r:
+		if friend(world, realm, d.realm) and d.world_pos(world).distance_to(pos) <= r:
 			return true
 	r = GameConfig.VISION_SCOUT * f
 	for s in world.war.scouts:
-		if s.realm == realm and s.state != Scout.State.DONE and s.pos.distance_to(pos) <= r:
+		if friend(world, realm, s.realm) and s.state != Scout.State.DONE and s.pos.distance_to(pos) <= r:
 			return true
 	return false
 
 
 ## 군대(수송대)를 볼 수 있는지: 내 편은 언제나
 static func sees_army(world: World, realm: int, army: Army) -> bool:
-	return army.realm == realm or sees(world, realm, army.world_pos(world))
+	return friend(world, realm, army.realm) or sees(world, realm, army.world_pos(world))
 
 
 static func sees_depot(world: World, realm: int, depot: Depot) -> bool:
-	return depot.realm == realm or sees(world, realm, depot.world_pos(world))
+	return friend(world, realm, depot.realm) or sees(world, realm, depot.world_pos(world))
 
 
 ## 전투: 내 편이 끼었거나 그 자리가 보이면
 static func sees_battle(world: World, realm: int, wb: WarBattle) -> bool:
 	return wb.involves_realm(world, realm) or sees(world, realm, wb.world_pos)
+
+
+## 같은 세력이거나 동맹 (동맹은 시야를 나눔, Phase 4-⑥)
+static func friend(world: World, realm: int, other: int) -> bool:
+	return realm == other or world.diplomacy.allied(realm, other)
 
 
 static func in_mountain(pos: Vector2) -> bool:

@@ -299,6 +299,8 @@ func finish() -> void:
 			# 진 쪽 패주병 중 아직 전장에 남은 사람은 일부 붙잡힘 → 이긴 쪽 도시의 농민이 됨
 			if winner >= 0 and u.side != winner and u.state == State.ROUT and rng.randf() < GameConfig.CAPTURE_CHANCE:
 				captured[u.side] += 1
+				# 외교 포로 명단에 올림 (원래 세력·계급을 기억해 두었다가 교환·몸값으로 돌려보냄, Phase 4-⑥)
+				Prisoners.record(world, id, world.cities[u.city_id].realm, world.cities[side_city[winner]].realm, store.rank[id])
 				store.set_army(id, PopulationStore.NO_ID)  # 포로는 군대에서 빠짐 (병장기도 잃음)
 				store.set_city(id, side_city[winner])
 				store.set_role(id, PopulationStore.Role.FARMER, world.today)

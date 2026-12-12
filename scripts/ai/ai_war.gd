@@ -31,7 +31,7 @@ static func plan(world: World, realm: RealmData) -> void:
 			continue
 		for dst in city.neighbors:
 			var target := world.cities[dst]
-			if target.realm == realm.id or _targeted(world, realm.id, dst) or world.war.siege_at(dst) != null:
+			if world.diplomacy.friendly(target.realm, realm.id) or _targeted(world, realm.id, dst) or world.war.siege_at(dst) != null:
 				continue
 			# 수비 병력은 아는 만큼만 (정보망·척후로 알면 실제, 아니면 기억·어림, Phase 4-⑥)
 			var defense := maxf(Intel.believed_soldiers(world, realm.id, dst) * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)
@@ -56,10 +56,11 @@ static func threat_to(world: World, city_id: int) -> float:
 	var t := 0.0
 	for n in city.neighbors:
 		var other := world.cities[n]
-		if other.realm != city.realm and other.realm != RealmData.NONE:
+		# 동맹의 국경은 위협으로 보지 않음 → 그 도시 병력을 다른 전선에 씀 (Phase 4-⑥)
+		if not world.diplomacy.friendly(other.realm, city.realm) and other.realm != RealmData.NONE:
 			t += Intel.believed_soldiers(world, city.realm, n) * GameConfig.AI_NEIGHBOR_THREAT_SHARE
 	for a in world.war.armies:
-		if a.realm != city.realm and a.mission == Army.Mission.ATTACK and a.target_city == city_id \
+		if not world.diplomacy.friendly(a.realm, city.realm) and a.mission == Army.Mission.ATTACK and a.target_city == city_id \
 				and Intel.sees_threat(world, city.realm, a):  # 알아챈 적군만
 			t += a.alive_count()
 	return t
