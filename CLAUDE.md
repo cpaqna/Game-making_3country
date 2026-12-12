@@ -48,6 +48,7 @@
   `godot --headless --path . --script res://tools/construction_check.gd` (착공 규칙·완공·역부 수와 공사 속도·취소. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/facility_check.gd` (농지·공방·학당·이방 효과. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/battle_check.gd` (백인단 전투: 편성·전사·병력·사기·각도·승계·재현성. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/orders_check.gd` (전령 명령: 도착 시간차·사수·후퇴·매립·방화. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/siege_check.gd` (공성전: 함락·수비 성공·군수 없을 때 매립 속도·성벽 차단. 실패 시 종료코드 1)
   (처음 한 번은 `godot --headless --editor --quit --path .`로 클래스 목록을 만들어야 한다)
 - 화면 확인: Godot 에디터에서 프로젝트를 열고 F5.

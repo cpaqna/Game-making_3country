@@ -386,3 +386,23 @@ const WALL_DEFENDERS_PER_GATE := 6
 ## 성이 함락되면 이긴 쪽이 빼앗는 금·군수물자·식량 비율과, 함락된 도시의 치안 하락
 const PLUNDER_RATIO := 0.3
 const FALL_SECURITY_LOSS := 25.0
+
+
+# ─────────────────────────────────────────────
+# 전령 명령 (설계서 4-C, Phase 3-④) - 임시값
+# ─────────────────────────────────────────────
+
+## 전령이 한 틱에 달리는 칸 수 (본진에서 각 백인단까지 가야 명령이 적용됨)
+const MESSENGER_SPEED := 1.5
+## 전군 돌격 명령을 받은 부대의 사기 상승
+const CHARGE_MORALE_BOOST := 5.0
+## 진형 사수 중인 부대가 받는 피해 배율 (대열을 굳게 지켜 덜 맞음)
+const HOLD_DAMAGE_TAKEN := 0.8
+## 해자 매립 명령을 받은 부대는 해자에서 이 거리 안이면 함께 매립 (교대로 토낭을 나름)
+const FILL_REACH := 2.6
+## 성 밖 방화(청야): 성 중심에서 (해자 반지름 + 이 값) 안의 성 밖 건물을 불태움
+const BURN_RADIUS_EXTRA := 7
+## 불이 타는 틱 수, 불 난 칸이나 그 옆에 있는 적 병사가 매 틱 잃는 체력과 부대 사기
+const FIRE_TICKS := 15
+const FIRE_DAMAGE := 1.5
+const FIRE_MORALE_LOSS := 1.0

@@ -50,6 +50,7 @@ func _draw() -> void:
 		for u in battle.units:
 			if u.is_on_field():
 				_draw_unit(u, tile, origin)
+		_draw_messengers(tile, origin)
 		return
 	draw_rect(Rect2(origin, Vector2(battle.width, battle.height) * tile), GROUND)
 	for x in range(0, battle.width + 1, 5):
@@ -59,6 +60,15 @@ func _draw() -> void:
 	for u in battle.units:
 		if u.is_on_field():
 			_draw_unit(u, tile, origin)
+	_draw_messengers(tile, origin)
+
+
+## 전령: 흰 점 (테두리는 편 색)
+func _draw_messengers(tile: float, origin: Vector2) -> void:
+	for m in battle.messengers:
+		var p: Vector2 = origin + m.pos * tile
+		draw_circle(p, maxf(tile * 0.18, 3.0), SIDE_COLORS[m.side])
+		draw_circle(p, maxf(tile * 0.12, 2.0), Color.WHITE)
 
 
 ## 공성전 바닥: 도시 지도 칸 + 거둔 다리(해자) + 매립 진행도 + 성문 내구도
@@ -78,6 +88,9 @@ func _draw_siege_ground(b: SiegeBattle, tile: float, origin: Vector2) -> void:
 				color = Color(0.25, 0.2, 0.15)  # 부서진 성문
 			elif s != CityMap.Structure.NONE and MapView.STRUCTURE_COLORS.has(s):
 				color = MapView.STRUCTURE_COLORS[s]
+			if b.fire_tiles.has(m.index(x, y)):
+				# 불탄 자리: 타는 동안은 불길, 다 탄 뒤엔 잿빛
+				color = Color(0.95, 0.45, 0.1) if b.fire_left > 0 else Color(0.3, 0.28, 0.25)
 			draw_rect(Rect2(origin + Vector2(x, y) * tile, Vector2(tile, tile)), color)
 	# 목표 해자 매립 진행 막대, 성문 내구도 막대
 	var fill: float = sm.moat_fill.get(m.index(b.moat_tile.x, b.moat_tile.y), 0.0) / GameConfig.MOAT_FILL_WORK

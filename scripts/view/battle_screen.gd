@@ -20,6 +20,10 @@ var speed_buttons: Array[Button] = []
 var status_label: Label
 var unit_label: Label
 var totals_label: Label
+var order_row: HBoxContainer
+var order_side_pick: OptionButton
+var order_buttons: HBoxContainer
+var order_label: Label
 var result_box: VBoxContainer
 var result_label: Label
 var paused := false
@@ -61,6 +65,22 @@ func setup(p_game: GameLoop) -> void:
 	totals_label = Label.new()
 	root.add_child(totals_label)
 
+	# 전령 파견 줄 (설계서 4-C): 어느 편에 명령할지 고르고 명령 버튼을 누름
+	order_row = HBoxContainer.new()
+	order_row.add_theme_constant_override("separation", 8)
+	root.add_child(order_row)
+	var ol := Label.new()
+	ol.text = "전령 파견:"
+	order_row.add_child(ol)
+	order_side_pick = OptionButton.new()
+	order_side_pick.focus_mode = Control.FOCUS_NONE
+	order_side_pick.item_selected.connect(func(_i: int) -> void: _rebuild_order_buttons())
+	order_row.add_child(order_side_pick)
+	order_buttons = HBoxContainer.new()
+	order_row.add_child(order_buttons)
+	order_label = Label.new()
+	order_row.add_child(order_label)
+
 	view = BattleView.new()
 	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -71,7 +91,7 @@ func setup(p_game: GameLoop) -> void:
 	unit_label.text = "백인단 위에 마우스를 올리면 정보가 나옵니다."
 	root.add_child(unit_label)
 	var legend := Label.new()
-	legend.text = "빨강 = 공격측, 파랑 = 방어측 · 진한 테두리 쪽이 바라보는 방향 · 옅은 색 = 질서 후퇴, 회색 = 패주 · 막대 = 사기 · 노란 점 = 지휘관 · (공성전) 해자 위 노란 막대 = 매립 진행, 성문 위 빨간 막대 = 성문 내구도"
+	legend.text = "빨강 = 공격측, 파랑 = 방어측 · 진한 테두리 쪽이 바라보는 방향 · 옅은 색 = 질서 후퇴, 회색 = 패주 · 막대 = 사기 · 노란 점 = 지휘관 · 흰 점 = 달려가는 전령 · (공성전) 해자 위 노란 막대 = 매립 진행, 성문 위 빨간 막대 = 성문 내구도"
 	root.add_child(legend)
 
 	# 결과 상자 (전투가 끝나면 나타남)
@@ -94,6 +114,11 @@ func start(b: Battle) -> void:
 	var names := [game.world.cities[b.side_city[0]].name, game.world.cities[b.side_city[1]].name]
 	title_label.text = "전투: %s → %s (%s)" % [names[0], names[1], "공성전" if b is SiegeBattle else "야전"]
 	view.show_battle(b)
+	order_side_pick.clear()
+	order_side_pick.add_item("%s (공격측)" % names[0], 0)
+	order_side_pick.add_item("%s (수비측)" % names[1], 1)
+	order_side_pick.select(0)
+	_rebuild_order_buttons()
 	visible = true
 	game.time.request_pause(PAUSE_REASON)
 	_refresh_controls()
@@ -125,6 +150,27 @@ func _process(delta: float) -> void:
 	_refresh_texts()
 
 
+## 고른 편이 쓸 수 있는 명령 버튼을 다시 만듦
+func _rebuild_order_buttons() -> void:
+	for c in order_buttons.get_children():
+		c.queue_free()
+	var side := order_side_pick.get_selected_id()
+	for o in BattleOrders.available(battle, side):
+		var text: String = BattleOrders.ORDER_NAMES[o]
+		if o == BattleOrders.Order.BURN:
+			text += " (성 밖 건물 영구 소실)"
+		order_buttons.add_child(_button(text, _send_order.bind(o)))
+
+
+func _send_order(order: int) -> void:
+	if battle == null or battle.finished:
+		return
+	var side := order_side_pick.get_selected_id()
+	var n := BattleOrders.dispatch(battle, side, order)
+	order_label.text = "%s 전령 %d명 출발" % [BattleOrders.ORDER_NAMES[order], n] if n > 0 else "보낼 곳이 없습니다."
+	view.queue_redraw()
+
+
 func _show_result() -> void:
 	result_box.visible = true
 	result_label.text = "전투 종료 — " + battle.summary()
@@ -144,7 +190,7 @@ func _refresh_texts() -> void:
 				fighting += 1 if u.is_fighting() else 0
 		t[side] = "%s: 전장에 %d명 · 싸우는 백인단 %d/%d · 전사 %d" % [
 			game.world.cities[battle.side_city[side]].name, alive, fighting, units, battle.killed[side]]
-	totals_label.text = "%d틱   |   %s   |   %s" % [battle.tick, t[0], t[1]]
+	totals_label.text = "%d틱   |   %s   |   %s   |   길 위의 전령 %d명" % [battle.tick, t[0], t[1], battle.messengers.size()]
 	if battle is SiegeBattle:
 		var sb := battle as SiegeBattle
 		var m := sb.siege.map
@@ -163,8 +209,9 @@ func _on_unit_hovered(u: BattleUnit) -> void:
 	if u.commander >= 0:
 		var cid := u.commander_id()
 		cmd = "%s (통솔 %d · 무력 %d)" % [store.names[cid], int(store.leadership[cid]), int(store.might[cid])]
-	unit_label.text = "%s · %s · %d/%d명 · 사기 %d · 평균 체력 %d · 지휘관 %s" % [
-		u.label, BattleUnit.STATE_NAMES[u.state], u.alive_count, u.start_count, int(u.morale), int(u.average_hp()), cmd]
+	unit_label.text = "%s · %s · %d/%d명 · 사기 %d · 평균 체력 %d · 지휘관 %s · 받은 명령: %s" % [
+		u.label, BattleUnit.STATE_NAMES[u.state], u.alive_count, u.start_count, int(u.morale), int(u.average_hp()), cmd,
+		BattleOrders.ORDER_NAMES[u.order]]
 
 
 func _toggle_pause() -> void:
