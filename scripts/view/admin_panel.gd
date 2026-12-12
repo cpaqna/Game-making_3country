@@ -16,11 +16,14 @@ var game: GameLoop
 ## _value_labels[도시ID][키] = 비율과 인원을 보여주는 Label (내 세력 도시만)
 var _value_labels: Dictionary = {}
 var _farmer_labels: Dictionary = {}
+## 성벽 칸: 내구도 글자와 "금으로 관리" 체크 (Walls)
+var _wall_labels: Dictionary = {}
+var _wall_checks: Dictionary = {}
 
 
 func setup(p_game: GameLoop) -> void:
 	game = p_game
-	columns = 1 + KEYS.size() + 1
+	columns = 1 + KEYS.size() + 2
 	add_theme_constant_override("h_separation", 18)
 	add_theme_constant_override("v_separation", 10)
 
@@ -31,11 +34,14 @@ func rebuild() -> void:
 		child.queue_free()
 	_value_labels.clear()
 	_farmer_labels.clear()
+	_wall_labels.clear()
+	_wall_checks.clear()
 
 	add_child(_header("도시"))
 	for key in KEYS:
 		add_child(_header("%s (성인 중 비율)" % KEY_NAMES[key]))
 	add_child(_header("백성 (이번 달 노역)"))
+	add_child(_header("성벽·성문 (관리)"))
 
 	for city_id in Realms.cities_of(game.world, game.world.player_realm):
 		var city := game.world.cities[city_id]
@@ -55,6 +61,19 @@ func rebuild() -> void:
 		var farmer := Label.new()
 		add_child(farmer)
 		_farmer_labels[city.id] = farmer
+		var wall_cell := HBoxContainer.new()
+		var wall_label := Label.new()
+		wall_label.custom_minimum_size.x = 150
+		wall_cell.add_child(wall_label)
+		var check := CheckBox.new()
+		check.text = "금으로 관리"
+		check.tooltip_text = "노역이 모자라거나 방어건물을 짓는 동안, 모자란 관리를 금으로 메웁니다"
+		check.focus_mode = Control.FOCUS_NONE
+		check.toggled.connect(func(on: bool) -> void: game.world.cities[city.id].wall_upkeep_gold = on)
+		wall_cell.add_child(check)
+		add_child(wall_cell)
+		_wall_labels[city.id] = wall_label
+		_wall_checks[city.id] = check
 	refresh()
 
 
@@ -71,6 +90,9 @@ func refresh() -> void:
 			var role: int = RoleAllocator.RULES[key].role
 			_value_labels[city.id][key].text = "%.1f%%  (%d명)" % [city.role_targets[key] * 100.0, s.roles[role]]
 		_farmer_labels[city.id].text = "%d명 (%d명)" % [s.roles[PopulationStore.Role.FARMER], int(city.census.get("corvee", 0))]
+		_wall_labels[city.id].text = "%d%% · %d%% (%d%%)" % [int(city.wall_condition), int(city.gate_condition),
+			int(float(city.daily.get("upkeep", 1.0)) * 100)]
+		_wall_checks[city.id].set_pressed_no_signal(city.wall_upkeep_gold)
 
 
 func _on_change(city_id: int, key: String, step: float) -> void:

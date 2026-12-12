@@ -37,6 +37,7 @@
 - 시스템 실행 순서: 생애주기 → 결혼·출산 → 경제 → 말 → 자연 발생 → 유민 → 건설(방어건물). 유민은 경제 결산(`last_month_hunger`, `census`)을 보고 판단한다.
 - 도시 지도는 `CityData.map`(`CityMap`: 지형 + 구조물 두 겹, 칸 번호 = y*width+x). 처음 지도는 `MapGenerator`가 인구를 보고 만든다. 이 지도가 Phase 3 공성전 전장이 된다.
 - 건설 (사용자 결정 2026-12-12: 플레이어·AI 모두 방어건물만 지음. `data/buildings.json` = 판축성벽·해자): `ConstructionSystem.order()`로 착공(비용 선납, `CityMap.site_*`와 `site_queue`), 매일 `census.labor_power`로 진행. 건물 목록·비용은 `data/buildings.json`(`BuildingCatalog`).
+- 성벽 내구도와 군역 (사용자 결정 2026-12-12): `CityData.wall_condition`·`gate_condition`(0~100%). 매일 `ConstructionSystem`이 노역 작업력을 방어건물 공사에 먼저 쓰고, 공사가 없으면 `Walls.daily`로 성벽 관리(성벽·성문 칸 × `WALL_UPKEEP_WORK_PER_TILE`). 모자라거나 공사 중이면 낡고(성문은 `GATE_DECAY_SHARE` 배), `wall_upkeep_gold`를 켜면 모자란 만큼 금. 공성전에서 성문 내구도·성벽 위 사격에 곱함(`Walls.gate_hp_share`·`shot_share`). 성벽 칸 수는 `wall_tiles_cached`(매달 `Walls.recount`).
 - 내정 건물 자연 발생: 농경지·이방·관시·나루터·병영·군창은 짓지 않고 매달 `NaturalGrowthSystem`(`NaturalGrowth.monthly`)이 인구·병사 수에 맞춰 가까운 빈 칸에 조금씩 놓는다. 성마다 농업 한계 `farm_limit`·상업 한계 `market_limit`·`dock_limit`(처음 지도 × cities.json 의 `agri`·`commerce`, `NaturalGrowth.init_limits`), 인구 한계 `pop_cap`(농업 한계로 먹여 살릴 인구, 넘으면 결혼·출산 `cap_factor`). 공방은 없앴다.
 - 건물 효과: `Facilities.refresh(city)`가 지도 칸 수로 `city.facilities`(농지 가동률, 이방 수용·과밀률, 학당 교화 목표)를 계산. 매달 인구 조사 끝과 완공 때 갱신. 경제(식량 효율), 결혼·출산(과밀 배율), 유민(매력도·빈집 수만큼 정착), 교화도(매달 목표 쪽으로), 병사 훈련 경험치(병영), 식량 부패(군창 한도), 세금(관시), 교역 수입(나루터)이 이 값을 읽는다. 철거는 `ConstructionSystem.demolish()`.
 - 병장기 없음 (사용자 결정 2026-12-12): 무기·갑옷·군수품 개념이 없다. 대신 출정할 때 병사 1명당 금 `DISPATCH_GOLD_PER_SOLDIER`(기병은 `CAVALRY_GOLD_EXTRA` 더)를 쓴다(`Expedition.cost`, 모자라면 `Expedition.problem`이 막음).
@@ -64,6 +65,7 @@
   `godot --headless --path . --script res://tools/battle_check.gd` (백인단 전투: 편성·전사·병력·사기·각도·승계·재현성. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/orders_check.gd` (전령 명령: 도착 시간차·사수·후퇴·매립·방화. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/horse_check.gd` (말·기병과 출정 비용: 산지·번식·굶주림·구매 한도·기병 출정·행군 속도·말 귀환·교환·돌격 효과. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/wall_check.gd` (성벽 내구도: 평시 노역 관리·회복, 공사 중 낡음, 성문은 거의 안 낡음, 금으로 관리, 공성전 효과. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/siege_check.gd` (공성전: 함락·수비 성공·군수 없을 때 매립 속도·성벽 차단. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/war_check.gd` (실시간 군대: 행군·공성·빈 도시 점령·길 위 야전·퇴각·시계 하나 재현성. 전국 지도 사용. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/supply_check.gd` (보급: 치중대 수레 수·수송인·수레 속도·수송대 전달·약탈·수레 만들기. 실패 시 종료코드 1)

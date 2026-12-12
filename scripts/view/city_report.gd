@@ -25,7 +25,8 @@ static func city_brief(world: World, city_id: int) -> String:
 		t += "인구 %s / 한계 %s · 병사 %s · 성인 %s\n" % [comma(city.census.population), comma(city.pop_cap), comma(city.census.soldiers), comma(city.census.adults)]
 		t += "식량 %s (비축 %d일) · 군수 %s · 금 %s\n" % [comma(int(city.food)), int(city.food_reserve_days()),
 			comma(int(city.goods)), comma(int(city.gold))]
-		t += "치안 %d · 교화도 %d · 말 %d필\n" % [int(city.security), int(city.education), city.horses]
+		t += "치안 %d · 교화도 %d · 말 %d필 · 성벽 %d%% · 성문 %d%%\n" % [int(city.security), int(city.education), city.horses,
+			int(city.wall_condition), int(city.gate_condition)]
 		t += "병사 훈련도(평균 무력) %d · 사기 %d\n" % [int(city.census.get("soldier_might", 0.0)), int(city.census.get("soldier_morale", 100.0))]
 	if city.realm == world.player_realm and world.player_realm != RealmData.NONE:
 		t += "정보망 %s (교화도 %d + 상업 %d)\n" % [_range_text(Intel.intel_range(city)), int(city.education), int(Intel.commerce(city))]

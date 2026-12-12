@@ -1,20 +1,27 @@
 class_name ConstructionSystem
 extends SimSystem
-## 건설 공사를 처리합니다. (설계서 4-A, Phase 2: 역부 노동력이 투입되는 축성·건설)
+## 방어건물 공사와 성벽 관리를 처리합니다. (설계서 4-A. 2026-12-12부터 방어건물만 짓고, 일손은 백성의 노역)
 ##
 ## [착공] 플레이어가 지도에서 칸을 고르면 order() 가 불림
 ##   - 지을 수 있는 자리인지 확인 (빈 평지, 성안/성 밖/강가 규칙)
 ##   - 금·군수물자를 미리 내고, 그 칸을 "공사 현장"으로 표시한 뒤 대기열 맨 뒤에 넣음
 ## [철거] demolish(): 지어진 건물을 바로 허묾 (비용·환급 없음. 성벽·성문·해자·태수부·오벽은 불가)
-## [매일] 도시의 역부 작업력(census.labor_power)을 대기열 앞쪽 현장들에 나눠 투입
+## [매일] 도시의 노역 작업력(census.labor_power)을 대기열 앞쪽 현장들에 나눠 투입
 ##   - 공사량이 다 차면 완공: 구조물이 생기고 현장 표시가 지워짐
-##   - 역부가 많고 역부 능력이 높을수록 빨리 지어짐 (역부는 일하면서 매달 역부 능력이 오름)
+##   - 휴농기(10~2월)엔 노역에 나가는 백성이 많아 빨리 지어짐
+##   - 공사가 없으면 노역은 성벽 관리에 (Walls). 공사 중엔 성벽이 서서히 낡음
+## [매달] 성벽·성문 칸 수를 다시 셈
 
 const S := CityMap.Structure
 
 
 func get_system_name() -> String:
 	return "건설"
+
+
+func on_month_start(world: World) -> void:
+	for city in world.cities:
+		Walls.recount(city)
 
 
 func on_day(world: World) -> void:
@@ -26,7 +33,11 @@ func _work_city(city: CityData) -> void:
 	var m := city.map
 	var power: float = city.census.labor_power * GameConfig.WORK_PER_LABOR_POINT
 	city.daily.work = power
-	if m.site_queue.is_empty() or power <= 0.0:
+	if m.site_queue.is_empty():
+		Walls.daily(city, power)  # 공사가 없으면 노역은 성벽 관리에
+		return
+	Walls.daily(city, 0.0)  # 방어건물을 짓는 동안은 노역이 모두 공사판에 감 → 성벽이 낡음 (금으로 관리하면 메움)
+	if power <= 0.0:
 		return
 	var active := mini(m.site_queue.size(), GameConfig.MAX_ACTIVE_SITES)
 	var share := power / active
@@ -44,7 +55,8 @@ func _work_city(city: CityData) -> void:
 		m.site_queue.erase(i)
 		city.count("built")
 	if not finished.is_empty():
-		Facilities.refresh(city)  # 새 건물의 효과(농지·공방·학당·이방)를 바로 반영
+		Facilities.refresh(city)
+		Walls.recount(city)  # 새 성벽 칸도 관리 대상
 
 
 ## 착공 요청. 성공하면 빈 문자열, 실패하면 이유를 돌려줍니다. (화면에 그대로 보여줌)
