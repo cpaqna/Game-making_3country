@@ -3,6 +3,7 @@ extends VBoxContainer
 ## 출정 창의 내용: 내 도시의 병사 몇 명을 어느 도시로 보낼지 고릅니다. (Phase 4-③)
 ##
 ## [출정!] 을 누르면 군대가 만들어져 길을 따라 실시간으로 행군합니다. (Expedition.dispatch)
+##   - 치중대(소 수레)를 데려가면 군량이 넉넉하지만 수레 속도로 느려짐 (Supply)
 ##   - 가는 길에 다른 세력 군대와 마주치면 그 자리에서 야전
 ##   - 목표 도시에 닿으면 그 도시 지도 위에서 공성전 (병사가 없으면 싸우지 않고 점령)
 ##   - 이기면 도시를 차지하고 성안에 주둔, 지면 고향으로 퇴각
@@ -15,6 +16,7 @@ var game: GameLoop
 var attacker_pick: OptionButton
 var target_pick: OptionButton
 var count_box: SpinBox
+var train_check: CheckBox
 var info_label: Label
 var go_button: Button
 
@@ -44,6 +46,14 @@ func setup(p_game: GameLoop) -> void:
 	count_box.custom_minimum_size.x = 160
 	count_box.value_changed.connect(func(_v: float) -> void: _update_info())
 	grid.add_child(count_box)
+
+	grid.add_child(_label("치중대 (소 수레)"))
+	train_check = CheckBox.new()
+	train_check.text = "함께 감 (군량 넉넉, 대신 수레 속도로 느림)"
+	train_check.button_pressed = true
+	train_check.focus_mode = Control.FOCUS_NONE
+	train_check.toggled.connect(func(_on: bool) -> void: _update_info())
+	grid.add_child(train_check)
 
 	info_label = Label.new()
 	info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -107,23 +117,30 @@ func _update_info() -> void:
 		info_label.text = problem
 		return
 	var path := Realms.find_path(world, a, t)
-	var days := Realms.path_days(world, path)
+	var src := world.cities[a]
+	var carts := mini(Supply.carts_needed(count), src.carts) if train_check.button_pressed else 0
+	var days := ceili(Realms.path_days(world, path) / (GameConfig.CART_SPEED_FACTOR if carts > 0 else 1.0))
 	var names := PackedStringArray()
 	for c in path:
 		names.append(world.cities[c].name)
-	var food := minf(Expedition.food_needed(count, days), world.cities[a].food * GameConfig.MARCH_FOOD_MAX_SHARE)
+	var food := Supply.starting_food(count, carts, src.food)
+	var daily := GameConfig.FOOD_PER_PERSON_PER_DAY * (count * GameConfig.MARCH_FOOD_MULTIPLIER + carts * GameConfig.CART_CREW * GameConfig.CREW_FOOD_MULTIPLIER)
 	var target := world.cities[t]
 	var what := "내 도시로 병력을 옮깁니다." if target.realm == world.player_realm else \
 			"%s 병사 %d명이 지킵니다. 닿으면 그 도시 지도 위에서 공성전(해자 매립 → 성문 공격). 병사가 없으면 바로 점령." % [
 				target.name, int(target.census.soldiers)]
-	info_label.text = ("%s 병사 %d명 중 %d명(백인단 %d개) 출정.\n길: %s (약 %d일)\n군량 %d 을(를) 챙겨 갑니다 (%s 식량 %d 중).\n%s\n" +
+	var train := "치중대: 수레 %d대 · 수송인 %d명 (%s 수레 %d대 중). 병사 휴대 %d일분 + 수레 %d일분." % [carts,
+			carts * GameConfig.CART_CREW, src.name, src.carts, GameConfig.SOLDIER_CARRY_DAYS, GameConfig.TRAIN_DAYS] if carts > 0 else \
+			"치중대 없이 빠르게 갑니다. 병사가 들고 가는 %d일분뿐이라 오래 버티지 못합니다." % GameConfig.SOLDIER_CARRY_DAYS
+	info_label.text = ("%s 병사 %d명 중 %d명(백인단 %d개) 출정.\n길: %s (약 %d일)\n%s\n군량 %d (약 %d일분). 군량이 %d일분 아래로 줄면 가까운 내 도시에서 수송대가 찾아옵니다.\n%s\n" +
 			"가는 길에 다른 세력 군대와 마주치면 그 자리에서 야전. 이기면 도시를 차지하고 주둔, 지면 고향으로 퇴각합니다.") % [
-		world.cities[a].name, _soldiers(a), count, ceili(count / float(GameConfig.UNIT_SIZE)), " → ".join(names), days,
-		int(food), world.cities[a].name, int(world.cities[a].food), what]
+		src.name, _soldiers(a), count, ceili(count / float(GameConfig.UNIT_SIZE)), " → ".join(names), days,
+		train, int(food), int(food / maxf(daily, 1.0)), GameConfig.SUPPLY_REORDER_DAYS, what]
 
 
 func _on_go() -> void:
-	var army := Expedition.dispatch(game.world, attacker_pick.get_selected_id(), int(count_box.value), target_pick.get_selected_id())
+	var army := Expedition.dispatch(game.world, attacker_pick.get_selected_id(), int(count_box.value), target_pick.get_selected_id(),
+			train_check.button_pressed)
 	if army != null:
 		dispatched.emit(army)
 	else:

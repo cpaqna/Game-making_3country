@@ -7,7 +7,8 @@ extends SimSystem
 ##   - 내 전투가 있을 때: GameLoop 가 프레임마다 battle_tick() 을 조금씩 부르고, 틱이 다 차면 하루를 넘김
 ##   어느 쪽이든 전투 결과는 똑같습니다. (설계서 4-D: 보든 안 보든 같은 엔진)
 ##
-## [하루 순서] (날짜 넘기기 전 남은 전투 틱: Simulation.step_day) → 끝난 전투 정리(WarOutcome) → 자연사 정리 → 군량 → 행군 → 마주침 → 도착
+## [하루 순서] (날짜 넘기기 전 남은 전투 틱: Simulation.step_day) → 끝난 전투 정리(WarOutcome) → 자연사 정리
+##   → 군량 → 행군(수송대는 Supply.march_convoy) → 마주침 → 도착 → 수송대 약탈·마중 → 새 수송대 보내기
 
 
 func get_system_name() -> String:
@@ -33,16 +34,31 @@ func on_day(world: World) -> void:
 	for army in war.armies:
 		if army.state == Army.State.MARCH or army.state == Army.State.WAIT:
 			army.compact(world.store)  # 자연사한 사람 정리
-			if army.units.is_empty():
+			if army.is_convoy() and army.crew.is_empty():
+				army.state = Army.State.DONE
+			elif not army.is_convoy() and army.units.is_empty():
+				Supply.scatter_train(world, army)
 				army.state = Army.State.DONE
 	for army in war.armies:
-		if army.state == Army.State.MARCH:
+		if army.is_convoy():
+			if army.state == Army.State.MARCH:
+				Supply.march_convoy(world, army)
+		elif army.state == Army.State.MARCH:
 			_supply(world, army)
 			_march(world, army)
-		elif army.state == Army.State.WAIT:
-			_arrive_hostile(world, army, army.from_city())
+		elif army.state == Army.State.WAIT or army.state == Army.State.BATTLE:
+			_supply(world, army)  # 기다리거나 싸우는 동안에도 먹음
+			if army.state == Army.State.WAIT:
+				_arrive_hostile(world, army, army.from_city())
 	_find_encounters(world)
+	Supply.find_raids(world)
+	Supply.order_convoys(world)
 	war.armies = war.armies.filter(func(a: Army) -> bool: return a.state != Army.State.DONE)
+
+
+## 매달 1일: 도시마다 모자란 수레를 조금씩 만듦
+func on_month_start(world: World) -> void:
+	Supply.build_carts(world)
 
 
 # ─────────────────────────────────────────────
@@ -71,7 +87,7 @@ static func _march(world: World, army: Army) -> void:
 	if not army.is_on_road():
 		_arrive(world, army, army.from_city())
 		return
-	army.progress += 1.0 / Realms.travel_days(world, army.from_city(), army.to_city())
+	army.progress += army.speed_factor() / Realms.travel_days(world, army.from_city(), army.to_city())
 	if army.progress < 1.0:
 		return
 	army.leg += 1
@@ -129,7 +145,7 @@ static func _find_encounters(world: World) -> void:
 	var war := world.war
 	var marching: Array[Army] = []
 	for a in war.armies:
-		if a.state == Army.State.MARCH and a.is_on_road():
+		if a.state == Army.State.MARCH and a.is_on_road() and not a.is_convoy():
 			marching.append(a)
 	for i in marching.size():
 		for j in range(i + 1, marching.size()):

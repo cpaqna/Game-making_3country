@@ -52,7 +52,7 @@ func _run(seed: int, report: bool) -> String:
 	for d in YEARS * GameConfig.DAYS_PER_YEAR:
 		game.simulation.step_day()
 		for army in world.war.armies:
-			if not seen.has(army.id):
+			if not seen.has(army.id) and not army.is_convoy():
 				seen[army.id] = true
 				dispatched += 1
 				if world.today < GameConfig.AI_WAR_START_DAY:

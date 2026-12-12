@@ -475,8 +475,7 @@ const BATTLE_TICKS_PER_DAY := 60
 const MAX_TICKS_PER_FRAME := 30
 ## 행군 중 식량: 평소의 1.5배 (설계서)
 const MARCH_FOOD_MULTIPLIER := 1.5
-## 출정할 때 챙기는 군량: 가는 길 일수 + 이 일수만큼. 단 고향 식량의 MARCH_FOOD_MAX_SHARE 까지만
-const MARCH_FOOD_EXTRA_DAYS := 30
+## 출정·수송 때 고향 식량에서 한 번에 덜어 갈 수 있는 최대 비율
 const MARCH_FOOD_MAX_SHARE := 0.5
 ## 군량이 떨어지면 하루마다 사기·체력이 깎임
 const NO_FOOD_MORALE_LOSS := 3.0
@@ -522,3 +521,32 @@ const AI_FOOD_LOW_DAYS := 90
 ## AI 도시 한 곳에서 동시에 벌이는 공사 수 상한, 착공 후에도 남겨 둘 금
 const AI_MAX_SITES := 2
 const AI_GOLD_RESERVE := 500.0
+
+
+# ─────────────────────────────────────────────
+# 보급: 치중대와 수송대 (Phase 4-⑤)
+# 근거: 한나라 변경 목간(거연한간) — 병사 한 달 곡식 약 3석(하루 약 0.1석), 소 수레 한 대에 25석.
+# 게임 단위 "1일분" = 사람 한 명 하루 식량(FOOD_PER_PERSON_PER_DAY) ≈ 0.1석
+# ─────────────────────────────────────────────
+
+## 소 수레 한 대에 싣는 군량 (일분). 25석 = 250일분
+const CART_CAPACITY := 250.0
+## 수레 한 대를 모는 수송인 수 (소 1마리 + 사람 2명)
+const CART_CREW := 2
+## 수레가 있는 군대의 행군 속도 배율. 보병 하루 약 60리, 소 수레 하루 약 30리
+const CART_SPEED_FACTOR := 0.5
+## 병사가 각자 들고 가는 군량 (일수)
+const SOLDIER_CARRY_DAYS := 10
+## 치중대(수레)가 싣고 함께 떠나는 군량 (일수, 병사 휴대분과 별도)
+const TRAIN_DAYS := 20
+## 수송인이 하루 먹는 양 (행군 병사의 MARCH_FOOD_MULTIPLIER 와 달리 평소만큼)
+const CREW_FOOD_MULTIPLIER := 1.0
+## 도시가 가질 수 있는 수레 수 = 인구 × 이 값 (처음에도 이만큼 가지고 시작)
+const CARTS_PER_PERSON := 0.025
+## 매달 1일, 모자란 수레를 최대 (한도 × 이 비율)만큼 새로 만듦. 한 대에 군수물자 CART_GOODS_COST
+const CART_BUILD_SHARE := 0.1
+const CART_GOODS_COST := 2.0
+## 군대의 군량이 이 일수보다 적게 남으면 고향(또는 가장 가까운 내 도시)에서 수송대를 보냄
+const SUPPLY_REORDER_DAYS := 7
+## 수송대 한 번에 보내는 양 (군대 소비 일수)
+const SUPPLY_CONVOY_DAYS := 30

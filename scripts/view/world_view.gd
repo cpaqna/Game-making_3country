@@ -351,10 +351,18 @@ func _draw_battle(wb: WarBattle, detailed: bool) -> void:
 	_label(p + Vector2(15, 5), wb.title(world), 13, Color(1, 0.85, 0.8))
 
 
-## 행군 중인 군대: 세력 색 깃발 + 가는 쪽 화살표 + 인원
+## 행군 중인 군대: 세력 색 깃발 + 가는 쪽 화살표 + 인원 (수레가 있으면 "+수레"). 수송대는 작은 수레 모양
 func _draw_army(army: Army) -> void:
 	var p := to_screen(army.world_pos(world))
 	var color := Realms.realm_color(world, army.realm)
+	if army.is_convoy():
+		var box := Rect2(p + Vector2(-7, -9), Vector2(14, 8))
+		draw_rect(box, Color(0.55, 0.38, 0.2))
+		draw_rect(box, color, false, 2.0)
+		draw_circle(p + Vector2(-4, 1), 2.5, Color(0.2, 0.15, 0.1))
+		draw_circle(p + Vector2(4, 1), 2.5, Color(0.2, 0.15, 0.1))
+		_label(p + Vector2(9, -2), "보급 %d" % army.carts, 11, Color(1, 0.9, 0.7))
+		return
 	var dir := (world.cities[army.to_city()].world_pos - world.cities[army.from_city()].world_pos).normalized()
 	if dir != Vector2.ZERO:
 		draw_line(p, p + dir * 22.0, Color.WHITE, 2.0, true)
@@ -364,6 +372,8 @@ func _draw_army(army: Army) -> void:
 	draw_rect(flag, color)
 	draw_rect(flag, Color.WHITE if army.realm == world.player_realm else Color(0, 0, 0, 0.7), false, 1.5)
 	var text := "%d" % army.alive_count()
+	if army.carts > 0:
+		text += "+수레"
 	if army.mission == Army.Mission.RETURN:
 		text += " (귀환)"
 	elif army.state == Army.State.WAIT:

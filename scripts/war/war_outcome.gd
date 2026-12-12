@@ -25,6 +25,7 @@ static func _resolve_field(world: World, wb: WarBattle) -> void:
 		var army := wb.armies[side]
 		army.compact(world.store)
 		if army.units.is_empty():
+			Supply.scatter_train(world, army)
 			army.state = Army.State.DONE
 			world.war.add_log(world, "%s 전멸" % army.label)
 			continue
@@ -47,6 +48,7 @@ static func _resolve_siege(world: World, wb: WarBattle) -> void:
 	world.war.add_log(world, "%s: %s 수비 성공 (공격군 전사 %d명)" % [wb.title(world),
 			Realms.realm_name(world, city.realm), wb.battle.killed[0]])
 	if army.units.is_empty():
+		Supply.scatter_train(world, army)
 		army.state = Army.State.DONE
 		return
 	retreat(world, army)
@@ -90,6 +92,9 @@ static func enter_city(world: World, army: Army, city_id: int) -> void:
 			store.set_city(pid, city_id)
 			store.set_stamina(pid, maxi(int(u.hp[i]), 1))
 			Arms.return_item(city, u, i)
+	# 치중대는 고향(내 도시일 때)으로 돌아가 원래 살던 곳에 풀림. 고향을 잃었으면 이 도시로
+	var home := army.home_city if world.cities[army.home_city].realm == army.realm else city_id
+	Supply.release_train(world, army, home)
 	city.food += army.food
 	army.food = 0.0
 	army.state = Army.State.DONE
@@ -150,5 +155,6 @@ static func _disband_lost(world: World, army: Army, city_id: int) -> void:
 	for pid in army.member_ids():
 		store.set_role(pid, Role.FARMER, world.today)
 		store.set_rank(pid, PopulationStore.Rank.COMMONER)
+	army.carts = 0  # 갈 곳 없는 군대의 수레는 버려짐
 	world.war.add_log(world, "%s, 돌아갈 곳이 없어 %s에 흩어짐" % [army.label, world.cities[city_id].name])
 	enter_city(world, army, city_id)

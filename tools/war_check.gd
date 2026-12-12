@@ -68,7 +68,8 @@ func _check_march_and_siege() -> void:
 	var food0 := army.food
 	sim.step_day()
 	_expect("하루 행군: 길 위에 있음", army.progress > 0.0 and army.progress < 1.0, "%.2f" % army.progress)
-	_expect("하루 군량 = 인원 × 1.5", absf(food0 - army.food - n * 1.5) < 1.0, "%.0f" % (food0 - army.food))
+	var expect_food := n * 1.5 + army.crew.size() * GameConfig.CREW_FOOD_MULTIPLIER
+	_expect("하루 군량 = 병사 × 1.5 + 수송인 × 1", absf(food0 - army.food - expect_food) < 1.0, "%.0f" % (food0 - army.food))
 	var started_siege := false
 	var days := 0
 	while days < 80 and (not world.war.armies.is_empty() or not world.war.battles.is_empty()):
@@ -99,7 +100,7 @@ func _check_empty_city() -> void:
 			world.store.set_role(id, PopulationStore.Role.FARMER)
 	world.cities[YINGCHUAN].role_targets.soldier = 0.0
 	EconomySystem.take_census(world)
-	Expedition.dispatch(world, JINLIU, 300, YINGCHUAN)
+	Expedition.dispatch(world, JINLIU, 300, YINGCHUAN, false)  # 치중대 없이 빠르게 (5일)
 	var fought := false
 	for d in 10:
 		sim.step_day()
