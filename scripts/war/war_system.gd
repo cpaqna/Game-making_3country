@@ -9,6 +9,7 @@ extends SimSystem
 ##
 ## [하루 순서] (날짜 넘기기 전 남은 전투 틱: Simulation.step_day) → 끝난 전투 정리(WarOutcome) → 자연사 정리
 ##   → 현지 조달·군량 → 행군(수송대는 Convoys.march) → 마주침 → 도착 → 영채(꺼내기·둔전·적 도착) → 수송대 약탈·마중 → 새 수송대
+##   → 척후 → 백성의 보고 (Phase 4-⑥)
 
 
 func get_system_name() -> String:
@@ -55,6 +56,8 @@ func on_day(world: World) -> void:
 	Depots.daily(world)
 	Convoys.find_meetings(world)
 	Convoys.order_convoys(world)
+	Scouts.daily(world)  # 척후 (Phase 4-⑥)
+	FarmerWatch.daily(world)  # 백성의 보고
 	war.armies = war.armies.filter(func(a: Army) -> bool: return a.state != Army.State.DONE)
 
 

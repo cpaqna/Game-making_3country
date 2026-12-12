@@ -2,8 +2,9 @@ class_name Vision
 extends RefCounted
 ## 시야 (전장의 안개, Phase 4-⑤ 보급 2부)
 ##
-## 한 세력은 자기 도시·군대(수송대 포함)·영채 둘레만 봅니다. 그 밖의 적 군대·수송대·영채·전투는 보이지 않습니다.
-##   - 도시 둘레 VISION_CITY, 군대 둘레 VISION_ARMY, 영채 둘레 VISION_DEPOT (전국 지도 좌표 거리)
+## 한 세력은 자기 도시(성루 거리)·군대(수송대 포함)·영채·척후 둘레만 봅니다. (척후는 Phase 4-⑥) 그 밖의 적 군대·수송대·영채·전투는 보이지 않습니다.
+##   - 도시 둘레 VISION_CITY, 군대 둘레 VISION_ARMY, 영채 둘레 VISION_DEPOT, 척후 둘레 VISION_SCOUT (전국 지도 좌표 거리)
+##   - 성 밖 들판의 적은 농민이 보고 달려와 늦게 알려 줌 (FarmerWatch)
 ##   - 산 속(data/world_map.json 의 mountains)에 있는 것은 VISION_MOUNTAIN_FACTOR 만큼 더 가까이 가야 보임
 ##   - 도시 자체(큰 성)는 언제나 보임
 ## 계산만 하는 곳입니다. 화면(WorldView·WarPanel)이 플레이어 세력 기준으로 무엇을 그릴지 정할 때 씁니다.
@@ -27,6 +28,10 @@ static func sees(world: World, realm: int, pos: Vector2) -> bool:
 	r = GameConfig.VISION_DEPOT * f
 	for d in world.war.depots:
 		if d.realm == realm and d.world_pos(world).distance_to(pos) <= r:
+			return true
+	r = GameConfig.VISION_SCOUT * f
+	for s in world.war.scouts:
+		if s.realm == realm and s.state != Scout.State.DONE and s.pos.distance_to(pos) <= r:
 			return true
 	return false
 

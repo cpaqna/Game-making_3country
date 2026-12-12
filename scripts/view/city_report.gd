@@ -17,10 +17,17 @@ static func city_brief(world: World, city_id: int) -> String:
 	t += "%s\n" % city.description
 	if city.historical_population > 0:
 		t += "[color=#bbbbbb]실제 %s 인구 %s명 (140년 호구 조사)[/color]\n" % [city.commandery, comma(city.historical_population)]
-	t += "인구 %s · 병사 %s · 성인 %s\n" % [comma(city.census.population), comma(city.census.soldiers), comma(city.census.adults)]
-	t += "식량 %s (비축 %d일) · 군수 %s · 금 %s\n" % [comma(int(city.food)), int(city.food_reserve_days()),
-		comma(int(city.goods)), comma(int(city.gold))]
-	t += "치안 %d · 교화도 %d · 무기 %s\n" % [int(city.security), int(city.education), Arms.stock_text(city.arms.weapon)]
+	if not Intel.knows_city(world, world.player_realm, city_id):
+		# 정보망 밖: 누구나 아는 것(주인·대략 인구)만 (Phase 4-⑥)
+		t += "인구 %s명\n" % Intel.rough_count(city.census.population)
+		t += "[color=#bbbbbb]정보망 밖이라 병력·군량을 모릅니다. (교화도·상업이 높은 도시는 더 멀리 알고, 척후를 보내면 보입니다)[/color]\n"
+	else:
+		t += "인구 %s · 병사 %s · 성인 %s\n" % [comma(city.census.population), comma(city.census.soldiers), comma(city.census.adults)]
+		t += "식량 %s (비축 %d일) · 군수 %s · 금 %s\n" % [comma(int(city.food)), int(city.food_reserve_days()),
+			comma(int(city.goods)), comma(int(city.gold))]
+		t += "치안 %d · 교화도 %d · 무기 %s\n" % [int(city.security), int(city.education), Arms.stock_text(city.arms.weapon)]
+	if city.realm == world.player_realm and world.player_realm != RealmData.NONE:
+		t += "정보망 %s (교화도 %d + 상업 %d)\n" % [_range_text(Intel.intel_range(city)), int(city.education), int(Intel.commerce(city))]
 	var roads := PackedStringArray()
 	for n in city.neighbors:
 		roads.append("%s %d일" % [world.cities[n].name, Realms.travel_days(world, city.id, n)])
@@ -37,15 +44,23 @@ static func realm_table(world: World, selected_city: int) -> String:
 		var s := Realms.totals(world, r.id)
 		var mark := " ★" if r.id == world.player_realm else ""
 		t += "[cell][color=#%s]■[/color] %s%s  [/cell]" % [r.color.to_html(false), r.name, mark]
-		t += "[cell]%d  [/cell][cell]%s  [/cell][cell]%s  [/cell][cell]%s[/cell]" % [
-			s.cities, comma(s.population), comma(s.soldiers), comma(int(s.food))]
-	t += "[/table]\n"
+		if Intel.knows_realm(world, world.player_realm, r.id):
+			t += "[cell]%d  [/cell][cell]%s  [/cell][cell]%s  [/cell][cell]%s[/cell]" % [
+				s.cities, comma(s.population), comma(s.soldiers), comma(int(s.food))]
+		else:  # 정보망 밖 도시가 있으면 도시 수·대략 인구만
+			t += "[cell]%d  [/cell][cell]%s  [/cell][cell]?  [/cell][cell]?[/cell]" % [s.cities, Intel.rough_count(s.population)]
+	t += "[/table]\n[color=#bbbbbb]? = 정보망 밖 도시가 있어 모름[/color]\n"
 	var r_id := world.cities[selected_city].realm
 	t += "\n[b]%s 군주[/b]: %s" % [Realms.realm_name(world, r_id), Realms.ruler_text(world, r_id)]
 	return t
 
 
 static func city_text(world: World, city: CityData, s: Dictionary) -> String:
+	if not Intel.knows_city(world, world.player_realm, city.id):
+		return "[font_size=20][b]%s[/b][/font_size]  [color=#%s]■[/color] %s\n인구 %s명\n\n정보망 밖이라 자세한 사정을 모릅니다.\n" % [
+			city.name, Realms.realm_color(world, city.realm).to_html(false), Realms.realm_name(world, city.realm),
+			Intel.rough_count(city.census.population)] \
+			+ "내 도시의 교화도·상업을 높이면 정보망이 넓어지고, 척후를 보내 근처를 살피면 보입니다."
 	var t := "[font_size=20][b]%s[/b][/font_size]  [color=#%s]■[/color] %s  (%s)\n" % [city.name,
 		Realms.realm_color(world, city.realm).to_html(false), Realms.realm_name(world, city.realm), city.description]
 	t += "인구 %s명  (남 %s / 여 %s)\n" % [comma(s.total), comma(s.male), comma(s.female)]
@@ -102,10 +117,16 @@ static func realm_cities_text(world: World, selected_city: int) -> String:
 	for id in Realms.cities_of(world, city.realm):
 		var c := world.cities[id]
 		var mark := "▶ " if id == selected_city else "　"
+		if not Intel.knows_city(world, world.player_realm, id):
+			t += "%s[url=%d]%s[/url]  인구 %s · (정보망 밖)\n" % [mark, id, c.name, Intel.rough_count(c.census.population)]
+			continue
 		t += "%s[url=%d]%s[/url]  인구 %s · 병사 %s · 식량 %d일 · 금 %s\n" % [mark, id, c.name,
 			comma(c.census.population), comma(c.census.soldiers), int(c.food_reserve_days()), comma(int(c.gold))]
 	var s := Realms.totals(world, city.realm)
-	t += "\n[b]합계[/b] 도시 %d · 인구 %s · 병사 %s\n" % [s.cities, comma(s.population), comma(s.soldiers)]
+	if Intel.knows_realm(world, world.player_realm, city.realm):
+		t += "\n[b]합계[/b] 도시 %d · 인구 %s · 병사 %s\n" % [s.cities, comma(s.population), comma(s.soldiers)]
+	else:
+		t += "\n[b]합계[/b] 도시 %d · 인구 %s · 병사 ?\n" % [s.cities, Intel.rough_count(s.population)]
 	t += "\n길로 이어진 도시: "
 	var parts := PackedStringArray()
 	for n in city.neighbors:
@@ -131,6 +152,8 @@ static func ai_text(world: World, realm_id: int) -> String:
 
 ## 고른 도시의 잠재력 85 이상 인재 명단 (역사 인물 + 무명 인재)
 static func talent_text(world: World, selected_city: int) -> String:
+	if not Intel.knows_city(world, world.player_realm, selected_city):
+		return "[b]%s 인재 명단[/b]\n정보망 밖이라 어떤 인재가 있는지 모릅니다." % world.cities[selected_city].name
 	var store := world.store
 	var ids := PackedInt32Array()
 	for id in FamousPeopleLoader.find_talents(world, 85):
@@ -153,6 +176,11 @@ static func talent_text(world: World, selected_city: int) -> String:
 			store.potential[id], store.leadership[id], store.might[id], store.politics[id], store.admin[id]])
 	t += "\n".join(parts)
 	return t
+
+
+## 지도 거리 → "행군 약 N일 거리"
+static func _range_text(dist: float) -> String:
+	return "행군 약 %d일 거리" % maxi(int(round(dist / GameConfig.MAP_UNITS_PER_MARCH_DAY)), 1)
 
 
 ## 연간 집계 사전 → 화면용 숫자 4개 (출생, 사망, 결혼, 성인 발현)

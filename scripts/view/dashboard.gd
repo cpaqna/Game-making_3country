@@ -27,6 +27,8 @@ var admin_panel: AdminPanel
 var arms_panel: ArmsPanel
 var expedition_window: PausingWindow
 var expedition_panel: ExpeditionPanel
+## 백성의 보고 팝업 (지도 왼쪽 위)
+var report_toast: ReportToast
 ## 지금 보는 도시 ID
 var selected_city := 0
 ## 마지막으로 통계를 다시 그린 뒤 흐른 실제 시간(초)
@@ -84,7 +86,11 @@ func _build_ui() -> void:
 	world_view.tile_clicked.connect(_on_tile_clicked)
 	world_view.hover_changed.connect(_on_hover_changed)
 	world_view.battle_clicked.connect(func(wb: WarBattle) -> void: side_panel.show_battle(wb))
+	world_view.point_picked.connect(func(p: Vector2) -> void: side_panel.war_panel.send_scout(p))
 	left.add_child(world_view)
+	report_toast = ReportToast.new()
+	report_toast.fly_requested.connect(func(p: Vector2) -> void: world_view.fly_to_point(p))
+	world_view.add_child(report_toast)
 	palette = BuildPalette.new()
 	left.add_child(palette)
 	palette.setup(game.time)
@@ -106,6 +112,7 @@ func _build_ui() -> void:
 	side_panel.fit_requested.connect(func() -> void: world_view.fit_all())
 	side_panel.point_requested.connect(func(p: Vector2) -> void: world_view.fly_to_point(p))
 	side_panel.player_realm_changed.connect(_on_player_realm_changed)
+	side_panel.war_panel.scout_pick_requested.connect(func() -> void: world_view.pick_point_mode = true)
 
 	# 내정 창: 화면 전체를 덮고 가운데에 뜨는 임시 창 (다음 단계에서 내용을 채움)
 	admin_window = PausingWindow.new()
@@ -153,6 +160,7 @@ func _on_world_created() -> void:
 	arms_panel.rebuild()
 	expedition_panel.rebuild()
 	world_view.show_world(world)
+	report_toast.reset(world)
 	side_panel.rebuild()
 	select_city(selected_city)
 
@@ -170,6 +178,7 @@ func _on_days_advanced() -> void:
 	time_bar.set_date_text(world.date_text())  # 날짜는 매번 바로 바꿈 (가벼움)
 	time_bar.set_battle_mode(game.in_battle_time())
 	world_view.queue_redraw()  # 공사 진행 막대·인구 숫자
+	report_toast.check(world)  # 백성의 보고 (Phase 4-⑥)
 	_needs_refresh = true
 
 
