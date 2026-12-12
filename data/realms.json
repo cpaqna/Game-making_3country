@@ -1,16 +1,16 @@
 {
-	"_설명": "190년 정월(반동탁연합) 무렵의 군웅 세력. 배열 순서 = 세력 ID (cities.json 의 realm 값). ruler = 군주 이름(famous_people.json 에 같은 이름의 인물이 있으면 그 사람과 연결), color = 지도 색(#RRGGBB). player_realm = 처음에 플레이어가 맡는 세력 ID (전국 지도 화면에서 바꿀 수 있음).",
+	"_설명": "190년 정월(반동탁연합) 무렵의 군웅 세력. 배열 순서 = 세력 ID (cities.json 의 realm 값). ruler = 군주 이름(famous_people.json 에 같은 이름의 인물이 있으면 그 사람과 연결), color = 지도 색(#RRGGBB). player_realm = 처음에 플레이어가 맡는 세력 ID (옆 패널에서 바꿀 수 있음). aggression = AI 군주의 호전성(0~1): 높을수록 병사 비율을 높이고, 자주·불리해도 출정함 (플레이어 세력은 쓰지 않음).",
 	"player_realm": 3,
 	"realms": [
-		{ "id": 0, "name": "동탁군", "ruler": "동탁", "color": "#3a3a3a", "description": "낙양을 장악하고 황제를 끼고 있는 서량 군벌" },
-		{ "id": 1, "name": "원소군", "ruler": "원소", "color": "#e0c040", "description": "반동탁연합의 맹주. 하북 명문가" },
-		{ "id": 2, "name": "공손찬군", "ruler": "공손찬", "color": "#d9d9d9", "description": "백마의종을 거느린 북방 기병 세력" },
-		{ "id": 3, "name": "조조군", "ruler": "조조", "color": "#2f4fa0", "description": "진류에서 의병을 일으킨 신진 세력" },
-		{ "id": 4, "name": "원술군", "ruler": "원술", "color": "#e07b39", "description": "남양의 부를 쥔 원씨 적자" },
-		{ "id": 5, "name": "손견군", "ruler": "손견", "color": "#c0392b", "description": "장사태수. 강동의 호랑이" },
-		{ "id": 6, "name": "유표군", "ruler": "유표", "color": "#2e8b57", "description": "형주를 맡은 청류 명사" },
-		{ "id": 7, "name": "유언군", "ruler": "유언", "color": "#8e6fb5", "description": "익주목. 험한 길 너머에 웅거" },
-		{ "id": 8, "name": "도겸군", "ruler": "도겸", "color": "#8b5a2b", "description": "서주목. 단양병을 거느림" },
-		{ "id": 9, "name": "유비군", "ruler": "유비", "color": "#4caf50", "description": "평원의 의용군. 작지만 인재가 모임" }
+		{ "id": 0, "name": "동탁군", "ruler": "동탁", "color": "#3a3a3a", "aggression": 0.7, "description": "낙양을 장악하고 황제를 끼고 있는 서량 군벌" },
+		{ "id": 1, "name": "원소군", "ruler": "원소", "color": "#e0c040", "aggression": 0.6, "description": "반동탁연합의 맹주. 하북 명문가" },
+		{ "id": 2, "name": "공손찬군", "ruler": "공손찬", "color": "#d9d9d9", "aggression": 0.8, "description": "백마의종을 거느린 북방 기병 세력" },
+		{ "id": 3, "name": "조조군", "ruler": "조조", "color": "#2f4fa0", "aggression": 0.6, "description": "진류에서 의병을 일으킨 신진 세력" },
+		{ "id": 4, "name": "원술군", "ruler": "원술", "color": "#e07b39", "aggression": 0.5, "description": "남양의 부를 쥔 원씨 적자" },
+		{ "id": 5, "name": "손견군", "ruler": "손견", "color": "#c0392b", "aggression": 0.8, "description": "장사태수. 강동의 호랑이" },
+		{ "id": 6, "name": "유표군", "ruler": "유표", "color": "#2e8b57", "aggression": 0.2, "description": "형주를 맡은 청류 명사" },
+		{ "id": 7, "name": "유언군", "ruler": "유언", "color": "#8e6fb5", "aggression": 0.1, "description": "익주목. 험한 길 너머에 웅거" },
+		{ "id": 8, "name": "도겸군", "ruler": "도겸", "color": "#8b5a2b", "aggression": 0.3, "description": "서주목. 단양병을 거느림" },
+		{ "id": 9, "name": "유비군", "ruler": "유비", "color": "#4caf50", "aggression": 0.3, "description": "평원의 의용군. 작지만 인재가 모임" }
 	]
 }

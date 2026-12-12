@@ -17,6 +17,7 @@ var order_label: Label
 var selected: WarBattle = null
 var _buttons_for: WarBattle = null
 var _buttons_finished := false
+var _buttons_built := false
 
 
 func setup(p_game: GameLoop) -> void:
@@ -60,8 +61,9 @@ func refresh() -> void:
 ## 명령 버튼: 고른 전투에 내 편이 있을 때만
 func _rebuild_buttons() -> void:
 	var finished := selected != null and selected.battle.finished
-	if _buttons_for == selected and _buttons_finished == finished:
+	if _buttons_built and _buttons_for == selected and _buttons_finished == finished:
 		return
+	_buttons_built = true
 	_buttons_for = selected
 	_buttons_finished = finished
 	for c in order_buttons.get_children():

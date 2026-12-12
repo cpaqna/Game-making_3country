@@ -485,3 +485,40 @@ const NO_FOOD_STAMINA_LOSS := 2
 const ENCOUNTER_RANGE := 0.04
 ## 최근 소식(출발·전투·함락) 몇 줄을 기억할지
 const WAR_LOG_SIZE := 12
+
+
+# ─────────────────────────────────────────────
+# AI 군주 (Phase 4-④)
+# ─────────────────────────────────────────────
+
+## AI 군주가 생각하는 날: 매달 이 날 (1일 인구 조사가 끝난 다음 날)
+const AI_THINK_DAY := 2
+## 게임 시작 후 이 일수 동안은 AI 가 출정하지 않음 (플레이어가 준비할 시간)
+const AI_WAR_START_DAY := 90
+## 한 번 출정한 세력은 이 일수 동안 새로 출정하지 않음
+const AI_WAR_COOLDOWN_DAYS := 60
+## 출정할 때 도시에 남겨 두는 병사 비율 (위협받는 도시는 AI_GARRISON_KEEP_THREAT)
+const AI_GARRISON_KEEP := 0.3
+const AI_GARRISON_KEEP_THREAT := 0.6
+## 이보다 적은 병력으로는 출정하지 않음
+const AI_MIN_ARMY := 300
+## 성을 지키는 쪽의 힘을 병사 수의 몇 배로 볼지 (성벽·해자 때문에 공성은 어려움)
+const AI_SIEGE_DEFENSE_FACTOR := 2.0
+## 출정 조건: 보낼 병력 ÷ (수비 병사 × 위 배수) 가 (기준 - 호전성 × 감소폭) 이상
+const AI_ATTACK_RATIO_BASE := 1.3
+const AI_ATTACK_RATIO_AGGRESSION := 0.6
+## 이웃 적 도시 병사 중 이만큼을 "우리 도시를 노리는 위협"으로 봄
+const AI_NEIGHBOR_THREAT_SHARE := 0.5
+## 병사 비율 = 처음 비율 + 호전성 × AI_SOLDIER_AGGRESSION_BONUS (+ 위협받으면 AI_SOLDIER_THREAT_BONUS, 식량이 모자라면 - AI_SOLDIER_FAMINE_CUT)
+const AI_SOLDIER_AGGRESSION_BONUS := 0.06
+const AI_SOLDIER_THREAT_BONUS := 0.04
+const AI_SOLDIER_FAMINE_CUT := 0.03
+const AI_SOLDIER_MIN := 0.03
+const AI_SOLDIER_MAX := 0.22
+## 공사가 밀려 있으면 역부 비율을 이만큼 올림
+const AI_LABORER_BUILD_BONUS := 0.03
+## 비축 식량이 이 일수보다 적으면 "식량 부족"으로 판단
+const AI_FOOD_LOW_DAYS := 90
+## AI 도시 한 곳에서 동시에 벌이는 공사 수 상한, 착공 후에도 남겨 둘 금
+const AI_MAX_SITES := 2
+const AI_GOLD_RESERVE := 500.0

@@ -68,9 +68,12 @@ static func _surrender_defenders(world: World, battle: Battle) -> void:
 ## 도시를 점령: 주인을 바꾸고 군대를 그 도시에 들여보냄
 static func capture(world: World, army: Army, city_id: int) -> void:
 	var city := world.cities[city_id]
-	var old := Realms.realm_name(world, city.realm)
+	var old_realm := city.realm
+	var old := Realms.realm_name(world, old_realm)
 	city.realm = army.realm
 	world.war.add_log(world, "%s 함락! %s → %s" % [city.name, old, Realms.realm_name(world, army.realm)])
+	if old_realm != RealmData.NONE and Realms.cities_of(world, old_realm).is_empty():
+		world.war.add_log(world, "%s 멸망 (마지막 도시 %s를 잃음)" % [old, city.name])
 	enter_city(world, army, city_id)
 
 

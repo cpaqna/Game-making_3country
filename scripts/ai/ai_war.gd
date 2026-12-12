@@ -1,0 +1,77 @@
+class_name AiWar
+extends RefCounted
+## AI 군주의 전쟁 판단. (Phase 4-④)
+##
+## 매달 한 번, 출정을 쉬는 기간이 아니면 호전성 확률로 출정을 고민합니다.
+##   - 후보: 내 도시와 길로 바로 이어진 다른 세력(또는 공백지) 도시
+##   - 보낼 병력 = 출발 도시 병사 × (1 - 남길 비율). 위협받는 도시는 더 많이 남김
+##   - 수비 힘 = 목표 도시 병사 × AI_SIEGE_DEFENSE_FACTOR (성벽·해자)
+##   - 보낼 병력 ÷ 수비 힘 이 (기준 - 호전성 × 감소폭) 이상이어야 출정
+##   - 그런 후보 중 "힘의 비율 × 목표 인구 ÷ 거리" 가 가장 큰 곳 한 곳만 공격
+## 이미 출정한 도시, 이미 노리는 목표, 다른 군대가 공성 중인 도시는 건너뜁니다.
+
+
+static func plan(world: World, realm: RealmData) -> void:
+	if world.today < GameConfig.AI_WAR_START_DAY or world.today < realm.ai_next_war_day:
+		return
+	if world.rng.randf() > realm.aggression:
+		return  # 이번 달은 싸우지 않기로 함
+	var need := GameConfig.AI_ATTACK_RATIO_BASE - realm.aggression * GameConfig.AI_ATTACK_RATIO_AGGRESSION
+	var best_score := 0.0
+	var best_src := -1
+	var best_dst := -1
+	var best_count := 0
+	for src in Realms.cities_of(world, realm.id):
+		if _army_out_from(world, src):
+			continue
+		var city := world.cities[src]
+		var keep := GameConfig.AI_GARRISON_KEEP_THREAT if threat_to(world, src) > city.census.soldiers else GameConfig.AI_GARRISON_KEEP
+		var count := int(city.census.soldiers * (1.0 - keep))
+		if count < GameConfig.AI_MIN_ARMY:
+			continue
+		for dst in city.neighbors:
+			var target := world.cities[dst]
+			if target.realm == realm.id or _targeted(world, realm.id, dst) or world.war.siege_at(dst) != null:
+				continue
+			var defense := maxf(target.census.soldiers * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)
+			var ratio := count / defense
+			if ratio < need:
+				continue
+			var score: float = minf(ratio, 4.0) * (target.census.population + 1000) / maxf(Realms.travel_days(world, src, dst), 1)
+			if score > best_score:
+				best_score = score
+				best_src = src
+				best_dst = dst
+				best_count = count
+	if best_src < 0:
+		return
+	if Expedition.dispatch(world, best_src, best_count, best_dst) != null:
+		realm.ai_next_war_day = world.today + GameConfig.AI_WAR_COOLDOWN_DAYS
+
+
+## 이 도시를 노릴 수 있는 적의 힘: 이웃 다른 세력 도시 병사 × AI_NEIGHBOR_THREAT_SHARE + 이 도시로 오는 적군
+static func threat_to(world: World, city_id: int) -> float:
+	var city := world.cities[city_id]
+	var t := 0.0
+	for n in city.neighbors:
+		var other := world.cities[n]
+		if other.realm != city.realm and other.realm != RealmData.NONE:
+			t += other.census.soldiers * GameConfig.AI_NEIGHBOR_THREAT_SHARE
+	for a in world.war.armies:
+		if a.realm != city.realm and a.mission == Army.Mission.ATTACK and a.target_city == city_id:
+			t += a.alive_count()
+	return t
+
+
+static func _army_out_from(world: World, city_id: int) -> bool:
+	for a in world.war.armies:
+		if a.home_city == city_id and a.mission == Army.Mission.ATTACK:
+			return true
+	return false
+
+
+static func _targeted(world: World, realm_id: int, city_id: int) -> bool:
+	for a in world.war.armies:
+		if a.realm == realm_id and a.mission == Army.Mission.ATTACK and a.target_city == city_id:
+			return true
+	return false
