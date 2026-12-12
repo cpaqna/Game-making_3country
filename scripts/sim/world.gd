@@ -16,6 +16,8 @@ var cities: Array[CityData] = []
 var realms: Array[RealmData] = []
 ## 도시끼리 이어진 길. Vector2i(도시A, 도시B)
 var roads: Array[Vector2i] = []
+## 배로 갈 수 있는 물길: Vector2i(작은 도시 ID, 큰 도시 ID) → 물길 이름 (data/waterways.json, Phase 4-⑤)
+var waterways := {}
 ## 플레이어가 맡은 세력 ID (내정·병장기 창에는 이 세력 도시만 나옴)
 var player_realm := 0
 ## 움직이는 군대와 벌어지는 전투 (Phase 4-③)
@@ -33,6 +35,8 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 	w.rng.seed = seed
 	w.cities = DataLoader.load_cities(city_limit)
 	w.roads = DataLoader.load_roads(w.cities.size(), city_limit)
+	if city_limit <= 0:
+		w.waterways = DataLoader.load_waterways(w.cities.size())
 	w.realms = DataLoader.load_realms()
 	w.player_realm = DataLoader.load_player_realm()
 	PopulationGenerator.generate(w)

@@ -18,15 +18,17 @@ enum State {
 	BATTLE,  # 전투 중 (WarBattle 이 진행)
 	WAIT,    # 목표 도시에서 다른 전투가 끝나기를 기다리는 중
 	DONE,    # 도시로 들어갔거나 전멸 (곧 목록에서 지움)
+	CAMP,    # 영채를 지키며 길 위에 머무는 중 (Phase 4-⑤ 영채 수비대)
 }
-const STATE_NAMES := ["행군", "전투", "대기", "끝"]
+const STATE_NAMES := ["행군", "전투", "대기", "끝", "영채 수비"]
 
 enum Mission {
 	ATTACK,  # 목표 도시를 공격 (적 도시면 공성전, 내 도시면 들어가 주둔)
 	RETURN,  # 싸움에 져서(또는 수송을 마치고) 고향으로 돌아가는 중
-	SUPPLY,  # 수송대: supply_for 군대에게 군량을 가져가는 중
+	SUPPLY,  # 수송대: supply_for 군대(또는 supply_depot 영채)에게 군량을 가져가는 중
+	GUARD,   # 영채 수비대: guard_of 영채를 지킴
 }
-const MISSION_NAMES := ["공격", "귀환", "수송"]
+const MISSION_NAMES := ["공격", "귀환", "수송", "수비"]
 
 ## 적 수송대를 덮쳤을 때 어떻게 할지 (Phase 4-⑤)
 enum RaidPolicy {
@@ -64,8 +66,13 @@ var carts := 0
 var crew := PackedInt32Array()
 ## 수송대가 실어 나르는 군량 (수송인 자신이 먹을 몫인 food 와 따로)
 var cargo := 0.0
-## 수송대가 군량을 가져다줄 군대 번호
+## 수송대가 군량을 가져다줄 군대 번호 (영채로 가면 -1)
 var supply_for := 0
+## 수송대가 군량을 가져다줄 영채 번호 (-1 = 영채 아님) / 수비대가 지키는 영채 번호
+var supply_depot := -1
+var guard_of := -1
+## 수송대가 수레 대신 배를 쓰는지 (물길로만 가는 길일 때)
+var boats := 0
 ## 이 군대에 수송대를 보낼 수 없다는 소식을 이미 남겼는지 (같은 소식 반복 방지)
 var supply_warned := false
 ## 적 수송대를 덮쳤을 때의 방식
@@ -132,6 +139,7 @@ func compact_crew(store: PopulationStore) -> void:
 			keep.append(pid)
 	crew = keep
 	carts = mini(carts, crew.size() / GameConfig.CART_CREW)
+	boats = mini(boats, crew.size() / GameConfig.BOAT_CREW)
 
 
 ## 하루 군량 소비량 (병사는 행군 배율, 수송인은 평소만큼)
@@ -147,7 +155,9 @@ func food_days() -> float:
 
 ## 행군 속도 배율: 수레(내 치중대든 빼앗은 수레든)가 있으면 수레 속도
 func speed_factor() -> float:
-	return GameConfig.CART_SPEED_FACTOR if carts > 0 or hauled_carts > 0 else 1.0
+	if carts > 0 or hauled_carts > 0:
+		return GameConfig.CART_SPEED_FACTOR
+	return GameConfig.BOAT_SPEED_FACTOR if boats > 0 else 1.0
 
 
 func is_convoy() -> bool:
@@ -155,7 +165,7 @@ func is_convoy() -> bool:
 
 
 ## 수송대가 찾아갈 도시: 길 위면 가고 있는 도시(곧 닿을 곳), 도시에 있으면 그 도시
-## (같은 길 위에서 가까워지면 그 자리에서 건넴: Supply.find_raids)
+## (같은 길 위에서 가까워지면 그 자리에서 건넴: Convoys.find_meetings)
 func anchor_city() -> int:
 	return to_city()
 

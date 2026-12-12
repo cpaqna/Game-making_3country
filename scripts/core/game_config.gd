@@ -550,3 +550,39 @@ const CART_GOODS_COST := 2.0
 const SUPPLY_REORDER_DAYS := 7
 ## 수송대 한 번에 보내는 양 (군대 소비 일수)
 const SUPPLY_CONVOY_DAYS := 30
+
+
+# ─────────────────────────────────────────────
+# 보급 2부: 영채·시야·물길·현지 조달 (Phase 4-⑤)
+# 길 위 거리 단위는 전국 지도 좌표 (보병 하루 행군 = MAP_UNITS_PER_MARCH_DAY = 18)
+# ─────────────────────────────────────────────
+
+## 영채 창고 한 곳에 쌓을 수 있는 군량 (일분). 1만 석
+const DEPOT_CAPACITY := 100000.0
+## 영채를 세울 때 남기는 수비대: 군대 백인단의 이 비율 (최소 1개)
+const DEPOT_GUARD_SHARE := 0.2
+## 영채에서 이 거리 안의 내 군대는 매일 군량을 DEPOT_TOPUP_DAYS 일분까지 채움 (약 2일 거리)
+const DEPOT_DRAW_DISTANCE := 36.0
+const DEPOT_TOPUP_DAYS := 15
+## 영채 군량이 (근처 군대 하루 소비 × 이 일수)보다 적으면 뒤쪽 도시가 수송대를 보냄
+const DEPOT_REORDER_DAYS := 20
+## 둔전: 영채를 세우고 이 일수가 지나면 수비병이 농사지어 하루 이만큼씩 군량을 만듦 (자기 먹을 것보다 조금 많음)
+const DUNTIAN_START_DAYS := 90
+const DUNTIAN_FOOD_PER_GUARD := 1.8
+## 시야 (지도 좌표 거리): 내 도시·군대·영채 둘레만 보임. 산 속에 있는 것은 이 배율만큼 가까이 가야 보임
+## 도시 자체(큰 성)는 언제나 보임
+const VISION_CITY := 45.0
+const VISION_ARMY := 30.0
+const VISION_DEPOT := 25.0
+const VISION_MOUNTAIN_FACTOR := 0.5
+## 배: 한 척에 2,000일분(200석), 사공 5명. 물길(data/waterways.json)로만 이어진 수송은 배로 감 (수레보다 두 배 빠름)
+const BOAT_CAPACITY := 2000.0
+const BOAT_CREW := 5
+const BOAT_SPEED_FACTOR := 1.0
+## 강가 도시(지도에 강이 있는 도시)가 가진 배 수 = 인구 × 이 값
+const BOATS_PER_PERSON := 0.002
+## 현지 조달: 적 도시 앞에 머무는 군대는 병사 1명당 하루 이만큼을 그 도시 들판에서 거둠 (도시 식량에서 빠짐)
+## 단 하루에 그 도시 식량의 FORAGE_MAX_SHARE 까지만, 거둘 때마다 치안이 FORAGE_SECURITY_LOSS 떨어짐
+const FORAGE_PER_SOLDIER := 0.3
+const FORAGE_MAX_SHARE := 0.002
+const FORAGE_SECURITY_LOSS := 0.05

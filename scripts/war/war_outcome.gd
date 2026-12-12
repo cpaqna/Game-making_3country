@@ -32,7 +32,8 @@ static func _resolve_field(world: World, wb: WarBattle) -> void:
 			world.war.add_log(world, "%s 전멸" % army.label)
 			continue
 		if side == w:
-			army.state = Army.State.MARCH  # 이긴 쪽은 가던 길을 계속
+			# 이긴 쪽은 가던 길을 계속 (영채 수비대는 다시 영채를 지킴)
+			army.state = Army.State.CAMP if army.mission == Army.Mission.GUARD else Army.State.MARCH
 		else:
 			retreat(world, army)
 	var text := "무승부" if w < 0 else "%s 승리" % Realms.realm_name(world, wb.armies[w].realm)

@@ -216,11 +216,18 @@ func _draw() -> void:
 			_draw_city_detail(city)
 		else:
 			_draw_city_dot(city)
+	# 군대·영채·전투: 내 편이거나 내 시야 안에 있는 것만 (Vision, 전장의 안개)
+	var me := world.player_realm
+	for depot in world.war.depots:
+		if Vision.sees_depot(world, me, depot):
+			ArmyPainter.draw_depot(self, world, depot)
 	for wb in world.war.battles:
-		_draw_battle(wb, detailed)
+		if Vision.sees_battle(world, me, wb):
+			_draw_battle(wb, detailed)
 	for army in world.war.armies:
-		if army.state == Army.State.MARCH or army.state == Army.State.WAIT:
-			_draw_army(army)
+		if (army.state == Army.State.MARCH or army.state == Army.State.WAIT or army.state == Army.State.CAMP) \
+				and Vision.sees_army(world, me, army):
+			ArmyPainter.draw_army(self, world, army)
 
 
 ## 길: 선 + 가운데 행군 일수 (도시 안이 보일 만큼 확대하면 숫자는 숨김)
@@ -273,6 +280,10 @@ func _draw_city_detail(city: CityData) -> void:
 	_label(rect.position + Vector2(4, -8), title, 18, Color.WHITE)
 
 
+func draw_label(pos: Vector2, text: String, font_size: int, color: Color) -> void:
+	_label(pos, text, font_size, color)
+
+
 func _label(pos: Vector2, text: String, font_size: int, color: Color) -> void:
 	var font := get_theme_default_font()
 	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0, 0, 0, 0.8))
@@ -315,35 +326,3 @@ func _draw_battle(wb: WarBattle, detailed: bool) -> void:
 	draw_arc(p, 12.0, 0, TAU, 24, Color.WHITE, 2.0, true)
 	draw_string(get_theme_default_font(), p + Vector2(-8, 6), "⚔", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 	_label(p + Vector2(15, 5), wb.title(world), 13, Color(1, 0.85, 0.8))
-
-
-## 행군 중인 군대: 세력 색 깃발 + 가는 쪽 화살표 + 인원 (수레가 있으면 "+수레"). 수송대는 작은 수레 모양
-func _draw_army(army: Army) -> void:
-	var p := to_screen(army.world_pos(world))
-	var color := Realms.realm_color(world, army.realm)
-	if army.is_convoy():
-		var box := Rect2(p + Vector2(-7, -9), Vector2(14, 8))
-		draw_rect(box, Color(0.55, 0.38, 0.2))
-		draw_rect(box, color, false, 2.0)
-		draw_circle(p + Vector2(-4, 1), 2.5, Color(0.2, 0.15, 0.1))
-		draw_circle(p + Vector2(4, 1), 2.5, Color(0.2, 0.15, 0.1))
-		_label(p + Vector2(9, -2), "보급 %d" % army.carts, 11, Color(1, 0.9, 0.7))
-		return
-	var dir := (world.cities[army.to_city()].world_pos - world.cities[army.from_city()].world_pos).normalized()
-	if dir != Vector2.ZERO:
-		draw_line(p, p + dir * 22.0, Color.WHITE, 2.0, true)
-		draw_circle(p + dir * 22.0, 3.0, Color.WHITE)
-	draw_line(p, p + Vector2(0, -24), Color(0.2, 0.15, 0.1), 2.0)
-	var flag := Rect2(p + Vector2(0, -24), Vector2(18, 12))
-	draw_rect(flag, color)
-	draw_rect(flag, Color.WHITE if army.realm == world.player_realm else Color(0, 0, 0, 0.7), false, 1.5)
-	var text := "%d" % army.alive_count()
-	if army.carts > 0:
-		text += "+수레"
-	if army.hauled_carts > 0:
-		text += " (약탈 수레 %d)" % army.hauled_carts
-	if army.mission == Army.Mission.RETURN:
-		text += " (귀환)"
-	elif army.state == Army.State.WAIT:
-		text += " (대기)"
-	_label(p + Vector2(21, -14), text, 13, Color.WHITE)
