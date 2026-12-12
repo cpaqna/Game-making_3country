@@ -80,14 +80,14 @@ func _draw_siege_ground(b: SiegeBattle, tile: float, origin: Vector2) -> void:
 	for y in range(y0, y0 + int(view_rect.size.y)):
 		for x in range(x0, x0 + int(view_rect.size.x)):
 			var p := Vector2i(x, y)
-			var color: Color = MapView.TERRAIN_COLORS[m.get_terrain(x, y)]
+			var color: Color = CityTilePainter.TERRAIN_COLORS[m.get_terrain(x, y)]
 			var s := m.get_structure(x, y)
 			if sm.is_moat(p):
-				color = MapView.STRUCTURE_COLORS[CityMap.Structure.MOAT]
+				color = CityTilePainter.STRUCTURE_COLORS[CityMap.Structure.MOAT]
 			elif s == CityMap.Structure.GATE and not sm.is_intact_gate(p):
 				color = Color(0.25, 0.2, 0.15)  # 부서진 성문
-			elif s != CityMap.Structure.NONE and MapView.STRUCTURE_COLORS.has(s):
-				color = MapView.STRUCTURE_COLORS[s]
+			elif s != CityMap.Structure.NONE and CityTilePainter.STRUCTURE_COLORS.has(s):
+				color = CityTilePainter.STRUCTURE_COLORS[s]
 			if b.fire_tiles.has(m.index(x, y)):
 				# 불탄 자리: 타는 동안은 불길, 다 탄 뒤엔 잿빛
 				color = Color(0.95, 0.45, 0.1) if b.fire_left > 0 else Color(0.3, 0.28, 0.25)

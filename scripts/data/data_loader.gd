@@ -6,6 +6,7 @@ extends RefCounted
 const CITIES_PATH := "res://data/cities.json"
 const FAMOUS_PEOPLE_PATH := "res://data/famous_people.json"
 const REALMS_PATH := "res://data/realms.json"
+const WORLD_MAP_PATH := "res://data/world_map.json"
 ## 점검 도구 전용 3개 성 시험장 (Phase 1~3 숫자 고정)
 const TESTBED_PATH := "res://data/testbed_cities.json"
 
@@ -64,6 +65,11 @@ static func load_realms() -> Array[RealmData]:
 		result.append(RealmData.from_dict(d))
 	result.sort_custom(func(a: RealmData, b: RealmData) -> bool: return a.id < b.id)
 	return result
+
+
+## 전국 지도 지형 그림 데이터 (바다·강·산·호수). 화면 그리기용
+static func load_world_map() -> Dictionary:
+	return load_json(WORLD_MAP_PATH)
 
 
 ## 처음에 플레이어가 맡는 세력 ID

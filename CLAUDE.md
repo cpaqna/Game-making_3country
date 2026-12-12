@@ -40,6 +40,7 @@
 - 병장기: 도시 창고 `city.arms`(티어별 무기·갑옷 수). 사람별로 저장하지 않고 출정 때 `Arms.equip_units()`로 나눠 주고, 생존자만 반납. 제작은 `ArmsSystem`(매달 1일).
 - 전국 지도 (Phase 4): 도시 15곳·약 30만 명(cities.json 의 historical_population × population_scale). 시험장 숫자는 data/testbed_cities.json 에 고정. 도시 주인은 `CityData.realm`(세력 ID, -1 = 공백지), 세력은 `World.realms`(`RealmData`, `data/realms.json`), 길은 `World.roads`와 `CityData.neighbors`(cities.json 의 roads 로 채움). 세력 계산은 `Realms`(도시 목록·합계·군주·행군 일수). 플레이어 세력은 `World.player_realm`; 내정·병장기·출정 창은 플레이어 도시만 보여 준다.
 - 속도: 약 30만 명이라 매달 1일 계산이 무겁다(약 0.3초). 전체를 훑는 반복문은 반드시 지역 배열 사용, 함수 호출 최소화. 도시별 정보가 필요하면 인구 조사(`census`)에 모아 두고 재사용(예: 공방 책임자 `census.workshop_manager`). 화면 통계는 `PopulationStats.summarize(world, 도시ID)`로 한 도시만.
+- 화면 (Phase 4-②): 화면은 하나. `WorldView`가 전국 지도와 도시 격자 지도를 한 좌표계로 그린다(도시 칸 = `CITY_TILE_WORLD_UNITS`, 도시 칸이 `CITY_DETAIL_MIN_TILE_PX`보다 크면 동그라미 대신 격자). 칸 그리기는 `CityTilePainter`(전투 화면도 같이 씀), 지형 그림은 `data/world_map.json`, 옆 패널은 `SidePanel`, 패널 글자는 `CityReport`.
 - 일시정지는 사유 이름으로 관리한다. 시간을 멈추는 창은 `PausingWindow`를 쓴다.
 
 ## 확인 방법
