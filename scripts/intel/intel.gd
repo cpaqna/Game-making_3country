@@ -12,12 +12,12 @@ extends RefCounted
 ## 다가오는 적군은 시야 안이거나 들판의 백성이 볼 거리(FARMER_WATCH_RANGE)에 들어와야 압니다(sees_threat).
 
 
-## 상업 점수 0~100: 성인 중 상인·장인 비율 (COMMERCE_FULL_SHARE 이면 100)
+## 상업 점수 0~100: 성인 1명당 백성 상업력 (COMMERCE_FULL_SHARE 이면 100)
 static func commerce(city: CityData) -> float:
 	var adults: int = city.census.adults
 	if adults <= 0:
 		return 0.0
-	return clampf(float(city.census.artisans) / adults / GameConfig.COMMERCE_FULL_SHARE * 100.0, 0.0, 100.0)
+	return clampf(float(city.census.get("commerce_power", 0.0)) / adults / GameConfig.COMMERCE_FULL_SHARE * 100.0, 0.0, 100.0)
 
 
 ## 이 도시의 정보망 거리 (지도 좌표)

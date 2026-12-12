@@ -4,13 +4,16 @@ extends SimSystem
 ##
 ## [매달 1일] 인구 조사 + 한 달 결산
 ##   1. 지난달 굶주림 효과 적용 (체력·사기·치안 하락, 약한 사람 사망) 또는 배부른 달 회복
-##   2. 직업별 경험치 누적 (농민 → 농업, 역부 → 역부, 병사 → 무력·통솔, 상인 → 행정·모사)
+##   2. 직업별 경험치 누적 (백성 → 농업·노역, 병사 → 무력·통솔, 문관 → 행정·모사)
 ##   3. 도시별 "직업별 실력 합계"를 다시 계산해서 census 에 저장
 ##   (9만 명을 훑는 무거운 작업이라 한 달에 한 번만 합니다)
 ##
 ## [매일] census 의 합계로 생산·소비 계산 (가벼움)
-##   - 식량: 농민 농업력 × 상수 × 농지 효율 만큼 생산, 전 인구가 1인당 1씩 소비
-##   - 군수물자·금: 상인·장인이 생산(군수물자는 공방 효율을 곱함), 성인 세금, 병사 급여 지출
+##   - 식량: 백성 농업력 × 상수 × 농지 효율 만큼 생산, 전 인구가 1인당 1씩 소비
+##   - 군수물자·금: 백성의 상업력으로 생산(군수물자는 공방 효율을 곱함), 성인 세금(문관이 늘려 줌), 병사 급여 지출
+## 직업은 백성·병사·문관뿐 (사용자 결정 2026-12-12). 백성 한 사람이 농사·장사·노역을 나눠 합니다:
+##   - 노역: 남자 CORVEE_MIN_AGE~MAX 세가 그달 CORVEE_SHARE_BY_MONTH 만큼 노역 → labor_power (공사), 그만큼 농사는 덜 함
+##   - 장사: 성인 백성 모두 COMMONER_COMMERCE_SHARE 만큼 → commerce_power
 ##   (농지·공방 효율은 Facilities 가 지도 위 건물 칸 수로 계산)
 ##   - 식량이 바닥나면 그날을 "굶은 날"로 셈
 
@@ -57,11 +60,11 @@ func _daily_city(city: CityData) -> void:
 	var d := city.daily
 	d.food_in = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city)
 	d.food_out = c.population * GameConfig.FOOD_PER_PERSON_PER_DAY + city.horses * GameConfig.HORSE_FOOD_PER_DAY  # 말도 먹음
-	d.goods_in = c.artisan_power * GameConfig.GOODS_PER_ARTISAN * Facilities.workshop_efficiency(city)
+	d.goods_in = c.commerce_power * GameConfig.GOODS_PER_COMMERCE_POINT * Facilities.workshop_efficiency(city)
 	var f := city.facilities
 	d.goods_in += f.dock_tiles * GameConfig.DOCK_GOODS_PER_DAY  # 나루터 교역
-	d.gold_in = c.artisan_power * GameConfig.GOLD_PER_ARTISAN \
-			+ c.adults * GameConfig.TAX_PER_ADULT * security_rate * Facilities.market_efficiency(city) \
+	d.gold_in = c.commerce_power * GameConfig.GOLD_PER_COMMERCE_POINT \
+			+ c.adults * GameConfig.TAX_PER_ADULT * security_rate * Facilities.market_efficiency(city) * official_tax_factor(city) \
 			+ f.dock_tiles * GameConfig.DOCK_GOLD_PER_DAY
 	d.gold_out = c.soldiers * GameConfig.SOLDIER_PAY_PER_DAY
 
@@ -78,6 +81,18 @@ func _daily_city(city: CityData) -> void:
 	city.gold = maxf(city.gold + d.gold_in - d.gold_out, 0.0)
 
 
+## 문관(장교)이 세금을 더 잘 걷음: 문관 행정력 합 ÷ 성인 수 가 OFFICIAL_ADMIN_FULL 이면 +OFFICIAL_TAX_BONUS_MAX
+static func official_tax_factor(city: CityData) -> float:
+	var per_adult: float = city.census.get("official_admin", 0.0) / maxf(city.census.adults, 1.0)
+	return 1.0 + GameConfig.OFFICIAL_TAX_BONUS_MAX * minf(per_adult / GameConfig.OFFICIAL_ADMIN_FULL, 1.0)
+
+
+## 이번 달 노역 비율 (1~12월)
+static func corvee_share(world: World) -> float:
+	var month := clampi(world.get_month(), 1, 12)
+	return float(GameConfig.CORVEE_SHARE_BY_MONTH[month - 1])
+
+
 # ─────────────────────────────────────────────
 # 월간 인구 조사
 # ─────────────────────────────────────────────
@@ -91,23 +106,23 @@ static func take_census(world: World) -> void:
 	var population := PackedInt32Array(); population.resize(n_cities)
 	var adults := PackedInt32Array(); adults.resize(n_cities)
 	var soldiers := PackedInt32Array(); soldiers.resize(n_cities)
-	var laborers := PackedInt32Array(); laborers.resize(n_cities)
-	var artisans := PackedInt32Array(); artisans.resize(n_cities)
+	var officers := PackedInt32Array(); officers.resize(n_cities)
+	var officials := PackedInt32Array(); officials.resize(n_cities)
+	var official_admin := PackedFloat64Array(); official_admin.resize(n_cities)
 	var refugees := PackedInt32Array(); refugees.resize(n_cities)
 	var farmers := PackedInt32Array(); farmers.resize(n_cities)
+	var corvee := PackedFloat64Array(); corvee.resize(n_cities)
 	var labor_power := PackedFloat64Array(); labor_power.resize(n_cities)
 	# 병사 훈련도(평균 무력)·사기 합계 (화면 표시용)
 	var soldier_might := PackedFloat64Array(); soldier_might.resize(n_cities)
 	var soldier_morale := PackedFloat64Array(); soldier_morale.resize(n_cities)
 	var might_arr := store.might
 	var morale_arr := store.morale
+	var ranks := store.rank
 	var labor := store.labor
 	var birth := store.birth_day
 	var farm_power := PackedFloat64Array(); farm_power.resize(n_cities)
-	var artisan_power := PackedFloat64Array(); artisan_power.resize(n_cities)
-	# 도시별 공방 책임자 = 상인·장인 중 행정력 최고인 사람 (화면 표시용)
-	var manager := PackedInt32Array(); manager.resize(n_cities); manager.fill(PopulationStore.NO_ID)
-	var manager_admin := PackedFloat32Array(); manager_admin.resize(n_cities); manager_admin.fill(-1.0)
+	var commerce_power := PackedFloat64Array(); commerce_power.resize(n_cities)
 	var admin := store.admin
 
 	var alive := store.alive
@@ -118,9 +133,15 @@ static func take_census(world: World) -> void:
 	var farming := store.farming
 	var male_farm := GameConfig.MALE_FARMING_FACTOR
 	var female_farm := GameConfig.FEMALE_FARMING_FACTOR
-	var male_com := GameConfig.MALE_COMMERCE_FACTOR
-	var female_com := GameConfig.FEMALE_COMMERCE_FACTOR
+	var com_share := GameConfig.COMMONER_COMMERCE_SHARE
+	var male_com := GameConfig.MALE_COMMERCE_FACTOR * com_share
+	var female_com := GameConfig.FEMALE_COMMERCE_FACTOR * com_share
 	var adapt_days := GameConfig.ROLE_ADAPT_DAYS
+	var share := corvee_share(world)
+	# 노역 나이: 생일이 이 두 날짜 사이인 남자
+	var corvee_young := today - GameConfig.CORVEE_MIN_AGE * GameConfig.DAYS_PER_YEAR
+	var corvee_old := today - (GameConfig.CORVEE_MAX_AGE + 1) * GameConfig.DAYS_PER_YEAR
+	var officer_rank := PopulationStore.Rank.CENTURION
 
 	var army := store.army_id
 	for id in store.size():
@@ -139,29 +160,32 @@ static func take_census(world: World) -> void:
 		var is_male := gender[id] == PopulationStore.Gender.MALE
 		if r == Role.FARMER:
 			farmers[c] += 1
-			farm_power[c] += farming[id] * (male_farm if is_male else female_farm) * eff
-		elif r == Role.ARTISAN:
-			artisan_power[c] += (male_com if is_male else female_com) * eff
-			artisans[c] += 1
-			if admin[id] > manager_admin[c]:
-				manager_admin[c] = admin[id]
-				manager[c] = id
+			commerce_power[c] += (male_com if is_male else female_com) * eff
+			var farm_part := 1.0
+			var b := birth[id]
+			if is_male and b <= corvee_young and b > corvee_old:
+				# 그달 노역 비율만큼 공사판에 나가고, 그만큼 농사는 덜 함
+				farm_part = 1.0 - share
+				corvee[c] += share
+				var age := (today - b) / GameConfig.DAYS_PER_YEAR
+				labor_power[c] += labor[id] * StatModifiers.physical_age_factor(age) \
+						* StatModifiers.physical_gender_factor(gender[id]) * share
+			farm_power[c] += farming[id] * (male_farm if is_male else female_farm) * eff * farm_part
 		elif r == Role.SOLDIER:
 			soldiers[c] += 1
 			soldier_might[c] += might_arr[id]
 			soldier_morale[c] += morale_arr[id]
-		elif r == Role.LABORER:
-			laborers[c] += 1
-			# 역부 작업력 = 역부 능력 × 나이 배율 × 성별 배율 × 적응 효율 (공사 진행에 씀)
-			var age := (today - birth[id]) / GameConfig.DAYS_PER_YEAR
-			labor_power[c] += labor[id] * StatModifiers.physical_age_factor(age) \
-					* StatModifiers.physical_gender_factor(gender[id]) * eff
+			if ranks[id] >= officer_rank:
+				officers[c] += 1  # 무관 (백부장 이상)
+		elif r == Role.OFFICIAL:
+			officials[c] += 1  # 문관
+			official_admin[c] += admin[id] * eff
 
 	for i in n_cities:
 		world.cities[i].census = {"population": population[i], "adults": adults[i],
-				"farm_power": farm_power[i], "artisan_power": artisan_power[i], "farmers": farmers[i],
-				"soldiers": soldiers[i], "laborers": laborers[i], "artisans": artisans[i], "refugees": refugees[i],
-				"labor_power": labor_power[i], "workshop_manager": manager[i],
+				"farm_power": farm_power[i], "commerce_power": commerce_power[i], "farmers": farmers[i],
+				"soldiers": soldiers[i], "officers": officers[i], "officials": officials[i], "official_admin": official_admin[i],
+				"refugees": refugees[i], "corvee": int(corvee[i]), "labor_power": labor_power[i],
 				"soldier_might": soldier_might[i] / maxi(soldiers[i], 1), "soldier_morale": soldier_morale[i] / maxi(soldiers[i], 1)}
 		# 인원이 바뀌었으니 농지·공방 가동률과 주거 과밀도도 다시 계산
 		Facilities.refresh(world.cities[i])
@@ -211,7 +235,8 @@ func _apply_month_end(world: World) -> void:
 	var adult_days := GameConfig.ADULT_AGE * GameConfig.DAYS_PER_YEAR
 	var old_days := (GameConfig.MIDDLE_END_AGE + 1) * GameConfig.DAYS_PER_YEAR
 	var xp_farming := GameConfig.MONTHLY_XP_FARMING
-	var xp_labor := GameConfig.MONTHLY_XP_LABOR
+	var xp_labor := GameConfig.MONTHLY_XP_LABOR * corvee_share(world)
+	var gender := store.gender
 	var xp_might := GameConfig.MONTHLY_XP_MIGHT
 	var xp_leadership := GameConfig.MONTHLY_XP_LEADERSHIP
 	var xp_admin := GameConfig.MONTHLY_XP_ADMIN
@@ -247,16 +272,15 @@ func _apply_month_end(world: World) -> void:
 		if r == Role.FARMER:
 			if farming[id] < cap:
 				farming[id] = minf(farming[id] + xp_farming, cap)
-		elif r == Role.LABORER:
-			if labor[id] < cap:
-				labor[id] = minf(labor[id] + xp_labor, cap)
+			if labor[id] < cap and gender[id] == PopulationStore.Gender.MALE:
+				labor[id] = minf(labor[id] + xp_labor, cap)  # 노역에 나간 만큼 (xp_labor 에 노역 비율을 곱해 둠)
 		elif r == Role.SOLDIER:
 			var k := drill[city_of[id]]
 			if might[id] < cap:
 				might[id] = minf(might[id] + xp_might * k, cap)
 			if leadership[id] < cap:
 				leadership[id] = minf(leadership[id] + xp_leadership * k, cap)
-		elif r == Role.ARTISAN:
+		elif r == Role.OFFICIAL:
 			if admin[id] < cap:
 				admin[id] = minf(admin[id] + xp_admin, cap)
 			if politics[id] < cap:

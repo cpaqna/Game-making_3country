@@ -25,6 +25,7 @@
 - 값을 바꿀 때는 `PopulationStore`의 set_/add_/marry/kill 함수를 쓴다.
   예외: 전체 인구를 훑는 월간 반복문은 속도를 위해 배열을 지역 변수로 꺼내 고친 뒤 마지막에 `store.xxx = 배열`로 돌려놓는다 (`EconomySystem._apply_month_end` 참고). 돌려놓기를 빠뜨리면 변경이 사라진다.
 - 직업을 바꿀 때는 `RoleAllocator`를 거친다 (적응 기간 `role_since` 기록).
+- 직업은 아동·백성(`Role.FARMER`)·문관·병사·유민뿐 (사용자 결정 2026-12-12: 역부·상인 직종 없음). 백성의 장사(`census.commerce_power`)와 노역(`census.labor_power`, `corvee`, 달마다 `CORVEE_SHARE_BY_MONTH`)은 `EconomySystem.take_census`가 나눠 셈. 장교 = 문관(`Role.OFFICIAL`, 계급 문관) + 무관(백부장 이상 병사).
 - 사전(Dictionary) 안에 Packed 배열을 넣고 append하면 복사본에 추가되어 사라진다. 그런 곳에는 일반 Array를 쓴다.
 - 무작위 계산은 반드시 `world.rng` 하나만 쓴다. 같은 seed면 같은 결과가 나와야 한다.
 
@@ -57,7 +58,7 @@
   `godot --headless --path . --script res://tools/lifecycle_check.gd` (20년 인구·식량 추이, 무결성, 인구 절벽 실험. 약 1분)
   `godot --headless --path . --script res://tools/economy_check.gd` (직업 비율, 기근. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/migration_check.gd` (유민 정착·기근 탈출·징병 이탈·잠재력 분포. 실패 시 종료코드 1)
-  `godot --headless --path . --script res://tools/construction_check.gd` (착공 규칙·완공·역부 수와 공사 속도·취소. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/construction_check.gd` (착공 규칙·완공·휴농기 노역과 공사 속도·취소. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/facility_check.gd` (농지·공방·학당·이방 효과. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/battle_check.gd` (백인단 전투: 편성·전사·병력·사기·각도·승계·재현성. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/orders_check.gd` (전령 명령: 도착 시간차·사수·후퇴·매립·방화. 실패 시 종료코드 1)

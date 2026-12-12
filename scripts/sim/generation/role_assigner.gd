@@ -4,11 +4,10 @@ extends RefCounted
 ##
 ## 직업 배정 순서 (먼저 뽑힌 사람은 다음 단계에서 제외):
 ##   1. 병사: 16~45세 남성 중에서
-##   2. 역부: 14~55세 남성 중에서
-##   3. 상인·장인: 14~59세 남녀 중에서
-##   4. 유민: 성인 누구나 (평원처럼 유민이 몰린 도시)
-##   5. 나머지 성인은 모두 농민 (60세 이상 노인도 농사를 지음)
-## 비율은 data/cities.json 의 role_ratio 에서 정합니다.
+##   2. 문관: 20~65세 남성 중에서 (START_OFFICIAL_SHARE, 계급 = 문관)
+##   3. 유민: 성인 누구나 (평원처럼 유민이 몰린 도시)
+##   4. 나머지 성인은 모두 백성 (60세 이상 노인도 농사를 지음. 노역·장사도 백성이 함)
+## 병사·유민 비율은 data/cities.json 의 role_ratio 에서 정합니다. (사용자 결정 2026-12-12: 역부·상인 직종 없음)
 
 const Role := PopulationStore.Role
 const Stat := PopulationStore.Stat
@@ -16,9 +15,8 @@ const Rank := PopulationStore.Rank
 
 ## 직업별로 경력이 쌓이는 능력치 [능력치, 배율]. 배율 0.5면 절반 속도로 오름.
 const ROLE_EXPERIENCE := {
-	Role.FARMER: [[Stat.FARMING, 1.0]],
-	Role.ARTISAN: [[Stat.ADMIN, 0.6], [Stat.POLITICS, 0.4]],
-	Role.LABORER: [[Stat.LABOR, 1.0], [Stat.MIGHT, 0.3]],
+	Role.FARMER: [[Stat.FARMING, 1.0], [Stat.LABOR, 0.3]],
+	Role.OFFICIAL: [[Stat.ADMIN, 0.6], [Stat.POLITICS, 0.4]],
 	Role.SOLDIER: [[Stat.MIGHT, 1.0], [Stat.LEADERSHIP, 0.5]],
 	Role.REFUGEE: [[Stat.FARMING, 0.5]],
 }
@@ -38,13 +36,14 @@ static func assign_roles(world: World, city: CityData, ids: PackedInt32Array) ->
 	var n := adults.size()
 	var ratio := city.start_role_ratio
 	_fill_role(world, adults, Role.SOLDIER, int(n * float(ratio.get("soldier", 0))), true, 16, 45)
-	_fill_role(world, adults, Role.LABORER, int(n * float(ratio.get("laborer", 0))), true, 14, 55)
-	_fill_role(world, adults, Role.ARTISAN, int(n * float(ratio.get("artisan", 0))), false, 14, 59)
+	_fill_role(world, adults, Role.OFFICIAL, int(n * GameConfig.START_OFFICIAL_SHARE), true, 20, 65)
 	_fill_role(world, adults, Role.REFUGEE, int(n * float(ratio.get("refugee", 0))), false, 14, 999)
-	# 아직 직업이 없는(= 아동 상태로 남은) 성인은 모두 농민
+	# 아직 직업이 없는(= 아동 상태로 남은) 성인은 모두 백성. 문관은 계급도 문관
 	for id in adults:
 		if store.role[id] == Role.CHILD:
 			store.set_role(id, Role.FARMER)
+		elif store.role[id] == Role.OFFICIAL:
+			store.set_rank(id, Rank.OFFICIAL)
 
 	for id in adults:
 		_apply_role_experience(world, id)

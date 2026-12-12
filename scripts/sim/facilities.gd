@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## 건물 칸 수를 세서 CityData.facilities 에 "수용량"과 "가동률"을 적어 둡니다.
 ##   - 농경지: 칸마다 농민 FARMERS_PER_FARM_TILE 명이 농사지을 땅. 땅이 모자라면 남는 농민은 30%만 생산
-##   - 공방:   칸마다 상인·장인 ARTISANS_PER_WORKSHOP_TILE 명의 작업장. 모자라면 남는 인원은 군수물자 50%만
+##   - 공방:   칸마다 상업력 ARTISANS_PER_WORKSHOP_TILE 점의 작업장. 모자라면 남는 몫은 군수물자 50%만
 ##   - 학당:   칸마다 교화도 목표치 +EDUCATION_PER_SCHOOL_TILE. 교화도가 목표치를 향해 매달 조금씩 움직임
 ##   - 이방:   칸마다 PEOPLE_PER_HOUSING_TILE 명이 삶. 넘치면 결혼·출산이 줄고, 유민이 정착하지 못하고, 덜 몰려옴
 ##   - 병영:   칸마다 병사 SOLDIERS_PER_BARRACKS_TILE 명이 훈련. 못 들어간 병사는 훈련 경험치 30%
@@ -43,7 +43,7 @@ static func refresh(city: CityData) -> void:
 	f.workshop_capacity = f.workshop_tiles * GameConfig.ARTISANS_PER_WORKSHOP_TILE
 	f.housing_capacity = f.housing_tiles * GameConfig.PEOPLE_PER_HOUSING_TILE
 	f.farm_cover = _cover(f.farm_capacity, int(c.get("farmers", 0)))
-	f.workshop_cover = _cover(f.workshop_capacity, int(c.get("artisans", 0)))
+	f.workshop_cover = _cover(f.workshop_capacity, int(c.get("commerce_power", 0.0)))
 	f.crowding = settled_people(city) / maxf(f.housing_capacity, 1.0)
 	f.education_target = minf(f.school_tiles * GameConfig.EDUCATION_PER_SCHOOL_TILE, 100.0)
 	f.barracks_tiles = int(counts.get(S.BARRACKS, 0))

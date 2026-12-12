@@ -119,7 +119,7 @@ func _build_ui() -> void:
 	admin_window = PausingWindow.new()
 	add_child(admin_window)
 	admin_window.setup(game.time, "내정")
-	admin_window.add_text("내 세력 도시마다 성인 중 병사·역부·상인 비율을 정합니다. 나머지는 농민입니다.\n바뀐 사람은 %d일 동안 적응 기간이라 효율이 절반입니다. 이 창이 열려 있는 동안 시간이 멈춥니다." % GameConfig.ROLE_ADAPT_DAYS)
+	admin_window.add_text("내 세력 도시마다 성인 중 병사·문관 비율을 정합니다. 나머지는 백성입니다. 백성은 농사짓고, 틈틈이 장사하고, 휴농기(10~2월)엔 노역에 나가 공사를 합니다.\n바뀐 사람은 %d일 동안 적응 기간이라 효율이 절반입니다. 이 창이 열려 있는 동안 시간이 멈춥니다." % GameConfig.ROLE_ADAPT_DAYS)
 	admin_panel = AdminPanel.new()
 	admin_panel.setup(game)
 	admin_window.body.add_child(admin_panel)
@@ -277,8 +277,8 @@ func _update_build_label() -> void:
 		return
 	var city := world.cities[selected_city]
 	var days := ConstructionSystem.estimated_days(city)
-	var text := "[%s 공사] 현장 %d곳 · 역부 %d명 · 하루 작업력 %.0f · 모두 끝나기까지 약 %s · 금 %d · 군수 %d" % [
-		city.name, city.map.site_queue.size(), city.census.laborers, city.census.labor_power * GameConfig.WORK_PER_LABOR_POINT,
+	var text := "[%s 공사] 현장 %d곳 · 노역 백성 %d명 · 하루 작업력 %.0f · 모두 끝나기까지 약 %s · 금 %d · 군수 %d" % [
+		city.name, city.map.site_queue.size(), int(city.census.get("corvee", 0)), city.census.labor_power * GameConfig.WORK_PER_LABOR_POINT,
 		("%d일" % days) if days >= 0 else "?", int(city.gold), int(city.goods)]
 	if palette.tool == BuildPalette.NO_TOOL:
 		text += "   |   건물 버튼을 고른 뒤 확대한 내 도시 칸을 누르면 착공 (건설 모드 동안 일시정지)"

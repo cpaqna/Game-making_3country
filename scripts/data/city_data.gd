@@ -33,17 +33,17 @@ var map: CityMap
 ## 지도 설정 (cities.json 의 map 항목): wall_radius, river, manors
 var map_settings: Dictionary = {}
 
-## 플레이어가 정한 직업 목표 비율 (성인 중 비율). 키: soldier, laborer, artisan
-## 나머지 성인은 농민. 내정 창에서 바꾸며, RoleAllocator 가 실제 인원을 맞춰 줍니다.
-var role_targets := {"soldier": 0.0, "laborer": 0.0, "artisan": 0.0}
+## 플레이어가 정한 직업 목표 비율 (성인 중 비율). 키: soldier(병사), official(문관). 나머지 성인은 모두 백성
+## 내정 창에서 바꾸며, RoleAllocator 가 실제 인원을 맞춰 줍니다.
+var role_targets := {"soldier": 0.0, "official": 0.0}
 
 ## 월간 인구 조사 결과 (EconomySystem 이 매달 1일 갱신). 매일 생산량 계산에 씀
-## population(인구), adults(성인), farm_power(농민 농업력 합), artisan_power(상인 생산력 합),
-## farmers(농민 수), soldiers(병사 수), laborers(역부 수), artisans(상인·장인 수), refugees(유민 수), labor_power(역부 작업력 합),
-## workshop_manager(공방 책임자 ID = 상인·장인 중 행정력 최고, 없으면 -1),
+## population(인구), adults(성인), farm_power(백성 농업력 합), commerce_power(백성 상업력 합), farmers(백성 수),
+## soldiers(병사 수), officers(무관 = 백부장 이상 병사), officials(문관 수), official_admin(문관 행정력 합),
+## refugees(유민 수), corvee(그달 노역에 나간 인원 어림), labor_power(노역 작업력 합, 공사에 씀),
 ## soldier_might(병사 평균 무력 = 훈련도), soldier_morale(병사 평균 사기, 100 = 보통)
-var census := {"population": 0, "adults": 0, "farm_power": 0.0, "artisan_power": 0.0, "farmers": 0,
-		"soldiers": 0, "laborers": 0, "artisans": 0, "refugees": 0, "labor_power": 0.0, "workshop_manager": -1,
+var census := {"population": 0, "adults": 0, "farm_power": 0.0, "commerce_power": 0.0, "farmers": 0,
+		"soldiers": 0, "officers": 0, "officials": 0, "official_admin": 0.0, "refugees": 0, "corvee": 0, "labor_power": 0.0,
 		"soldier_might": 0.0, "soldier_morale": 100.0}
 
 ## 소 수레 수 (치중대·수송대용, Phase 4-⑤). 출정·수송 때 빠져나가고 돌아오면 다시 들어옴
@@ -75,7 +75,7 @@ var last_year := new_yearly_counts()
 
 ## 시작 인구 수 (초기 생성에만 사용)
 var start_population := 0
-## 성인 중 직업 비율 (초기 생성에만 사용). 키: soldier, laborer, artisan, refugee
+## 성인 중 직업 비율 (초기 생성에만 사용). 키: soldier, refugee (그 밖의 키는 무시. 문관은 START_OFFICIAL_SHARE)
 var start_role_ratio: Dictionary = {}
 
 
@@ -133,8 +133,8 @@ static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	c.world_pos = Vector2(float(pos[0]), float(pos[1]))
 	c.map_settings = d.get("map", {})
 	c.start_role_ratio = d.get("role_ratio", {})
-	for key in c.role_targets:
-		c.role_targets[key] = float(c.start_role_ratio.get(key, 0.0))
+	c.role_targets["soldier"] = float(c.start_role_ratio.get("soldier", 0.0))
+	c.role_targets["official"] = GameConfig.START_OFFICIAL_SHARE  # 문관은 모든 도시 같은 비율로 시작
 	c.carts = int(c.start_population * GameConfig.CARTS_PER_PERSON)
 	if str(c.map_settings.get("river", "none")) != "none":
 		c.boats = int(c.start_population * GameConfig.BOATS_PER_PERSON)

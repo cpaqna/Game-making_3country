@@ -57,7 +57,7 @@ static func attach_train(world: World, army: Army, city_id: int, want: int, by_b
 	return n
 
 
-## 수송인 n 명을 고름: 그 도시의 15~55세 남성 중 역부 먼저, 그다음 농민 (군대에 속하지 않은 사람만)
+## 수송인 n 명을 고름: 그 도시의 15~55세 남성 백성 (군역으로 끌려 나감. 군대에 속하지 않은 사람만)
 static func pick_crew(world: World, city_id: int, n: int) -> PackedInt32Array:
 	var store := world.store
 	var alive := store.alive
@@ -69,13 +69,12 @@ static func pick_crew(world: World, city_id: int, n: int) -> PackedInt32Array:
 	var oldest := world.today - 55 * GameConfig.DAYS_PER_YEAR
 	var youngest := world.today - 15 * GameConfig.DAYS_PER_YEAR
 	var out := PackedInt32Array()
-	for wanted in [Role.LABORER, Role.FARMER]:
-		for id in store.size():
-			if out.size() >= n:
-				return out
-			if alive[id] == 1 and city_arr[id] == city_id and army_arr[id] < 0 and role_arr[id] == wanted \
-					and gender_arr[id] == PopulationStore.Gender.MALE and birth[id] >= oldest and birth[id] <= youngest:
-				out.append(id)
+	for id in store.size():
+		if out.size() >= n:
+			return out
+		if alive[id] == 1 and city_arr[id] == city_id and army_arr[id] < 0 and role_arr[id] == Role.FARMER \
+				and gender_arr[id] == PopulationStore.Gender.MALE and birth[id] >= oldest and birth[id] <= youngest:
+			out.append(id)
 	return out
 
 
