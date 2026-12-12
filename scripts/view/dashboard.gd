@@ -22,6 +22,7 @@ var city_labels: Array[RichTextLabel] = []
 var talent_label: RichTextLabel
 var admin_window: PausingWindow
 var admin_panel: AdminPanel
+var arms_panel: ArmsPanel
 var cities_row: HBoxContainer
 var map_screen: MapScreen
 var view_toggle: Button
@@ -94,6 +95,11 @@ func _build_ui() -> void:
 	admin_panel = AdminPanel.new()
 	admin_panel.setup(game)
 	admin_window.body.add_child(admin_panel)
+	admin_window.add_text("\n병장기: 공방이 매달 1일 군수물자(그달 보유량의 최대 %d%%)로 무기·갑옷을 만듭니다. 상위 등급은 공방 칸 수와 공방 책임자(상인·장인 중 행정력 최고)로 열립니다.\n2급: 공방 %d칸 + 행정 %d, 3급: 공방 %d칸 + 행정 %d. 출정할 때 전열부터 좋은 것을 나눠 주고, 전사하면 잃습니다." % [
+		int(GameConfig.ARMS_GOODS_SHARE * 100), GameConfig.ARMS_TIER2_REQ[0], GameConfig.ARMS_TIER2_REQ[1], GameConfig.ARMS_TIER3_REQ[0], GameConfig.ARMS_TIER3_REQ[1]])
+	arms_panel = ArmsPanel.new()
+	arms_panel.setup(game)
+	admin_window.body.add_child(arms_panel)
 
 	# 출정 창과 전투 화면 (Phase 3)
 	expedition_window = PausingWindow.new()
@@ -135,6 +141,7 @@ func _generate_world() -> void:
 func _on_world_created() -> void:
 	world = game.world
 	admin_panel.rebuild()
+	arms_panel.rebuild()
 	map_screen.rebuild()
 	expedition_panel.rebuild()
 	_refresh()
@@ -155,6 +162,7 @@ func _on_admin_pressed() -> void:
 	admin_window.toggle_window()
 	if admin_window.visible:
 		admin_panel.refresh()
+		arms_panel.refresh()
 	else:
 		_refresh()  # 창을 닫으면 바뀐 직업 인원을 대시보드에 바로 반영
 
@@ -225,6 +233,7 @@ func _city_text(city: CityData, s: Dictionary) -> String:
 	t += "　　 " + FacilityText.summary2(city) + "\n"
 	for w in FacilityText.warnings(city):
 		t += "[color=orange]⚠ %s[/color]\n" % w
+	t += "[b]병장기[/b] 무기 %s / 갑옷 %s\n" % [Arms.stock_text(city.arms.weapon), Arms.stock_text(city.arms.armor)]
 	t += "치안 %d / 교화도 %d" % [int(city.security), int(city.education)]
 	if city.starving_days > 0:
 		t += "   [color=red]이번 달 굶은 날 %d일[/color]" % city.starving_days

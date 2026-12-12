@@ -278,6 +278,7 @@ func finish() -> void:
 				store.set_stamina(id, maxi(int(u.hp[i]), 1))
 				continue
 			escaped[u.side] += 1
+			Arms.return_item(world.cities[u.city_id], u, i)  # 살아 돌아온 사람의 병장기는 창고로
 			store.set_stamina(id, maxi(int(u.hp[i]), 1))
 			store.set_morale(id, keep_morale)
 			if u.hits[i] > 0:

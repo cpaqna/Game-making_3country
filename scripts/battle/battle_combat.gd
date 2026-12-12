@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## 공격하는 부대의 전열(앞쪽 30명)이 한 사람씩 한 번 칩니다.
 ##   피해 = HIT_DAMAGE × 2 × 내 실력 ÷ (내 실력 + 상대 실력) × 충돌 각도 배율 × 무작위(0.5~1.5)
-##   실력 = 실전 무력(나이·성별 보정) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
+##   실력 = (실전 무력(나이·성별 보정) + 무기 티어 보너스) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
+##   맞는 사람이 갑옷을 입었으면 티어에 따라 피해가 10~30% 줄어듦
 ## 맞는 쪽:
 ##   정면이면 상대 전열 30명 중 한 명이 맞음
 ##   측면·후방이면 대열이 무너져 부대원 누구나 맞을 수 있음 (중·후열 약체도 피해)
@@ -81,9 +82,10 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 		var di := def_pool[rng.randi() % def_pool.size()]
 		if def.alive[di] == 0:
 			continue
-		var a_pow := _power(store, atk.members[ai], atk.hp[ai], atk_morale, today)
-		var d_pow := _power(store, def.members[di], def.hp[di], def_morale, today)
+		var a_pow := _power(store, atk, ai, atk_morale, today)
+		var d_pow := _power(store, def, di, def_morale, today)
 		var dmg := GameConfig.HIT_DAMAGE * 2.0 * a_pow / maxf(a_pow + d_pow, 0.01) * mult * cut * rng.randf_range(0.5, 1.5)
+		dmg *= 1.0 - GameConfig.ARMOR_DAMAGE_CUT[def.armor[di]]
 		def.hp[di] -= dmg
 		atk.hits[ai] += 1
 		atk.hp[ai] = maxf(atk.hp[ai] - GameConfig.FATIGUE_PER_TICK, 1.0)
@@ -91,10 +93,11 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 			battle.kill_member(def, di)
 
 
-## 한 사람의 실전 전투력
-static func _power(store: PopulationStore, id: int, hp: float, morale_factor: float, today: int) -> float:
-	var p := StatModifiers.effective_might(store, id, today) * morale_factor
-	if hp <= GameConfig.EXHAUSTED_STAMINA:
+## 한 사람(부대 u 의 i 번째)의 실전 전투력
+static func _power(store: PopulationStore, u: BattleUnit, i: int, morale_factor: float, today: int) -> float:
+	var bonus: float = GameConfig.WEAPON_MIGHT_BONUS[u.weapon[i]]
+	var p := (StatModifiers.effective_might(store, u.members[i], today) + bonus) * morale_factor
+	if u.hp[i] <= GameConfig.EXHAUSTED_STAMINA:
 		p *= GameConfig.EXHAUSTED_FACTOR
 	return maxf(p, 0.1)
 
