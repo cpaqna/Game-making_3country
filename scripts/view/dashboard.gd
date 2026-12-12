@@ -119,7 +119,7 @@ func _build_ui() -> void:
 	admin_window = PausingWindow.new()
 	add_child(admin_window)
 	admin_window.setup(game.time, "내정")
-	admin_window.add_text("내 세력 도시마다 성인 중 병사·문관 비율을 정합니다. 나머지는 백성입니다. 백성은 농사짓고, 틈틈이 장사하고, 휴농기(10~2월)엔 노역에 나가 공사를 합니다.\n바뀐 사람은 %d일 동안 적응 기간이라 효율이 절반입니다. 이 창이 열려 있는 동안 시간이 멈춥니다." % GameConfig.ROLE_ADAPT_DAYS)
+	admin_window.add_text("내 세력 도시마다 성인 중 병사·문관 비율을 정합니다. 나머지는 백성입니다. 백성은 농사짓고, 틈틈이 장사하고, 휴농기(10~2월)엔 노역에 나갑니다. 노역은 방어건물 공사에 먼저 쓰고, 남으면 성벽을 관리합니다. 공사 중이거나 노역이 모자라면 성벽이 서서히 낡습니다(성문은 거의 안 낡음). [금으로 관리]를 켜면 모자란 만큼 금을 씁니다. 성벽 칸의 괄호 = 어제 관리된 비율.\n바뀐 사람은 %d일 동안 적응 기간이라 효율이 절반입니다. 이 창이 열려 있는 동안 시간이 멈춥니다." % GameConfig.ROLE_ADAPT_DAYS)
 	admin_panel = AdminPanel.new()
 	admin_panel.setup(game)
 	admin_window.body.add_child(admin_panel)

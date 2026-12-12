@@ -44,6 +44,9 @@ static func create_siege_from_units(p_world: World, attacker_home: int, a_units:
 	b.side_city = [attacker_home, defender]
 	var map := p_world.cities[defender].map
 	b.siege = SiegeMap.new(map)
+	# 낡은 성문은 빨리 부서짐 (Walls: 평시 군역 관리)
+	for gi in b.siege.gate_hp:
+		b.siege.gate_hp[gi] = GameConfig.GATE_HP * Walls.gate_hp_share(p_world.cities[defender])
 	b.width = map.width
 	b.height = map.height
 	b._choose_gate()
@@ -317,7 +320,7 @@ func _wall_shooting() -> void:
 			var di := pool[rng.randi() % pool.size()]
 			if target.alive[di] == 0:
 				continue
-			target.hp[di] -= GameConfig.HIT_DAMAGE * GameConfig.WALL_SHOT_FACTOR * s.morale / 100.0 * rng.randf_range(0.5, 1.5)
+			target.hp[di] -= GameConfig.HIT_DAMAGE * GameConfig.WALL_SHOT_FACTOR * Walls.shot_share(world.cities[side_city[1]]) * s.morale / 100.0 * rng.randf_range(0.5, 1.5)
 			s.hits[si] += 1
 			if target.hp[di] <= 0.0:
 				kill_member(target, di)
