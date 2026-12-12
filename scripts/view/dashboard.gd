@@ -25,6 +25,9 @@ var admin_panel: AdminPanel
 var cities_row: HBoxContainer
 var map_screen: MapScreen
 var view_toggle: Button
+var expedition_window: PausingWindow
+var expedition_panel: ExpeditionPanel
+var battle_screen: BattleScreen
 ## 마지막으로 통계를 다시 그린 뒤 흐른 실제 시간(초)
 var _since_refresh := 0.0
 ## 마지막 세계 생성에 걸린 시간(초)
@@ -59,6 +62,7 @@ func _build_ui() -> void:
 	view_toggle = _make_button("지도 보기", _on_view_toggle_pressed)
 	top.add_child(view_toggle)
 	top.add_child(_make_button("내정 (창 열면 일시정지)", _on_admin_pressed))
+	top.add_child(_make_button("출정", _on_expedition_pressed))
 	top.add_child(_make_button("다시 생성", _on_regenerate_pressed))
 
 	info_label = Label.new()
@@ -91,6 +95,19 @@ func _build_ui() -> void:
 	admin_panel.setup(game)
 	admin_window.body.add_child(admin_panel)
 
+	# 출정 창과 전투 화면 (Phase 3)
+	expedition_window = PausingWindow.new()
+	add_child(expedition_window)
+	expedition_window.setup(game.time, "출정")
+	expedition_panel = ExpeditionPanel.new()
+	expedition_panel.setup(game)
+	expedition_panel.start_requested.connect(_on_battle_requested)
+	expedition_window.body.add_child(expedition_panel)
+	battle_screen = BattleScreen.new()
+	add_child(battle_screen)
+	battle_screen.setup(game)
+	battle_screen.closed.connect(_refresh)
+
 
 func _make_button(text: String, on_pressed: Callable) -> Button:
 	var b := Button.new()
@@ -119,6 +136,7 @@ func _on_world_created() -> void:
 	world = game.world
 	admin_panel.rebuild()
 	map_screen.rebuild()
+	expedition_panel.rebuild()
 	_refresh()
 
 
@@ -139,6 +157,19 @@ func _on_admin_pressed() -> void:
 		admin_panel.refresh()
 	else:
 		_refresh()  # 창을 닫으면 바뀐 직업 인원을 대시보드에 바로 반영
+
+
+func _on_expedition_pressed() -> void:
+	expedition_window.toggle_window()
+	if expedition_window.visible:
+		expedition_panel.refresh()
+
+
+## 출정 창에서 [출정!] → 창을 닫고 전투 화면을 엶
+func _on_battle_requested(attacker: int, count: int, defender: int) -> void:
+	expedition_window.close_window()
+	var defenders: int = world.cities[defender].census.soldiers
+	battle_screen.start(Battle.create_field(world, attacker, count, defender, defenders))
 
 
 ## 대시보드 ↔ 지도 화면 전환
@@ -180,6 +211,8 @@ func _city_text(city: CityData, s: Dictionary) -> String:
 	t += "유민  올해 떠남 %s / 들어옴 %s / 정착 %s   (작년 %s / %s / %s)\n" % [
 		_comma(city.this_year.fled), _comma(city.this_year.arrived), _comma(city.this_year.settled),
 		_comma(city.last_year.fled), _comma(city.last_year.arrived), _comma(city.last_year.settled)]
+	if city.this_year.killed > 0 or city.last_year.killed > 0:
+		t += "[color=salmon]전사  올해 %s명 (작년 %s명)[/color]\n" % [_comma(city.this_year.killed), _comma(city.last_year.killed)]
 	var d := city.daily
 	t += "[b]식량[/b] %s (비축 %d일)   하루 +%s / −%s\n" % [
 		_comma(int(city.food)), int(city.food_reserve_days()), _comma(int(d.food_in)), _comma(int(d.food_out))]
