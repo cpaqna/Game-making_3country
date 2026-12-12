@@ -318,7 +318,7 @@ func _wall_shooting() -> void:
 			if target.alive[di] == 0:
 				continue
 			target.hp[di] -= GameConfig.HIT_DAMAGE * GameConfig.WALL_SHOT_FACTOR * s.morale / 100.0 * rng.randf_range(0.5, 1.5) \
-					* (1.0 - GameConfig.ARMOR_DAMAGE_CUT[target.armor[di]])
+					* (1.0 - (GameConfig.GEAR_DAMAGE_CUT if target.gear[di] == 1 else 0.0))
 			s.hits[si] += 1
 			if target.hp[di] <= 0.0:
 				kill_member(target, di)

@@ -85,7 +85,8 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 		var a_pow := _power(store, atk, ai, atk_morale, today)
 		var d_pow := _power(store, def, di, def_morale, today)
 		var dmg := GameConfig.HIT_DAMAGE * 2.0 * a_pow / maxf(a_pow + d_pow, 0.01) * mult * cut * rng.randf_range(0.5, 1.5)
-		dmg *= 1.0 - GameConfig.ARMOR_DAMAGE_CUT[def.armor[di]]
+		if def.gear[di] == 1:
+			dmg *= 1.0 - GameConfig.GEAR_DAMAGE_CUT  # 군수품(갑옷)이 피해를 줄임
 		def.hp[di] -= dmg
 		atk.hits[ai] += 1
 		atk.hp[ai] = maxf(atk.hp[ai] - GameConfig.FATIGUE_PER_TICK, 1.0)
@@ -95,7 +96,7 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 
 ## 한 사람(부대 u 의 i 번째)의 실전 전투력
 static func _power(store: PopulationStore, u: BattleUnit, i: int, morale_factor: float, today: int) -> float:
-	var bonus: float = GameConfig.WEAPON_MIGHT_BONUS[u.weapon[i]]
+	var bonus: float = GameConfig.GEAR_MIGHT_BONUS if u.gear[i] == 1 else 0.0
 	var p := (StatModifiers.effective_might(store, u.members[i], today) + bonus) * morale_factor
 	if u.hp[i] <= GameConfig.EXHAUSTED_STAMINA:
 		p *= GameConfig.EXHAUSTED_FACTOR

@@ -30,7 +30,6 @@ static func build(world: World, city_id: int, count: int, side: int) -> Array[Ba
 	var units: Array[BattleUnit] = []
 	for u in n_units:
 		units.append(_make_unit(world, groups[u], city_id, side, u))
-	Arms.equip_units(world.cities[city_id], units)  # 창고의 병장기를 전열부터 나눠 줌
 	return units
 
 
@@ -56,8 +55,7 @@ static func _make_unit(world: World, group: Array, city_id: int, side: int, inde
 		unit.hp.append(float(store.stamina[id]))
 		unit.alive.append(1)
 		unit.hits.append(0)
-		unit.weapon.append(0)
-		unit.armor.append(0)
+		unit.gear.append(1 if Gear.has_gear(store, id, world.today) else 0)  # 지니고 있는 군수품
 		morale_sum += store.morale[id]
 	unit.alive_count = ordered.size()
 	unit.start_count = ordered.size()

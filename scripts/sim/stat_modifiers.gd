@@ -46,7 +46,7 @@ static func commerce_gender_factor(gender: int) -> float:
 	return GameConfig.FEMALE_COMMERCE_FACTOR
 
 
-## 실전 무력 = 원래 무력 × 나이 배율 × 성별 배율 (+ 병장기 보너스는 Phase 3에서 추가)
+## 실전 무력 = 원래 무력 × 나이 배율 × 성별 배율 (+ 군수품 보너스는 전투에서 따로: Gear)
 static func effective_might(store: PopulationStore, id: int, today: int) -> float:
 	var age := store.get_age(id, today)
 	return store.might[id] * physical_age_factor(age) * physical_gender_factor(store.gender[id])

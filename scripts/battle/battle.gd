@@ -301,16 +301,14 @@ func finish() -> void:
 				captured[u.side] += 1
 				# 외교 포로 명단에 올림 (원래 세력·계급을 기억해 두었다가 교환·몸값으로 돌려보냄, Phase 4-⑥)
 				Prisoners.record(world, id, world.cities[u.city_id].realm, world.cities[side_city[winner]].realm, store.rank[id])
-				store.set_army(id, PopulationStore.NO_ID)  # 포로는 군대에서 빠짐 (병장기도 잃음)
+				store.set_army(id, PopulationStore.NO_ID)  # 포로는 군대에서 빠짐
+				store.set_gear(id, PopulationStore.NO_ID)  # 군수품은 빼앗김
 				store.set_city(id, side_city[winner])
 				store.set_role(id, PopulationStore.Role.FARMER, world.today)
 				store.set_rank(id, PopulationStore.Rank.COMMONER)
 				store.set_stamina(id, maxi(int(u.hp[i]), 1))
 				continue
 			escaped[u.side] += 1
-			# 살아 돌아온 사람의 병장기는 창고로. 단, 행군 중인 군대(Phase 4-③)는 계속 들고 다님
-			if store.army_id[id] < 0:
-				Arms.return_item(world.cities[u.city_id], u, i)
 			store.set_stamina(id, maxi(int(u.hp[i]), 1))
 			store.set_morale(id, keep_morale)
 			if u.hits[i] > 0:
