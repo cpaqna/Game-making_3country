@@ -3,7 +3,7 @@ extends SimSystem
 ## 유민의 발생·이동·정착을 처리합니다. (설계서 3-A 유민)
 ##
 ## 매달 1일 (경제 결산 다음에 실행):
-##   1. 발생: 치안 붕괴, 굶주림, 과도한 징병으로 "이탈 압력"이 생긴 도시에서
+##   1. 발생: 치안 붕괴, 굶주림·기근(땅이 모자람), 과도한 징병으로 "이탈 압력"이 생긴 도시에서
 ##      가구(가장 + 배우자 + 14세 미만 자녀)가 통째로 유민이 됨. 병사가 떠나면 탈영.
 ##   2. 이동: 유민 가구는 지금 도시보다 매력도(치안·식량·교화도)가 높은 인접 도시로 옮겨 감.
 ##      → 살기 좋은 도시로 사람이 몰리는 "유민 블랙홀"
@@ -50,7 +50,7 @@ static func flight_pressure(city: CityData) -> float:
 	var threshold := GameConfig.FLIGHT_SECURITY_THRESHOLD
 	if city.security < threshold:
 		p += (threshold - city.security) / threshold * GameConfig.FLIGHT_WEIGHT_SECURITY
-	p += city.last_month_hunger * GameConfig.FLIGHT_WEIGHT_HUNGER
+	p += city.hardship() * GameConfig.FLIGHT_WEIGHT_HUNGER  # 군창이 비었거나 땅이 모자라 굶으면
 	var adults: int = city.census.adults
 	if adults > 0:
 		var soldier_ratio: float = float(city.census.soldiers) / adults
@@ -64,8 +64,10 @@ static func attractiveness(city: CityData) -> float:
 	var food_score := clampf(city.food_reserve_days() / GameConfig.DAYS_PER_YEAR, 0.0, 1.0) * GameConfig.ATTRACT_FOOD_POINTS
 	# 집이 90%를 넘게 차면 벌점이 붙기 시작해 꽉 차면 최대 (이방이 모자란 도시엔 유민이 덜 옴)
 	var crowd_penalty := clampf((float(city.facilities.crowding) - 0.9) / 0.1, 0.0, 1.0) * GameConfig.ATTRACT_CROWDING_PENALTY
+	# 땅이 인구 한계의 90%를 넘게 찼으면 벌점 (곧 기근이 올 곳엔 유민이 덜 감)
+	crowd_penalty += clampf((NaturalGrowth.land_pressure(city) - 0.9) / 0.1, 0.0, 1.0) * GameConfig.ATTRACT_LAND_PENALTY
 	return city.security + food_score + city.education * GameConfig.ATTRACT_EDUCATION_WEIGHT \
-			- city.last_month_hunger * GameConfig.ATTRACT_HUNGER_PENALTY - crowd_penalty
+			- city.hardship() * GameConfig.ATTRACT_HUNGER_PENALTY - crowd_penalty
 
 
 # ─────────────────────────────────────────────
@@ -184,10 +186,14 @@ func _settle(world: World) -> void:
 	var chances := PackedFloat32Array()
 	var room := PackedInt32Array()
 	for city in world.cities:
-		room.append(Facilities.free_housing(city))
+		var free: int = Facilities.free_housing(city)
+		if city.pop_cap > 0:  # 땅이 먹일 수 있는 수까지만 정착 (넘으면 기근)
+			free = mini(free, maxi(city.pop_cap - city.census.population, 0))
+		room.append(free)
 		var ok := city.security >= GameConfig.SETTLE_SECURITY_MIN \
 				and city.food_reserve_days() >= GameConfig.SETTLE_FOOD_DAYS_MIN \
-				and city.last_month_hunger <= 0.0
+				and city.hardship() <= 0.0 \
+				and NaturalGrowth.land_pressure(city) < 1.0  # 땅이 남아야 정착
 		var edu_mult := 1.0 + city.education / 100.0 * (GameConfig.SETTLE_EDUCATION_MULTIPLIER - 1.0)
 		chances.append(GameConfig.SETTLE_MONTHLY_RATE * edu_mult if ok else 0.0)
 	var roles := store.role

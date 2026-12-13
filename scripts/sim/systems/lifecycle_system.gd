@@ -4,7 +4,8 @@ extends SimSystem
 ##
 ## 매일, "오늘이 생일인 사람"만 골라서 (BirthdayIndex)
 ##   1. 14세가 된 아이 → 성인 발현: 부모 능력치 + 도시 교화도로 첫 능력치가 정해지고 농민이 됨
-##   2. 연령별 사망 검사: 나이대별 1년 사망 확률(GameConfig.YEARLY_DEATH_CHANCE)로 사망
+##   2. 연령별 사망 검사: 방금 보낸 한 해(만 나이 - 1)의 사망 확률(GameConfig.YEARLY_DEATH_CHANCE)로 사망.
+##      첫돌 검사가 영아 사망(0세 줄)입니다.
 ##
 ## 나이는 생일(birth_day)에서 자동 계산되므로 따로 "나이 +1"을 할 필요가 없습니다.
 ## 매년 1월 1일에는 도시별 올해 집계(출생·사망 등)를 작년 칸으로 옮깁니다.
@@ -30,7 +31,7 @@ func on_day(world: World) -> void:
 		var age := store.get_age(id, world.today)
 		if age == GameConfig.ADULT_AGE:
 			come_of_age(world, id)
-		if world.rng.randf() < yearly_death_chance(age):
+		if world.rng.randf() < yearly_death_chance(age - 1):  # 방금 보낸 한 해의 사망 확률
 			die(world, id)
 
 

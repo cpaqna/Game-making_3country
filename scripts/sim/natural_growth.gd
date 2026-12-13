@@ -10,7 +10,7 @@ extends RefCounted
 ##   - 나루터: 강가 도시만, 관시 수에 맞춰 (dock_limit 까지)
 ##   - 병영: 병사 ÷ SOLDIERS_PER_BARRACKS_TILE / 군창: 인구가 GRANARY_STORAGE_DAYS 일 먹을 식량을 쌓을 만큼
 ## 성마다 땅(agri)과 장삿길(commerce)이 다르므로 한계가 다릅니다 (cities.json, 없으면 1.0).
-## 인구 한계(pop_cap) = 농업 한계까지 농사지을 때 먹여 살릴 수 있는 인구. 넘으면 결혼·출산이 줄어듦.
+## 인구 한계(pop_cap) = 농업 한계까지 농사지을 때 먹여 살릴 수 있는 인구. 넘으면 기근·유민 (famine_share).
 
 const S := CityMap.Structure
 
@@ -53,18 +53,35 @@ static func monthly(world: World) -> void:
 
 
 ## 인구 한계 = 농업 한계까지 땅이 있을 때 거둘 식량 ÷ 1인당 식량 (지금 백성의 평균 농업력 기준)
+## 백성 평균 농업력은 사람이 들고 나면 크게 흔들리므로, 땅 소출(farm_yield)은 천천히 따라감 (FARM_YIELD_FOLLOW)
 static func update_pop_cap(city: CityData) -> void:
 	var c := city.census
-	var per_farmer: float = c.farm_power / maxf(c.farmers, 1.0) * GameConfig.FOOD_PER_FARMING_POINT
-	var fed_by_land := city.farm_limit * GameConfig.FARMERS_PER_FARM_TILE * per_farmer
+	if c.farmers <= 0:
+		return
+	var per_farmer: float = c.farm_power / float(c.farmers) * GameConfig.FOOD_PER_FARMING_POINT
+	if city.farm_yield <= 0.0:
+		city.farm_yield = per_farmer  # 처음 한 번
+	else:
+		city.farm_yield = lerpf(city.farm_yield, per_farmer, GameConfig.FARM_YIELD_FOLLOW)
+	var fed_by_land := city.farm_limit * GameConfig.FARMERS_PER_FARM_TILE * city.farm_yield
 	city.pop_cap = int(fed_by_land / GameConfig.FOOD_PER_PERSON_PER_DAY)
 
 
-## 결혼·출산 배율: 인구 한계 안이면 1.0, 넘으면 POP_CAP_BIRTH_FACTOR
-static func cap_factor(city: CityData) -> float:
-	if city.pop_cap <= 0 or city.census.population <= city.pop_cap:
-		return 1.0
-	return GameConfig.POP_CAP_BIRTH_FACTOR
+## 기근 비율 (0~1): 인구가 인구 한계(땅이 먹일 수 있는 수)를 넘은 몫 ÷ 인구. (사용자 결정 2026-12-12)
+## 세금은 먼저 걷으므로 군창은 그대로이고, 넘친 사람 몫만큼 백성의 먹을 것이 모자라 굶습니다.
+## 땅이 모자란다고 출산이 줄지는 않음 → 대신 굶어 죽거나(EconomySystem) 유민이 되어 떠남(MigrationSystem)
+static func famine_share(city: CityData) -> float:
+	var pop: int = city.census.population
+	if city.pop_cap <= 0 or pop <= city.pop_cap:
+		return 0.0
+	return clampf(float(pop - city.pop_cap) / pop, 0.0, 1.0)
+
+
+## 땅 압박 = 인구 ÷ 인구 한계 (1.0 이면 꽉 참). 알림(징조)에 씀
+static func land_pressure(city: CityData) -> float:
+	if city.pop_cap <= 0:
+		return 0.0
+	return float(city.census.population) / city.pop_cap
 
 
 ## structure 를 target 칸이 될 때까지 (이번 달 몫만큼) 가까운 빈 칸에 놓음. places 를 차례로 시도
