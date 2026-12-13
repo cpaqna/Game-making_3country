@@ -878,6 +878,9 @@ const EXAM_NOISE := 8.0
 const EXAM_PASS_SCORE := 55.0
 ## 문과 정원 = 문관 빈자리 + 성인 EXAM_EXTRA_PER_ADULTS 명마다 1명(최소 1). 넘치는 만큼은 가장 못한 문관이 물러남(세대교체)
 const EXAM_EXTRA_PER_ADULTS := 10000
+## 내 성은 정원의 이 배수를 후보로 올리고 플레이어가 최종 급제자를 고름 (사용자 결정 2026-12-13). 이 일수 안에 안 고르면 점수순
+const EXAM_SHORTLIST_FACTOR := 2
+const EXAM_DECIDE_DAYS := 30
 ## 합격자는 교화도(학당)만큼 시험 능력치를 조금 더 받음: + 교화도/100 × EXAM_EDU_BONUS (잠재력 넘지 않음)
 const EXAM_EDU_BONUS := 4.0
 ## 직업 배분(문관이 넘칠 때 누가 물러날지) 때 더하는 점수: 과거 출신은 조금, 특채는 크게

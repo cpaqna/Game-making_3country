@@ -73,8 +73,30 @@ func _check_exam() -> void:
 	RoleAllocator.set_target(world, 0, "soldier", city.role_targets.soldier * 1.5)
 	_expect("문관 목표를 올려도 백성에서 저절로 뽑지 않음", _count(world, 0, Role.OFFICIAL) == before,
 		"문관 %d → %d명" % [before, _count(world, 0, Role.OFFICIAL)])
+	city.realm = world.player_realm
+	var ai_city := world.cities[2]
+	ai_city.realm = (world.player_realm + 1) % world.realms.size()
 	sim.step_days(GameConfig.DAYS_PER_MONTH * 2 + 1)  # 3월 1일 과거
+	var p := city.exam_pending
+	_expect("내 성: 3월에 정원의 2배수를 후보로 올림", not p.is_empty() and p.civil.size() <= p.civil_seats * 2 and p.civil.size() > p.civil_seats
+		and p.military.size() <= p.military_seats * 2 and p.military.size() > p.military_seats,
+		"문과 후보 %d명/정원 %d, 무과 후보 %d명/정원 %d" % [p.get("civil", []).size(), p.get("civil_seats", 0),
+		p.get("military", []).size(), p.get("military_seats", 0)])
+	_expect("AI 성은 바로 점수순으로 뽑음", ai_city.exam_pending.is_empty() and not ai_city.last_exam.is_empty(),
+		Talent.exam_text(world, ai_city))
+	if p.is_empty():
+		return
+	# 플레이어가 고름: 문과는 후보 명단 아래쪽(점수 낮은 쪽)에서, 정원보다 1명 더 골라 봄 (정원까지만 급제)
+	var civil_list: PackedInt32Array = p.civil
+	var pick := Array(civil_list.slice(civil_list.size() - int(p.civil_seats) - 1))
+	var outsider: int = world.store.size() - 1  # 후보가 아닌 사람 ID (마지막 줄)
+	pick.append(outsider)
+	var military_list: PackedInt32Array = p.military
+	Talent.confirm_exam(world, city, pick, Array(military_list))
 	var e := city.last_exam
+	_expect("내가 고른 사람이 급제 (정원까지만, 후보 밖은 안 됨)", e.civil.size() == int(p.civil_seats)
+		and e.civil[0] == pick[0] and not e.civil.has(outsider) and city.exam_pending.is_empty(),
+		"고른 %d명 → 급제 %d명" % [pick.size(), e.civil.size()])
 	_expect("3월에 과거를 치름", not e.is_empty() and int(e.year) == 190, str(e.keys()))
 	if e.is_empty():
 		return
@@ -93,8 +115,6 @@ func _check_exam() -> void:
 		ok = ok and s.role[id] == Role.SOLDIER and s.rank[id] == Rank.CENTURION and s.origin[id] == Origin.MILITARY_EXAM
 	_expect("무과 급제자 = 백부장 (병사가 늘어 빈자리)", ok and not military.is_empty(), "%d명" % military.size())
 	# 장원은 지원자 중 점수가 가장 높은 축
-	_expect("장원은 능력치가 높음", s.politics[civil[0]] + s.admin[civil[0]] >= GameConfig.EXAM_PASS_SCORE - GameConfig.EXAM_NOISE,
-		Talent.stat_brief(s, civil[0]))
 	# 문관을 줄이면 능력치 낮은 사람부터 물러나고, 특채된 사람은 능력치가 낮아도 남음
 	var weak := s.add_person("정", PopulationStore.Gender.MALE, world.today - 25 * GameConfig.DAYS_PER_YEAR, 0)
 	s.set_role(weak, Role.FARMER)
@@ -107,9 +127,15 @@ func _check_exam() -> void:
 	_expect("문관을 줄여도 특채된 사람·능력 높은 문관은 남음", s.role[weak] == Role.OFFICIAL and (star < 0 or s.role[star] == Role.OFFICIAL),
 		"문관 %d명, 특채 %s, 순욱 %s" % [_count(world, 0, Role.OFFICIAL), PopulationStore.ROLE_NAMES[s.role[weak]],
 		PopulationStore.ROLE_NAMES[s.role[star]] if star >= 0 else "없음"])
-	# 1년 더: 다음 과거도 치름
-	sim.step_days(GameConfig.DAYS_PER_YEAR)
-	_expect("해마다 과거", int(city.last_exam.year) == 191, Talent.exam_text(world, city))
+	# 자동 선발 켜기 전 191년: 안 고르면 기한 뒤 시험관이 석차순으로 뽑음, 안 고르면 기한 뒤 시험관이 점수순으로 뽑음
+	sim.step_days(GameConfig.DAYS_PER_YEAR + GameConfig.EXAM_DECIDE_DAYS)
+	_expect("해마다 과거, 안 고르면 기한 뒤 석차순", int(city.last_exam.year) == 191 and city.exam_pending.is_empty()
+		and _has_report(world, "시험관"), Talent.exam_text(world, city))
+	# 자동 선발을 켜면 192년 과거는 후보 명단 없이 바로 뽑음
+	world.realms[world.player_realm].auto_exam = true
+	sim.step_days(GameConfig.DAYS_PER_YEAR - GameConfig.EXAM_DECIDE_DAYS + 1)
+	_expect("자동 선발: 기다리지 않고 바로 석차순", int(city.last_exam.year) == 192 and city.exam_pending.is_empty(),
+		Talent.exam_text(world, city))
 
 
 ## 교화도(학당) 높은 성의 합격자는 시험 능력치를 조금 더 받음

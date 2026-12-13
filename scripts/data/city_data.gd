@@ -115,6 +115,8 @@ var market_grain := 0.0
 var alert_days := {}
 ## 지난 과거 결과 (Talent.exams): {"year", "civil": 합격자 ID 배열, "military": 합격자 ID 배열}
 var last_exam := {}
+## 내 성의 과거 후보 명단 (플레이어가 급제자를 고르기 전): {"day", "year", "civil", "civil_seats", "military", "military_seats"}
+var exam_pending := {}
 
 ## 올해 집계 (매년 1월 1일에 last_year 로 옮기고 0부터 다시 셈)
 ## 키: births(출생), deaths(사망, 굶주림 포함), marriages(결혼한 쌍), adults(14세 성인 발현), starved(굶어 죽음),

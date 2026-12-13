@@ -12,6 +12,8 @@ extends RefCounted
 ##         추가 합격자만큼 직업 배분이 가장 못한 문관을 물러나게 함 → 해마다 조금씩 세대교체.
 ##   무과: 16~40세 남성 백성·평병사 중 무력+통솔 점수로 → 백부장(하급 무관). 정원 = 병사 100명당 백부장 자리 중 빈 곳.
 ##   교화도(학당) 높은 성의 합격자는 시험 능력치를 조금 더 받음 (EXAM_EDU_BONUS).
+##   내 성은 정원의 2배수(EXAM_SHORTLIST_FACTOR)를 후보로 올려 CityData.exam_pending 에 두고, 플레이어가 과거 창에서
+##   최종 급제자를 고름 (confirm_exam). 세력의 auto_exam 을 켜면 내 성도 AI 처럼 바로 석차순 (자동 선발). EXAM_DECIDE_DAYS 안에 안 고르면 시험관이 석차순으로 뽑음 (auto_confirm). AI 성은 바로 점수순.
 ## [승진] 매달: 싸움에 이긴 지휘관이 받는 공적(merits)이 쌓이면 백부장 → 천인장(자리 있을 때) → 장군.
 ## [특채] 매달 성마다 드문 확률 (교화도 × 세력 강함): 잠재력 높은 숨은 인재를 발탁해 문관이나 백부장으로.
 
@@ -23,6 +25,10 @@ const Gender := PopulationStore.Gender
 
 ## 매달 1일 (TalentSystem)
 static func monthly(world: World) -> void:
+	# 플레이어가 기한 안에 급제자를 고르지 않았으면 시험관이 점수순으로 뽑음
+	for city in world.cities:
+		if not city.exam_pending.is_empty() and world.today - int(city.exam_pending.day) >= GameConfig.EXAM_DECIDE_DAYS:
+			auto_confirm(world, city)
 	if world.get_month() == GameConfig.EXAM_MONTH:
 		exams(world)
 	promote_by_merit(world)
@@ -94,27 +100,88 @@ static func exams(world: World) -> void:
 		var target := int(round(city.role_targets.get("official", 0.0) * adults))
 		var civil_seats := maxi(target - officials[ci], 0) + maxi(adults / GameConfig.EXAM_EXTRA_PER_ADULTS, 1)
 		var military_seats := maxi(soldiers[ci] / GameConfig.SOLDIERS_PER_CENTURION - officers[ci], 0)
-		var passed_civil := _pick(world, city, civil[ci], civil_seats, Origin.CIVIL_EXAM)
-		var passed_military := _pick(world, city, military[ci], military_seats, Origin.MILITARY_EXAM)
+		if city.realm == world.player_realm and city.realm != RealmData.NONE and not world.realms[city.realm].auto_exam:
+			# 내 성: 정원의 EXAM_SHORTLIST_FACTOR 배수를 후보로 올리고, 최종 급제자는 플레이어가 고름 (사용자 결정 2026-12-13)
+			if not city.exam_pending.is_empty():
+				auto_confirm(world, city)  # 작년 것이 남아 있으면 먼저 정리
+			city.exam_pending = {"day": world.today, "year": world.get_year(),
+				"civil": _shortlist(civil[ci], civil_seats * GameConfig.EXAM_SHORTLIST_FACTOR), "civil_seats": civil_seats,
+				"military": _shortlist(military[ci], military_seats * GameConfig.EXAM_SHORTLIST_FACTOR), "military_seats": military_seats}
+			FoodRelief.alert(world, city, "exam", "%s 과거: 문과 후보 %d명(정원 %d), 무과 후보 %d명(정원 %d). 급제자를 골라 주세요 (%d일 안에 안 고르면 시험관이 석차순으로 뽑음)" % [
+				city.name, city.exam_pending.civil.size(), civil_seats, city.exam_pending.military.size(), military_seats,
+				GameConfig.EXAM_DECIDE_DAYS], 0)
+			continue
+		var passed_civil := _pick(world, city, _shortlist(civil[ci], civil_seats), civil_seats, Origin.CIVIL_EXAM)
+		var passed_military := _pick(world, city, _shortlist(military[ci], military_seats), military_seats, Origin.MILITARY_EXAM)
 		city.last_exam = {"year": world.get_year(), "civil": passed_civil, "military": passed_military}
 		if city.realm == world.player_realm and city.realm != RealmData.NONE:
-			FoodRelief.alert(world, city, "exam", exam_text(world, city), 0)
+			FoodRelief.alert(world, city, "exam", exam_text(world, city) + " (시험관이 석차순으로 뽑음)", 0)
 
 
-## 점수 높은 순으로 seats 명을 뽑아 임명. 문과 합격자가 앞서 무과에도 붙었으면 건너뜀
-static func _pick(world: World, city: CityData, applicants: Array, seats: int, origin: int) -> PackedInt32Array:
-	var store := world.store
-	var passed := PackedInt32Array()
-	if seats <= 0 or applicants.is_empty():
-		return passed
+## 점수 높은 순으로 count 명의 ID (후보 명단)
+static func _shortlist(applicants: Array, count: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if count <= 0:
+		return out
 	applicants.sort()
 	applicants.reverse()
 	for v in applicants:
+		if out.size() >= count:
+			break
+		out.append(v.y)
+	return out
+
+
+## 아직 관직에 나갈 수 있는 후보인지 (그사이 죽거나 출정·임명되지 않았는지)
+static func still_eligible(world: World, id: int) -> bool:
+	var s := world.store
+	if s.alive[id] == 0 or s.army_id[id] >= 0 or s.origin[id] != Origin.NONE:
+		return false
+	return s.role[id] == Role.FARMER or (s.role[id] == Role.SOLDIER and s.rank[id] <= Rank.SQUAD_LEADER)
+
+
+## 플레이어가 고른 급제자로 과거를 마침. 정원을 넘거나 후보가 아닌 사람은 빼고, 실제 급제자 목록을 돌려줌
+static func confirm_exam(world: World, city: CityData, civil_ids: Array, military_ids: Array) -> Dictionary:
+	var e := city.exam_pending
+	if e.is_empty():
+		return {}
+	var passed_civil := PackedInt32Array()
+	var passed_military := PackedInt32Array()
+	var civil_list: PackedInt32Array = e.civil
+	var military_list: PackedInt32Array = e.military
+	# 후보 명단 순서(시험 점수순)대로 훑어 고른 사람만 → 장원은 고른 사람 중 점수 1등
+	for id in civil_list:
+		if passed_civil.size() < int(e.civil_seats) and civil_ids.has(id) and still_eligible(world, id):
+			appoint(world, id, Origin.CIVIL_EXAM)
+			passed_civil.append(id)
+			city.count("passed")
+	for id in military_list:
+		if passed_military.size() < int(e.military_seats) and military_ids.has(id) and still_eligible(world, id):
+			appoint(world, id, Origin.MILITARY_EXAM)
+			passed_military.append(id)
+			city.count("passed")
+	city.last_exam = {"year": int(e.year), "civil": passed_civil, "military": passed_military}
+	city.exam_pending = {}
+	return city.last_exam
+
+
+## 기한이 지나면 후보 명단 위에서부터 정원만큼 (시험관이 점수순으로)
+static func auto_confirm(world: World, city: CityData) -> void:
+	var e := city.exam_pending
+	var civil_list: PackedInt32Array = e.civil
+	var military_list: PackedInt32Array = e.military
+	confirm_exam(world, city, Array(civil_list), Array(military_list))
+	FoodRelief.alert(world, city, "exam", exam_text(world, city) + " (시험관이 석차순으로 뽑음)", 0)
+
+
+## 후보 명단(점수순) 위에서부터 seats 명을 임명 (AI 성). 이번 문과에 이미 붙은 사람은 건너뜀
+static func _pick(world: World, city: CityData, ids: PackedInt32Array, seats: int, origin: int) -> PackedInt32Array:
+	var passed := PackedInt32Array()
+	for id in ids:
 		if passed.size() >= seats:
 			break
-		var id: int = v.y
-		if store.origin[id] != Origin.NONE and store.role[id] == Role.OFFICIAL:
-			continue  # 이번 문과에 이미 붙음
+		if not still_eligible(world, id):
+			continue
 		appoint(world, id, origin)
 		passed.append(id)
 		city.count("passed")
@@ -145,6 +212,10 @@ static func appoint(world: World, id: int, origin: int, civil_track: bool = true
 
 ## 과거 결과 글자 (알림·인재 탭)
 static func exam_text(world: World, city: CityData) -> String:
+	var p := city.exam_pending
+	if not p.is_empty():
+		return "%s %d년 과거: 급제자를 고르는 중 (문과 후보 %d명·정원 %d, 무과 후보 %d명·정원 %d)" % [
+			city.name, int(p.year), p.civil.size(), int(p.civil_seats), p.military.size(), int(p.military_seats)]
 	var e := city.last_exam
 	if e.is_empty():
 		return "%s: 아직 과거를 치르지 않았습니다 (해마다 %d월)" % [city.name, GameConfig.EXAM_MONTH]

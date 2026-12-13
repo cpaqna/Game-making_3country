@@ -24,6 +24,8 @@ var ai_next_war_day := 0
 var known_soldiers := {}
 ## 신의 (0~100, Phase 4-⑥ 외교). 동맹을 배신하면 크게 깎이고, 낮으면 아무도 동맹을 맺지 않거나 더 큰 예물을 요구
 var trust := GameConfig.TRUST_START
+## 과거 급제자를 시험관에게 맡김 (석차순 자동 선발). 플레이어가 과거 창에서 켬 (사용자 결정 2026-12-13). AI 는 늘 자동
+var auto_exam := false
 
 
 ## realms.json 의 항목(Dictionary) 하나로 RealmData 를 만듭니다.

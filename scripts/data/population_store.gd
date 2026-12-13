@@ -79,6 +79,7 @@ var morale := PackedByteArray()         # 사기 (0~150, 100 = 보통)
 var potential := PackedByteArray()      # 잠재력 (0~100). 능력치가 자랄 수 있는 한계
 var merits := PackedInt32Array()        # 공적
 var origin := PackedByteArray()         # 출신 (Origin): 과거 문과·무과, 특채로 뽑혔는지 (인재 시스템)
+var home_city := PackedByteArray()      # 출신지: 태어난(처음 명부에 오른) 도시 번호. 이사·유민이 돼도 그대로
 
 ## 현재 살아 있는 사람 수 (매번 세지 않도록 따로 기록)
 var alive_count := 0
@@ -120,6 +121,7 @@ func add_person(p_name: String, p_gender: int, p_birth_day: int, p_city: int) ->
 	potential.append(0)
 	merits.append(0)
 	origin.append(Origin.NONE)
+	home_city.append(p_city)
 	alive_count += 1
 	return id
 
