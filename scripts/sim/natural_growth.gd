@@ -52,7 +52,7 @@ static func monthly(world: World) -> void:
 		update_pop_cap(city)
 
 
-## 인구 한계 = 농업 한계까지 땅이 있을 때 거둘 식량 ÷ 1인당 식량 (지금 백성의 평균 농업력 기준)
+## 인구 한계 = (농업 한계까지 땅이 있을 때 거둘 식량 + 상단이 사 오는 하루 곡식) ÷ 1인당 식량
 ## 백성 평균 농업력은 사람이 들고 나면 크게 흔들리므로, 땅 소출(farm_yield)은 천천히 따라감 (FARM_YIELD_FOLLOW)
 static func update_pop_cap(city: CityData) -> void:
 	var c := city.census
@@ -64,7 +64,9 @@ static func update_pop_cap(city: CityData) -> void:
 	else:
 		city.farm_yield = lerpf(city.farm_yield, per_farmer, GameConfig.FARM_YIELD_FOLLOW)
 	var fed_by_land := city.farm_limit * GameConfig.FARMERS_PER_FARM_TILE * city.farm_yield
-	city.pop_cap = int(fed_by_land / GameConfig.FOOD_PER_PERSON_PER_DAY)
+	city.land_cap = int(fed_by_land / GameConfig.FOOD_PER_PERSON_PER_DAY)
+	# 상단이 꾸준히 사 오는 곡식만큼 더 먹여 살림 (상업 도시는 땅의 한계보다 많은 사람을 품음)
+	city.pop_cap = int((fed_by_land + city.import_rate) / GameConfig.FOOD_PER_PERSON_PER_DAY)
 
 
 ## 기근 비율 (0~1): 인구가 인구 한계(땅이 먹일 수 있는 수)를 넘은 몫 ÷ 인구. (사용자 결정 2026-12-12)

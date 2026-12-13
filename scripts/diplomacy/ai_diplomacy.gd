@@ -6,6 +6,7 @@ extends RefCounted
 ##   - 다른 세력의 위협(이웃 적 병력)이 자기 병력의 ALLY_THREAT_SHARE 를 넘음 → 등 뒤를 지켜 줄 편이 필요
 ##   - 제안한 쪽이 자기보다 ALLY_FEAR_RATIO 배 이상 강함 → 싸우기보다 손잡는 편이 나음
 ##   - 국경이 맞닿아 있음 → 그 국경 병력을 다른 곳에 쓸 수 있음
+##   - 최근 1년 교역액이 ALLY_TRADE_VOLUME 이상 → 동맹이면 싸게 거래하고 전쟁으로 거래가 끊길 걱정이 없음
 ##   반대로 자기가 ALLY_GREED_RATIO 배 이상 강하고 호전적이면 동맹 대신 치려 함.
 ##   예물(금) = ALLY_BASE_PRICE × (1 + 모자란 신의 / ALLY_PRICE_TRUST_STEP). 까닭이 둘 이상이면 절반
 ##   배신당한 원한이 있거나, 신의가 ALLY_MIN_TRUST 보다 낮거나, 서로 싸우는 중이면 거절
@@ -37,6 +38,8 @@ static func ally_offer(world: World, from: int, to: int) -> Dictionary:
 		reasons.append("당신의 힘")
 	if shares_border(world, from, to):
 		reasons.append("맞닿은 국경")
+	if world.trade.volume(from, to) >= GameConfig.ALLY_TRADE_VOLUME:
+		reasons.append("교역의 이익")  # 상단이 오가며 곡식을 사고팔면 손잡을 까닭 (동맹이면 이윤 없이 거래)
 	var greedy := mine > yours * GameConfig.ALLY_GREED_RATIO and world.realms[to].aggression >= GameConfig.ALLY_GREED_AGGRESSION
 	if greedy or reasons.is_empty():
 		var why := "칠 수 있는 상대와 손잡을 까닭이 없다." if greedy else "우리에게 득 될 것이 없다."

@@ -235,6 +235,7 @@ func _draw() -> void:
 		if (army.state == Army.State.MARCH or army.state == Army.State.WAIT or army.state == Army.State.CAMP) \
 				and Vision.sees_army(world, me, army):
 			ArmyPainter.draw_army(self, world, army)
+	CaravanPainter.draw_all(self, world)  # 상인 행렬
 	# 척후(내 것만)와 백성이 알려 온 적의 자리 (Phase 4-⑥)
 	for scout in world.war.scouts:
 		if scout.realm == me:

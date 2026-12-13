@@ -125,6 +125,7 @@ static func _arrive_hostile(world: World, army: Army, city_id: int) -> void:
 		army.state = Army.State.WAIT
 		return
 	army.target_city = city_id
+	world.diplomacy.mark_war(army.realm, city.realm, world.today)  # 상단 교역이 끊김 (Merchants)
 	if _garrison(world, city_id) <= 0:
 		WarOutcome.capture(world, army, city_id)
 		return
@@ -181,6 +182,7 @@ static func start_field(world: World, a: Army, b: Army) -> void:
 	wb.battle = Battle.create_from_units(world, [a.home_city, b.home_city], a.units, b.units)
 	a.state = Army.State.BATTLE
 	b.state = Army.State.BATTLE
+	world.diplomacy.mark_war(a.realm, b.realm, world.today)
 	world.war.battles.append(wb)
 	world.war.add_log(world, "%s %d명과 %s %d명이 길에서 마주쳐 야전!" % [Realms.realm_name(world, a.realm), a.alive_count(),
 			Realms.realm_name(world, b.realm), b.alive_count()])
