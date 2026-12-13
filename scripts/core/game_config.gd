@@ -767,3 +767,35 @@ const FOOD_ALERT_DAYS := 90.0
 const LAND_ALERT_SHARE := 0.95
 ## 같은 알림은 이 일수에 한 번만
 const ALERT_COOLDOWN_DAYS := 90
+
+
+# ─────────────────────────────────────────────
+# 상인 행렬 (사용자 결정 2026-12-12) - 임시값
+# ─────────────────────────────────────────────
+# 곡식이 모자란 상업 도시가 상단을 보내 곡식을 사 옴. 전쟁 중인 세력과는 거래가 끊김 (규칙: Merchants)
+
+## 상단을 보내는 때: 인구 ÷ 땅 한계(land_cap)가 이 값 이상이거나, 남은 식량이 IMPORT_RESERVE_DAYS 일분 아래
+const IMPORT_PRESSURE := 0.85
+const IMPORT_RESERVE_DAYS := 120.0
+## 상업력 이만큼마다 상단 하나를 동시에 보낼 수 있음 (진류 약 1,100 → 2개, 완 약 3,100 → 7개)
+const COMMERCE_PER_CARAVAN := 450.0
+## 상단 하나가 실어 오는 곡식 (사람 하루치 기준. 2만 = 2만 명 하루치 ≈ 2,000석, 소 수레 80대쯤)
+const CARAVAN_CARGO := 20000.0
+## 곡식 1 의 값 (금). TRADE_VALUE 의 금 1 = 곡식 25 와 맞춤. 동맹이 아니면 TRADE_MARGIN 만큼 비쌈
+const GRAIN_PRICE := 0.04
+## 상단을 보내고도 금고에 남겨 둘 금
+const IMPORT_GOLD_RESERVE := 1000.0
+## 파는 성은 이 일수만큼 남기고 넘는 곡식만 팖
+const SELL_RESERVE_DAYS := 150.0
+## 이 행군 일수보다 먼 곳까지는 사러 가지 않음
+const CARAVAN_MAX_DAYS := 40
+## 상단 걸음 (행군 1일 거리를 하루에 이만큼. 소 수레라 군대보다 느림)
+const CARAVAN_SPEED_FACTOR := 0.8
+## 이 일수 안에 싸운 세력과는 거래하지 않음 (동맹이면 늘 거래)
+const TRADE_WAR_MEMORY_DAYS := 180
+## 들여온 곡식의 하루 평균(import_rate)이 지난달 수입량을 따라가는 속도
+const IMPORT_RATE_FOLLOW := 0.3
+## 상단 약탈·길 막힘 알림은 같은 성에서 이 일수에 한 번
+const CARAVAN_ALERT_COOLDOWN_DAYS := 30
+## AI 외교: 최근 1년 교역액(금)이 이만큼 넘으면 동맹할 까닭이 됨 ("교역의 이익")
+const ALLY_TRADE_VOLUME := 3000.0

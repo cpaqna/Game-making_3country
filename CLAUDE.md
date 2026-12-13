@@ -25,7 +25,7 @@
 - 값을 바꿀 때는 `PopulationStore`의 set_/add_/marry/kill 함수를 쓴다.
   예외: 전체 인구를 훑는 월간 반복문은 속도를 위해 배열을 지역 변수로 꺼내 고친 뒤 마지막에 `store.xxx = 배열`로 돌려놓는다 (`EconomySystem._apply_month_end` 참고). 돌려놓기를 빠뜨리면 변경이 사라진다.
 - 직업을 바꿀 때는 `RoleAllocator`를 거친다 (적응 기간 `role_since` 기록).
-- 직업은 아동·백성(`Role.FARMER`)·문관·병사·유민뿐 (사용자 결정 2026-12-12: 역부·상인 직종 없음). 백성의 장사(`census.commerce_power`)와 노역(`census.labor_power`, `corvee`, 달마다 `CORVEE_SHARE_BY_MONTH`)은 `EconomySystem.take_census`가 나눠 셈. 장교 = 문관(`Role.OFFICIAL`, 계급 문관) + 무관(백부장 이상 병사).
+- 직업은 아동·백성(`Role.FARMER`)·문관·병사·유민뿐 (사용자 결정 2026-12-12: 역부·상인 직종 없음. 상단은 `Merchants`가 상업력으로 움직이는 지도 위 행렬). 백성의 장사(`census.commerce_power`)와 노역(`census.labor_power`, `corvee`, 달마다 `CORVEE_SHARE_BY_MONTH`)은 `EconomySystem.take_census`가 나눠 셈. 장교 = 문관(`Role.OFFICIAL`, 계급 문관) + 무관(백부장 이상 병사).
 - 사전(Dictionary) 안에 Packed 배열을 넣고 append하면 복사본에 추가되어 사라진다. 그런 곳에는 일반 Array를 쓴다.
 - 무작위 계산은 반드시 `world.rng` 하나만 쓴다. 같은 seed면 같은 결과가 나와야 한다.
 
@@ -34,7 +34,7 @@
 - 새 규칙(생애주기, 경제, 유민 등)은 `SimSystem`을 상속한 파일로 만들고 `GameLoop._register_systems()`에 등록한다.
 - 게임 도중 사람을 추가할 때는 `world.add_person()`을 쓴다 (생일 색인 `BirthdayIndex`에도 등록됨).
 - 도시별 연간 집계는 `CityData.count("births")` 등으로 올리고, 새해에 `LifecycleSystem`이 작년 칸으로 옮긴다.
-- 시스템 실행 순서: 생애주기 → 결혼·출산 → 경제 → 말 → 자연 발생 → 식량 이송·알림 → 유민 → 건설(방어건물). 유민은 경제 결산(`last_month_hunger`, `census`)을 보고 판단한다.
+- 시스템 실행 순서: 생애주기 → 결혼·출산 → 경제 → 말 → 자연 발생 → 식량 이송·알림 → 유민 → 건설(방어건물) → 외교 → AI 군주 → 전쟁 → 상인 행렬. 유민은 경제 결산(`last_month_hunger`, `census`)을 보고 판단한다.
 - 도시 지도는 `CityData.map`(`CityMap`: 지형 + 구조물 두 겹, 칸 번호 = y*width+x). 처음 지도는 `MapGenerator`가 인구를 보고 만든다. 이 지도가 Phase 3 공성전 전장이 된다.
 - 건설 (사용자 결정 2026-12-12: 플레이어·AI 모두 방어건물만 지음. `data/buildings.json` = 판축성벽·해자): `ConstructionSystem.order()`로 착공(비용 선납, `CityMap.site_*`와 `site_queue`), 매일 `census.labor_power`로 진행. 건물 목록·비용은 `data/buildings.json`(`BuildingCatalog`).
 - 성벽 내구도와 군역 (사용자 결정 2026-12-12): `CityData.wall_condition`·`gate_condition`(0~100%). 매일 `ConstructionSystem`이 노역 작업력을 방어건물 공사에 먼저 쓰고, 공사가 없으면 `Walls.daily`로 성벽 관리(성벽·성문 칸 × `WALL_UPKEEP_WORK_PER_TILE`). 모자라거나 공사 중이면 낡고(성문은 `GATE_DECAY_SHARE` 배), `wall_upkeep_gold`를 켜면 모자란 만큼 금. 공성전에서 성문 내구도·성벽 위 사격에 곱함(`Walls.gate_hp_share`·`shot_share`). 성벽 칸 수는 `wall_tiles_cached`(매달 `Walls.recount`).
@@ -42,6 +42,7 @@
 - 기근 (사용자 결정 2026-12-12: 땅이 모자라도 출산은 줄지 않음): 인구가 `pop_cap`을 넘으면 세금을 먼저 걷으므로 군창 소비는 `pop_cap`까지만(`EconomySystem._daily_city`), 넘친 몫은 백성(병사·문관 말고)이 굶는다. `NaturalGrowth.famine_share` × `FAMINE_HUNGER_WEIGHT` = `CityData.last_month_famine` → 굶주림 효과·사망(starved), 유민 이탈·매력도·정착은 `CityData.hardship()`(군창 굶주림과 기근 중 큰 쪽)을 본다. 기근 든 성엔 유민이 정착하지 않는다.
 - 출생·사망 (역사 기준): 사망표 `YEARLY_DEATH_CHANCE`는 생일마다 "방금 보낸 한 해"(만 나이 - 1)로 검사(0세 줄 = 영아 사망 33%, 1~4세 8%), 어른은 60세 안팎까지 삶(사용자 결정 2026-12-13: 장수가 오래 활약), 출산 `BASE_YEARLY_BIRTH_RATE`(평생 약 6명). 평시 인구 1년 약 1%.
 - 식량 자동 이송·징조 알림: `FoodReliefSystem`(`FoodRelief`)이 매달 같은 세력 안에서 식량이 `RELIEF_LOW_DAYS` 아래인 성에 넉넉한 성이 보냄(길에서 `RELIEF_LOSS`, 포위된 성 제외). 플레이어 성의 식량 감소·땅 빠듯함·기근·이송을 `FoodRelief.alert`로 `war.reports`(kind "domestic", 지도 표시 없음)와 전황 기록에 올림 → `ReportToast` 팝업.
+- 상인 행렬 (사용자 결정 2026-12-12): `scripts/trade/`. `World.trade`(`TradeState`: 길 위 상단 `Caravan`, 세력 사이 교역액). 규칙은 `Merchants`, 매일·매달 `MerchantSystem`. 땅이 빠듯하거나(인구 ÷ `land_cap` ≥ `IMPORT_PRESSURE`) 식량이 모자란 성이 상업력 ÷ `COMMERCE_PER_CARAVAN` 개까지 금을 들려 보내 가장 가까운 곡식 남는 성에서 사 옴. 상인은 인구 명부의 사람이 아님(상업력을 묶어 나타냄). 전쟁 중이거나 `TRADE_WAR_MEMORY_DAYS` 안에 싸운 세력(`DiplomacyState.last_war`, `WarSystem`이 공성·야전 때 `mark_war`)과는 거래도 통과도 안 함(`Merchants.can_trade`), 그 세력 군대와 길에서 마주치면 약탈, 가는 길 도시가 그 세력 손에 넘어가면 되돌아옴. 동맹은 이윤 없이 거래. 들여온 곡식의 하루 평균 `CityData.import_rate`만큼 `pop_cap`이 `land_cap`보다 커짐. 교역액은 `AiDiplomacy.ally_offer`의 "교역의 이익" 까닭. 그림은 `CaravanPainter`.
 - 건물 효과: `Facilities.refresh(city)`가 지도 칸 수로 `city.facilities`(농지 가동률, 이방 수용·과밀률, 학당 교화 목표)를 계산. 매달 인구 조사 끝과 완공 때 갱신. 경제(식량 효율), 결혼·출산(과밀 배율), 유민(매력도·빈집 수만큼 정착), 교화도(매달 목표 쪽으로), 병사 훈련 경험치(병영), 식량 부패(군창 한도), 세금(관시), 교역 수입(나루터)이 이 값을 읽는다. 철거는 `ConstructionSystem.demolish()`.
 - 병장기 없음 (사용자 결정 2026-12-12): 무기·갑옷·군수품 개념이 없다. 대신 출정할 때 병사 1명당 금 `DISPATCH_GOLD_PER_SOLDIER`(기병은 `CAVALRY_GOLD_EXTRA` 더)를 쓴다(`Expedition.cost`, 모자라면 `Expedition.problem`이 막음).
 - 말·기병 (사용자 결정 2026-12-12: 말은 매우 비싸 따로 셈, 기병에 쓰고 수레는 소): 도시별 `CityData.horses`(마릿수만), 말 산지 `horse_land`(cities.json: 장안·북평). 규칙은 `Horses`(시작 수·번식·굶주림·시장 구매), 매달 `HorseSystem`. 말은 하루 식량 HORSE_FOOD_PER_DAY(도시 EconomySystem, 출정 중 `Army.daily_food`). 출정 때 `Expedition.mount`가 백인단 단위로 태움 → `BattleUnit.cavalry`/`horses`; 들판에서 속도·돌격 배율(공성전은 해당 없음), 쓰러지면 말도 확률로 죽음, 도시에 들어가면 말은 그 도시로. 물자 교환 종류 "horses".
@@ -70,6 +71,7 @@
   `godot --headless --path . --script res://tools/horse_check.gd` (말·기병과 출정 비용: 산지·번식·굶주림·구매 한도·기병 출정·행군 속도·말 귀환·교환·돌격 효과. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/wall_check.gd` (성벽 내구도: 평시 노역 관리·회복, 공사 중 낡음, 성문은 거의 안 낡음, 금으로 관리, 공성전 효과. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/famine_check.gd` (출생·사망 역사 기준, 평시 인구 증가, 땅 한계를 넘을 때 기근·유민, 식량 자동 이송·징조 알림. 약 30초. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/merchant_check.gd` (상인 행렬: 사러 갔다 오기·인구 한계 증가·전쟁 중 거래 끊김·동맹 값·약탈·길 막힘·AI 교역 까닭·1년. 전국 지도 사용. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/siege_check.gd` (공성전: 함락·수비 성공·군수 없을 때 매립 속도·성벽 차단. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/war_check.gd` (실시간 군대: 행군·공성·빈 도시 점령·길 위 야전·퇴각·시계 하나 재현성. 전국 지도 사용. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/supply_check.gd` (보급: 치중대 수레 수·수송인·수레 속도·수송대 전달·약탈·수레 만들기. 실패 시 종료코드 1)

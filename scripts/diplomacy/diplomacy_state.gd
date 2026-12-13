@@ -8,6 +8,8 @@ extends RefCounted
 var alliances: Array[Dictionary] = []
 ## 원한: "배신당한 세력:배신한 세력" → 날짜. 배신당한 세력은 다시는 그 세력과 동맹하지 않음
 var grudges: Dictionary = {}
+## 최근에 싸운 날: "작은 세력 ID:큰 세력 ID" → 마지막으로 싸운 날 (공성·야전·점령). 상단 교역을 끊는 데 씀
+var last_war: Dictionary = {}
 ## 포로 목록. 사전: pid (사람 ID), origin (원래 세력), captor (붙잡은 세력), rank (붙잡히기 전 계급), day
 var prisoners: Array[Dictionary] = []
 
@@ -36,3 +38,15 @@ func friendly(a: int, b: int) -> bool:
 ## victim 이 traitor 에게 원한이 있는지
 func has_grudge(victim: int, traitor: int) -> bool:
 	return grudges.has("%d:%d" % [victim, traitor])
+
+
+## a 와 b 가 오늘 싸웠다고 적음 (WarSystem 이 공성·야전·점령 때 부름). 주인 없는 도시는 적지 않음
+func mark_war(a: int, b: int, day: int) -> void:
+	if a == b or a < 0 or b < 0:
+		return
+	last_war["%d:%d" % [mini(a, b), maxi(a, b)]] = day
+
+
+## a 와 b 가 마지막으로 싸운 날 (싸운 적 없으면 아주 옛날)
+func last_war_day(a: int, b: int) -> int:
+	return int(last_war.get("%d:%d" % [mini(a, b), maxi(a, b)], -1000000))

@@ -24,6 +24,8 @@ var player_realm := 0
 var war := WarState.new()
 ## 외교: 동맹·원한·포로 (Phase 4-⑥)
 var diplomacy := DiplomacyState.new()
+## 교역: 길 위의 상단, 세력 사이 교역액 (사용자 결정 2026-12-12)
+var trade := TradeState.new()
 var today := 0
 ## 모든 무작위 계산은 이 rng 하나를 씁니다. 같은 seed 면 언제나 같은 결과가 나옵니다.
 var rng := RandomNumberGenerator.new()

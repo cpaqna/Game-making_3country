@@ -98,8 +98,9 @@ static func set_player_realm(world: World, realm_id: int) -> void:
 ## 길을 따라 a → b 로 가는 가장 짧은(행군 일수 합이 가장 적은) 도시 순서. 갈 수 없으면 빈 배열
 ## (다익스트라 방식: 가까운 도시부터 하나씩 확정해 나감. 도시가 15곳뿐이라 단순하게 씀)
 ## through_realm 을 주면 중간에 지나는 도시는 그 세력 도시만 씀 (수송대가 적 도시를 지나지 않게)
+## avoid 에 도시 ID 를 키로 넣으면 그 도시는 지나가지 않음 (상단이 전쟁 중인 세력 도시를 피함)
 const ANY_REALM := -99
-static func find_path(world: World, a: int, b: int, through_realm: int = ANY_REALM) -> Array[int]:
+static func find_path(world: World, a: int, b: int, through_realm: int = ANY_REALM, avoid: Dictionary = {}) -> Array[int]:
 	var n := world.cities.size()
 	var dist: Array[int] = []
 	var prev: Array[int] = []
@@ -121,6 +122,8 @@ static func find_path(world: World, a: int, b: int, through_realm: int = ANY_REA
 			break
 		for nb in world.cities[best].neighbors:
 			if through_realm != ANY_REALM and nb != b and world.cities[nb].realm != through_realm:
+				continue
+			if nb != b and avoid.has(nb):
 				continue
 			var d := dist[best] + travel_days(world, best, nb)
 			if d < dist[nb]:

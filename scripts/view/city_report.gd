@@ -28,6 +28,13 @@ static func city_brief(world: World, city_id: int) -> String:
 			t += "[color=#ff7766]기근: 땅이 모자라 백성이 굶고 떠납니다[/color]\n"
 		elif NaturalGrowth.land_pressure(city) >= GameConfig.LAND_ALERT_SHARE:
 			t += "[color=#ffcc66]땅이 빠듯함: 더 늘면 기근이 옵니다[/color]\n"
+		# 상인 행렬: 다니는 상단 수와 사 오는 곡식 (사 오는 만큼 인구 한계가 늘어남)
+		var caravans := world.trade.count_from(city_id)
+		if city.import_rate >= 1.0:
+			t += "상단 %d개 다니는 중 · 사 오는 곡식 하루 %s (땅 한계 %s + %s명)\n" % [caravans, comma(int(city.import_rate)),
+				comma(city.land_cap), comma(city.pop_cap - city.land_cap)]
+		elif caravans > 0:
+			t += "상단 %d개가 곡식을 사러 다니는 중\n" % caravans
 		t += "식량 %s (비축 %d일) · 군수 %s · 금 %s\n" % [comma(int(city.food)), int(city.food_reserve_days()),
 			comma(int(city.goods)), comma(int(city.gold))]
 		t += "치안 %d · 교화도 %d · 말 %d필 · 성벽 %d%% · 성문 %d%%\n" % [int(city.security), int(city.education), city.horses,

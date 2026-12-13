@@ -65,6 +65,11 @@ var farm_limit := 0
 var market_limit := 0
 var dock_limit := 0
 var pop_cap := 0
+## 땅만으로 먹여 살릴 수 있는 인구 (pop_cap = 이것 + 상단이 사 오는 곡식으로 먹이는 인구)
+var land_cap := 0
+## 상단이 사 오는 곡식: 이번 달 들여온 양, 최근 하루 평균 (Merchants, 사용자 결정 2026-12-12)
+var imported_month := 0.0
+var import_rate := 0.0
 ## 백성 한 사람이 하루 거두는 식량 (인구 한계 계산용, 천천히 따라가는 평균)
 var farm_yield := 0.0
 var horse_land := false
@@ -89,7 +94,7 @@ var alert_days := {}
 ## 올해 집계 (매년 1월 1일에 last_year 로 옮기고 0부터 다시 셈)
 ## 키: births(출생), deaths(사망, 굶주림 포함), marriages(결혼한 쌍), adults(14세 성인 발현), starved(굶어 죽음),
 ## fled(유민이 되어 떠남), arrived(유민 유입), settled(유민이 정착해 농민이 됨), built(완공한 공사 칸 수),
-## killed(전사. deaths 에도 포함)
+## killed(전사. deaths 에도 포함), imported(상단이 사 온 곡식), robbed(약탈당한 상단 수)
 var this_year := new_yearly_counts()
 var last_year := new_yearly_counts()
 
@@ -114,7 +119,7 @@ func hardship() -> float:
 
 static func new_yearly_counts() -> Dictionary:
 	return {"births": 0, "deaths": 0, "marriages": 0, "adults": 0, "starved": 0,
-			"fled": 0, "arrived": 0, "settled": 0, "built": 0, "killed": 0}
+			"fled": 0, "arrived": 0, "settled": 0, "built": 0, "killed": 0, "imported": 0, "robbed": 0}
 
 
 ## 집계 하나를 1 올립니다. 예) count("births")
