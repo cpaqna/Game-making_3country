@@ -101,7 +101,8 @@ static func city_text(world: World, city: CityData, s: Dictionary) -> String:
 		t += "[color=orange]⚠ %s[/color]\n" % w
 	t += "[b]말[/b] %d필%s (하루 식량 %d)\n" % [city.horses, " · 말 산지: 매달 새끼를 침" if city.horse_land else "",
 		int(city.horses * GameConfig.HORSE_FOOD_PER_DAY)]
-	t += "치안 %d / 교화도 %d" % [int(city.security), int(city.education)]
+	t += "치안 %d / 교화도 %d (학당 %d칸 / 한계 %d칸, 새 학당 한 해 약 %d%%)" % [int(city.security), int(city.education),
+		int(city.facilities.get("school_tiles", 0)), Culture.school_limit(city), roundi(Culture.yearly_chance(city) * 100.0)]
 	if city.starving_days > 0:
 		t += "   [color=red]이번 달 굶은 날 %d일[/color]" % city.starving_days
 	if city.last_year.starved > 0:
