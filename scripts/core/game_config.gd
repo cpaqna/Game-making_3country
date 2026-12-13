@@ -799,3 +799,21 @@ const IMPORT_RATE_FOLLOW := 0.3
 const CARAVAN_ALERT_COOLDOWN_DAYS := 30
 ## AI 외교: 최근 1년 교역액(금)이 이만큼 넘으면 동맹할 까닭이 됨 ("교역의 이익")
 const ALLY_TRADE_VOLUME := 3000.0
+
+
+# ─────────────────────────────────────────────
+# 성마다 인구 정책 (사용자 결정 2026-12-12) - 임시값
+# ─────────────────────────────────────────────
+
+## 출산 장려: 출산 확률 배율과 아이 하나에 드는 금
+const POLICY_BIRTH_FACTOR := 1.25
+const POLICY_BIRTH_GOLD := 10.0
+## 세금 경감: 성인 1인당 세금 배율, 유민 매력도 보너스, 떠날 압력 배율
+const POLICY_TAX_RELIEF_SHARE := 0.5
+const POLICY_TAX_RELIEF_ATTRACT := 20.0
+const POLICY_TAX_RELIEF_FLIGHT := 0.5
+## AI: 땅 압박이 이 값 이상이면 유민을 막음 / 이 값 미만이고 금이 AI_POLICY_BIRTH_GOLD 넘으면 출산 장려 / 치안이 이 값 미만이면 세금 경감
+const AI_POLICY_REFUSE_PRESSURE := 0.95
+const AI_POLICY_BIRTH_PRESSURE := 0.6
+const AI_POLICY_BIRTH_GOLD := 5000.0
+const AI_POLICY_RELIEF_SECURITY := 30.0

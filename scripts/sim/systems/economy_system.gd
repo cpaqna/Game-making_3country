@@ -67,7 +67,7 @@ func _daily_city(city: CityData) -> void:
 	var f := city.facilities
 	d.goods_in += f.dock_tiles * GameConfig.DOCK_GOODS_PER_DAY  # 나루터 교역
 	d.gold_in = c.commerce_power * GameConfig.GOLD_PER_COMMERCE_POINT \
-			+ c.adults * GameConfig.TAX_PER_ADULT * security_rate * Facilities.market_efficiency(city) * official_tax_factor(city) \
+			+ c.adults * GameConfig.TAX_PER_ADULT * security_rate * Facilities.market_efficiency(city) * official_tax_factor(city) * PopulationPolicy.tax_factor(city) \
 			+ f.dock_tiles * GameConfig.DOCK_GOLD_PER_DAY
 	d.gold_out = c.soldiers * GameConfig.SOLDIER_PAY_PER_DAY
 

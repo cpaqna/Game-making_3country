@@ -94,7 +94,7 @@ func _births(world: World) -> void:
 	var chances := PackedFloat32Array()
 	for c in world.cities:
 		chances.append(GameConfig.BASE_YEARLY_BIRTH_RATE / GameConfig.MONTHS_PER_YEAR
-				* security_factor(c) * food_factor(c) * Facilities.crowding_factor(c))
+				* security_factor(c) * food_factor(c) * Facilities.crowding_factor(c) * PopulationPolicy.birth_factor(c))
 
 	# 이번 달에 태어날 아이를 먼저 모은 뒤 한꺼번에 추가합니다.
 	# (돌고 있는 목록에 바로 추가하면 방금 태어난 아이까지 검사하게 됨)
@@ -127,6 +127,7 @@ static func _give_birth(world: World, mother: int) -> int:
 	store.set_parents(id, father, mother)
 	store.set_potential(id, inherit_potential(world, father, mother, city))
 	city.count("births")
+	PopulationPolicy.pay_birth(city)  # 출산 장려 중이면 금
 	return id
 
 

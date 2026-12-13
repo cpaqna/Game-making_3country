@@ -7,6 +7,7 @@ extends RefCounted
 ##   병사 = 처음 비율 + 호전성 보너스 (+ 이웃 적이 더 강하면 위협 보너스) (- 식량이 모자라면 감축)
 ##   문관 = START_OFFICIAL_SHARE. 나머지 성인은 백성 (공사는 백성의 노역으로)
 ## [성벽] 금이 AI_WALL_GOLD_RESERVE 보다 많으면 성벽을 금으로도 관리
+## [인구 정책] PopulationPolicy.plan_ai
 
 
 static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
@@ -21,3 +22,4 @@ static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
 	city.role_targets["official"] = GameConfig.START_OFFICIAL_SHARE
 	# 성벽: 금이 넉넉하면 모자란 관리를 금으로 메움 (Walls)
 	city.wall_upkeep_gold = city.gold > GameConfig.AI_WALL_GOLD_RESERVE
+	PopulationPolicy.plan_ai(city)  # 인구 정책 (유민 받기·출산 장려·세금 경감)

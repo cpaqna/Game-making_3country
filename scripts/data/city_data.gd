@@ -65,6 +65,8 @@ var farm_limit := 0
 var market_limit := 0
 var dock_limit := 0
 var pop_cap := 0
+## 인구 정책 (PopulationPolicy): 유민 받기·출산 장려·세금 경감
+var policy: Dictionary = PopulationPolicy.defaults()
 ## 땅만으로 먹여 살릴 수 있는 인구 (pop_cap = 이것 + 상단이 사 오는 곡식으로 먹이는 인구)
 var land_cap := 0
 ## 상단이 사 오는 곡식: 이번 달 들여온 양, 최근 하루 평균 (Merchants, 사용자 결정 2026-12-12)

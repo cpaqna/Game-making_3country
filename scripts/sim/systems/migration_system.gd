@@ -56,7 +56,7 @@ static func flight_pressure(city: CityData) -> float:
 		var soldier_ratio: float = float(city.census.soldiers) / adults
 		if soldier_ratio > GameConfig.FLIGHT_SOLDIER_RATIO:
 			p += (soldier_ratio - GameConfig.FLIGHT_SOLDIER_RATIO) * GameConfig.FLIGHT_WEIGHT_CONSCRIPTION
-	return clampf(p, 0.0, 1.0)
+	return clampf(p * PopulationPolicy.flight_factor(city), 0.0, 1.0)
 
 
 ## 도시 매력도: 유민이 어느 도시로 갈지 고를 때 씀
@@ -66,7 +66,7 @@ static func attractiveness(city: CityData) -> float:
 	var crowd_penalty := clampf((float(city.facilities.crowding) - 0.9) / 0.1, 0.0, 1.0) * GameConfig.ATTRACT_CROWDING_PENALTY
 	# 땅이 인구 한계의 90%를 넘게 찼으면 벌점 (곧 기근이 올 곳엔 유민이 덜 감)
 	crowd_penalty += clampf((NaturalGrowth.land_pressure(city) - 0.9) / 0.1, 0.0, 1.0) * GameConfig.ATTRACT_LAND_PENALTY
-	return city.security + food_score + city.education * GameConfig.ATTRACT_EDUCATION_WEIGHT \
+	return city.security + PopulationPolicy.attract_bonus(city) + food_score + city.education * GameConfig.ATTRACT_EDUCATION_WEIGHT \
 			- city.hardship() * GameConfig.ATTRACT_HUNGER_PENALTY - crowd_penalty
 
 
@@ -159,6 +159,8 @@ func _move(world: World, households: Dictionary) -> void:
 		var best := -1
 		var best_score := scores[city.id] + GameConfig.MOVE_ATTRACT_MARGIN
 		for n in city.neighbors:
+			if not PopulationPolicy.accepts_refugees(world.cities[n]):
+				continue  # 유민을 받지 않는 성 (인구 정책)
 			if scores[n] > best_score:
 				best = n
 				best_score = scores[n]
@@ -193,7 +195,8 @@ func _settle(world: World) -> void:
 		var ok := city.security >= GameConfig.SETTLE_SECURITY_MIN \
 				and city.food_reserve_days() >= GameConfig.SETTLE_FOOD_DAYS_MIN \
 				and city.hardship() <= 0.0 \
-				and NaturalGrowth.land_pressure(city) < 1.0  # 땅이 남아야 정착
+				and NaturalGrowth.land_pressure(city) < 1.0 \
+				and PopulationPolicy.accepts_refugees(city)  # 땅이 남고, 유민을 받는 성이어야 정착
 		var edu_mult := 1.0 + city.education / 100.0 * (GameConfig.SETTLE_EDUCATION_MULTIPLIER - 1.0)
 		chances.append(GameConfig.SETTLE_MONTHLY_RATE * edu_mult if ok else 0.0)
 	var roles := store.role

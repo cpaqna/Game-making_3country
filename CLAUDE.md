@@ -43,6 +43,7 @@
 - 출생·사망 (역사 기준): 사망표 `YEARLY_DEATH_CHANCE`는 생일마다 "방금 보낸 한 해"(만 나이 - 1)로 검사(0세 줄 = 영아 사망 33%, 1~4세 8%), 어른은 60세 안팎까지 삶(사용자 결정 2026-12-13: 장수가 오래 활약), 출산 `BASE_YEARLY_BIRTH_RATE`(평생 약 6명). 평시 인구 1년 약 1%.
 - 식량 자동 이송·징조 알림: `FoodReliefSystem`(`FoodRelief`)이 매달 같은 세력 안에서 식량이 `RELIEF_LOW_DAYS` 아래인 성에 넉넉한 성이 보냄(길에서 `RELIEF_LOSS`, 포위된 성 제외). 플레이어 성의 식량 감소·땅 빠듯함·기근·이송을 `FoodRelief.alert`로 `war.reports`(kind "domestic", 지도 표시 없음)와 전황 기록에 올림 → `ReportToast` 팝업.
 - 상인 행렬 (사용자 결정 2026-12-12): `scripts/trade/`. `World.trade`(`TradeState`: 길 위 상단 `Caravan`, 세력 사이 교역액). 규칙은 `Merchants`, 매일·매달 `MerchantSystem`. 땅이 빠듯하거나(인구 ÷ `land_cap` ≥ `IMPORT_PRESSURE`) 식량이 모자란 성이 상업력 ÷ `COMMERCE_PER_CARAVAN` 개까지 금을 들려 보내 가장 가까운 곡식 남는 성에서 사 옴. 상인은 인구 명부의 사람이 아님(상업력을 묶어 나타냄). 전쟁 중이거나 `TRADE_WAR_MEMORY_DAYS` 안에 싸운 세력(`DiplomacyState.last_war`, `WarSystem`이 공성·야전 때 `mark_war`)과는 거래도 통과도 안 함(`Merchants.can_trade`), 그 세력 군대와 길에서 마주치면 약탈, 가는 길 도시가 그 세력 손에 넘어가면 되돌아옴. 동맹은 이윤 없이 거래. 들여온 곡식의 하루 평균 `CityData.import_rate`만큼 `pop_cap`이 `land_cap`보다 커짐. 교역액은 `AiDiplomacy.ally_offer`의 "교역의 이익" 까닭. 그림은 `CaravanPainter`.
+- 인구 정책 (사용자 결정 2026-12-12: 성 단위): `CityData.policy`(`PopulationPolicy`: accept_refugees·encourage_births·tax_relief). 유민 이동·정착(`MigrationSystem`), 출산 배율·아이당 금(`FamilySystem`), 세금 배율(`EconomySystem`), 매력도·떠날 압력에 반영. 화면은 내정 창(`AdminPanel`) 체크, AI 는 `PopulationPolicy.plan_ai`(`AiDomestic`에서).
 - 건물 효과: `Facilities.refresh(city)`가 지도 칸 수로 `city.facilities`(농지 가동률, 이방 수용·과밀률, 학당 교화 목표)를 계산. 매달 인구 조사 끝과 완공 때 갱신. 경제(식량 효율), 결혼·출산(과밀 배율), 유민(매력도·빈집 수만큼 정착), 교화도(매달 목표 쪽으로), 병사 훈련 경험치(병영), 식량 부패(군창 한도), 세금(관시), 교역 수입(나루터)이 이 값을 읽는다. 철거는 `ConstructionSystem.demolish()`.
 - 병장기 없음 (사용자 결정 2026-12-12): 무기·갑옷·군수품 개념이 없다. 대신 출정할 때 병사 1명당 금 `DISPATCH_GOLD_PER_SOLDIER`(기병은 `CAVALRY_GOLD_EXTRA` 더)를 쓴다(`Expedition.cost`, 모자라면 `Expedition.problem`이 막음).
 - 말·기병 (사용자 결정 2026-12-12: 말은 매우 비싸 따로 셈, 기병에 쓰고 수레는 소): 도시별 `CityData.horses`(마릿수만), 말 산지 `horse_land`(cities.json: 장안·북평). 규칙은 `Horses`(시작 수·번식·굶주림·시장 구매), 매달 `HorseSystem`. 말은 하루 식량 HORSE_FOOD_PER_DAY(도시 EconomySystem, 출정 중 `Army.daily_food`). 출정 때 `Expedition.mount`가 백인단 단위로 태움 → `BattleUnit.cavalry`/`horses`; 들판에서 속도·돌격 배율(공성전은 해당 없음), 쓰러지면 말도 확률로 죽음, 도시에 들어가면 말은 그 도시로. 물자 교환 종류 "horses".
@@ -72,6 +73,7 @@
   `godot --headless --path . --script res://tools/wall_check.gd` (성벽 내구도: 평시 노역 관리·회복, 공사 중 낡음, 성문은 거의 안 낡음, 금으로 관리, 공성전 효과. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/famine_check.gd` (출생·사망 역사 기준, 평시 인구 증가, 땅 한계를 넘을 때 기근·유민, 식량 자동 이송·징조 알림. 약 30초. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/merchant_check.gd` (상인 행렬: 사러 갔다 오기·인구 한계 증가·전쟁 중 거래 끊김·동맹 값·약탈·길 막힘·AI 교역 까닭·1년. 전국 지도 사용. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/policy_check.gd` (인구 정책: 유민 막기·출산 장려·세금 경감·AI 판단. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/siege_check.gd` (공성전: 함락·수비 성공·군수 없을 때 매립 속도·성벽 차단. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/war_check.gd` (실시간 군대: 행군·공성·빈 도시 점령·길 위 야전·퇴각·시계 하나 재현성. 전국 지도 사용. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/supply_check.gd` (보급: 치중대 수레 수·수송인·수레 속도·수송대 전달·약탈·수레 만들기. 실패 시 종료코드 1)
