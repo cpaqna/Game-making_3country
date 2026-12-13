@@ -10,7 +10,8 @@ extends RefCounted
 ## [알림] 플레이어 성에 일이 생기기 전에 미리 알려 줍니다 (같은 알림은 ALERT_COOLDOWN_DAYS 일에 한 번):
 ##   - 식량이 줄고 있음: 날마다 먹는 양이 거두는 양보다 많고, 남은 식량이 FOOD_ALERT_DAYS 일분 아래
 ##   - 땅이 빠듯함: 인구가 인구 한계의 LAND_ALERT_SHARE 이상 → 곧 기근이 올 수 있음
-##   - 기근: 인구가 인구 한계를 넘어 백성이 굶음 → 굶어 죽거나 유민이 되어 떠남
+##   - 백성 굶주림: 세후 식량이 모자람 → 치안·생산 하락, 백성이 떠남 (세율을 낮추라고)
+##   - 병사 불안: 비축이 모자라 사기 하락·탈영 증가
 ##   - 이송: 어느 성에서 어느 성으로 식량을 얼마나 보냈는지
 ## 알림은 백성의 보고와 같은 팝업(ReportToast)과 전황 기록에 뜹니다.
 
@@ -91,12 +92,15 @@ static func _alerts(world: World, sent: Array[Dictionary]) -> void:
 		if city.realm != world.player_realm or city.realm == RealmData.NONE:
 			continue
 		var pressure := NaturalGrowth.land_pressure(city)
-		if city.last_month_famine > 0.0:
-			alert(world, city, "famine", "%s에 기근이 들었습니다. 인구가 땅이 먹일 수 있는 수보다 %s명 많아 백성이 굶고 떠납니다" % [
-					city.name, _num(city.census.population - city.pop_cap)])
+		if city.civil_hunger > 0.0:
+			alert(world, city, "famine", "%s 백성이 먹을 것이 모자랍니다 (세후 식량이 먹을 양의 %d%%). 치안·생산이 떨어지고 백성이 떠납니다. 세율을 낮추세요" % [
+					city.name, roundi(city.civil_food_ratio * 100)])
 		elif pressure >= GameConfig.LAND_ALERT_SHARE:
 			alert(world, city, "land", "%s 땅이 빠듯합니다 (인구 %s / 한계 %s). 더 늘면 기근이 옵니다" % [
 					city.name, _num(city.census.population), _num(city.pop_cap)])
+		if city.military_hardship > 0.0:
+			alert(world, city, "military", "%s 비축이 모자라 병사 사기가 떨어지고 탈영이 늘어납니다 (비축 식량 %d일분, 금 %d)" % [
+					city.name, int(city.food_reserve_days()), int(city.gold)])
 		var d := city.daily
 		if d.food_out > d.food_in and city.food_reserve_days() < GameConfig.FOOD_ALERT_DAYS:
 			alert(world, city, "food", "%s 식량이 줄고 있습니다 (남은 식량 %d일분)" % [city.name, int(city.food_reserve_days())])

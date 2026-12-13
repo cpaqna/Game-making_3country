@@ -22,4 +22,4 @@ static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
 	city.role_targets["official"] = GameConfig.START_OFFICIAL_SHARE
 	# 성벽: 금이 넉넉하면 모자란 관리를 금으로 메움 (Walls)
 	city.wall_upkeep_gold = city.gold > GameConfig.AI_WALL_GOLD_RESERVE
-	PopulationPolicy.plan_ai(city)  # 인구 정책 (유민 받기·출산 장려·세금 경감)
+	PopulationPolicy.plan_ai(world, city)  # 인구 정책 (유민 받기·세율)

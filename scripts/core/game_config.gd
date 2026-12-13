@@ -156,7 +156,7 @@ const EDUCATION_TALENT_MULTIPLIER := 3.0
 const FOOD_PER_PERSON_PER_DAY := 1.0
 ## 농민의 실제 농업 능력 1점당 하루 식량 생산량
 ## (농민 1명이 농업 30이면 하루 약 2 → 자기 가족 몫과 아동·병사 몫을 겨우 넉넉히 대는 수준)
-const FOOD_PER_FARMING_POINT := 0.065
+const FOOD_PER_FARMING_POINT := 0.072
 ## 상업 (사용자 결정 2026-12-12: 상인 직종 없음). 성인 백성은 농사 틈틈이 장사·수공업을 함:
 ## 백성 1명의 상업력 = 성별 상업 배율 × COMMONER_COMMERCE_SHARE. 상업력 1점이 하루에 만드는 군수물자와 금
 const COMMONER_COMMERCE_SHARE := 0.1
@@ -716,10 +716,6 @@ const DOCK_LIMIT_BASE := 4.0
 const NATURAL_HOUSING_HEADROOM := 1.1
 ## 군창: 인구가 이 일수만큼 먹을 식량을 쌓을 칸을 유지 (최소 GRANARY_TILES)
 const GRANARY_STORAGE_DAYS := 120.0
-## 기근 (사용자 결정 2026-12-12): 인구가 인구 한계를 넘으면 넘은 몫 ÷ 인구 × 이 값 만큼 "한 달 내내 굶은" 것처럼
-## 백성(아동·유민 포함)에게 굶주림 효과 (체력·사기·치안 하락, 약한 사람 사망, 유민 발생). 병사·문관은 군창 식량을 먹음
-## 예) 한계를 10% 넘으면(넘은 몫 ÷ 인구 ≈ 0.09) 굶주림 0.27 → 약한 사람 한 달 사망 확률 0.8%
-const FAMINE_HUNGER_WEIGHT := 3.0
 ## 인구 한계 계산의 땅 소출이 지금 백성 평균 농업력을 따라가는 속도 (인구 조사마다 이 비율만큼)
 const FARM_YIELD_FOLLOW := 0.1
 
@@ -777,6 +773,9 @@ const ALERT_COOLDOWN_DAYS := 90
 ## 상단을 보내는 때: 인구 ÷ 땅 한계(land_cap)가 이 값 이상이거나, 남은 식량이 IMPORT_RESERVE_DAYS 일분 아래
 const IMPORT_PRESSURE := 0.85
 const IMPORT_RESERVE_DAYS := 120.0
+## 백성 살림(세후 식량 ÷ 먹을 양)이 이 값 아래면 상단을 보냄. 시장 곡식이 백성 몫 이 일수만큼 쌓였으면 안 보냄
+const IMPORT_CIVIL_RATIO := 1.0
+const MARKET_GRAIN_FULL_DAYS := 30.0
 ## 상업력 이만큼마다 상단 하나를 동시에 보낼 수 있음 (진류 약 1,100 → 2개, 완 약 3,100 → 7개)
 const COMMERCE_PER_CARAVAN := 450.0
 ## 상단 하나가 실어 오는 곡식 (사람 하루치 기준. 2만 = 2만 명 하루치 ≈ 2,000석, 소 수레 80대쯤)
@@ -805,15 +804,56 @@ const ALLY_TRADE_VOLUME := 3000.0
 # 성마다 인구 정책 (사용자 결정 2026-12-12) - 임시값
 # ─────────────────────────────────────────────
 
-## 출산 장려: 출산 확률 배율과 아이 하나에 드는 금
-const POLICY_BIRTH_FACTOR := 1.25
-const POLICY_BIRTH_GOLD := 10.0
-## 세금 경감: 성인 1인당 세금 배율, 유민 매력도 보너스, 떠날 압력 배율
-const POLICY_TAX_RELIEF_SHARE := 0.5
-const POLICY_TAX_RELIEF_ATTRACT := 20.0
-const POLICY_TAX_RELIEF_FLIGHT := 0.5
-## AI: 땅 압박이 이 값 이상이면 유민을 막음 / 이 값 미만이고 금이 AI_POLICY_BIRTH_GOLD 넘으면 출산 장려 / 치안이 이 값 미만이면 세금 경감
+## 유민 받기를 켜면 치안 회복 속도 배율 (낯선 사람이 드나들어 조금 느림)
+const POLICY_REFUGEE_SECURITY_RECOVERY := 0.8
+## AI: 땅 압박이 이 값 이상이면(또는 백성이 굶으면) 유민을 막음
 const AI_POLICY_REFUSE_PRESSURE := 0.95
-const AI_POLICY_BIRTH_PRESSURE := 0.6
-const AI_POLICY_BIRTH_GOLD := 5000.0
-const AI_POLICY_RELIEF_SECURITY := 30.0
+## AI 세율: 치안이 이 값 미만이면(또는 백성이 굶으면) 내림 / 비축 식량이 이 일수 미만이거나 금이 이만큼 미만이면 올림
+## / 평소엔 먹고살 세율 쪽으로 / 이 세율보다 높이지는 않음
+const AI_TAX_CUT_SECURITY := 30.0
+const AI_TAX_RAISE_FOOD_DAYS := 120.0
+const AI_TAX_RAISE_GOLD := 1000.0
+const AI_TAX_MAX := 0.35
+
+
+# ─────────────────────────────────────────────
+# 세금과 성 비축, 백성 살림 (사용자 결정 2026-12-13) - 임시값 (규칙: Taxation)
+# ─────────────────────────────────────────────
+# 세금은 식량·금 둘 다에서 걷어 성 비축으로. 병사·문관의 식량·봉록은 비축에서. 백성은 세후 몫으로 먹고 삶.
+# 한대에는 전조(땅세)가 소출의 1/30 로 낮았지만 산부·구부(인두세)와 경부(요역 대납)가 따로 있어
+# 실제 부담은 소출의 1~2할쯤으로 봄 → 보통 세율 20%
+
+## 세율: 시작 세율은 성마다 "백성이 딱 먹고살 만큼"(Taxation.init_rates). TAX_DEFAULT 는 금 세수의 기준 세율
+## (이 세율일 때 예전 금 수입과 같음) / 가장 낮게 / 가장 높게 / 내정 창에서 한 번에 바뀌는 폭
+## 백성 살림(세후 식량 ÷ 먹을 양)은 집집이 쌓아 둔 곡식 때문에 한 달에 이만큼만 그달 형편을 따라감
+const CIVIL_RATIO_FOLLOW := 0.5
+const TAX_DEFAULT := 0.2
+const TAX_MIN := 0.05
+const TAX_MAX := 0.6
+const TAX_STEP := 0.05
+## 문관(장교) 하루 봉록 (금)
+const OFFICIAL_PAY_PER_DAY := 0.3
+## 백성 살림(세후 식량 ÷ 먹을 양)을 하루 평균에 넣을 때 이 값까지만 셈 (남는 건 남는 것)
+const CIVIL_RATIO_CAP := 1.5
+## 세후 식량이 이만큼(50%) 모자라면 백성 굶주림 최대(1.0)
+const CIVIL_SHORTFALL_FULL := 0.5
+## 백성 굶주림 1.0 일 때 일손(농사·장사) 감소 비율
+const CIVIL_HUNGER_WORK_LOSS := 0.3
+## 백성은 굶주림이 이 값을 넘을 때만 약한 사람이 죽기 시작함 (덜 먹는 정도로는 죽지 않음)
+const CIVIL_DEATH_START := 0.6
+## 병사의 어려움: 비축 식량이 이 일수 아래로 줄면 불안 (가중치 MIL_LOW_WEIGHT, 다시 늘고 있으면 절반)
+const MIL_LOW_DAYS := 90.0
+const MIL_LOW_WEIGHT := 0.6
+## 병사의 어려움 1.0 일 때 한 달 사기 하락과 병사 가구의 한 달 탈영률
+const MIL_MORALE_LOSS := 15.0
+const DESERTION_MAX_MONTHLY_RATE := 0.1
+## 세율이 보통보다 낮은 만큼(예: 0.1) 상업 발달 목표 = 1 + 이 값 × 0.1. 한 달에 COMMERCE_DEV_DRIFT 씩 따라감
+const TAX_COMMERCE_SLOPE := 3.0
+const COMMERCE_DEV_MIN := 0.6
+const COMMERCE_DEV_MAX := 1.6
+const COMMERCE_DEV_DRIFT := 0.01
+## 세율이 보통보다 낮은 만큼 유민 매력도 + (0.1 낮으면 +10), 떠날 압력 배율 = 1 − 이 값 × (보통 − 세율)
+const TAX_ATTRACT_SLOPE := 100.0
+const TAX_FLIGHT_SLOPE := 3.0
+const TAX_FLIGHT_MIN := 0.4
+const TAX_FLIGHT_MAX := 2.0

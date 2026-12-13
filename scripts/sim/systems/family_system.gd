@@ -9,7 +9,7 @@ extends SimSystem
 ##
 ## 전쟁으로 청장년 남성이 많이 죽으면 → 짝이 부족해 혼인이 줄고 → 출산이 줄어서
 ## 15년 뒤 징병할 사람이 모자라는 "인구 절벽"이 규칙만으로 저절로 생깁니다.
-## 식량 여유도(비축 일수)도 혼인율·출산율에 곱해집니다 (food_factor).
+## 백성 살림(세후 식량 여유)도 혼인율·출산율에 곱해집니다 (food_factor).
 
 const Gender := PopulationStore.Gender
 const NO_ID := PopulationStore.NO_ID
@@ -32,10 +32,10 @@ static func security_factor(city: CityData) -> float:
 	return GameConfig.SECURITY_BIRTH_BASE + city.security / 100.0
 
 
-## 식량 여유도 배율. 비축 일수가 FOOD_COMFORT_DAYS 이면 1.0배, 바닥이면 FOOD_FACTOR_MIN 배
+## 식량 여유도 배율 = 백성 살림(세후 식량 ÷ 먹을 양). 세금이 낮아 넉넉하면 출산이 늘고, 모자라면 줄어듦
+## (사용자 결정 2026-12-13: 세금을 줄이면 출산율 증가)
 static func food_factor(city: CityData) -> float:
-	var ratio := city.food_reserve_days() / GameConfig.FOOD_COMFORT_DAYS
-	return clampf(lerpf(GameConfig.FOOD_FACTOR_MIN, 1.0, ratio), GameConfig.FOOD_FACTOR_MIN, GameConfig.FOOD_FACTOR_MAX)
+	return clampf(city.civil_food_ratio, GameConfig.FOOD_FACTOR_MIN, GameConfig.FOOD_FACTOR_MAX)
 
 
 # ─────────────────────────────────────────────
@@ -94,7 +94,7 @@ func _births(world: World) -> void:
 	var chances := PackedFloat32Array()
 	for c in world.cities:
 		chances.append(GameConfig.BASE_YEARLY_BIRTH_RATE / GameConfig.MONTHS_PER_YEAR
-				* security_factor(c) * food_factor(c) * Facilities.crowding_factor(c) * PopulationPolicy.birth_factor(c))
+				* security_factor(c) * food_factor(c) * Facilities.crowding_factor(c))
 
 	# 이번 달에 태어날 아이를 먼저 모은 뒤 한꺼번에 추가합니다.
 	# (돌고 있는 목록에 바로 추가하면 방금 태어난 아이까지 검사하게 됨)
@@ -127,7 +127,6 @@ static func _give_birth(world: World, mother: int) -> int:
 	store.set_parents(id, father, mother)
 	store.set_potential(id, inherit_potential(world, father, mother, city))
 	city.count("births")
-	PopulationPolicy.pay_birth(city)  # 출산 장려 중이면 금
 	return id
 
 

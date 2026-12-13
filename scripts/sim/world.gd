@@ -49,6 +49,8 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 	MapGenerator.generate_all(w)
 	NaturalGrowth.init_limits(w)
 	Horses.give_start(w)
+	EconomySystem.take_census(w)
+	Taxation.init_rates(w)  # 성마다 백성이 딱 먹고살 만큼의 세율로 시작 (사용자 결정 2026-12-13)
 	return w
 
 

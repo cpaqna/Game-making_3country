@@ -25,7 +25,7 @@ func on_month_start(world: World) -> void:
 	# 떠날 압력도 없고 떠도는 유민도 없으면 할 일이 없음 (9만 명 가구 묶기를 건너뜀)
 	var any := false
 	for city in world.cities:
-		if flight_pressure(city) > 0.0 or city.census.get("refugees", 0) > 0:
+		if flight_pressure(city) > 0.0 or city.military_hardship > 0.0 or city.census.get("refugees", 0) > 0:
 			any = true
 	if not any:
 		return
@@ -33,7 +33,7 @@ func on_month_start(world: World) -> void:
 	# (평온한 도시의 가구는 이번 달 떠나지도 움직이지도 않으므로 결과는 똑같음)
 	var active := PackedByteArray()
 	for city in world.cities:
-		active.append(1 if flight_pressure(city) > 0.0 or city.census.get("refugees", 0) > 0 else 0)
+		active.append(1 if flight_pressure(city) > 0.0 or city.military_hardship > 0.0 or city.census.get("refugees", 0) > 0 else 0)
 	var households := _build_households(world, active)
 	_flee(world, households)
 	_move(world, households)
@@ -56,17 +56,18 @@ static func flight_pressure(city: CityData) -> float:
 		var soldier_ratio: float = float(city.census.soldiers) / adults
 		if soldier_ratio > GameConfig.FLIGHT_SOLDIER_RATIO:
 			p += (soldier_ratio - GameConfig.FLIGHT_SOLDIER_RATIO) * GameConfig.FLIGHT_WEIGHT_CONSCRIPTION
-	return clampf(p * PopulationPolicy.flight_factor(city), 0.0, 1.0)
+	return clampf(p * Taxation.flight_factor(city), 0.0, 1.0)  # 세금이 높을수록 잘 떠남
 
 
 ## 도시 매력도: 유민이 어느 도시로 갈지 고를 때 씀
 static func attractiveness(city: CityData) -> float:
-	var food_score := clampf(city.food_reserve_days() / GameConfig.DAYS_PER_YEAR, 0.0, 1.0) * GameConfig.ATTRACT_FOOD_POINTS
+	# 백성 살림(세후 식량 여유)이 넉넉할수록 + (0.8배 이하면 0, 1.2배 이상이면 최대)
+	var food_score := clampf((city.civil_food_ratio - 0.8) / 0.4, 0.0, 1.0) * GameConfig.ATTRACT_FOOD_POINTS
 	# 집이 90%를 넘게 차면 벌점이 붙기 시작해 꽉 차면 최대 (이방이 모자란 도시엔 유민이 덜 옴)
 	var crowd_penalty := clampf((float(city.facilities.crowding) - 0.9) / 0.1, 0.0, 1.0) * GameConfig.ATTRACT_CROWDING_PENALTY
 	# 땅이 인구 한계의 90%를 넘게 찼으면 벌점 (곧 기근이 올 곳엔 유민이 덜 감)
 	crowd_penalty += clampf((NaturalGrowth.land_pressure(city) - 0.9) / 0.1, 0.0, 1.0) * GameConfig.ATTRACT_LAND_PENALTY
-	return city.security + PopulationPolicy.attract_bonus(city) + food_score + city.education * GameConfig.ATTRACT_EDUCATION_WEIGHT \
+	return city.security + Taxation.attract_bonus(city) + food_score + city.education * GameConfig.ATTRACT_EDUCATION_WEIGHT \
 			- city.hardship() * GameConfig.ATTRACT_HUNGER_PENALTY - crowd_penalty
 
 
@@ -122,13 +123,17 @@ func _build_households(world: World, active: PackedByteArray) -> Dictionary:
 func _flee(world: World, households: Dictionary) -> void:
 	var store := world.store
 	var rates := PackedFloat32Array()
+	var desert := PackedFloat32Array()  # 병사 가구의 탈영률: 비축이 모자라 군량·봉록이 불안하면 (사용자 결정 2026-12-13)
 	for city in world.cities:
 		rates.append(flight_pressure(city) * GameConfig.FLIGHT_MAX_MONTHLY_RATE)
+		desert.append(city.military_hardship * GameConfig.DESERTION_MAX_MONTHLY_RATE)
 	for head in households:
-		if store.role[head] == Role.REFUGEE:
+		var role := store.role[head]
+		if role == Role.REFUGEE:
 			continue
 		var c := store.city_id[head]
-		if rates[c] <= 0.0 or world.rng.randf() >= rates[c]:
+		var rate := maxf(rates[c], desert[c]) if role == Role.SOLDIER else rates[c]
+		if rate <= 0.0 or world.rng.randf() >= rate:
 			continue
 		for id in households[head]:
 			if store.role[id] != Role.CHILD:

@@ -83,13 +83,34 @@ var facilities: Dictionary = Facilities.empty()
 ## 어제 하루의 수입·지출 (화면 표시용)
 ## food_spoiled = 저장 한도를 넘어 썩은 식량
 var daily := {"food_in": 0.0, "food_out": 0.0, "food_spoiled": 0.0, "goods_in": 0.0, "gold_in": 0.0, "gold_out": 0.0, "work": 0.0}
-## 이번 달에 식량이 바닥났던 날 수
+## ── 세금과 비축 (사용자 결정 2026-12-13, 규칙: Taxation) ──
+## food·gold = 성 비축 (세금으로 걷은 식량·금). 병사·문관(장교)의 식량과 봉록이 여기서 나감.
+## 백성은 거둔 것에서 세금을 내고 남은 몫으로 먹고 삶.
+## 세율 (0~1, 식량·금 모두에 붙음). 성마다 정함 (내정 창, AI 는 AiDomestic)
+var tax_rate := GameConfig.TAX_DEFAULT
+## 먹고살 세율: 백성이 딱 먹고살 만큼 남기는 세율 (시작 세율, 세율 효과의 기준. Taxation)
+var subsistence_tax := GameConfig.TAX_DEFAULT
+## 상업 발달 (1.0 = 보통). 세금이 낮으면 천천히 오르고 높으면 내려감. 상업력에 곱함
+var commerce_dev := 1.0
+## 이번 달에 비축 식량이 바닥났던 날 수 (병사·문관이 굶음) / 봉록을 못 준 날 수
 var starving_days := 0
-## 지난달 굶은 날 비율 (0~1). 유민 발생·매력도 계산에 씀
+var unpaid_days := 0
+## 지난달 비축 식량이 바닥난 날 비율 (0~1). 병사·문관이 굶음
 var last_month_hunger := 0.0
-## 지난달 기근 비율 (0~1): 인구가 땅이 먹일 수 있는 수를 넘어 백성이 굶은 몫 (NaturalGrowth.famine_share)
-## 군창 식량은 세금으로 먼저 걷었으므로 병사·문관은 굶지 않고 백성만 굶음
-var last_month_famine := 0.0
+## 백성 살림: 세후 식량 ÷ 백성이 먹을 양 (이번 달 합계·날 수 → 지난달 평균)
+var civil_ratio_sum := 0.0
+var civil_ratio_days := 0
+var civil_food_ratio := 1.0
+## 지난달 백성 굶주림 (0~1): 세후 식량이 모자란 정도. 덜 먹으니 치안·생산이 떨어지고 떠남
+var civil_hunger := 0.0
+## 백성 일손 (1.0 = 보통): 덜 먹으면 농사·장사를 덜 함
+var work_factor := 1.0
+## 병사의 어려움 (0~1): 비축 식량이 바닥나거나 봉록이 밀리거나 비축이 줄어 듦. 사기 하락·탈영
+var military_hardship := 0.0
+## 지난달 1일의 비축 식량 (비축이 줄고 있는지 보려고)
+var last_month_food := 0.0
+## 상단이 사 온 곡식 중 아직 시장에 남은 것 (백성의 세후 식량이 모자랄 때 풀림)
+var market_grain := 0.0
 ## 알림 종류별 마지막으로 알린 날 (FoodRelief, 같은 알림이 너무 자주 뜨지 않게)
 var alert_days := {}
 
@@ -114,9 +135,9 @@ func food_reserve_days() -> float:
 	return food / out
 
 
-## 백성이 겪는 어려움 (0~1): 군창이 빈 굶주림과 땅이 모자란 기근 중 큰 쪽. 유민 발생·매력도·정착에 씀
+## 백성이 겪는 어려움 (0~1): 세후 식량이 모자란 굶주림. 유민 발생·매력도·정착에 씀
 func hardship() -> float:
-	return maxf(last_month_hunger, last_month_famine)
+	return civil_hunger
 
 
 static func new_yearly_counts() -> Dictionary:
