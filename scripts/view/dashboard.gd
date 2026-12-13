@@ -337,6 +337,16 @@ func _update_build_label() -> void:
 
 ## 들판 위: 지형 칸 정보 한 줄 (사용자 결정 2026-12-13: 전국 1.4km 지형 칸)
 func _on_field_hovered(cell: Vector2i) -> void:
+	var wb := world_view.field_battle_at(world_view.hover_world)
+	if wb != null:
+		var t := world_view.field_battle_tile(world_view.hover_world)
+		var fm := wb.battle.field_map
+		var pos := Vector2(t) + Vector2(0.5, 0.5)
+		var k := fm.kind_at(pos)
+		hover_label.text = "%s 전장 (%d, %d) · %s%s · 이동 %d%% · 받는 피해 %d%%%s" % [wb.title(world), t.x, t.y,
+			WorldTerrain.NAMES[k], " (길)" if fm.is_road(pos) else "", roundi(fm.speed_mult(pos, false) * 100),
+			roundi(GameConfig.FIELD_TILE_DEFENSE[k] * 100), "" if fm.cavalry_ground(pos) else " · 기병 돌격 불가"]
+		return
 	var p := Vector2(cell) + Vector2(0.5, 0.5)
 	if cell.x < 0 or cell.y < 0 or cell.x >= WorldTerrain.WIDTH or cell.y >= WorldTerrain.HEIGHT:
 		hover_label.text = ""

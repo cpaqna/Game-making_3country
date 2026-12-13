@@ -934,3 +934,30 @@ const TERRAIN_ROAD_SAMPLE := 1.0
 const TERRAIN_TILE_MIN_PX := 3.0
 const TERRAIN_TILE_FULL_PX := 8.0
 const TERRAIN_GRID_PX := 14.0
+
+# ─────────────────────────────────────────────
+# 들판 전투 자리의 상세 격자 (사용자 결정 2026-12-13: 전투 자리만 87m 상세 격자, FieldMap)
+# ─────────────────────────────────────────────
+## 지형 순서는 위와 같음: 바다, 평지, 구릉, 산, 숲, 늪, 강·호수
+## 전장 칸의 이동 속도 배율 (길 밖). 길 칸은 TERRAIN_ROAD_SPEED 를 씀
+const FIELD_TILE_SPEED := [0.2, 1.0, 0.8, 0.5, 0.7, 0.5, 0.35]
+## 그 칸에 선 부대가 받는 피해 배율 (구릉·산·숲은 덜 맞고, 늪·물속은 더 맞음)
+const FIELD_TILE_DEFENSE := [1.2, 1.0, 0.9, 0.8, 0.9, 1.1, 1.2]
+## 그 칸에 선 부대가 주는 피해 배율 (발이 빠지는 늪·물속에서는 제대로 못 침)
+const FIELD_TILE_ATTACK := [0.7, 1.0, 1.0, 0.9, 0.9, 0.8, 0.7]
+## 낮은 곳에서 높은 곳(구릉·산)의 적을 칠 때 피해 배율 (높은 곳이 유리)
+const FIELD_UPHILL_MULT := 0.9
+## 기병이 빨리 달리고 돌격할 수 있는 칸 (평지와 길뿐. 숲·늪·구릉에서는 보병처럼 움직이고 돌격 못 함)
+const FIELD_CAVALRY_KINDS := [1]
+## 큰 지형 칸 경계를 이만큼(지도 칸) 구불구불하게 흐트림, 흐트림 무늬의 촘촘함 (전장 칸 기준)
+const FIELD_WARP := 0.45
+const FIELD_WARP_FREQ := 0.05
+## 작은 숲·언덕·빈터를 흩뿌리는 무늬의 촘촘함과 문턱
+const FIELD_DETAIL_FREQ := 0.11
+const FIELD_DETAIL_HIGH := 0.5
+const FIELD_DETAIL_LOW := -0.55
+## 큰 지도의 강·호수 칸 안에서 실제 물줄기로 남길 폭(무늬 값)과 물줄기 무늬의 촘촘함
+const FIELD_STREAM_WIDTH := 0.12
+const FIELD_STREAM_FREQ := 0.04
+## 길 폭 (전장 칸)
+const FIELD_ROAD_HALF_WIDTH := 0.7
