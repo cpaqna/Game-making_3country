@@ -52,6 +52,11 @@ var carts := 0
 var boats := 0
 ## 말 수 (기병용, 매우 비쌈). 말 산지(horse_land)는 처음 많고 매달 새끼를 침. 이번 달 시장에서 산 말 수
 var horses := 0
+## 성벽·성문 내구도(0~100%), 모자란 관리를 금으로 메울지, 성벽·성문 칸 수(매달 셈) (Walls)
+var wall_condition := 100.0
+var gate_condition := 100.0
+var wall_upkeep_gold := false
+var wall_tiles_cached := 0
 ## 땅과 장삿길 (cities.json 의 agri·commerce, 기본 1.0). 농업·상업 한계(NaturalGrowth.init_limits)에 곱함
 var agri := 1.0
 var commerce := 1.0

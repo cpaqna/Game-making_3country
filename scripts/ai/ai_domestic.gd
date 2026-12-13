@@ -6,6 +6,7 @@ extends RefCounted
 ## [직업 비율] 도시마다 다음 달 인구 조사 때 맞춰질 목표만 정합니다 (city.role_targets).
 ##   병사 = 처음 비율 + 호전성 보너스 (+ 이웃 적이 더 강하면 위협 보너스) (- 식량이 모자라면 감축)
 ##   문관 = START_OFFICIAL_SHARE. 나머지 성인은 백성 (공사는 백성의 노역으로)
+## [성벽] 금이 AI_WALL_GOLD_RESERVE 보다 많으면 성벽을 금으로도 관리
 
 
 static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
@@ -18,3 +19,5 @@ static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
 	soldier = clampf(soldier, GameConfig.AI_SOLDIER_MIN, GameConfig.AI_SOLDIER_MAX)
 	city.role_targets["soldier"] = snappedf(soldier, 0.001)
 	city.role_targets["official"] = GameConfig.START_OFFICIAL_SHARE
+	# 성벽: 금이 넉넉하면 모자란 관리를 금으로 메움 (Walls)
+	city.wall_upkeep_gold = city.gold > GameConfig.AI_WALL_GOLD_RESERVE

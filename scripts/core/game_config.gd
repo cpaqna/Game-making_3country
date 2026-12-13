@@ -709,3 +709,26 @@ const NATURAL_HOUSING_HEADROOM := 1.1
 const GRANARY_STORAGE_DAYS := 120.0
 ## 인구 한계 (농업력으로 먹여 살릴 수 있는 인구)를 넘으면 결혼·출산 배율
 const POP_CAP_BIRTH_FACTOR := 0.4
+
+
+# ─────────────────────────────────────────────
+# 성벽 내구도와 군역 (사용자 결정 2026-12-12) - 임시값
+# ─────────────────────────────────────────────
+# 평시 백성의 노역(군역)은 성벽 관리에 씀. 관리가 모자라면 성벽이 서서히 낡음.
+# 방어건물을 짓는 동안은 노역이 모두 공사판에 가므로 성벽이 낡음. 성문은 최우선 관리라 거의 안 낡음.
+# 노역 대신 금으로 관리할 수도 있음 (내정 창의 "금으로 관리").
+
+## 성벽·성문 1칸을 하루 관리하는 데 드는 노역 작업량 (WORK_PER_LABOR_POINT 를 곱한 작업력 단위)
+const WALL_UPKEEP_WORK_PER_TILE := 0.6
+## 노역이 모자란 작업량 1을 금으로 메울 때 드는 금
+const WALL_UPKEEP_GOLD_PER_WORK := 0.5
+## 관리가 전혀 안 될 때 하루에 줄어드는 성벽 내구도(%). 성문은 GATE_DECAY_SHARE 배만 줄어듦
+const WALL_DECAY_PER_DAY := 0.15
+const GATE_DECAY_SHARE := 0.1
+## 관리가 다 될 때 하루에 회복되는 내구도(%)
+const WALL_REPAIR_PER_DAY := 0.3
+## 공성전: 성문 내구도 = GATE_HP × 성문 내구도%. 성벽 위 사격 = WALL_SHOT_FACTOR × (WALL_SHOT_MIN_SHARE + 나머지 × 성벽 내구도%)
+const WALL_SHOT_MIN_SHARE := 0.5
+const GATE_HP_MIN_SHARE := 0.1
+## AI 군주: 금이 이만큼 넘게 있으면 성벽을 금으로도 관리함
+const AI_WALL_GOLD_RESERVE := 3000.0

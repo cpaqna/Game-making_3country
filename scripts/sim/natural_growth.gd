@@ -25,6 +25,7 @@ static func init_limits(world: World) -> void:
 		city.market_limit = maxi(int(maxi(int(counts.get(S.MARKET, 0)), 1) * city.commerce * GameConfig.MARKET_LIMIT_FACTOR), 1)
 		city.dock_limit = int(GameConfig.DOCK_LIMIT_BASE * city.commerce) if int(counts.get(S.DOCK, 0)) > 0 else 0
 		update_pop_cap(city)
+		Walls.recount(city)
 
 
 ## 매달: 모자란 건물을 조금씩 생기게 함
