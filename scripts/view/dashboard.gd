@@ -27,6 +27,11 @@ var admin_panel: AdminPanel
 var horse_panel: HorsePanel
 var expedition_window: PausingWindow
 var expedition_panel: ExpeditionPanel
+## 과거 창 (사용자 결정 2026-12-13: 후보 2배수 중 최종 급제자는 플레이어가 고름)
+var exam_window: PausingWindow
+var exam_panel: ExamPanel
+## 마지막으로 저절로 띄운 과거 날 (같은 과거로 창을 다시 띄우지 않음)
+var _exam_shown_day := -1
 ## 백성의 보고 팝업 (지도 왼쪽 위)
 var report_toast: ReportToast
 ## 지금 보는 도시 ID
@@ -67,6 +72,7 @@ func _build_ui() -> void:
 	time_bar.setup(game.time)
 	top.add_child(_make_button("내정 (창 열면 일시정지)", _on_admin_pressed))
 	top.add_child(_make_button("출정", _on_expedition_pressed))
+	top.add_child(_make_button("과거", _on_exam_pressed))
 	top.add_child(_make_button("다시 생성", _on_regenerate_pressed))
 
 	info_label = Label.new()
@@ -138,6 +144,25 @@ func _build_ui() -> void:
 	expedition_panel.dispatched.connect(_on_army_dispatched)
 	expedition_window.body.add_child(expedition_panel)
 
+	# 과거 창: 3월 과거 날 저절로 뜸 (닫아도 기한 안엔 [과거] 버튼으로 다시 열 수 있음)
+	exam_window = PausingWindow.new()
+	add_child(exam_window)
+	exam_window.setup(game.time, "과거 급제자 선발")
+	exam_window.add_text("시험 석차 순으로 정원의 %d배수를 후보로 올렸습니다. 석차와 나이·출신지·아버지를 보고 급제자를 고르세요 (능력치는 급제 뒤 인재 탭에서 보입니다). 문과 급제자는 문관, 무과 급제자는 백부장이 됩니다. %d일 안에 고르지 않으면 시험관이 석차순으로 뽑습니다." % [
+		GameConfig.EXAM_SHORTLIST_FACTOR, GameConfig.EXAM_DECIDE_DAYS])
+	exam_panel = ExamPanel.new()
+	exam_panel.setup(game)
+	exam_panel.confirmed.connect(func() -> void:
+		if not ExamPanel.has_pending(world):
+			exam_window.close_window()
+		_refresh_all())
+	var exam_scroll := ScrollContainer.new()  # 내 성이 많아져도 창이 화면을 넘지 않게
+	exam_scroll.custom_minimum_size = Vector2(ExamPanel.COLUMN_WIDTH * 2 + 40, ExamPanel.WINDOW_HEIGHT)
+	exam_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	exam_window.body.add_child(exam_scroll)
+	exam_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	exam_scroll.add_child(exam_panel)
+
 
 func _make_button(text: String, on_pressed: Callable) -> Button:
 	var b := Button.new()
@@ -155,6 +180,7 @@ func _generate_world() -> void:
 
 
 func _on_world_created() -> void:
+	_exam_shown_day = -1
 	world = game.world
 	selected_city = mini(selected_city, world.cities.size() - 1)
 	admin_panel.rebuild()
@@ -180,6 +206,7 @@ func _on_days_advanced() -> void:
 	time_bar.set_battle_mode(game.in_battle_time())
 	world_view.queue_redraw()  # 공사 진행 막대·인구 숫자
 	report_toast.check(world)  # 백성의 보고 (Phase 4-⑥)
+	_check_exam()
 	_needs_refresh = true
 
 
@@ -196,6 +223,26 @@ func _on_admin_pressed() -> void:
 		horse_panel.refresh()
 	else:
 		_refresh_all()  # 창을 닫으면 바뀐 직업 인원을 바로 반영
+
+
+func _on_exam_pressed() -> void:
+	exam_window.toggle_window()
+	if exam_window.visible:
+		exam_panel.rebuild()
+
+
+## 새 과거 후보 명단이 생기면 과거 창을 한 번 저절로 띄움
+func _check_exam() -> void:
+	if exam_window.visible:
+		return
+	var newest := -1
+	for c in world.cities:
+		if c.realm == world.player_realm and not c.exam_pending.is_empty():
+			newest = maxi(newest, int(c.exam_pending.day))
+	if newest > _exam_shown_day:
+		_exam_shown_day = newest
+		exam_panel.rebuild()
+		exam_window.open_window()
 
 
 func _on_expedition_pressed() -> void:

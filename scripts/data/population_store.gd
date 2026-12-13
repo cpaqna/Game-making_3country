@@ -36,6 +36,9 @@ const GENDER_NAMES := ["남", "여"]
 const ROLE_NAMES := ["아동", "백성", "문관", "병사", "유민"]
 const RANK_NAMES := ["평민", "십인장", "백부장", "천인장", "장군", "문관"]
 const STAT_NAMES := ["통솔", "무력", "모사", "행정", "농업", "역부"]
+## 출신 (인재 시스템, 사용자 결정 2026-12-12): 과거 문과·무과 합격, 특채(천거)
+enum Origin { NONE, CIVIL_EXAM, MILITARY_EXAM, RECOMMENDED }
+const ORIGIN_NAMES := ["", "문과", "무과", "특채"]
 
 ## "없음"을 뜻하는 ID (예: 배우자가 없으면 spouse_id = -1)
 const NO_ID := -1
@@ -75,6 +78,8 @@ var stamina := PackedByteArray()        # 체력 (0~100). 0이 되면 사망
 var morale := PackedByteArray()         # 사기 (0~150, 100 = 보통)
 var potential := PackedByteArray()      # 잠재력 (0~100). 능력치가 자랄 수 있는 한계
 var merits := PackedInt32Array()        # 공적
+var origin := PackedByteArray()         # 출신 (Origin): 과거 문과·무과, 특채로 뽑혔는지 (인재 시스템)
+var home_city := PackedByteArray()      # 출신지: 태어난(처음 명부에 오른) 도시 번호. 이사·유민이 돼도 그대로
 
 ## 현재 살아 있는 사람 수 (매번 세지 않도록 따로 기록)
 var alive_count := 0
@@ -115,6 +120,8 @@ func add_person(p_name: String, p_gender: int, p_birth_day: int, p_city: int) ->
 	morale.append(GameConfig.START_MORALE)
 	potential.append(0)
 	merits.append(0)
+	origin.append(Origin.NONE)
+	home_city.append(p_city)
 	alive_count += 1
 	return id
 
@@ -174,13 +181,14 @@ func set_stat(id: int, stat: int, value: float) -> void:
 
 
 ## 능력치에 경험치를 더합니다. 단, 잠재력(potential)을 넘어서 자라지는 않습니다.
-## 이미 잠재력보다 높은 값이면 그대로 둡니다.
+## 이미 잠재력보다 높은 값이면 그대로 둡니다. 잠재력이 높을수록 같은 경험에서 더 많이 자랍니다 (인재 시스템)
 func add_stat_experience(id: int, stat: int, amount: float) -> void:
 	var current := get_stat(id, stat)
 	var cap := float(potential[id])
 	if current >= cap:
 		return
-	set_stat(id, stat, minf(current + amount, cap))
+	var g := GameConfig.TALENT_GROWTH_MIN + cap * GameConfig.TALENT_GROWTH_PER_POTENTIAL
+	set_stat(id, stat, minf(current + amount * g, cap))
 
 
 ## 직업을 바꿉니다. since_day 는 새 직업을 시작한 날 (생략하면 '오래전' = 적응 완료로 봄)
@@ -200,6 +208,10 @@ func set_city(id: int, new_city: int) -> void:
 ## 군대에 넣거나(군대 번호) 빼기(-1)
 func set_army(id: int, army: int) -> void:
 	army_id[id] = army
+
+
+func set_origin(id: int, value: int) -> void:
+	origin[id] = value
 
 
 func set_potential(id: int, value: int) -> void:
@@ -252,4 +264,5 @@ func to_dictionary(id: int, today: int) -> Dictionary:
 		"morale": morale[id],
 		"potential": potential[id],
 		"merits": merits[id],
+		"origin": ORIGIN_NAMES[origin[id]],
 	}

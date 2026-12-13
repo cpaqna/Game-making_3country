@@ -857,3 +857,45 @@ const TAX_ATTRACT_SLOPE := 100.0
 const TAX_FLIGHT_SLOPE := 3.0
 const TAX_FLIGHT_MIN := 0.4
 const TAX_FLIGHT_MAX := 2.0
+
+
+# ─────────────────────────────────────────────
+# 인재: 과거·승진·특채 (사용자 결정 2026-12-12)
+# ─────────────────────────────────────────────
+## 잠재력이 능력치 성장 속도도 정함: 경험치 배율 = TALENT_GROWTH_MIN + 잠재력 × TALENT_GROWTH_PER_POTENTIAL
+## (잠재력 50 → 1배, 95 → 약 1.7배, 20 → 약 0.5배)
+const TALENT_GROWTH_MIN := 0.2
+const TALENT_GROWTH_PER_POTENTIAL := 0.016
+## 과거는 해마다 이 달 1일 (3월, 봄 시험)
+const EXAM_MONTH := 3
+## 응시 나이: 문과 20~50세 백성, 무과 16~40세 백성·평병사 (남성)
+const EXAM_CIVIL_MIN_AGE := 20
+const EXAM_CIVIL_MAX_AGE := 50
+const EXAM_MILITARY_MIN_AGE := 16
+const EXAM_MILITARY_MAX_AGE := 40
+## 시험 점수 = 두 능력치 합 + 무작위(±EXAM_NOISE). 이 점수 아래는 자리가 비어도 떨어뜨림
+const EXAM_NOISE := 8.0
+const EXAM_PASS_SCORE := 55.0
+## 문과 정원 = 문관 빈자리 + 성인 EXAM_EXTRA_PER_ADULTS 명마다 1명(최소 1). 넘치는 만큼은 가장 못한 문관이 물러남(세대교체)
+const EXAM_EXTRA_PER_ADULTS := 10000
+## 내 성은 정원의 이 배수를 후보로 올리고 플레이어가 최종 급제자를 고름 (사용자 결정 2026-12-13). 이 일수 안에 안 고르면 점수순
+const EXAM_SHORTLIST_FACTOR := 2
+const EXAM_DECIDE_DAYS := 30
+## 합격자는 교화도(학당)만큼 시험 능력치를 조금 더 받음: + 교화도/100 × EXAM_EDU_BONUS (잠재력 넘지 않음)
+const EXAM_EDU_BONUS := 4.0
+## 직업 배분(문관이 넘칠 때 누가 물러날지) 때 더하는 점수: 과거 출신은 조금, 특채는 크게
+## (특채된 사람은 지금 능력치가 낮아도 군주가 직접 발탁했으므로 물러나지 않음)
+const EXAM_KEEP_WEIGHT := 10.0
+const RECOMMENDED_KEEP_WEIGHT := 500.0
+## 무관 승진: 공적이 이만큼 쌓이면 한 계급 위로 (천인장은 병사 SOLDIERS_PER_CHILIARCH 명마다 한 자리)
+const PROMOTE_MERITS_CHILIARCH := 3
+const PROMOTE_MERITS_GENERAL := 6
+## 특채(천거): 성마다 한 달 확률 = 기본 × (교화도 / RECOMMEND_EDU_REF) × 세력 강함(세력 인구 ÷ 세력 평균, 0.5~2배)
+const RECOMMEND_BASE_CHANCE := 0.01
+const RECOMMEND_EDU_REF := 50.0
+const RECOMMEND_STRENGTH_MIN := 0.5
+const RECOMMEND_STRENGTH_MAX := 2.0
+## 천거되는 사람: 잠재력이 이 값 이상인 숨은 인재 (16~60세, 백성·평병사). 잠재력이 높을수록 잘 뽑힘
+const RECOMMEND_MIN_POTENTIAL := 85
+const RECOMMEND_MIN_AGE := 16
+const RECOMMEND_MAX_AGE := 60

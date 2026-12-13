@@ -5,7 +5,7 @@ extends RefCounted
 ##   - city_text: 도시 자세한 현황 (인구 통계, 연간 집계, 건물, 말, 연령·직업·능력치)
 ##   - realm_cities_text: 그 도시 세력의 도시 목록 (이름을 누르면 그 도시로)
 ##   - realm_table: 세력별 합계 표
-##   - talent_text: 그 도시의 인재 명단
+##   - talent_text: 그 도시의 관리·장교 명단과 과거·천거 소식 (잠재력은 숨김)
 
 
 ## 도시 하나의 짧은 요약 (인구 조사 값이라 가벼움)
@@ -170,32 +170,58 @@ static func ai_text(world: World, realm_id: int) -> String:
 	return t
 
 
-## 고른 도시의 잠재력 85 이상 인재 명단 (역사 인물 + 무명 인재)
+## 고른 도시의 관리·장교 명단 (문관 + 백부장 이상 무관). 잠재력은 숨김 — 지금 능력치와 출신만 보임 (사용자 결정 2026-12-12)
 static func talent_text(world: World, selected_city: int) -> String:
+	var city := world.cities[selected_city]
 	if not Intel.knows_city(world, world.player_realm, selected_city):
-		return "[b]%s 인재 명단[/b]\n정보망 밖이라 어떤 인재가 있는지 모릅니다." % world.cities[selected_city].name
+		return "[b]%s 인재[/b]\n정보망 밖이라 어떤 인재가 있는지 모릅니다." % city.name
 	var store := world.store
-	var ids := PackedInt32Array()
-	for id in FamousPeopleLoader.find_talents(world, 85):
-		if store.city_id[id] == selected_city:
-			ids.append(id)
-	# 잠재력 높은 순으로 정렬해서 상위 GameConfig.TALENT_SHOW_COUNT 명만 보여줍니다.
-	var sorted: Array[Vector2i] = []
-	for id in ids:
-		sorted.append(Vector2i(store.potential[id], id))
-	sorted.sort()
-	sorted.reverse()
-	var t := "[b]%s 인재 명단 (잠재력 85 이상 %d명 중 상위 %d명)[/b]   이름(도시, 나이, 직업/계급) 잠재력 · 현재 통솔/무력/모사/행정\n" % [
-		world.cities[selected_city].name, ids.size(), mini(ids.size(), GameConfig.TALENT_SHOW_COUNT)]
-	var parts := PackedStringArray()
-	for entry in sorted.slice(0, GameConfig.TALENT_SHOW_COUNT):
-		var id: int = entry.y
-		parts.append("%s(%s,%d세,%s/%s) 잠재력 %d · %d/%d/%d/%d" % [
-			store.names[id], world.cities[store.city_id[id]].name, store.get_age(id, world.today),
-			PopulationStore.ROLE_NAMES[store.role[id]], PopulationStore.RANK_NAMES[store.rank[id]],
-			store.potential[id], store.leadership[id], store.might[id], store.politics[id], store.admin[id]])
-	t += "\n".join(parts)
+	var t := "[b]%s 인재[/b]\n" % city.name
+	t += Talent.exam_text(world, city) + "\n"
+	var y := city.this_year
+	t += "올해 과거 급제 %d명 · 천거 %d명 · 공적 승진 %d명" % [int(y.passed), int(y.recommended), int(y.promoted)]
+	if city.realm == world.player_realm:
+		t += " · 천거 기회 한 해 약 %d%% (교화도 %d, 세력 강함 %.1f배)" % [
+			roundi((1.0 - pow(1.0 - Talent.recommend_chance(world, city), 12.0)) * 100.0), int(city.education),
+			Talent.realm_strength(world, city.realm)]
+	t += "\n[color=#bbbbbb]과거는 해마다 %d월 1일. 문관 빈자리는 과거·천거로만 채워집니다. 잠재력은 아무도 모릅니다 — 지금 능력치만 보입니다.[/color]\n" % GameConfig.EXAM_MONTH
+	# 문관·무관을 계급과 능력치 순으로
+	var civil: Array[Vector2i] = []
+	var military: Array[Vector2i] = []
+	for id in store.size():
+		if store.alive[id] == 0 or store.city_id[id] != selected_city:
+			continue
+		if store.role[id] == PopulationStore.Role.OFFICIAL:
+			civil.append(Vector2i(int(store.politics[id] + store.admin[id]), id))
+		elif store.role[id] == PopulationStore.Role.SOLDIER and store.rank[id] >= PopulationStore.Rank.CENTURION:
+			military.append(Vector2i(store.rank[id] * 1000 + int(store.leadership[id] + store.might[id]), id))
+	civil.sort()
+	civil.reverse()
+	military.sort()
+	military.reverse()
+	t += "\n[b]문관 %d명[/b]  이름(나이, 출신) 모사/행정\n" % civil.size()
+	t += _people_lines(world, civil, false)
+	t += "\n[b]무관 %d명[/b]  이름(나이, 계급, 출신) 통솔/무력 · 공적\n" % military.size()
+	t += _people_lines(world, military, true)
 	return t
+
+
+static func _people_lines(world: World, list: Array[Vector2i], military: bool) -> String:
+	var store := world.store
+	var parts := PackedStringArray()
+	for entry in list.slice(0, GameConfig.TALENT_SHOW_COUNT):
+		var id: int = entry.y
+		var origin: String = PopulationStore.ORIGIN_NAMES[store.origin[id]]
+		var age := store.get_age(id, world.today)
+		if military:
+			parts.append("%s(%d세, %s%s) %d/%d · 공적 %d" % [store.names[id], age, PopulationStore.RANK_NAMES[store.rank[id]],
+				", " + origin if origin != "" else "", int(store.leadership[id]), int(store.might[id]), store.merits[id]])
+		else:
+			parts.append("%s(%d세%s) %d/%d" % [store.names[id], age, ", " + origin if origin != "" else "",
+				int(store.politics[id]), int(store.admin[id])])
+	if list.size() > GameConfig.TALENT_SHOW_COUNT:
+		parts.append("… 외 %d명" % (list.size() - GameConfig.TALENT_SHOW_COUNT))
+	return "\n".join(parts) + "\n"
 
 
 ## 지도 거리 → "행군 약 N일 거리"

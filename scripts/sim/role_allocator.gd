@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ##   - 인원이 넘치면: 그 직업에 가장 안 맞는 사람부터 백성으로 돌려보냄
 ##   - 인원이 모자라면: 백성 중 그 직업에 가장 잘 맞는 사람부터 데려옴
-##       병사: 16~45세 남성 (무력·통솔) / 문관: 20~65세 남성 (행정·모사, 계급 = 문관)
+##       병사: 16~45세 남성 (무력·통솔) / 문관: 빈자리는 과거·특채로만 채움 (Talent, 사용자 결정 2026-12-12)
 ##   - 직업을 바꾼 사람은 적응 기간(GameConfig.ROLE_ADAPT_DAYS) 동안 효율이 떨어짐
 ##   - 능력치·가족은 그대로 유지 (설계서 영속성 원칙)
 ##
@@ -19,7 +19,7 @@ const Gender := PopulationStore.Gender
 ## 목표 키 → 직업, 뽑는 조건(남성만?, 최소 나이, 최대 나이)
 const RULES := {
 	"soldier": {"role": Role.SOLDIER, "male_only": true, "min_age": 16, "max_age": 45},
-	"official": {"role": Role.OFFICIAL, "male_only": true, "min_age": 20, "max_age": 65},
+	"official": {"role": Role.OFFICIAL, "male_only": true, "min_age": 20, "max_age": 65, "exam_only": true},
 }
 ## 매달 자동 조정은 목표와 이만큼(비율) 이상 차이 날 때만 실행 (작은 차이는 무시해서 계산 절약)
 const REBALANCE_TOLERANCE := 0.02
@@ -111,6 +111,8 @@ static func _rebalance(world: World, city: CityData, by_role: Dictionary) -> voi
 	# 2단계: 모자라는 직업은 백성 중에서 데려옴
 	for key in RULES:
 		var rule: Dictionary = RULES[key]
+		if rule.get("exam_only", false):
+			continue  # 문관 빈자리는 과거·특채로만 채움 (Talent)
 		var target := int(round(city.role_targets.get(key, 0.0) * workers))
 		var lack: int = target - by_role[rule.role].size()
 		if lack <= 0:
@@ -152,9 +154,14 @@ static func _rank_by_fit(world: World, ids: Array, key: String) -> Array:
 			a = store.admin
 			b = store.politics
 	var ranks := store.rank
+	var origins := store.origin
 	var scored: Array[Vector2i] = []
 	for id in ids:
 		var score: float = a[id] + ranks[id] * rank_weight
+		if origins[id] == PopulationStore.Origin.RECOMMENDED:
+			score += GameConfig.RECOMMENDED_KEEP_WEIGHT  # 특채는 물러나지 않음
+		elif origins[id] != PopulationStore.Origin.NONE:
+			score += GameConfig.EXAM_KEEP_WEIGHT  # 과거 출신은 조금 우대
 		if not b.is_empty():
 			score += b[id]
 		scored.append(Vector2i(int(score * 100.0), id))

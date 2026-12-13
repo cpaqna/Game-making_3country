@@ -232,6 +232,9 @@ func _apply_month_end(world: World) -> void:
 	var fed_stamina := GameConfig.FED_STAMINA_RECOVERY
 	var fed_morale := GameConfig.FED_MORALE_RECOVERY
 	var start_morale := GameConfig.START_MORALE
+	# 잠재력이 성장 속도도 정함 (사용자 결정 2026-12-12): 경험치 배율 = 최소 + 잠재력 × 기울기
+	var growth_min := GameConfig.TALENT_GROWTH_MIN
+	var growth_slope := GameConfig.TALENT_GROWTH_PER_POTENTIAL
 
 	for id in store.size():
 		if alive[id] == 0:
@@ -264,22 +267,23 @@ func _apply_month_end(world: World) -> void:
 		# 한 달 일한 경험을 능력치에 더함 (설계서 2-A). 잠재력을 넘어서는 오르지 않음
 		# [속도] 30만 명 반복이라 _grow 함수 호출 대신 같은 계산을 바로 씁니다 (min(값 + 경험치, 잠재력))
 		var cap := float(potential[id])
+		var g := growth_min + cap * growth_slope
 		if r == Role.FARMER:
 			if farming[id] < cap:
-				farming[id] = minf(farming[id] + xp_farming, cap)
+				farming[id] = minf(farming[id] + xp_farming * g, cap)
 			if labor[id] < cap and gender[id] == PopulationStore.Gender.MALE:
-				labor[id] = minf(labor[id] + xp_labor, cap)  # 노역에 나간 만큼 (xp_labor 에 노역 비율을 곱해 둠)
+				labor[id] = minf(labor[id] + xp_labor * g, cap)  # 노역에 나간 만큼 (xp_labor 에 노역 비율을 곱해 둠)
 		elif r == Role.SOLDIER:
-			var k := drill[city_of[id]]
+			var k := drill[city_of[id]] * g
 			if might[id] < cap:
 				might[id] = minf(might[id] + xp_might * k, cap)
 			if leadership[id] < cap:
 				leadership[id] = minf(leadership[id] + xp_leadership * k, cap)
 		elif r == Role.OFFICIAL:
 			if admin[id] < cap:
-				admin[id] = minf(admin[id] + xp_admin, cap)
+				admin[id] = minf(admin[id] + xp_admin * g, cap)
 			if politics[id] < cap:
-				politics[id] = minf(politics[id] + xp_politics, cap)
+				politics[id] = minf(politics[id] + xp_politics * g, cap)
 
 	store.stamina = stamina
 	store.morale = morale

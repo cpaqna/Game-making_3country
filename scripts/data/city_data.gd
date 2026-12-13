@@ -113,6 +113,10 @@ var last_month_food := 0.0
 var market_grain := 0.0
 ## 알림 종류별 마지막으로 알린 날 (FoodRelief, 같은 알림이 너무 자주 뜨지 않게)
 var alert_days := {}
+## 지난 과거 결과 (Talent.exams): {"year", "civil": 합격자 ID 배열, "military": 합격자 ID 배열}
+var last_exam := {}
+## 내 성의 과거 후보 명단 (플레이어가 급제자를 고르기 전): {"day", "year", "civil", "civil_seats", "military", "military_seats"}
+var exam_pending := {}
 
 ## 올해 집계 (매년 1월 1일에 last_year 로 옮기고 0부터 다시 셈)
 ## 키: births(출생), deaths(사망, 굶주림 포함), marriages(결혼한 쌍), adults(14세 성인 발현), starved(굶어 죽음),
@@ -142,7 +146,8 @@ func hardship() -> float:
 
 static func new_yearly_counts() -> Dictionary:
 	return {"births": 0, "deaths": 0, "marriages": 0, "adults": 0, "starved": 0,
-			"fled": 0, "arrived": 0, "settled": 0, "built": 0, "killed": 0, "imported": 0, "robbed": 0}
+			"fled": 0, "arrived": 0, "settled": 0, "built": 0, "killed": 0, "imported": 0, "robbed": 0,
+			"passed": 0, "recommended": 0, "promoted": 0}
 
 
 ## 집계 하나를 1 올립니다. 예) count("births")
