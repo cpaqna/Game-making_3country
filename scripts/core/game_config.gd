@@ -981,3 +981,22 @@ const ARCHER_GOLD_EXTRA := 0.5
 const SPEAR_VS_CAVALRY := 1.3
 ## AI 군대의 궁병 비율 (백인단 단위로 반올림)
 const AI_ARCHER_SHARE := 0.3
+
+# ─────────────────────────────────────────────
+# 장수 능력 (사용자 결정 2026-12-13: 통솔 = 명령 속도·부대 사기·부대 지능, 무력 = 개인 전투력, 용사는 자기 백인단 사기만)
+# ─────────────────────────────────────────────
+## 전령이 닿은 뒤 명령대로 움직이기까지 걸리는 틱 (통솔 0 이면 이만큼, 100 이면 바로)
+const ORDER_DELAY_MAX_TICKS := 5
+## 통솔 100 일 때 잃는 사기가 줄어드는 비율 (통솔 50 이면 절반만큼)
+const LEAD_MORALE_CUT := 0.5
+## 용사: 무력이 이 이상인 병사. 1명마다 그 백인단이 잃는 사기 HERO_MORALE_CUT 덜함(최대 HERO_MORALE_CUT_MAX), 쓰러지면 사기 하락
+const HERO_MIGHT := 80.0
+const HERO_MORALE_CUT := 0.1
+const HERO_MORALE_CUT_MAX := 0.3
+const HERO_DEATH_MORALE := 8.0
+## 부대 지능: 통솔 100 일 때 이만큼(칸) 더 멀어도 노릴 만한 상대 (다른 아군과 싸우는 적의 옆구리 / 궁병 / 무너져 가는 적)
+## 기병은 창병 정면을 이만큼 꺼림
+const TACTIC_FLANK_BONUS := 4.0
+const TACTIC_ARCHER_BONUS := 3.0
+const TACTIC_WEAK_BONUS := 2.0
+const TACTIC_SPEAR_FRONT_PENALTY := 6.0

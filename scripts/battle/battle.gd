@@ -73,6 +73,8 @@ static func prepare_unit(u: BattleUnit, side: int) -> void:
 	u.state = State.ADVANCE if u.alive_count > 0 else State.GONE
 	u.opponent = null
 	u.order = 0
+	u.pending_order = 0
+	u.order_wait = 0
 	u.flanked_this_tick = false
 	u.engaged_ticks = 0
 	u.hits.resize(u.members.size())
@@ -83,8 +85,10 @@ static func prepare_unit(u: BattleUnit, side: int) -> void:
 	u.shot_target = null
 
 
-## 본진 = 처음 진을 친 부대들의 가운데 (전령이 여기서 출발)
+## 본진 = 처음 진을 친 부대들의 가운데 (전령이 여기서 출발). 백인단마다 용사 수도 셈
 func compute_hq() -> void:
+	for u in units:
+		u.heroes = BattleTactics.count_heroes(world, u)
 	for side in 2:
 		var total := Vector2.ZERO
 		var n := 0
@@ -190,7 +194,7 @@ func _move(u: BattleUnit) -> void:
 		State.HOLD:
 			_hold(u)
 		State.ADVANCE:
-			var target := nearest_enemy(u, true)
+			var target := BattleTactics.pick_target(self, u)  # 통솔이 높을수록 상대를 골라 침
 			if target == null:
 				target = nearest_enemy(u, false)  # 싸우는 적이 없으면 달아나는 적을 추격
 			if target == null:
@@ -301,10 +305,11 @@ func _update_morale(before: PackedInt32Array) -> void:
 		if not u.is_on_field():
 			continue
 		var dead := before[i] - u.alive_count
+		var keep := BattleTactics.morale_loss_factor(self, u)  # 통솔·용사가 사기를 받침
 		if dead > 0:
-			u.morale -= float(dead) / maxi(u.start_count, 1) * 100.0 * GameConfig.MORALE_LOSS_PER_PCT_DEAD
+			u.morale -= float(dead) / maxi(u.start_count, 1) * 100.0 * GameConfig.MORALE_LOSS_PER_PCT_DEAD * keep
 		if u.flanked_this_tick:
-			u.morale -= GameConfig.MORALE_LOSS_FLANKED
+			u.morale -= GameConfig.MORALE_LOSS_FLANKED * keep
 		u.morale = clampf(u.morale, 0.0, 150.0)
 
 
@@ -367,6 +372,7 @@ func kill_member(u: BattleUnit, i: int) -> void:
 	u.alive_count -= 1
 	killed[u.side] += 1
 	var id := u.members[i]
+	BattleTactics.on_member_killed(self, u, id)  # 용사가 쓰러지면 그 백인단 사기 하락
 	world.cities[world.store.city_id[id]].count("killed")
 	LifecycleSystem.die(world, id)
 	# 기병이 쓰러지면 말도 함께 죽을 수 있음 (살아남은 말은 부대가 데리고 감)

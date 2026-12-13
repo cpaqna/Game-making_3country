@@ -56,7 +56,7 @@ func _check_withdraw() -> void:
 	for withdraw in [false, true]:
 		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		var b := Battle.create_field(world, 1, 600, 0, 2000)  # 제남 600 vs 진류 2,000 (질 싸움)
-		for t in 45:
+		for t in 35:  # 맞붙기 조금 전에 결정 (전령이 가는 시간 + 지휘관 통솔만큼 따르는 시간이 걸림)
 			b.step()
 		if withdraw:
 			BattleOrders.dispatch(b, 0, O.WITHDRAW)

@@ -114,8 +114,14 @@ func _units_text(army: Army) -> String:
 			if u.alive[k] == 1:
 				might += store.might[u.members[k]]
 		var cid := u.commander_id()
-		t += "\n  %d백인단 %s (%s) %d명 · 훈련도 %d · 사기 %d" % [i + 1, ("[기병 말 %d]" % u.horses) if u.cavalry else "[%s]" % u.kind_name(),
-			store.names[cid] if cid >= 0 else "지휘관 없음", u.alive_count, int(might / maxi(u.alive_count, 1)), int(u.morale)]
+		var heroes := 0
+		for k in u.members.size():
+			if u.alive[k] == 1 and store.might[u.members[k]] >= GameConfig.HERO_MIGHT:
+				heroes += 1
+		# 지휘관 통솔 = 명령 따르는 속도·사기·부대 지능, 용사 = 무력 HERO_MIGHT 이상 (그 백인단 사기를 받침)
+		t += "\n  %d백인단 %s (%s) %d명 · 훈련도 %d · 사기 %d%s" % [i + 1, ("[기병 말 %d]" % u.horses) if u.cavalry else "[%s]" % u.kind_name(),
+			("%s 통솔 %d" % [store.names[cid], int(store.leadership[cid])]) if cid >= 0 else "지휘관 없음", u.alive_count,
+			int(might / maxi(u.alive_count, 1)), int(u.morale), (" · 용사 %d" % heroes) if heroes > 0 else ""]
 	return t
 
 
