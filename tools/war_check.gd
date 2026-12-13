@@ -128,6 +128,9 @@ func _check_field_encounter() -> void:
 		return
 	var mid := world.cities[JINLIU].world_pos.lerp(world.cities[LUOYANG].world_pos, 0.5)
 	_expect("두 도시 사이 길 한가운데쯤", battle.world_pos.distance_to(mid) < 30.0, str(battle.world_pos))
+	var fm := battle.battle.field_map
+	_expect("그 자리에 87m 상세 지형과 길이 생김", fm != null and fm.road.count(1) > 0,
+			"" if fm == null else "길 %d칸, 가운데 %s" % [fm.road.count(1), WorldTerrain.NAMES[fm.kind_at(Vector2(fm.width, fm.height) / 2.0)]])
 	for d in 30:
 		sim.step_day()
 	var w := battle.battle.winner

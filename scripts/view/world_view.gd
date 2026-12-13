@@ -18,6 +18,8 @@ signal city_clicked(city_id: int)
 signal tile_clicked(city_id: int, x: int, y: int)
 ## 마우스 아래 도시·칸이 바뀌었을 때 (도시 없음 = -1, 칸 없음 = -1,-1)
 signal hover_changed(city_id: int, x: int, y: int)
+## 도시 밖 들판 위의 지형 칸(1.4km)이 바뀔 때 (지도 좌표 정수 칸)
+signal field_hovered(cell: Vector2i)
 ## 전투 표시(멀리서 본 ⚔)를 눌렀을 때 (Phase 4-③)
 signal battle_clicked(wb: WarBattle)
 ## 자리 고르기 모드에서 지도를 눌렀을 때 (척후 보낼 자리, Phase 4-⑥)
@@ -46,6 +48,9 @@ var _terrain := TerrainPainter.new()
 var _dragging := false
 var _hover_city := -1
 var _hover_tile := Vector2i(-1, -1)
+var _hover_cell := Vector2i(-1, -1)
+## 마우스 아래 전국 지도 좌표 (들판 정보 한 줄용)
+var hover_world := Vector2.ZERO
 ## 사용자가 확대·이동을 한 번이라도 했는지 (하기 전에는 창 크기가 바뀔 때마다 전국에 맞춤)
 var _user_moved := false
 ## true 면 다음 왼쪽 클릭이 도시 고르기 대신 point_picked 를 보냄 (척후 자리 고르기)
@@ -205,6 +210,16 @@ func _gui_input(event: InputEvent) -> void:
 			_hover_tile = tile
 			hover_changed.emit(hit.x, hit.y, hit.z)
 			queue_redraw()
+		if hit.x < 0:
+			var w := to_world(mm.position)
+			hover_world = w
+			var cell := Vector2i(floori(w.x), floori(w.y))
+			var bt := field_battle_tile(w)
+			if bt.x >= 0:
+				cell = Vector2i(-1000 - bt.x, bt.y)  # 전장 칸이 바뀔 때마다 알림
+			if cell != _hover_cell:
+				_hover_cell = cell
+				field_hovered.emit(cell)
 
 
 # ─────────────────────────────────────────────
@@ -325,6 +340,28 @@ func battle_at(screen_pos: Vector2) -> WarBattle:
 		return null
 	for wb in world.war.battles:
 		if screen_pos.distance_to(to_screen(wb.world_pos) + _BATTLE_ICON_OFFSET) <= 14.0:
+			return wb
+	return null
+
+
+## 지도 좌표 아래 야전 상세 격자 칸. (칸 x, 칸 y) 없으면 (-1, -1). 확대했을 때만
+func field_battle_tile(w: Vector2) -> Vector2i:
+	var wb := field_battle_at(w)
+	if wb == null:
+		return Vector2i(-1, -1)
+	var local := (w - battle_origin(wb)) / GameConfig.CITY_TILE_WORLD_UNITS
+	return Vector2i(int(local.x), int(local.y))
+
+
+## 지도 좌표 아래 야전 (없으면 null)
+func field_battle_at(w: Vector2) -> WarBattle:
+	if world == null or not is_detailed():
+		return null
+	for wb in world.war.battles:
+		if wb.kind != WarBattle.Kind.FIELD or wb.battle.field_map == null:
+			continue
+		var local := (w - battle_origin(wb)) / GameConfig.CITY_TILE_WORLD_UNITS
+		if local.x >= 0 and local.y >= 0 and local.x < wb.battle.width and local.y < wb.battle.height:
 			return wb
 	return null
 

@@ -575,7 +575,7 @@ const DUNTIAN_FOOD_PER_GUARD := 1.8
 const VISION_CITY := 6.0
 const VISION_ARMY := 30.0
 const VISION_DEPOT := 25.0
-const VISION_MOUNTAIN_FACTOR := 0.5
+## (예전 산 다각형 배율. 이제 지형 칸 TERRAIN_HIDE 를 씀)
 ## 배: 한 척에 2,000일분(200석), 사공 5명. 물길(data/waterways.json)로만 이어진 수송은 배로 감 (수레보다 두 배 빠름)
 const BOAT_CAPACITY := 2000.0
 const BOAT_CREW := 5
@@ -606,15 +606,15 @@ const COMMERCE_FULL_SHARE := 0.16
 const SCOUT_SIZE := 5
 ## 하루 이동 거리 (보병 행군의 1.5배) / 들고 가는 군량 일수 (돌아올 몫까지 남으면 돌아옴)
 const SCOUT_SPEED := 27.0
-const SCOUT_FOOD_DAYS := 40
+const SCOUT_FOOD_DAYS := 60
 ## 척후 둘레 시야
 const VISION_SCOUT := 40.0
-## 적 군대·적 도시가 이 거리 안에 있으면 하루 SCOUT_CATCH_CHANCE 확률로 잡힘 (산 속이면 VISION_MOUNTAIN_FACTOR 배)
+## 적 군대·적 도시가 이 거리 안에 있으면 하루 SCOUT_CATCH_CHANCE 확률로 잡힘 (숲·산 속이면 지형 TERRAIN_HIDE 배)
 const SCOUT_CATCH_RANGE := 10.0
 const SCOUT_CATCH_CHANCE := 0.12
 
 ## 백성의 보고: 성 밖 들판(도시에서 이 거리 안)에 적군이 들어오면 농민이 보고 달려와 알림
-## 산 속이면 VISION_MOUNTAIN_FACTOR 배 가까이 와야 눈에 띔
+## 숲·산 속이면 지형 TERRAIN_HIDE 배 가까이 와야 눈에 띔
 const FARMER_WATCH_RANGE := 30.0
 ## 달려오는 속도 (하루 거리). 보고는 거리 ÷ 속도 만큼 (최소 1일) 늦게 닿음
 const FARMER_RUN_SPEED := 30.0
@@ -916,3 +916,48 @@ const CULTURE_POP_REF := 20000.0
 const CULTURE_CLOSE_HUNGER := 0.3
 const CULTURE_CLOSE_SECURITY := 30.0
 const CULTURE_SCHOOL_CLOSE_CHANCE := 0.05
+
+
+# ─────────────────────────────────────────────
+# 전국 지형 칸 (사용자 결정 2026-12-13: 큰 지도 전체에 1.4km 지형 칸, WorldTerrain)
+# ─────────────────────────────────────────────
+## 지형 순서: 바다, 평지, 구릉, 산, 숲, 늪, 강·호수 (WorldTerrain.Kind)
+## 길 위 행군 속도 배율 (길이 닦여 있어 들판보다 덜 느림. 강·호수 = 나루로 건넘)
+const TERRAIN_ROAD_SPEED := [1.0, 1.0, 0.85, 0.6, 0.85, 0.7, 0.8]
+## 들판(길 밖) 이동 속도 배율 (척후)
+const TERRAIN_FIELD_SPEED := [0.3, 1.0, 0.85, 0.6, 0.75, 0.6, 0.5]
+## 숨기 좋은 정도: 시야·농민 눈·척후 잡힐 거리에 곱함 (작을수록 더 가까이 와야 보임)
+const TERRAIN_HIDE := [1.0, 1.0, 0.8, 0.6, 0.5, 0.7, 1.0]
+## 길의 지형을 이 거리(지도 칸)마다 하나씩 살펴 평균 냄
+const TERRAIN_ROAD_SAMPLE := 1.0
+## 화면: 지도 1칸이 이 픽셀 이상이면 지형 칸 색을 겹쳐 그림 (TERRAIN_TILE_FULL_PX 에서 가장 진함), 칸 선은 TERRAIN_GRID_PX 이상
+const TERRAIN_TILE_MIN_PX := 3.0
+const TERRAIN_TILE_FULL_PX := 8.0
+const TERRAIN_GRID_PX := 14.0
+
+# ─────────────────────────────────────────────
+# 들판 전투 자리의 상세 격자 (사용자 결정 2026-12-13: 전투 자리만 87m 상세 격자, FieldMap)
+# ─────────────────────────────────────────────
+## 지형 순서는 위와 같음: 바다, 평지, 구릉, 산, 숲, 늪, 강·호수
+## 전장 칸의 이동 속도 배율 (길 밖). 길 칸은 TERRAIN_ROAD_SPEED 를 씀
+const FIELD_TILE_SPEED := [0.2, 1.0, 0.8, 0.5, 0.7, 0.5, 0.35]
+## 그 칸에 선 부대가 받는 피해 배율 (구릉·산·숲은 덜 맞고, 늪·물속은 더 맞음)
+const FIELD_TILE_DEFENSE := [1.2, 1.0, 0.9, 0.8, 0.9, 1.1, 1.2]
+## 그 칸에 선 부대가 주는 피해 배율 (발이 빠지는 늪·물속에서는 제대로 못 침)
+const FIELD_TILE_ATTACK := [0.7, 1.0, 1.0, 0.9, 0.9, 0.8, 0.7]
+## 낮은 곳에서 높은 곳(구릉·산)의 적을 칠 때 피해 배율 (높은 곳이 유리)
+const FIELD_UPHILL_MULT := 0.9
+## 기병이 빨리 달리고 돌격할 수 있는 칸 (평지와 길뿐. 숲·늪·구릉에서는 보병처럼 움직이고 돌격 못 함)
+const FIELD_CAVALRY_KINDS := [1]
+## 큰 지형 칸 경계를 이만큼(지도 칸) 구불구불하게 흐트림, 흐트림 무늬의 촘촘함 (전장 칸 기준)
+const FIELD_WARP := 0.45
+const FIELD_WARP_FREQ := 0.05
+## 작은 숲·언덕·빈터를 흩뿌리는 무늬의 촘촘함과 문턱
+const FIELD_DETAIL_FREQ := 0.11
+const FIELD_DETAIL_HIGH := 0.5
+const FIELD_DETAIL_LOW := -0.55
+## 큰 지도의 강·호수 칸 안에서 실제 물줄기로 남길 폭(무늬 값)과 물줄기 무늬의 촘촘함
+const FIELD_STREAM_WIDTH := 0.12
+const FIELD_STREAM_FREQ := 0.04
+## 길 폭 (전장 칸)
+const FIELD_ROAD_HALF_WIDTH := 0.7

@@ -91,6 +91,7 @@ func _build_ui() -> void:
 	world_view.city_clicked.connect(select_city)
 	world_view.tile_clicked.connect(_on_tile_clicked)
 	world_view.hover_changed.connect(_on_hover_changed)
+	world_view.field_hovered.connect(_on_field_hovered)
 	world_view.battle_clicked.connect(func(wb: WarBattle) -> void: side_panel.show_battle(wb))
 	world_view.point_picked.connect(func(p: Vector2) -> void: side_panel.war_panel.send_scout(p))
 	left.add_child(world_view)
@@ -332,6 +333,28 @@ func _update_build_label() -> void:
 	elif _build_message != "":
 		text += "   |   " + _build_message
 	build_label.text = text
+
+
+## 들판 위: 지형 칸 정보 한 줄 (사용자 결정 2026-12-13: 전국 1.4km 지형 칸)
+func _on_field_hovered(cell: Vector2i) -> void:
+	var wb := world_view.field_battle_at(world_view.hover_world)
+	if wb != null:
+		var t := world_view.field_battle_tile(world_view.hover_world)
+		var fm := wb.battle.field_map
+		var pos := Vector2(t) + Vector2(0.5, 0.5)
+		var k := fm.kind_at(pos)
+		hover_label.text = "%s 전장 (%d, %d) · %s%s · 이동 %d%% · 받는 피해 %d%%%s" % [wb.title(world), t.x, t.y,
+			WorldTerrain.NAMES[k], " (길)" if fm.is_road(pos) else "", roundi(fm.speed_mult(pos, false) * 100),
+			roundi(GameConfig.FIELD_TILE_DEFENSE[k] * 100), "" if fm.cavalry_ground(pos) else " · 기병 돌격 불가"]
+		return
+	var p := Vector2(cell) + Vector2(0.5, 0.5)
+	if cell.x < 0 or cell.y < 0 or cell.x >= WorldTerrain.WIDTH or cell.y >= WorldTerrain.HEIGHT:
+		hover_label.text = ""
+		return
+	var k := WorldTerrain.at(p)
+	hover_label.text = "들판 (%d, %d) · 지형 %s · 길 행군 속도 %d%% · 들판 이동 %d%% · 숨기 %s" % [cell.x, cell.y, WorldTerrain.NAMES[k],
+		roundi(GameConfig.TERRAIN_ROAD_SPEED[k] * 100), roundi(GameConfig.TERRAIN_FIELD_SPEED[k] * 100),
+		"좋음" if GameConfig.TERRAIN_HIDE[k] <= 0.6 else ("조금" if GameConfig.TERRAIN_HIDE[k] < 1.0 else "없음")]
 
 
 ## 마우스 아래 정보 한 줄

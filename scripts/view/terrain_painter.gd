@@ -7,6 +7,7 @@ extends RefCounted
 ##      바다는 후한 시대 해안선으로 고쳐 두었습니다.
 ##   2. 호수: 후한 때 있던 호수(운몽택·거야택 등)
 ##   3. 강줄기: 황하·회수 하류는 후한 시대 물길, 사라진 제수·변수·사수 등도 포함
+##   2'. 지형 칸(WorldTerrain, 1.4km): 확대하면 평지·구릉·산·숲·늪 색 칸이 겹쳐 보이고, 더 확대하면 칸 선도 보임
 ##   4. 지명 글자: 산·지역·바다·강·호수·관문 (확대 정도에 따라 일부만)
 ## 지도 좌표: 1칸 = 1.4km. 경위도 → 지도 좌표 계산식은 world_map.json 의 projection 참고.
 ## 이 파일은 그리기만 하고 게임 데이터를 바꾸지 않습니다.
@@ -31,6 +32,13 @@ const PASS_COLOR := Color(0.55, 0.12, 0.12)
 var map_size := Vector2(1000, 700)
 
 var _texture: Texture2D
+## 지형 칸 색 그림 (1칸 = 1픽셀, 칸 경계가 또렷하도록 가까운 점 그대로 늘림)
+var _tile_texture: CanvasTexture
+
+## 지형 칸 색 (WorldTerrain.Kind 순서). 바다·강은 바탕 그림 그대로 보이게 투명
+const TILE_COLORS := [Color(0, 0, 0, 0), Color(0.72, 0.80, 0.45, 0.45), Color(0.72, 0.62, 0.38, 0.5),
+	Color(0.48, 0.38, 0.30, 0.6), Color(0.16, 0.45, 0.20, 0.6), Color(0.35, 0.55, 0.55, 0.6), Color(0, 0, 0, 0)]
+const GRID_COLOR := Color(0, 0, 0, 0.18)
 ## 강: [{name, width, points: PackedVector2Array, box: Rect2}]
 var _rivers: Array = []
 ## 호수: [{name, points: PackedVector2Array}] (삼각형으로 나눌 수 있는 것만)
@@ -58,6 +66,29 @@ func setup(terrain: Dictionary) -> void:
 			_lakes.append({"name": l.name, "points": pts})
 	for lb in terrain.get("labels", []):
 		_labels.append({"kind": lb.kind, "name": lb.name, "pos": Vector2(lb.pos[0], lb.pos[1])})
+	_build_tile_texture()
+
+
+## 지형 칸 바이트 → 색 그림 (처음 한 번)
+func _build_tile_texture() -> void:
+	var grid := WorldTerrain.grid()
+	if grid.is_empty():
+		return
+	var lut := PackedByteArray()
+	for c in TILE_COLORS:
+		lut.append_array(PackedByteArray([c.r8, c.g8, c.b8, c.a8]))
+	var bytes := PackedByteArray()
+	bytes.resize(grid.size() * 4)
+	for i in grid.size():
+		var k := grid[i] * 4
+		bytes[i * 4] = lut[k]
+		bytes[i * 4 + 1] = lut[k + 1]
+		bytes[i * 4 + 2] = lut[k + 2]
+		bytes[i * 4 + 3] = lut[k + 3]
+	var img := Image.create_from_data(WorldTerrain.WIDTH, WorldTerrain.HEIGHT, false, Image.FORMAT_RGBA8, bytes)
+	_tile_texture = CanvasTexture.new()
+	_tile_texture.diffuse_texture = ImageTexture.create_from_image(img)
+	_tile_texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 ## 지형 전체를 그립니다. origin = 지도 (0,0) 의 화면 위치, zoom = 지도 1칸당 픽셀
@@ -69,6 +100,7 @@ func draw(canvas: CanvasItem, origin: Vector2, zoom: float, view_size: Vector2, 
 		canvas.draw_rect(map_rect, LAND_COLOR)
 	# 화면에 보이는 지도 영역 (보이지 않는 강은 건너뜀)
 	var view := Rect2(-origin / zoom, view_size / zoom).grow(4.0)
+	_draw_tiles(canvas, origin, zoom, view)
 	var xf := Transform2D(0.0, Vector2(zoom, zoom), 0.0, origin)
 	for l in _lakes:
 		canvas.draw_colored_polygon(xf * (l.points as PackedVector2Array), LAKE_COLOR)
@@ -80,6 +112,24 @@ func draw(canvas: CanvasItem, origin: Vector2, zoom: float, view_size: Vector2, 
 		canvas.draw_polyline(xf * (r.points as PackedVector2Array), RIVER_COLOR, clampf(zoom * 0.25 * w, 1.0 * w, 40.0 * w), true)
 	for lb in _labels:
 		_draw_label(canvas, lb, origin + (lb.pos as Vector2) * zoom, zoom, font)
+
+
+## 지형 칸: 지도 1칸이 TERRAIN_TILE_MIN_PX 픽셀 이상이면 색을 겹치고(점점 진하게), TERRAIN_GRID_PX 이상이면 칸 선
+func _draw_tiles(canvas: CanvasItem, origin: Vector2, zoom: float, view: Rect2) -> void:
+	if _tile_texture == null or zoom < GameConfig.TERRAIN_TILE_MIN_PX:
+		return
+	var a := clampf((zoom - GameConfig.TERRAIN_TILE_MIN_PX) / (GameConfig.TERRAIN_TILE_FULL_PX - GameConfig.TERRAIN_TILE_MIN_PX), 0.0, 1.0)
+	canvas.draw_texture_rect(_tile_texture, Rect2(origin, Vector2(WorldTerrain.WIDTH, WorldTerrain.HEIGHT) * zoom), false, Color(1, 1, 1, a))
+	if zoom < GameConfig.TERRAIN_GRID_PX:
+		return
+	var x0 := maxi(int(view.position.x), 0)
+	var x1 := mini(int(view.end.x) + 1, WorldTerrain.WIDTH)
+	var y0 := maxi(int(view.position.y), 0)
+	var y1 := mini(int(view.end.y) + 1, WorldTerrain.HEIGHT)
+	for x in range(x0, x1 + 1):
+		canvas.draw_line(origin + Vector2(x, y0) * zoom, origin + Vector2(x, y1) * zoom, GRID_COLOR, 1.0)
+	for y in range(y0, y1 + 1):
+		canvas.draw_line(origin + Vector2(x0, y) * zoom, origin + Vector2(x1, y) * zoom, GRID_COLOR, 1.0)
 
 
 func _draw_label(canvas: CanvasItem, lb: Dictionary, p: Vector2, zoom: float, font: Font) -> void:

@@ -34,6 +34,8 @@ var messengers: Array = []
 var hq: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var width := GameConfig.FIELD_WIDTH
 var height := GameConfig.FIELD_HEIGHT
+## 들판 전투 자리의 상세 지형 (전국 지도에서 마주친 야전만. 없으면 온통 평지, 공성전은 도시 지도를 씀)
+var field_map: FieldMap = null
 
 
 ## 야전을 준비합니다. attacker 도시의 병사 a_count 명 vs defender 도시의 병사 d_count 명
@@ -200,7 +202,10 @@ func _move(u: BattleUnit) -> void:
 
 
 ## 기병은 들판에서 빨리 움직임 (공성전은 SiegeBattle 이 따로 움직이므로 해당 없음)
+## 상세 지형이 있으면 발밑 칸의 지형만큼 느려지고, 기병은 평지·길에서만 빨리 달림 (FieldMap.speed_mult)
 func _speed_mult(u: BattleUnit) -> float:
+	if field_map != null:
+		return field_map.speed_mult(u.pos, u.cavalry)
 	return GameConfig.CAVALRY_SPEED_MULT if u.cavalry else 1.0
 
 

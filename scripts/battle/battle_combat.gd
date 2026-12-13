@@ -6,7 +6,8 @@ extends RefCounted
 ##   피해 = HIT_DAMAGE × 2 × 내 실력 ÷ (내 실력 + 상대 실력) × 충돌 각도 배율 × 무작위(0.5~1.5)
 ##   실력 = 실전 무력(나이·성별 보정) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
 ##   기병 돌격: 기병이 교전을 시작한 뒤 CAVALRY_CHARGE_TICKS 틱 동안 피해 × CAVALRY_CHARGE_MULT
-##     (들판 전투만. 진형 사수 중인 상대에게는 돌격이 먹히지 않음 = 창벽)
+##     (들판 전투만. 진형 사수 중인 상대에게는 돌격이 먹히지 않음 = 창벽. 평지·길에서만)
+##   지형 (야전 상세 격자 FieldMap): 맞는 쪽 발밑 방어 × 치는 쪽 발밑 × 오르막 배율
 ## 맞는 쪽:
 ##   정면이면 상대 전열 30명 중 한 명이 맞음
 ##   측면·후방이면 대열이 무너져 부대원 누구나 맞을 수 있음 (중·후열 약체도 피해)
@@ -77,8 +78,11 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 		cut = 1.0 - GameConfig.RETREAT_DAMAGE_CUT * lead / 100.0
 	if def.state == State.HOLD:
 		cut *= GameConfig.HOLD_DAMAGE_TAKEN  # 진형 사수: 대열을 굳게 지켜 덜 맞음
-	elif atk.is_charging() and not (battle is SiegeBattle):
-		cut *= GameConfig.CAVALRY_CHARGE_MULT  # 기병 돌격 (사수 중인 창벽에는 먹히지 않음)
+	elif atk.is_charging() and not (battle is SiegeBattle) \
+			and (battle.field_map == null or battle.field_map.cavalry_ground(atk.pos)):
+		cut *= GameConfig.CAVALRY_CHARGE_MULT  # 기병 돌격 (사수 중인 창벽, 숲·늪·구릉에서는 먹히지 않음)
+	if battle.field_map != null:
+		cut *= battle.field_map.damage_mult(atk.pos, def.pos)  # 지형: 높은 곳·숲은 덜 맞고 늪·물속은 더 맞음
 	for ai in atk_front:
 		if def.alive_count == 0:
 			return

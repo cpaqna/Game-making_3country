@@ -180,9 +180,19 @@ static func start_field(world: World, a: Army, b: Army) -> void:
 	wb.armies = [a, b] as Array[Army]
 	wb.world_pos = (a.world_pos(world) + b.world_pos(world)) / 2.0
 	wb.battle = Battle.create_from_units(world, [a.home_city, b.home_city], a.units, b.units)
+	# 그 자리에 87m 상세 지형 격자를 만듦 (사용자 결정 2026-12-13: 전투 자리만 상세 격자)
+	wb.battle.field_map = FieldMap.generate(wb.world_pos, wb.battle.width, wb.battle.height,
+			_road_dir(world, a if a.is_on_road() else b), world.rng.randi())
 	a.state = Army.State.BATTLE
 	b.state = Army.State.BATTLE
 	world.diplomacy.mark_war(a.realm, b.realm, world.today)
 	world.war.battles.append(wb)
 	world.war.add_log(world, "%s %d명과 %s %d명이 길에서 마주쳐 야전!" % [Realms.realm_name(world, a.realm), a.alive_count(),
 			Realms.realm_name(world, b.realm), b.alive_count()])
+
+
+## 군대가 걷던 길의 방향 (길 위가 아니면 ZERO → 전장에 길을 긋지 않음)
+static func _road_dir(world: World, army: Army) -> Vector2:
+	if not army.is_on_road():
+		return Vector2.ZERO
+	return world.cities[army.to_city()].world_pos - world.cities[army.from_city()].world_pos

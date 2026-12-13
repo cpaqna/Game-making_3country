@@ -5,18 +5,25 @@ extends RefCounted
 ## 백인단 하나 = 바라보는 방향으로 돌린 네모 블록. 남은 인원이 줄수록 블록이 작아집니다.
 ##   빨강 = 0쪽(공격·먼저 온 쪽), 파랑 = 1쪽(수비·상대). 후퇴 중이면 옅게, 패주 중이면 회색.
 ##   블록 위 막대 = 사기 (초록 → 빨강), 안쪽 점 = 지휘관 생존 표시. 흰 점 = 길 위의 전령
+## 야전이면 그 자리의 상세 지형(FieldMap) 칸과 길을 먼저 깔고,
 ## 공성전이면 도시 칸 위에 해자 매립·부서진 성문·불탄 자리와 진행 막대를 덧그립니다.
 ## 그리기만 하고 전투 데이터는 바꾸지 않습니다.
 
 const SIDE_COLORS := [Color(0.85, 0.30, 0.25), Color(0.25, 0.45, 0.85)]
 const GROUND := Color(0.50, 0.58, 0.36)
 const GRID_LINE := Color(0, 0, 0, 0.08)
+## 야전 상세 지형 칸 색 (WorldTerrain.Kind 순서: 바다, 평지, 구릉, 산, 숲, 늪, 강·호수), 길 색
+const FIELD_COLORS := [Color(0.25, 0.42, 0.62), Color(0.62, 0.70, 0.42), Color(0.66, 0.58, 0.38),
+	Color(0.50, 0.42, 0.34), Color(0.22, 0.45, 0.24), Color(0.40, 0.56, 0.52), Color(0.30, 0.50, 0.70)]
+const ROAD_COLOR := Color(0.78, 0.68, 0.48)
 
 
 ## 전투 하나를 그림. origin = 전장 (0,0) 칸의 화면 위치, tile = 전장 한 칸의 화면 크기
 static func draw_battle(ci: CanvasItem, battle: Battle, origin: Vector2, tile: float, hovered: BattleUnit = null) -> void:
 	if battle is SiegeBattle:
 		draw_siege_overlay(ci, battle as SiegeBattle, tile, origin)
+	elif battle.field_map != null:
+		draw_field_map(ci, battle.field_map, origin, tile)
 	else:
 		ci.draw_rect(Rect2(origin, Vector2(battle.width, battle.height) * tile), Color(GROUND, 0.85))
 		ci.draw_rect(Rect2(origin, Vector2(battle.width, battle.height) * tile), Color(1, 1, 1, 0.5), false, 1.0)
@@ -26,6 +33,22 @@ static func draw_battle(ci: CanvasItem, battle: Battle, origin: Vector2, tile: f
 	for m in battle.messengers:
 		ci.draw_circle(origin + m.pos * tile, maxf(tile * 0.18, 3.0), SIDE_COLORS[m.side])
 		ci.draw_circle(origin + m.pos * tile, maxf(tile * 0.12, 2.0), Color.WHITE)
+
+
+## 야전 상세 지형 (FieldMap): 칸마다 지형 색, 길, 확대하면 칸 선
+static func draw_field_map(ci: CanvasItem, fm: FieldMap, origin: Vector2, tile: float) -> void:
+	var cell := Vector2(tile, tile)
+	for y in fm.height:
+		for x in fm.width:
+			var i := y * fm.width + x
+			var color: Color = ROAD_COLOR if fm.road[i] == 1 else FIELD_COLORS[fm.kinds[i]]
+			ci.draw_rect(Rect2(origin + Vector2(x, y) * tile, cell + Vector2(0.5, 0.5)), Color(color, 0.92))
+	if tile >= GameConfig.TERRAIN_GRID_PX:
+		var size := Vector2(fm.width, fm.height) * tile
+		for x in range(1, fm.width):
+			ci.draw_line(origin + Vector2(x * tile, 0), origin + Vector2(x * tile, size.y), GRID_LINE)
+		for y in range(1, fm.height):
+			ci.draw_line(origin + Vector2(0, y * tile), origin + Vector2(size.x, y * tile), GRID_LINE)
 
 
 ## 공성전: 도시 칸(CityTilePainter 가 이미 그림) 위에 전투 중 바뀐 칸만 덧그림

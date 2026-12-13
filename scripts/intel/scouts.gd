@@ -70,12 +70,12 @@ static func daily(world: World) -> void:
 			s.state = Scout.State.BACK
 		match s.state:
 			Scout.State.GO:
-				s.pos = s.pos.move_toward(s.target, GameConfig.SCOUT_SPEED)
+				s.pos = s.pos.move_toward(s.target, GameConfig.SCOUT_SPEED * WorldTerrain.speed_at(s.pos))  # 산·늪·숲에선 느림
 				if s.pos.distance_to(s.target) < 0.01:
 					s.state = Scout.State.WATCH
 					_log(world, s, "%s, 살필 자리에 닿아 숨음" % s.label)
 			Scout.State.BACK:
-				s.pos = s.pos.move_toward(home_pos, GameConfig.SCOUT_SPEED)
+				s.pos = s.pos.move_toward(home_pos, GameConfig.SCOUT_SPEED * WorldTerrain.speed_at(s.pos))
 				if s.pos.distance_to(home_pos) < 0.01:
 					_come_home(world, s, home)
 					continue
@@ -99,9 +99,7 @@ static func _check_caught(world: World, s: Scout) -> void:
 				break
 	if captor == RealmData.NONE:
 		return
-	var chance := GameConfig.SCOUT_CATCH_CHANCE
-	if Vision.in_mountain(s.pos):
-		chance *= GameConfig.VISION_MOUNTAIN_FACTOR
+	var chance := GameConfig.SCOUT_CATCH_CHANCE * WorldTerrain.hide_factor(s.pos)  # 숲·산 속이면 덜 잡힘
 	if world.rng.randf() < chance:
 		_captured(world, s, captor)
 
