@@ -10,7 +10,7 @@ extends RefCounted
 ##   - 나루터: 강가 도시만, 관시 수에 맞춰 (dock_limit 까지)
 ##   - 병영: 병사 ÷ SOLDIERS_PER_BARRACKS_TILE / 군창: 인구가 GRANARY_STORAGE_DAYS 일 먹을 식량을 쌓을 만큼
 ## 성마다 땅(agri)과 장삿길(commerce)이 다르므로 한계가 다릅니다 (cities.json, 없으면 1.0).
-## 인구 한계(pop_cap) = 농업 한계까지 농사지을 때 먹여 살릴 수 있는 인구. 넘으면 기근·유민 (famine_share).
+## 인구 한계(pop_cap) = 농업 한계까지 농사지을 때 먹여 살릴 수 있는 인구 (상단이 사 오는 곡식 포함, 화면 표시·알림용).
 
 const S := CityMap.Structure
 
@@ -67,16 +67,6 @@ static func update_pop_cap(city: CityData) -> void:
 	city.land_cap = int(fed_by_land / GameConfig.FOOD_PER_PERSON_PER_DAY)
 	# 상단이 꾸준히 사 오는 곡식만큼 더 먹여 살림 (상업 도시는 땅의 한계보다 많은 사람을 품음)
 	city.pop_cap = int((fed_by_land + city.import_rate) / GameConfig.FOOD_PER_PERSON_PER_DAY)
-
-
-## 기근 비율 (0~1): 인구가 인구 한계(땅이 먹일 수 있는 수)를 넘은 몫 ÷ 인구. (사용자 결정 2026-12-12)
-## 세금은 먼저 걷으므로 군창은 그대로이고, 넘친 사람 몫만큼 백성의 먹을 것이 모자라 굶습니다.
-## 땅이 모자란다고 출산이 줄지는 않음 → 대신 굶어 죽거나(EconomySystem) 유민이 되어 떠남(MigrationSystem)
-static func famine_share(city: CityData) -> float:
-	var pop: int = city.census.population
-	if city.pop_cap <= 0 or pop <= city.pop_cap:
-		return 0.0
-	return clampf(float(pop - city.pop_cap) / pop, 0.0, 1.0)
 
 
 ## 땅 압박 = 인구 ÷ 인구 한계 (1.0 이면 꽉 참). 알림(징조)에 씀

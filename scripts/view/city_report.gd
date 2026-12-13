@@ -23,11 +23,15 @@ static func city_brief(world: World, city_id: int) -> String:
 		t += "[color=#bbbbbb]정보망 밖이라 병력·군량을 모릅니다. (교화도·상업이 높은 도시는 더 멀리 알고, 척후를 보내면 보입니다)[/color]\n"
 	else:
 		t += "인구 %s / 한계 %s · 병사 %s · 성인 %s\n" % [comma(city.census.population), comma(city.pop_cap), comma(city.census.soldiers), comma(city.census.adults)]
-		# 땅 형편: 인구가 한계에 가까우면 빠듯, 넘으면 기근 (NaturalGrowth)
-		if city.last_month_famine > 0.0:
-			t += "[color=#ff7766]기근: 땅이 모자라 백성이 굶고 떠납니다[/color]\n"
+		# 세금과 백성 살림 (Taxation): 세후 식량 ÷ 먹을 양
+		t += "세율 %d%% (먹고살 세율 %d%%) · 백성 살림 %d%% · 상업 발달 %d%%\n" % [roundi(city.tax_rate * 100),
+			roundi(city.subsistence_tax * 100), roundi(city.civil_food_ratio * 100), roundi(city.commerce_dev * 100)]
+		if city.civil_hunger > 0.0:
+			t += "[color=#ff7766]백성이 덜 먹는 중: 치안·생산이 떨어지고 백성이 떠납니다[/color]\n"
 		elif NaturalGrowth.land_pressure(city) >= GameConfig.LAND_ALERT_SHARE:
-			t += "[color=#ffcc66]땅이 빠듯함: 더 늘면 기근이 옵니다[/color]\n"
+			t += "[color=#ffcc66]땅이 빠듯함: 더 늘면 백성 몫이 모자라집니다[/color]\n"
+		if city.military_hardship > 0.0:
+			t += "[color=#ff7766]비축이 모자라 병사 사기가 떨어지고 탈영이 늘어납니다[/color]\n"
 		# 상인 행렬: 다니는 상단 수와 사 오는 곡식 (사 오는 만큼 인구 한계가 늘어남)
 		var caravans := world.trade.count_from(city_id)
 		if city.import_rate >= 1.0:

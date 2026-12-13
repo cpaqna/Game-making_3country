@@ -9,14 +9,14 @@ extends SimSystem
 ##   3. 도시별 "직업별 실력 합계"를 다시 계산해서 census 에 저장
 ##   (9만 명을 훑는 무거운 작업이라 한 달에 한 번만 합니다)
 ##
-## [매일] census 의 합계로 생산·소비 계산 (가벼움)
-##   - 식량: 백성 농업력 × 상수 × 농지 효율 만큼 생산, 전 인구가 1인당 1씩 소비
-##   - 군수물자·금: 백성의 상업력으로 생산성인 세금(문관이 늘려 줌), 병사 급여 지출
+## [매일] census 의 합계로 생산·세금·소비 계산 (가벼움, Taxation.daily)
+##   - 백성이 거둔 식량·금에서 세율만큼 성 비축으로. 비축에서 병사·문관이 먹고 봉록을 받음
+##   - 백성은 세후 몫으로 먹고 삶 (사용자 결정 2026-12-13)
 ## 직업은 백성·병사·문관뿐 (사용자 결정 2026-12-12). 백성 한 사람이 농사·장사·노역을 나눠 합니다:
 ##   - 노역: 남자 CORVEE_MIN_AGE~MAX 세가 그달 CORVEE_SHARE_BY_MONTH 만큼 노역 → labor_power (공사), 그만큼 농사는 덜 함
 ##   - 장사: 성인 백성 모두 COMMONER_COMMERCE_SHARE 만큼 → commerce_power
 ##   (농지 효율은 Facilities 가 지도 위 건물 칸 수로 계산)
-##   - 식량이 바닥나면 그날을 "굶은 날"로 셈
+##   - 비축 식량이 바닥나면 그날을 "굶은 날"로 셈 (병사·문관이 굶음)
 
 const Role := PopulationStore.Role
 const Stat := PopulationStore.Stat
@@ -56,32 +56,7 @@ func on_day(world: World) -> void:
 # ─────────────────────────────────────────────
 
 func _daily_city(city: CityData) -> void:
-	var c := city.census
-	var security_rate := clampf(city.security / 100.0, 0.0, 1.0)
-	var d := city.daily
-	d.food_in = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city)
-	# 세금을 먼저 걷으므로, 인구 한계(땅이 먹일 수 있는 수)를 넘은 사람 몫은 군창에서 나가지 않고 백성이 굶음
-	var fed: int = c.population if city.pop_cap <= 0 else mini(c.population, city.pop_cap)
-	d.food_out = fed * GameConfig.FOOD_PER_PERSON_PER_DAY + city.horses * GameConfig.HORSE_FOOD_PER_DAY  # 말도 먹음
-	d.goods_in = c.commerce_power * GameConfig.GOODS_PER_COMMERCE_POINT
-	var f := city.facilities
-	d.goods_in += f.dock_tiles * GameConfig.DOCK_GOODS_PER_DAY  # 나루터 교역
-	d.gold_in = c.commerce_power * GameConfig.GOLD_PER_COMMERCE_POINT \
-			+ c.adults * GameConfig.TAX_PER_ADULT * security_rate * Facilities.market_efficiency(city) * official_tax_factor(city) \
-			+ f.dock_tiles * GameConfig.DOCK_GOLD_PER_DAY
-	d.gold_out = c.soldiers * GameConfig.SOLDIER_PAY_PER_DAY
-
-	city.food += d.food_in - d.food_out
-	if city.food < 0.0:
-		city.food = 0.0
-		city.starving_days += 1
-	# 군창·집 저장 한도를 넘는 식량은 조금씩 썩음
-	d.food_spoiled = 0.0
-	if city.food > f.food_capacity:
-		d.food_spoiled = (city.food - f.food_capacity) * GameConfig.FOOD_SPOIL_RATE_PER_DAY
-		city.food -= d.food_spoiled
-	city.goods += d.goods_in
-	city.gold = maxf(city.gold + d.gold_in - d.gold_out, 0.0)
+	Taxation.daily(city)  # 세금 → 성 비축, 병사·문관 식량·봉록, 백성은 세후 몫으로 (사용자 결정 2026-12-13)
 
 
 ## 문관(장교)이 세금을 더 잘 걷음: 문관 행정력 합 ÷ 성인 수 가 OFFICIAL_ADMIN_FULL 이면 +OFFICIAL_TAX_BONUS_MAX
@@ -186,7 +161,7 @@ static func take_census(world: World) -> void:
 
 	for i in n_cities:
 		world.cities[i].census = {"population": population[i], "adults": adults[i],
-				"farm_power": farm_power[i], "commerce_power": commerce_power[i], "farmers": farmers[i],
+				"farm_power": farm_power[i], "commerce_power": commerce_power[i] * world.cities[i].commerce_dev, "farmers": farmers[i],
 				"soldiers": soldiers[i], "officers": officers[i], "officials": officials[i], "official_admin": official_admin[i],
 				"refugees": refugees[i], "corvee": int(corvee[i]), "labor_power": labor_power[i],
 				"soldier_might": soldier_might[i] / maxi(soldiers[i], 1), "soldier_morale": soldier_morale[i] / maxi(soldiers[i], 1)}
@@ -203,23 +178,26 @@ func _apply_month_end(world: World) -> void:
 	var store := world.store
 	var rng := world.rng
 	var today := world.today
-	# 도시별 "지난달 굶은 날 비율" (0 = 배부름, 1 = 한 달 내내 굶음)
+	# 도시별 굶주림: 병사·문관 = 비축 식량이 바닥난 날 비율, 백성(아동·유민 포함) = 세후 식량이 모자란 정도 (Taxation)
 	var hunger := PackedFloat32Array()
-	var civil_hunger := PackedFloat32Array()  # 백성·아동·유민이 겪는 굶주림 (기근 포함)
+	var civil_hunger := PackedFloat32Array()
+	var civil_death := PackedFloat32Array()  # 백성 사망 위험: 심한 굶주림(CIVIL_DEATH_START 넘음)에서만
+	var mil_hardship := PackedFloat32Array()
 	for city in world.cities:
 		var h := clampf(float(city.starving_days) / GameConfig.DAYS_PER_MONTH, 0.0, 1.0)
 		hunger.append(h)
 		city.last_month_hunger = h
-		# 기근: 인구가 땅이 먹일 수 있는 수를 넘으면 백성(병사·문관 말고)이 굶음 (세금을 먼저 걷으므로)
-		var famine := minf(NaturalGrowth.famine_share(city) * GameConfig.FAMINE_HUNGER_WEIGHT, 1.0)
-		city.last_month_famine = famine
-		civil_hunger.append(maxf(h, famine))
-		var worst := maxf(h, famine)
-		if worst > 0.0:
-			city.security = maxf(city.security - GameConfig.STARVE_SECURITY_LOSS * worst, 0.0)
+		Taxation.month_end(city, world.get_month() == 1)
+		civil_hunger.append(city.civil_hunger)
+		civil_death.append(clampf((city.civil_hunger - GameConfig.CIVIL_DEATH_START) / (1.0 - GameConfig.CIVIL_DEATH_START), 0.0, 1.0))
+		mil_hardship.append(city.military_hardship)
+		if city.civil_hunger > 0.0:
+			# 백성이 덜 먹으면 치안이 떨어짐
+			city.security = maxf(city.security - GameConfig.STARVE_SECURITY_LOSS * city.civil_hunger, 0.0)
 		elif city.security < city.base_security:
-			# 배불리 먹으면 치안이 평소 수준까지 천천히 회복
-			city.security = minf(city.security + GameConfig.FED_SECURITY_RECOVERY, city.base_security)
+			# 배불리 먹으면 치안이 평소 수준까지 천천히 회복 (유민을 받으면 조금 느림)
+			city.security = minf(city.security + GameConfig.FED_SECURITY_RECOVERY * PopulationPolicy.security_recovery_factor(city),
+					city.base_security)
 		city.starving_days = 0
 
 	# [속도] 9만 명 반복문이므로 배열을 지역 변수로 꺼내 고친 뒤 마지막에 한 번에 돌려놓습니다.
@@ -259,18 +237,25 @@ func _apply_month_end(world: World) -> void:
 		if alive[id] == 0:
 			continue
 		var r := roles[id]
-		var h := hunger[city_of[id]] if r == Role.SOLDIER or r == Role.OFFICIAL else civil_hunger[city_of[id]]
+		var served := r == Role.SOLDIER or r == Role.OFFICIAL
+		var ci := city_of[id]
+		var h := hunger[ci] if served else civil_hunger[ci]
+		var death_h := hunger[ci] if served else civil_death[ci]
+		if r == Role.SOLDIER and mil_hardship[ci] > 0.0:
+			# 비축이 모자라 군량·봉록이 불안하면 병사 사기가 떨어짐 (탈영은 MigrationSystem)
+			morale[id] = maxi(morale[id] - int(GameConfig.MIL_MORALE_LOSS * mil_hardship[ci]), 0)
 		if h > 0.0:
 			stamina[id] = maxi(stamina[id] - int(GameConfig.STARVE_STAMINA_LOSS * h), 0)
 			morale[id] = maxi(morale[id] - int(GameConfig.STARVE_MORALE_LOSS * h), 0)
-			# 굶주림에 약한 사람(아동, 노인, 체력 낮은 사람)은 사망 위험
-			var age_days := today - birth[id]
-			var vulnerable := age_days < adult_days or age_days >= old_days \
-					or stamina[id] <= GameConfig.WEAK_STAMINA
-			if vulnerable and rng.randf() < GameConfig.STARVE_DEATH_CHANCE * h:
-				to_kill.append(id)
-				continue
-		else:
+			# 굶주림에 약한 사람(아동, 노인, 체력 낮은 사람)은 사망 위험 (백성은 아주 심할 때만)
+			if death_h > 0.0:
+				var age_days := today - birth[id]
+				var vulnerable := age_days < adult_days or age_days >= old_days \
+						or stamina[id] <= GameConfig.WEAK_STAMINA
+				if vulnerable and rng.randf() < GameConfig.STARVE_DEATH_CHANCE * death_h:
+					to_kill.append(id)
+					continue
+		elif not (r == Role.SOLDIER and mil_hardship[ci] > 0.0):
 			if stamina[id] < 100:
 				stamina[id] = mini(stamina[id] + fed_stamina, 100)
 			if morale[id] < start_morale:

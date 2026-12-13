@@ -82,8 +82,8 @@ func _check_natural() -> void:
 	_expect("집도 인구에 맞춰 다시 생김", city.facilities.housing_tiles >= houses * 0.9 and city.facilities.crowding < 1.0,
 		"이방 %d칸 (처음 %d칸), 과밀 %.0f%%" % [city.facilities.housing_tiles, houses, city.facilities.crowding * 100])
 	city.pop_cap = int(city.census.population * 0.9)
-	_expect("인구 한계를 넘으면 기근 비율이 생김 (출산은 그대로)", NaturalGrowth.famine_share(city) > 0.09,
-		"기근 비율 %.2f" % NaturalGrowth.famine_share(city))
+	_expect("인구 한계를 넘으면 땅 압박이 1 이상", NaturalGrowth.land_pressure(city) >= 1.0,
+		"땅 압박 %.2f" % NaturalGrowth.land_pressure(city))
 
 
 ## 평원(교화 20)에 학당 3칸을 더 지으면 교화도가 매달 오름

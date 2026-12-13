@@ -80,33 +80,28 @@ func _check_peacetime_growth() -> void:
 		"출생 %.0f‰, 사망 %.0f‰" % [cbr, cdr])
 
 
-## 진류 인구를 땅 한계의 약 115% 로 만들면: 군창은 그대로, 백성이 굶어 죽고 떠나며 출산은 줄지 않음
+## 진류 세율을 먹고살 세율보다 15%p 높이면: 비축은 쌓이고 병사는 안 굶지만,
+## 백성은 덜 먹어 치안·일손이 떨어지고 떠나는 사람이 늘어남 (갑자기 많이 죽지는 않음)
 func _check_famine() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
-	EconomySystem.take_census(world)
+	var calm := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var city := world.cities[0]
 	var pop: int = city.census.population
-	city.farm_limit = int(city.farm_limit * pop * 0.87 / maxf(city.pop_cap, 1.0))
-	NaturalGrowth.update_pop_cap(city)
-	var cap := city.pop_cap
+	PopulationPolicy.set_tax(city, city.subsistence_tax + 0.15)
 	var food_before := city.food
-	var sim := _sim(world)
-	sim.step_days(GameConfig.DAYS_PER_MONTH * 6)
-	var c := city.this_year
-	_expect("땅 한계를 넘으면 기근", city.last_month_famine > 0.0,
-		"인구 %d / 한계 %d, 기근 %.2f" % [pop, cap, city.last_month_famine])
-	_expect("백성이 굶어 죽고 유민이 되어 떠남", c.starved > 0 and c.fled > 0,
-		"6개월 굶어 죽음 %d, 떠남 %d, 이웃 성 도착 %d" % [c.starved, c.fled, world.cities[1].this_year.arrived + world.cities[2].this_year.arrived])
-	_expect("세금을 먼저 걷어 군창은 안 비고, 병사는 안 굶음", city.food >= food_before * 0.8 and city.last_month_hunger == 0.0,
-		"군창 %d → %d, 군창 굶주림 %.2f" % [int(food_before), int(city.food), city.last_month_hunger])
-	# 같은 기간 기근 없는 세계와 출생 비교 (출산은 땅 때문에 줄지 않음)
-	var calm := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
+	_sim(world).step_days(GameConfig.DAYS_PER_MONTH * 6)
 	_sim(calm).step_days(GameConfig.DAYS_PER_MONTH * 6)
-	var b1: int = c.births
-	var b0: int = calm.cities[0].this_year.births
-	_expect("땅이 모자라도 출산은 줄지 않음", b1 >= b0 * 0.85, "기근 %d명 vs 평시 %d명" % [b1, b0])
-	_expect("기근 든 성엔 유민이 정착하지 않음", NaturalGrowth.land_pressure(city) >= 1.0 or c.settled == 0,
-		"땅 압박 %.2f, 정착 %d" % [NaturalGrowth.land_pressure(city), c.settled])
+	var c := city.this_year
+	var c0 := calm.cities[0].this_year
+	_expect("세금이 무거우면 백성 살림이 모자람", city.civil_hunger > 0.0,
+		"세율 %d%% (먹고살 %d%%), 살림 %d%%, 굶주림 %.2f" % [roundi(city.tax_rate * 100), roundi(city.subsistence_tax * 100), roundi(city.civil_food_ratio * 100), city.civil_hunger])
+	_expect("치안·일손이 떨어짐", city.security < calm.cities[0].security and city.work_factor < 1.0,
+		"치안 %d vs 평시 %d, 일손 %d%%" % [roundi(city.security), roundi(calm.cities[0].security), roundi(city.work_factor * 100)])
+	_expect("떠나는 백성이 늘어남", c.fled > c0.fled, "떠남 %d vs 평시 %d" % [c.fled, c0.fled])
+	_expect("굶어 죽는 사람은 적음 (인구의 1% 미만)", c.starved < pop * 0.01, "6개월 %d명 / %d명" % [c.starved, pop])
+	_expect("비축은 쌓이고 병사는 안 굶음", city.food >= food_before and city.last_month_hunger == 0.0,
+		"군창 %d → %d" % [int(food_before), int(city.food)])
+	_expect("살림이 빠듯한 성엔 유민이 정착하지 않음", c.settled <= c0.settled, "정착 %d vs 평시 %d" % [c.settled, c0.settled])
 
 
 ## 전국 지도: 플레이어 성 식량이 바닥나면 같은 세력 성이 보내 줌 (길에서 10% 줄어듦), 포위된 성은 못 받음
@@ -158,8 +153,8 @@ func _check_alerts() -> void:
 	world.today += 30
 	FoodRelief._alerts(world, [])
 	_expect("같은 알림은 바로 다시 안 뜸", world.war.report_serial == serial, "새 알림 %d건" % (world.war.report_serial - serial))
-	city.pop_cap = int(city.census.population * 0.9)
-	city.last_month_famine = 0.3
+	city.civil_food_ratio = 0.85
+	city.civil_hunger = 0.3
 	FoodRelief._alerts(world, [])
 	_expect("기근 알림", _has_report(world, "기근"), "")
 

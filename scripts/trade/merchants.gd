@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## [왜] 큰 상업 도시는 주변 땅만으로는 못 먹고 살았음. 상인이 곡식을 사다 팔아 땅의 한계보다 많은 사람을 먹임.
 ##      그래서 길이 막히거나 곡식을 팔 곳이 흉년이면 바로 기근이 옴.
-## [보내기] 매달 1일, 땅이 빠듯하거나(인구 ÷ 땅 한계 ≥ IMPORT_PRESSURE) 식량이 IMPORT_RESERVE_DAYS 일분 아래인 성이
+## [보내기] 매달 1일, 백성 몫이 모자라거나(백성 살림 < IMPORT_CIVIL_RATIO), 땅이 빠듯하거나(인구 ÷ 땅 한계 ≥ IMPORT_PRESSURE),
+##   비축 식량이 IMPORT_RESERVE_DAYS 일분 아래인 성이
 ##   금을 들려 상단을 보냄. 동시에 다닐 수 있는 상단 수 = 상업력 ÷ COMMERCE_PER_CARAVAN (상업이 높을수록 많음).
 ##   곡식을 파는 성 = SELL_RESERVE_DAYS 일분을 넘게 가진 성 중 길로 가장 가까운 곳 (CARAVAN_MAX_DAYS 일 안).
 ## [외교] 전쟁 중이거나 TRADE_WAR_MEMORY_DAYS 일 안에 싸운 세력과는 거래하지 않고, 그 세력 도시를 지나가지도 않음.
@@ -12,7 +13,7 @@ extends RefCounted
 ##   파는 성은 금을 벌고, 세력 사이 교역액은 TradeState 에 쌓여 AI 가 동맹을 고를 때 따짐(AiDiplomacy).
 ## [길 위] 상단은 군대처럼 길을 따라 걸음(CARAVAN_SPEED_FACTOR). 거래가 끊긴 세력의 군대와 마주치면 약탈당하고
 ##   (곡식은 그 군대 군량으로), 가는 길의 도시가 거래가 끊긴 세력 손에 넘어가 있으면 되돌아옴.
-## [효과] 집에 들여온 곡식은 군창으로. 최근 하루 평균 수입량(import_rate)만큼 인구 한계가 늘어남(NaturalGrowth).
+## [효과] 집에 들여온 곡식은 시장(market_grain, 백성의 세후 식량이 모자랄 때 풀림)으로, 비축이 모자라면 군창으로. 최근 하루 평균 수입량(import_rate)만큼 인구 한계가 늘어남(NaturalGrowth).
 
 
 ## 매달 1일: 지난달 수입량을 평균에 넣고, 곡식이 필요한 성마다 상단을 보냄
@@ -57,11 +58,21 @@ static func price(world: World, buyer_realm: int, seller_realm: int) -> float:
 	return GameConfig.GRAIN_PRICE * (1.0 + GameConfig.TRADE_MARGIN)
 
 
-## 곡식이 필요한지: 땅이 빠듯하거나 식량이 모자람
+## 곡식이 필요한지: 백성 몫이 모자라거나(시장에 곡식이 넉넉히 쌓였으면 제외), 땅이 빠듯하거나, 비축이 모자람
 static func needs_grain(city: CityData) -> bool:
-	if city.land_cap > 0 and float(city.census.population) / city.land_cap >= GameConfig.IMPORT_PRESSURE:
+	if city.food_reserve_days() < GameConfig.IMPORT_RESERVE_DAYS:
 		return true
-	return city.food_reserve_days() < GameConfig.IMPORT_RESERVE_DAYS
+	if city.market_grain >= _civil_need(city) * GameConfig.MARKET_GRAIN_FULL_DAYS:
+		return false
+	if city.civil_food_ratio < GameConfig.IMPORT_CIVIL_RATIO:
+		return true
+	return city.land_cap > 0 and float(city.census.population) / city.land_cap >= GameConfig.IMPORT_PRESSURE
+
+
+## 백성이 하루 먹을 양 (병사·문관 빼고)
+static func _civil_need(city: CityData) -> float:
+	var c := city.census
+	return maxf(c.get("population", 0) - c.get("soldiers", 0) - c.get("officials", 0), 0) * GameConfig.FOOD_PER_PERSON_PER_DAY
 
 
 ## 동시에 다닐 수 있는 상단 수 (상업력에 비례)
@@ -196,10 +207,13 @@ static func _buy(world: World, c: Caravan, seller: CityData) -> void:
 	c.leg_state = Caravan.Leg.RETURNING
 
 
-## 집에 닿음: 곡식은 군창으로, 남은 금은 금고로
+## 집에 닿음: 곡식은 비축이 모자라면 군창으로, 아니면 시장으로(백성 몫이 모자랄 때 풀림). 남은 금은 금고로
 static func _unload(world: World, c: Caravan) -> void:
 	var home := world.cities[c.home_city]
-	home.food += c.food
+	if home.food_reserve_days() < GameConfig.IMPORT_RESERVE_DAYS:
+		home.food += c.food
+	else:
+		home.market_grain += c.food
 	home.gold += c.gold
 	home.imported_month += c.food
 	home.count("imported", int(c.food))

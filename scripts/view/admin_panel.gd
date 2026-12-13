@@ -2,7 +2,8 @@ class_name AdminPanel
 extends GridContainer
 ## 내정 창의 내용: 도시별 직업 비율을 조정하는 표입니다. (설계서 3-A 인구 배분)
 ##
-## 줄 = 내 세력(플레이어) 도시, 칸 = 병사 / 문관 목표 비율과 [−] [+] 버튼, 나머지 백성(이번 달 노역 인원).
+## 줄 = 내 세력(플레이어) 도시, 칸 = 병사 / 문관 목표 비율과 [−] [+] 버튼, 나머지 백성(이번 달 노역 인원),
+## 성벽 관리, 인구 정책(세율 [−][+], 유민 받기 체크).
 ## (사용자 결정 2026-12-12: 직업은 백성·병사·장교(문관·무관)뿐. 무관 = 백부장 이상 병사)
 ## 버튼을 누르면 RoleAllocator 에게 "목표 비율을 바꿔 달라"고 요청만 하고,
 ## 실제로 누구를 바꿀지는 sim 쪽 코드가 정합니다. (화면은 데이터를 직접 고치지 않음)
@@ -19,11 +20,13 @@ var _farmer_labels: Dictionary = {}
 ## 성벽 칸: 내구도 글자와 "금으로 관리" 체크 (Walls)
 var _wall_labels: Dictionary = {}
 var _wall_checks: Dictionary = {}
+## 인구 정책 칸: _policy_checks[도시ID] = {"tax": 세율 Label, "accept_refugees": CheckBox} (PopulationPolicy)
+var _policy_checks: Dictionary = {}
 
 
 func setup(p_game: GameLoop) -> void:
 	game = p_game
-	columns = 1 + KEYS.size() + 2
+	columns = 1 + KEYS.size() + 3
 	add_theme_constant_override("h_separation", 18)
 	add_theme_constant_override("v_separation", 10)
 
@@ -36,12 +39,14 @@ func rebuild() -> void:
 	_farmer_labels.clear()
 	_wall_labels.clear()
 	_wall_checks.clear()
+	_policy_checks.clear()
 
 	add_child(_header("도시"))
 	for key in KEYS:
 		add_child(_header("%s (성인 중 비율)" % KEY_NAMES[key]))
 	add_child(_header("백성 (이번 달 노역)"))
 	add_child(_header("성벽·성문 (관리)"))
+	add_child(_header("세금·유민"))
 
 	for city_id in Realms.cities_of(game.world, game.world.player_realm):
 		var city := game.world.cities[city_id]
@@ -74,6 +79,7 @@ func rebuild() -> void:
 		add_child(wall_cell)
 		_wall_labels[city.id] = wall_label
 		_wall_checks[city.id] = check
+		add_child(_policy_cell(city.id))
 	refresh()
 
 
@@ -93,11 +99,43 @@ func refresh() -> void:
 		_wall_labels[city.id].text = "%d%% · %d%% (%d%%)" % [int(city.wall_condition), int(city.gate_condition),
 			int(float(city.daily.get("upkeep", 1.0)) * 100)]
 		_wall_checks[city.id].set_pressed_no_signal(city.wall_upkeep_gold)
+		_policy_checks[city.id]["accept_refugees"].set_pressed_no_signal(PopulationPolicy.accepts_refugees(city))
+		_policy_checks[city.id]["tax"].text = "세율 %d%% (먹고살 %d%%)" % [roundi(city.tax_rate * 100), roundi(city.subsistence_tax * 100)]
 
 
 func _on_change(city_id: int, key: String, step: float) -> void:
 	var current: float = game.world.cities[city_id].role_targets[key]
 	RoleAllocator.set_target(game.world, city_id, key, current + step)
+	refresh()
+
+
+## 인구 정책 칸: 세율 [−] 값 [+] 과 [유민 받기] 체크. 누르면 그 성의 값만 바꿈 (PopulationPolicy)
+func _policy_cell(city_id: int) -> HBoxContainer:
+	var cell := HBoxContainer.new()
+	var parts := {}
+	cell.add_child(_small_button("−", _on_tax.bind(city_id, -GameConfig.TAX_STEP)))
+	var tax := Label.new()
+	tax.custom_minimum_size.x = 190
+	tax.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tax.tooltip_text = "세율: 거둔 식량·금 중 성 비축으로 걷는 몫. 괄호 = 백성이 딱 먹고살 세율.\n낮추면 출산·유민 유입·상업 발달, 높이면 비축이 늘지만 백성이 굶고 떠남"
+	tax.mouse_filter = Control.MOUSE_FILTER_PASS
+	cell.add_child(tax)
+	parts["tax"] = tax
+	cell.add_child(_small_button("+", _on_tax.bind(city_id, GameConfig.TAX_STEP)))
+	var check := CheckBox.new()
+	check.text = PopulationPolicy.NAMES["accept_refugees"]
+	check.tooltip_text = "끄면 유민이 이 성으로 오지도 정착하지도 않습니다. 켜 두면 치안 회복이 조금 느립니다"
+	check.focus_mode = Control.FOCUS_NONE
+	check.toggled.connect(func(on: bool) -> void: game.world.cities[city_id].policy["accept_refugees"] = on)
+	cell.add_child(check)
+	parts["accept_refugees"] = check
+	_policy_checks[city_id] = parts
+	return cell
+
+
+func _on_tax(city_id: int, step: float) -> void:
+	var city := game.world.cities[city_id]
+	PopulationPolicy.set_tax(city, city.tax_rate + step)
 	refresh()
 
 
