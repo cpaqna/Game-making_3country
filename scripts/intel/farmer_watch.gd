@@ -5,7 +5,7 @@ extends RefCounted
 ## 성 밖 들판은 성루에서 보이지 않지만(VISION_CITY 는 성루 거리뿐), 들에서 일하는 농민이 적군을 보면
 ## 성으로 달려와 알립니다. 보고는 달려온 거리만큼 늦게 닿으며(FARMER_RUN_SPEED, 최소 1일),
 ## 닿을 때 적군은 이미 다른 곳에 있을 수 있습니다. 보고에는 "본 때의 자리"와 대략의 숫자만 담깁니다.
-##   - 도시에서 FARMER_WATCH_RANGE 안 (산 속이면 VISION_MOUNTAIN_FACTOR 배 가까이) 의 적 군대·수송대
+##   - 도시에서 FARMER_WATCH_RANGE 안 (숲·산 속이면 지형 TERRAIN_HIDE 배 가까이) 의 적 군대·수송대
 ##   - 그 도시에 농민이 있어야 함
 ##   - 이미 내 시야(Vision)에 보이는 적은 보고하지 않음
 ##   - 같은 군대를 같은 도시가 FARMER_REPORT_COOLDOWN 일 안에 다시 보고하지 않음
@@ -26,9 +26,7 @@ static func _spot(world: World, realm: int) -> void:
 		if world.diplomacy.friendly(a.realm, realm) or a.state == Army.State.DONE:
 			continue
 		var pos := a.world_pos(world)
-		var reach := GameConfig.FARMER_WATCH_RANGE
-		if Vision.in_mountain(pos):
-			reach *= GameConfig.VISION_MOUNTAIN_FACTOR
+		var reach := GameConfig.FARMER_WATCH_RANGE * WorldTerrain.hide_factor(pos)  # 숲·산 속이면 더 가까이 와야 보임
 		var seen := false  # Vision 계산은 무거우니 처음 필요할 때 한 번만
 		var checked := false
 		for c in world.cities:

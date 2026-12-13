@@ -211,7 +211,7 @@ func _check_ai_intel() -> void:
 	if mine == null:
 		return
 	var target := Scouts._nearest_city(world, world.cities[changan].realm, mine.target, false)
-	for d in 20:
+	for d in 45:  # 성도→장안은 진령 산길이라 들판 이동이 느림 (지형 칸)
 		sim.step_day()
 		if mine.state == Scout.State.WATCH:
 			break

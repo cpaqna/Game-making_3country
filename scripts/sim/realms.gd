@@ -84,8 +84,11 @@ static func has_road(world: World, a: int, b: int) -> bool:
 
 
 ## 두 도시 사이 지도 거리를 행군 일수로 바꿉니다 (길 하나 기준, 최소 1일)
+## 길이 지나는 지형(산·늪·숲·구릉·강)만큼 더 걸림 (WorldTerrain.road_factor, 사용자 결정 2026-12-13)
 static func travel_days(world: World, a: int, b: int) -> int:
-	var dist := world.cities[a].world_pos.distance_to(world.cities[b].world_pos)
+	var pa := world.cities[a].world_pos
+	var pb := world.cities[b].world_pos
+	var dist := pa.distance_to(pb) * WorldTerrain.road_factor(pa, pb)
 	return maxi(1, ceili(dist / GameConfig.MAP_UNITS_PER_MARCH_DAY))
 
 

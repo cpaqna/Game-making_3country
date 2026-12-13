@@ -575,7 +575,7 @@ const DUNTIAN_FOOD_PER_GUARD := 1.8
 const VISION_CITY := 6.0
 const VISION_ARMY := 30.0
 const VISION_DEPOT := 25.0
-const VISION_MOUNTAIN_FACTOR := 0.5
+## (예전 산 다각형 배율. 이제 지형 칸 TERRAIN_HIDE 를 씀)
 ## 배: 한 척에 2,000일분(200석), 사공 5명. 물길(data/waterways.json)로만 이어진 수송은 배로 감 (수레보다 두 배 빠름)
 const BOAT_CAPACITY := 2000.0
 const BOAT_CREW := 5
@@ -606,15 +606,15 @@ const COMMERCE_FULL_SHARE := 0.16
 const SCOUT_SIZE := 5
 ## 하루 이동 거리 (보병 행군의 1.5배) / 들고 가는 군량 일수 (돌아올 몫까지 남으면 돌아옴)
 const SCOUT_SPEED := 27.0
-const SCOUT_FOOD_DAYS := 40
+const SCOUT_FOOD_DAYS := 60
 ## 척후 둘레 시야
 const VISION_SCOUT := 40.0
-## 적 군대·적 도시가 이 거리 안에 있으면 하루 SCOUT_CATCH_CHANCE 확률로 잡힘 (산 속이면 VISION_MOUNTAIN_FACTOR 배)
+## 적 군대·적 도시가 이 거리 안에 있으면 하루 SCOUT_CATCH_CHANCE 확률로 잡힘 (숲·산 속이면 지형 TERRAIN_HIDE 배)
 const SCOUT_CATCH_RANGE := 10.0
 const SCOUT_CATCH_CHANCE := 0.12
 
 ## 백성의 보고: 성 밖 들판(도시에서 이 거리 안)에 적군이 들어오면 농민이 보고 달려와 알림
-## 산 속이면 VISION_MOUNTAIN_FACTOR 배 가까이 와야 눈에 띔
+## 숲·산 속이면 지형 TERRAIN_HIDE 배 가까이 와야 눈에 띔
 const FARMER_WATCH_RANGE := 30.0
 ## 달려오는 속도 (하루 거리). 보고는 거리 ÷ 속도 만큼 (최소 1일) 늦게 닿음
 const FARMER_RUN_SPEED := 30.0
@@ -916,3 +916,21 @@ const CULTURE_POP_REF := 20000.0
 const CULTURE_CLOSE_HUNGER := 0.3
 const CULTURE_CLOSE_SECURITY := 30.0
 const CULTURE_SCHOOL_CLOSE_CHANCE := 0.05
+
+
+# ─────────────────────────────────────────────
+# 전국 지형 칸 (사용자 결정 2026-12-13: 큰 지도 전체에 1.4km 지형 칸, WorldTerrain)
+# ─────────────────────────────────────────────
+## 지형 순서: 바다, 평지, 구릉, 산, 숲, 늪, 강·호수 (WorldTerrain.Kind)
+## 길 위 행군 속도 배율 (길이 닦여 있어 들판보다 덜 느림. 강·호수 = 나루로 건넘)
+const TERRAIN_ROAD_SPEED := [1.0, 1.0, 0.85, 0.6, 0.85, 0.7, 0.8]
+## 들판(길 밖) 이동 속도 배율 (척후)
+const TERRAIN_FIELD_SPEED := [0.3, 1.0, 0.85, 0.6, 0.75, 0.6, 0.5]
+## 숨기 좋은 정도: 시야·농민 눈·척후 잡힐 거리에 곱함 (작을수록 더 가까이 와야 보임)
+const TERRAIN_HIDE := [1.0, 1.0, 0.8, 0.6, 0.5, 0.7, 1.0]
+## 길의 지형을 이 거리(지도 칸)마다 하나씩 살펴 평균 냄
+const TERRAIN_ROAD_SAMPLE := 1.0
+## 화면: 지도 1칸이 이 픽셀 이상이면 지형 칸 색을 겹쳐 그림 (TERRAIN_TILE_FULL_PX 에서 가장 진함), 칸 선은 TERRAIN_GRID_PX 이상
+const TERRAIN_TILE_MIN_PX := 3.0
+const TERRAIN_TILE_FULL_PX := 8.0
+const TERRAIN_GRID_PX := 14.0

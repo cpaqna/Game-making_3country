@@ -18,6 +18,8 @@ signal city_clicked(city_id: int)
 signal tile_clicked(city_id: int, x: int, y: int)
 ## 마우스 아래 도시·칸이 바뀌었을 때 (도시 없음 = -1, 칸 없음 = -1,-1)
 signal hover_changed(city_id: int, x: int, y: int)
+## 도시 밖 들판 위의 지형 칸(1.4km)이 바뀔 때 (지도 좌표 정수 칸)
+signal field_hovered(cell: Vector2i)
 ## 전투 표시(멀리서 본 ⚔)를 눌렀을 때 (Phase 4-③)
 signal battle_clicked(wb: WarBattle)
 ## 자리 고르기 모드에서 지도를 눌렀을 때 (척후 보낼 자리, Phase 4-⑥)
@@ -46,6 +48,7 @@ var _terrain := TerrainPainter.new()
 var _dragging := false
 var _hover_city := -1
 var _hover_tile := Vector2i(-1, -1)
+var _hover_cell := Vector2i(-1, -1)
 ## 사용자가 확대·이동을 한 번이라도 했는지 (하기 전에는 창 크기가 바뀔 때마다 전국에 맞춤)
 var _user_moved := false
 ## true 면 다음 왼쪽 클릭이 도시 고르기 대신 point_picked 를 보냄 (척후 자리 고르기)
@@ -205,6 +208,12 @@ func _gui_input(event: InputEvent) -> void:
 			_hover_tile = tile
 			hover_changed.emit(hit.x, hit.y, hit.z)
 			queue_redraw()
+		if hit.x < 0:
+			var w := to_world(mm.position)
+			var cell := Vector2i(floori(w.x), floori(w.y))
+			if cell != _hover_cell:
+				_hover_cell = cell
+				field_hovered.emit(cell)
 
 
 # ─────────────────────────────────────────────
