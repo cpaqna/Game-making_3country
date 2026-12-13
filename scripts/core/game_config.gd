@@ -899,3 +899,20 @@ const RECOMMEND_STRENGTH_MAX := 2.0
 const RECOMMEND_MIN_POTENTIAL := 85
 const RECOMMEND_MIN_AGE := 16
 const RECOMMEND_MAX_AGE := 60
+
+
+# ─────────────────────────────────────────────
+# 문화(교화) 발달 (사용자 결정 2026-12-12: 문화는 인구·상업으로 오르고 문화 건물은 저절로 생김)
+# ─────────────────────────────────────────────
+## 학당 한계 = 인구 PEOPLE_PER_SCHOOL_LIMIT 명마다 1칸 (최소 1, 최대 SCHOOL_LIMIT_MAX = 교화도 100)
+const PEOPLE_PER_SCHOOL_LIMIT := 4000
+const SCHOOL_LIMIT_MAX := 5
+## 새 학당이 생길 한 달 확률 = 기본 × (상업 점수 / CULTURE_COMMERCE_REF) × 인구 배율(인구 / CULTURE_POP_REF, 0.5~2배)
+## 백성이 굶으면 생기지 않음. 세금을 낮추면 상업이 발달해 학당이 잘 생김 (세율 → 상업 → 문화 → 인재)
+const CULTURE_SCHOOL_CHANCE := 0.03
+const CULTURE_COMMERCE_REF := 50.0
+const CULTURE_POP_REF := 20000.0
+## 백성 굶주림이 이 값 이상이거나 치안이 CULTURE_CLOSE_SECURITY 아래면 한 달에 이 확률로 학당 하나가 문을 닫음
+const CULTURE_CLOSE_HUNGER := 0.3
+const CULTURE_CLOSE_SECURITY := 30.0
+const CULTURE_SCHOOL_CLOSE_CHANCE := 0.05
