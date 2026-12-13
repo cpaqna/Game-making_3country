@@ -4,6 +4,7 @@ extends RefCounted
 ##
 ## 백인단 하나 = 바라보는 방향으로 돌린 네모 블록. 남은 인원이 줄수록 블록이 작아집니다.
 ##   빨강 = 0쪽(공격·먼저 온 쪽), 파랑 = 1쪽(수비·상대). 후퇴 중이면 옅게, 패주 중이면 회색.
+##   병종: 기병 = 앞쪽 흰 삼각형, 궁병 = 뒤쪽 흰 활 모양(쏘는 중이면 상대까지 옅은 화살 선), 창병 = 표시 없음
 ##   블록 위 막대 = 사기 (초록 → 빨강), 안쪽 점 = 지휘관 생존 표시. 흰 점 = 길 위의 전령
 ## 야전이면 그 자리의 상세 지형(FieldMap) 칸과 길을 먼저 깔고,
 ## 공성전이면 도시 칸 위에 해자 매립·부서진 성문·불탄 자리와 진행 막대를 덧그립니다.
@@ -27,6 +28,7 @@ static func draw_battle(ci: CanvasItem, battle: Battle, origin: Vector2, tile: f
 	else:
 		ci.draw_rect(Rect2(origin, Vector2(battle.width, battle.height) * tile), Color(GROUND, 0.85))
 		ci.draw_rect(Rect2(origin, Vector2(battle.width, battle.height) * tile), Color(1, 1, 1, 0.5), false, 1.0)
+	draw_arrows(ci, battle, origin, tile)
 	for u in battle.units:
 		if u.is_on_field():
 			draw_unit(ci, u, tile, origin, hovered)
@@ -49,6 +51,28 @@ static func draw_field_map(ci: CanvasItem, fm: FieldMap, origin: Vector2, tile: 
 			ci.draw_line(origin + Vector2(x * tile, 0), origin + Vector2(x * tile, size.y), GRID_LINE)
 		for y in range(1, fm.height):
 			ci.draw_line(origin + Vector2(0, y * tile), origin + Vector2(size.x, y * tile), GRID_LINE)
+
+
+## 병종 표시: 기병 = 앞쪽 흰 삼각형, 궁병 = 뒤쪽 흰 활 모양 줄 (창병은 표시 없음)
+static func _draw_kind_mark(ci: CanvasItem, u: BattleUnit, center: Vector2, across: Vector2, half_w: float, half_d: float, tile: float) -> void:
+	var white := Color(1, 1, 1, 0.85)
+	var w := maxf(tile * 0.06, 1.2)
+	if u.cavalry:
+		var tip := center + u.facing * half_d * 0.9
+		var base := center - u.facing * half_d * 0.3
+		ci.draw_colored_polygon(PackedVector2Array([tip, base + across * half_w * 0.35, base - across * half_w * 0.35]), white)
+	elif u.archer:
+		var back := center - u.facing * half_d * 0.5
+		ci.draw_line(back + across * half_w * 0.7, back - across * half_w * 0.7, white, w)
+		ci.draw_line(back, back + u.facing * half_d * 0.9, white, w)
+
+
+## 궁병의 화살: 쏘고 있는 상대까지 옅은 선
+static func draw_arrows(ci: CanvasItem, battle: Battle, origin: Vector2, tile: float) -> void:
+	for u in battle.units:
+		if u.shot_target != null and u.is_on_field() and u.shot_target.is_on_field():
+			var color := Color(SIDE_COLORS[u.side].lightened(0.6), 0.85)
+			ci.draw_line(origin + u.pos * tile, origin + u.shot_target.pos * tile, color, maxf(tile * 0.06, 1.5))
 
 
 ## 공성전: 도시 칸(CityTilePainter 가 이미 그림) 위에 전투 중 바뀐 칸만 덧그림
@@ -106,6 +130,7 @@ static func draw_unit(ci: CanvasItem, u: BattleUnit, tile: float, origin: Vector
 	ci.draw_line(pts[0], pts[1], color.darkened(0.5), maxf(tile * 0.08, 1.5))
 	if u == hovered:
 		ci.draw_polyline(pts + PackedVector2Array([pts[0]]), Color.YELLOW, 2.0)
+	_draw_kind_mark(ci, u, center, across, half_w, half_d, tile)
 	if u.commander >= 0:
 		ci.draw_circle(center, maxf(tile * 0.08, 1.5), Color(1, 0.9, 0.3))
 	# 사기 막대

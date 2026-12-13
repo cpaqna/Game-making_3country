@@ -47,14 +47,17 @@ static func plan(world: World, realm: RealmData) -> void:
 	if best_src < 0:
 		return
 	# 출정 비용(금)이 모자라면 낼 수 있는 만큼만 보냄
-	var per_soldier := GameConfig.DISPATCH_GOLD_PER_SOLDIER + GameConfig.CAVALRY_GOLD_EXTRA * GameConfig.AI_CAVALRY_SHARE
+	var per_soldier := GameConfig.DISPATCH_GOLD_PER_SOLDIER + GameConfig.CAVALRY_GOLD_EXTRA * GameConfig.AI_CAVALRY_SHARE \
+			+ GameConfig.ARCHER_GOLD_EXTRA * GameConfig.AI_ARCHER_SHARE
 	var affordable := int(world.cities[best_src].gold / per_soldier) / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 	best_count = mini(best_count, affordable)
 	if best_count < GameConfig.EXPEDITION_STEP:
 		return
 	# 기병: 가진 말 한도 안에서 출정 병력의 AI_CAVALRY_SHARE 까지 태움
 	var cavalry := int(best_count * GameConfig.AI_CAVALRY_SHARE)
-	if Expedition.dispatch(world, best_src, best_count, best_dst, true, -1, cavalry) != null:
+	# 궁병: 출정 병력의 AI_ARCHER_SHARE (백인단 단위로 반올림, 사용자 결정 2026-12-13: 병종)
+	var archers := roundi(best_count * GameConfig.AI_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE
+	if Expedition.dispatch(world, best_src, best_count, best_dst, true, -1, cavalry, archers) != null:
 		realm.ai_next_war_day = world.today + GameConfig.AI_WAR_COOLDOWN_DAYS
 
 

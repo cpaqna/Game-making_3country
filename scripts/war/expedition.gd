@@ -10,16 +10,19 @@ extends RefCounted
 ## 6. 출정 비용: 병사 1명당 금 DISPATCH_GOLD_PER_SOLDIER (기병은 CAVALRY_GOLD_EXTRA 더). 병장기를 만들거나 사는 값
 ##    (사용자 결정 2026-12-12: 병장기·군수품 개념을 없애고 출정할 때 금을 씀)
 ## 7. 기병(cavalry 명): 도시의 말을 태워 앞쪽 백인단부터 기병으로 (백인단 하나를 다 태울 말이 있을 때만)
+## 8. 궁병(archers 명): 뒤쪽 백인단부터 궁병으로 (백인단 단위, 화살값 ARCHER_GOLD_EXTRA). 나머지는 창병
+##    (사용자 결정 2026-12-13: 창병·궁병·기병)
 
 
-## 출정 비용 (금): 병사 count 명 중 기병 cavalry 명 (도시의 말 수까지만 셈)
-static func cost(city: CityData, count: int, cavalry: int = 0) -> float:
+## 출정 비용 (금): 병사 count 명 중 기병 cavalry 명 (도시의 말 수까지만 셈), 궁병 archers 명
+static func cost(city: CityData, count: int, cavalry: int = 0, archers: int = 0) -> float:
 	var cav := mini(cavalry, mini(city.horses, count))
-	return count * GameConfig.DISPATCH_GOLD_PER_SOLDIER + cav * GameConfig.CAVALRY_GOLD_EXTRA
+	var arc := mini(archers, count - cav)
+	return count * GameConfig.DISPATCH_GOLD_PER_SOLDIER + cav * GameConfig.CAVALRY_GOLD_EXTRA + arc * GameConfig.ARCHER_GOLD_EXTRA
 
 
 ## 출정할 수 없는 까닭 (할 수 있으면 빈 글자)
-static func problem(world: World, from_city: int, count: int, target: int, cavalry: int = 0) -> String:
+static func problem(world: World, from_city: int, count: int, target: int, cavalry: int = 0, archers: int = 0) -> String:
 	if from_city == target:
 		return "같은 도시로는 출정할 수 없습니다."
 	if world.cities[from_city].realm == RealmData.NONE:
@@ -29,8 +32,8 @@ static func problem(world: World, from_city: int, count: int, target: int, caval
 	if Realms.find_path(world, from_city, target).is_empty():
 		return "길로 이어져 있지 않습니다."
 	var city := world.cities[from_city]
-	if city.gold < cost(city, count, cavalry):
-		return "출정 비용 금 %d이 필요한데 %s에는 금이 %d뿐입니다." % [int(cost(city, count, cavalry)), city.name, int(city.gold)]
+	if city.gold < cost(city, count, cavalry, archers):
+		return "출정 비용 금 %d이 필요한데 %s에는 금이 %d뿐입니다." % [int(cost(city, count, cavalry, archers)), city.name, int(city.gold)]
 	return ""
 
 
@@ -38,9 +41,10 @@ static func problem(world: World, from_city: int, count: int, target: int, caval
 ## with_train: 치중대(소 수레) 동행 여부. 동행하면 군량이 넉넉하지만 수레 속도로 느려짐
 ## raid_policy: 적 수송대를 만났을 때의 방식. -1 이면 치중대가 있으면 수레째, 없으면(빠른 기습) 일부만 챙김
 ## cavalry: 말을 태울 병사 수 (도시의 말 수까지. 백인단 단위로 태움)
+## archers: 궁병 수 (백인단 단위. 기병이 아닌 뒤쪽 부대부터)
 static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1,
-		cavalry: int = 0) -> Army:
-	if problem(world, from_city, count, target, cavalry) != "":
+		cavalry: int = 0, archers: int = 0) -> Army:
+	if problem(world, from_city, count, target, cavalry, archers) != "":
 		return null
 	var city := world.cities[from_city]
 	# 동맹 중인 세력의 도시로 출정 = 배신 (신의가 크게 깎이고 상대는 원한을 품음, Phase 4-⑥)
@@ -50,12 +54,15 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	if units.is_empty():
 		return null
 	mount(city, units, cavalry)
+	arm_archers(units, archers)
 	var n_units := 0
 	var n_cav := 0
+	var n_arc := 0
 	for u in units:
 		n_units += u.alive_count
 		n_cav += u.alive_count if u.cavalry else 0
-	var gold := n_units * GameConfig.DISPATCH_GOLD_PER_SOLDIER + n_cav * GameConfig.CAVALRY_GOLD_EXTRA
+		n_arc += u.alive_count if u.archer else 0
+	var gold := n_units * GameConfig.DISPATCH_GOLD_PER_SOLDIER + n_cav * GameConfig.CAVALRY_GOLD_EXTRA + n_arc * GameConfig.ARCHER_GOLD_EXTRA
 	city.gold -= gold  # 출정 비용 (병장기·채비 값)
 	var war := world.war
 	var army := Army.new()
@@ -85,6 +92,7 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	war.armies.append(army)
 	var days := ceili(Realms.path_days(world, army.path) / army.speed_factor())
 	var horse_text := (", 기병 %d" % army.cavalry_count()) if army.horses() > 0 else ""
+	horse_text += (", 궁병 %d" % n_arc) if n_arc > 0 else ""
 	war.add_log(world, "%s에서 %s %d명%s 출진 → %s (금 %d, 약 %d일, 수레 %d대·수송인 %d명, 군량 %d일분)" % [city.name,
 			Realms.realm_name(world, city.realm), n, horse_text, world.cities[target].name, int(gold), days, army.carts, army.crew.size(), int(army.food_days())])
 	return army
@@ -100,3 +108,15 @@ static func mount(city: CityData, units: Array[BattleUnit], cavalry: int) -> voi
 		u.horses = u.alive_count
 		left -= u.alive_count
 		city.horses -= u.alive_count
+
+
+## 뒤쪽 백인단부터 궁병으로: 기병이 아닌 부대를 archers 명을 넘지 않을 때까지 (화살은 ARCHER_VOLLEYS 번 일제 사격분)
+static func arm_archers(units: Array[BattleUnit], archers: int) -> void:
+	var left := archers
+	for i in range(units.size() - 1, -1, -1):
+		var u := units[i]
+		if u.cavalry or u.alive_count > left:
+			continue
+		u.archer = true
+		u.volleys = GameConfig.ARCHER_VOLLEYS
+		left -= u.alive_count

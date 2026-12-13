@@ -77,6 +77,10 @@ static func prepare_unit(u: BattleUnit, side: int) -> void:
 	u.engaged_ticks = 0
 	u.hits.resize(u.members.size())
 	u.hits.fill(0)
+	# 궁병은 전투마다 화살을 새로 채움 (화살값은 출정 비용 ARCHER_GOLD_EXTRA 에 들어 있음)
+	u.volleys = GameConfig.ARCHER_VOLLEYS if u.archer else 0
+	u.reload = 0
+	u.shot_target = null
 
 
 ## 본진 = 처음 진을 친 부대들의 가운데 (전령이 여기서 출발)
@@ -92,16 +96,31 @@ func compute_hq() -> void:
 
 
 ## 부대들을 x 위치에 세로 줄로 세움 (한 줄 최대 10부대, 2칸 간격, 줄 사이 2칸)
-func _deploy(list: Array[BattleUnit], x: float, face: Vector2) -> void:
+## 창병·기병이 앞줄, 궁병은 그 뒤 줄에 섬
+func _deploy(all: Array[BattleUnit], x: float, face: Vector2) -> void:
+	var melee: Array[BattleUnit] = []
+	var archers: Array[BattleUnit] = []
+	for u in all:
+		if u.archer:
+			archers.append(u)
+		else:
+			melee.append(u)
+	var lines := _deploy_lines(melee, x, face, 0)
+	_deploy_lines(archers, x, face, lines)
+
+
+## list 를 first_line 번째 줄부터 세움. 쓴 줄 수를 돌려줌
+func _deploy_lines(list: Array[BattleUnit], x: float, face: Vector2, first_line: int) -> int:
 	var per_line := 10
 	for i in list.size():
 		var line := i / per_line
 		var slot := i % per_line
 		var in_line := mini(per_line, list.size() - line * per_line)
 		var y := height / 2.0 + (slot - (in_line - 1) / 2.0) * 2.0
-		list[i].pos = Vector2(x - face.x * line * 2.0, y)
+		list[i].pos = Vector2(x - face.x * (first_line + line) * 2.0, y)
 		list[i].facing = face
 		units.append(list[i])
+	return ceili(list.size() / float(per_line))
 
 
 # ─────────────────────────────────────────────
@@ -120,6 +139,7 @@ func step() -> void:
 		_move(u)
 	_separate()
 	var deaths_before := _alive_counts()
+	BattleArchery.shoot(self)  # 궁병의 화살 (들판 전투만. SiegeBattle.step 은 부르지 않음)
 	BattleCombat.resolve(self)
 	for u in units:
 		u.engaged_ticks = u.engaged_ticks + 1 if u.state == State.ENGAGED else 0  # 기병 돌격 시간
@@ -180,6 +200,8 @@ func _move(u: BattleUnit) -> void:
 			if d.length() <= GameConfig.ENGAGE_RANGE:
 				u.state = State.ENGAGED
 				u.opponent = target
+			elif _keeps_range(u, d.length()):
+				pass  # 궁병: 사거리 안이면 멈춰 서서 쏨 (BattleArchery)
 			else:
 				u.pos += u.facing * minf(GameConfig.MOVE_SPEED * _speed_mult(u), d.length() - GameConfig.ENGAGE_RANGE * 0.9)
 		State.ENGAGED:
@@ -207,6 +229,11 @@ func _speed_mult(u: BattleUnit) -> float:
 	if field_map != null:
 		return field_map.speed_mult(u.pos, u.cavalry)
 	return GameConfig.CAVALRY_SPEED_MULT if u.cavalry else 1.0
+
+
+## 화살이 남은 궁병은 적이 사거리(조금 안쪽) 안에 들어오면 더 다가가지 않음. 전군 돌격 명령을 받으면 그대로 달려듦
+func _keeps_range(u: BattleUnit, dist: float) -> bool:
+	return u.can_shoot() and u.order != BattleOrders.Order.CHARGE and dist <= GameConfig.ARCHER_RANGE * 0.9
 
 
 ## 진형 사수: 움직이지 않고, 교전 거리 안의 적이 있으면 그쪽을 바라보고 맞섬

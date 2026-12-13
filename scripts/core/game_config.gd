@@ -961,3 +961,23 @@ const FIELD_STREAM_WIDTH := 0.12
 const FIELD_STREAM_FREQ := 0.04
 ## 길 폭 (전장 칸)
 const FIELD_ROAD_HALF_WIDTH := 0.7
+
+# ─────────────────────────────────────────────
+# 병종: 창병·궁병·기병 (사용자 결정 2026-12-13: 병종을 나눔)
+# ─────────────────────────────────────────────
+## 궁병: 이 거리(전장 칸, 1칸 ≈ 87m) 안의 적에게 화살을 쏨. 이 틱마다 한 번 일제 사격, 한 전투에 쏠 수 있는 일제 사격 횟수
+const ARCHER_RANGE := 4.0
+const ARCHER_VOLLEY_TICKS := 1
+const ARCHER_VOLLEYS := 40
+## 화살 한 발이 맞을 확률 (가까울수록 잘 맞음: 사거리 끝에서는 ARCHER_FAR_HIT 배), 맞으면 피해 (실력 비율과 지형·사수 배율을 곱함)
+const ARCHER_HIT_CHANCE := 0.06
+const ARCHER_FAR_HIT := 0.4
+const ARCHER_DAMAGE := 80.0
+## 궁병이 맞붙어 싸울 때 실력 배율 (치는 쪽·맞는 쪽 모두)
+const ARCHER_MELEE_MULT := 0.7
+## 궁병 출정에 더 드는 금 (화살값, 1명당)
+const ARCHER_GOLD_EXTRA := 0.5
+## 창병이 기병을 칠 때 피해 배율 (창벽). 기병 돌격은 창병의 정면에는 먹히지 않음 (옆·뒤·궁병·기병에게만)
+const SPEAR_VS_CAVALRY := 1.3
+## AI 군대의 궁병 비율 (백인단 단위로 반올림)
+const AI_ARCHER_SHARE := 0.3

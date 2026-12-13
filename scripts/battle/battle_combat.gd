@@ -7,6 +7,8 @@ extends RefCounted
 ##   실력 = 실전 무력(나이·성별 보정) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
 ##   기병 돌격: 기병이 교전을 시작한 뒤 CAVALRY_CHARGE_TICKS 틱 동안 피해 × CAVALRY_CHARGE_MULT
 ##     (들판 전투만. 진형 사수 중인 상대에게는 돌격이 먹히지 않음 = 창벽. 평지·길에서만)
+## 병종 (사용자 결정 2026-12-13): 창병의 정면에는 기병 돌격이 안 먹히고 창병은 기병을 SPEAR_VS_CAVALRY 배로 침.
+##   궁병은 들판에서 맞붙으면 실력 ARCHER_MELEE_MULT 배 (화살은 BattleArchery. 공성전에서는 아직 보병과 같음)
 ##   지형 (야전 상세 격자 FieldMap): 맞는 쪽 발밑 방어 × 치는 쪽 발밑 × 오르막 배율
 ## 맞는 쪽:
 ##   정면이면 상대 전열 30명 중 한 명이 맞음
@@ -78,19 +80,26 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 		cut = 1.0 - GameConfig.RETREAT_DAMAGE_CUT * lead / 100.0
 	if def.state == State.HOLD:
 		cut *= GameConfig.HOLD_DAMAGE_TAKEN  # 진형 사수: 대열을 굳게 지켜 덜 맞음
-	elif atk.is_charging() and not (battle is SiegeBattle) \
+	elif atk.is_charging() and not (battle is SiegeBattle) and charge_works(def, broken) \
 			and (battle.field_map == null or battle.field_map.cavalry_ground(atk.pos)):
-		cut *= GameConfig.CAVALRY_CHARGE_MULT  # 기병 돌격 (사수 중인 창벽, 숲·늪·구릉에서는 먹히지 않음)
+		cut *= GameConfig.CAVALRY_CHARGE_MULT  # 기병 돌격 (사수 중인 창벽, 창병 정면, 숲·늪·구릉에서는 먹히지 않음)
+	if def.cavalry and not atk.cavalry and not atk.archer:
+		cut *= GameConfig.SPEAR_VS_CAVALRY  # 창병이 기병을 침 (긴 창으로 말을 찌름)
 	if battle.field_map != null:
 		cut *= battle.field_map.damage_mult(atk.pos, def.pos)  # 지형: 높은 곳·숲은 덜 맞고 늪·물속은 더 맞음
+	var field := not (battle is SiegeBattle)
 	for ai in atk_front:
 		if def.alive_count == 0:
 			return
 		var di := def_pool[rng.randi() % def_pool.size()]
 		if def.alive[di] == 0:
 			continue
-		var a_pow := _power(store, atk, ai, atk_morale, today)
-		var d_pow := _power(store, def, di, def_morale, today)
+		var a_pow := power(store, atk, ai, atk_morale, today)
+		var d_pow := power(store, def, di, def_morale, today)
+		if field and atk.archer:
+			a_pow *= GameConfig.ARCHER_MELEE_MULT  # 궁병은 맞붙으면 약함 (들판 전투만)
+		if field and def.archer:
+			d_pow *= GameConfig.ARCHER_MELEE_MULT
 		var dmg := GameConfig.HIT_DAMAGE * 2.0 * a_pow / maxf(a_pow + d_pow, 0.01) * mult * cut * rng.randf_range(0.5, 1.5)
 		def.hp[di] -= dmg
 		atk.hits[ai] += 1
@@ -99,8 +108,13 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 			battle.kill_member(def, di)
 
 
+## 기병 돌격이 먹히는 상대인지: 궁병·기병, 또는 옆·뒤를 맞은 부대 (창병의 정면은 창벽이라 안 먹힘)
+static func charge_works(def: BattleUnit, broken: bool) -> bool:
+	return def.archer or def.cavalry or broken
+
+
 ## 한 사람(부대 u 의 i 번째)의 실전 전투력
-static func _power(store: PopulationStore, u: BattleUnit, i: int, morale_factor: float, today: int) -> float:
+static func power(store: PopulationStore, u: BattleUnit, i: int, morale_factor: float, today: int) -> float:
 	var p := StatModifiers.effective_might(store, u.members[i], today) * morale_factor
 	if u.hp[i] <= GameConfig.EXHAUSTED_STAMINA:
 		p *= GameConfig.EXHAUSTED_FACTOR
