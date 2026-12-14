@@ -17,6 +17,7 @@ var attacker_pick: OptionButton
 var target_pick: OptionButton
 var count_box: SpinBox
 var cavalry_box: SpinBox
+var archer_box: SpinBox
 var train_check: CheckBox
 var raid_pick: OptionButton
 var info_label: Label
@@ -56,6 +57,14 @@ func setup(p_game: GameLoop) -> void:
 	cavalry_box.custom_minimum_size.x = 160
 	cavalry_box.value_changed.connect(func(_v: float) -> void: _update_info())
 	grid.add_child(cavalry_box)
+
+	grid.add_child(_label("그중 궁병"))
+	archer_box = SpinBox.new()
+	archer_box.step = GameConfig.UNIT_SIZE  # 백인단 단위
+	archer_box.min_value = 0
+	archer_box.custom_minimum_size.x = 160
+	archer_box.value_changed.connect(func(_v: float) -> void: _update_info())
+	grid.add_child(archer_box)
 
 	grid.add_child(_label("치중대 (소 수레)"))
 	train_check = CheckBox.new()
@@ -127,7 +136,7 @@ func _update_info() -> void:
 	var a := attacker_pick.get_selected_id()
 	var t := target_pick.get_selected_id()
 	var count := int(count_box.value)
-	var problem := Expedition.problem(world, a, count, t, int(cavalry_box.value))
+	var problem := Expedition.problem(world, a, count, t, int(cavalry_box.value), int(archer_box.value))
 	if problem == "" and _soldiers(a) < count:
 		problem = "%s의 병사는 %d명뿐입니다." % [world.cities[a].name, _soldiers(a)]
 	go_button.disabled = problem != ""
@@ -138,6 +147,8 @@ func _update_info() -> void:
 	var src := world.cities[a]
 	cavalry_box.max_value = mini(src.horses, count)
 	var cav := mini(int(cavalry_box.value), mini(src.horses, count))
+	archer_box.max_value = maxi(count - cav, 0)
+	var arc := mini(int(archer_box.value), count - cav)
 	var carts := mini(Supply.carts_needed(count), src.carts) if train_check.button_pressed else 0
 	var speed := GameConfig.CART_SPEED_FACTOR if carts > 0 else (GameConfig.CAVALRY_MARCH_FACTOR if cav >= count else 1.0)
 	var days := ceili(Realms.path_days(world, path) / speed)
@@ -150,6 +161,8 @@ func _update_info() -> void:
 	var horse := ("기병 %d명 (%s 말 %d필 중). 들판에서 빠르고 처음 부딪칠 때 돌격 피해 ×%.1f, 공성전에서는 보병과 같음.%s" % [cav, src.name,
 			src.horses, GameConfig.CAVALRY_CHARGE_MULT, " 모두 기병이라 행군이 빠름." if cav >= count and carts == 0 else ""]) \
 			if cav > 0 else "기병 없음 (%s 말 %d필)." % [src.name, src.horses]
+	horse += "\n궁병 %d명 · 창병 %d명. 궁병은 뒷줄에서 약 %d m 안의 적에게 %d번 일제 사격(화살값 1명당 금 %.1f), 붙으면 약함. 창병은 기병 돌격을 정면에서 막음." % [
+			arc, count - cav - arc, int(GameConfig.ARCHER_RANGE * 87), GameConfig.ARCHER_VOLLEYS, GameConfig.ARCHER_GOLD_EXTRA]
 	var target := world.cities[t]
 	var what := "내 도시로 병력을 옮깁니다." if target.realm == world.player_realm else \
 			"%s 병사 %d명이 지킵니다. 닿으면 그 도시 지도 위에서 공성전(해자 매립 → 성문 공격). 병사가 없으면 바로 점령." % [
@@ -160,13 +173,13 @@ func _update_info() -> void:
 	info_label.text = ("%s 병사 %d명 중 %d명(백인단 %d개) 출정. 비용 금 %d (%s 금 %d).\n길: %s (약 %d일)\n%s\n%s\n군량 %d (약 %d일분). 군량이 %d일분 아래로 줄면 가까운 내 도시에서 수송대가 찾아옵니다.\n%s\n" +
 			"가는 길에 다른 세력 군대와 마주치면 그 자리에서 야전. 이기면 도시를 차지하고 주둔, 지면 고향으로 퇴각합니다.") % [
 		src.name, _soldiers(a), count, ceili(count / float(GameConfig.UNIT_SIZE)),
-		int(Expedition.cost(src, count, cav)), src.name, int(src.gold), " → ".join(names), days,
+		int(Expedition.cost(src, count, cav, arc)), src.name, int(src.gold), " → ".join(names), days,
 		horse, train, int(food), int(food / maxf(daily, 1.0)), GameConfig.SUPPLY_REORDER_DAYS, what]
 
 
 func _on_go() -> void:
 	var army := Expedition.dispatch(game.world, attacker_pick.get_selected_id(), int(count_box.value), target_pick.get_selected_id(),
-			train_check.button_pressed, raid_pick.get_selected_id() - 1, int(cavalry_box.value))
+			train_check.button_pressed, raid_pick.get_selected_id() - 1, int(cavalry_box.value), int(archer_box.value))
 	if army != null:
 		dispatched.emit(army)
 	else:

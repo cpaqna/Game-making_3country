@@ -98,7 +98,8 @@ func _check_trade(world: World) -> void:
 	_expect("말 한 필도 안 되면 거절", not little.ok, str(little.text))
 
 
-## 같은 병사라도 기병이면 들판에서 유리 (돌격). 쓰러진 기병의 말 일부도 죽음
+## 같은 병사라도 기병이면 궁병을 상대로 들판에서 유리 (돌격). 쓰러진 기병의 말 일부도 죽음
+## (사용자 결정 2026-12-13 병종: 창병 정면에는 돌격이 안 먹히므로 상대는 궁병으로 둠. 상성 전체는 troop_check)
 func _check_battle() -> void:
 	var ratios := []
 	var lost := 0
@@ -106,6 +107,10 @@ func _check_battle() -> void:
 		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		EconomySystem.take_census(world)
 		var b := Battle.create_field(world, 0, 600, 1, 600)
+		for u in b.units:
+			if u.side == 1:
+				u.archer = true
+				u.volleys = GameConfig.ARCHER_VOLLEYS
 		if mounted:
 			for u in b.units:
 				if u.side == 0:
@@ -117,7 +122,7 @@ func _check_battle() -> void:
 			lost = b.horses_lost[0]
 			_expect("쓰러진 기병의 말 일부가 죽음", lost > 0 and lost <= b.killed[0], "전사 %d · 말 %d" % [b.killed[0], lost])
 		print("   ", "진류 기병 " if mounted else "모두 보병 ", b.summary())
-	_expect("기병이면 교환비가 좋아짐", ratios[1] > ratios[0] * 1.2, "제남 전사 ÷ 진류 전사 %.2f → %.2f" % ratios)
+	_expect("궁병을 상대로 기병이면 교환비가 좋아짐", ratios[1] > ratios[0] * 1.2, "제남 전사 ÷ 진류 전사 %.2f → %.2f" % ratios)
 
 
 func _expect(label: String, ok: bool, detail: String = "") -> void:

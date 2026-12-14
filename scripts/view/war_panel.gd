@@ -114,7 +114,7 @@ func _units_text(army: Army) -> String:
 			if u.alive[k] == 1:
 				might += store.might[u.members[k]]
 		var cid := u.commander_id()
-		t += "\n  %d백인단%s (%s) %d명 · 훈련도 %d · 사기 %d" % [i + 1, " [기병 말 %d]" % u.horses if u.cavalry else "",
+		t += "\n  %d백인단 %s (%s) %d명 · 훈련도 %d · 사기 %d" % [i + 1, ("[기병 말 %d]" % u.horses) if u.cavalry else "[%s]" % u.kind_name(),
 			store.names[cid] if cid >= 0 else "지휘관 없음", u.alive_count, int(might / maxi(u.alive_count, 1)), int(u.morale)]
 	return t
 

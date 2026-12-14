@@ -42,8 +42,27 @@ var hits := PackedInt32Array()
 ## 기병 백인단인지 (부대 전체가 말을 탐, Horses) / 데리고 있는 말 수 (말을 잃으면 줄고, 돌아오면 도시 마구간으로)
 var cavalry := false
 var horses := 0
+## 궁병 백인단인지 (사용자 결정 2026-12-13: 창병·궁병·기병) / 남은 일제 사격 횟수 / 다음 사격까지 남은 틱
+## 기병도 궁병도 아니면 창병 (기본 보병)
+var archer := false
+var volleys := 0
+var reload := 0
+## 이번 틱에 화살을 쏜 상대 (화면에 화살 선을 그릴 때만 씀)
+var shot_target: BattleUnit = null
 ## 기병 돌격: 이번 교전을 시작한 뒤 지난 틱 수 (CAVALRY_CHARGE_TICKS 안이면 돌격 배율)
 var engaged_ticks := 0
+
+
+## 병종 이름
+func kind_name() -> String:
+	if cavalry:
+		return "기병"
+	return "궁병" if archer else "창병"
+
+
+## 아직 쏠 화살이 있는 궁병인지
+func can_shoot() -> bool:
+	return archer and volleys > 0
 
 
 func is_fighting() -> bool:

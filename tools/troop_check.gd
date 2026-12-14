@@ -1,0 +1,141 @@
+extends SceneTree
+## 병종(창병·궁병·기병) 점검 도구 (사용자 결정 2026-12-13: 병종을 나눔)
+## 실행: godot --headless --path . --script res://tools/troop_check.gd
+## 확인: 궁병 사격·화살 소모·뒷줄 배치·상성(창병 > 기병 > 궁병, 궁병은 멀리서 깎음)·섞은 군대·출정 비용과 편성·AI 궁병
+
+var failures := 0
+
+
+func _init() -> void:
+	_check_shooting()
+	_check_matchups()
+	_check_mixed()
+	_check_dispatch()
+	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
+	quit(1 if failures > 0 else 0)
+
+
+## 진류 count 명(0쪽, kinds_a) vs 제남 count 명(1쪽, kinds_b). kinds = "spear"·"archer"·"cav"·"mix"(셋째 부대마다 궁병)
+func _battle(seed_value: int, kind_a: String, kind_b: String, count: int = 600) -> Battle:
+	var world := World.create_new(seed_value, GameConfig.TESTBED_CITY_COUNT)
+	EconomySystem.take_census(world)
+	var a := ArmyBuilder.build(world, 0, count, 0)
+	var b := ArmyBuilder.build(world, 1, count, 1)
+	_arm(a, kind_a)
+	_arm(b, kind_b)
+	return Battle.create_from_units(world, [0, 1], a, b)
+
+
+func _arm(units: Array[BattleUnit], kind: String) -> void:
+	for i in units.size():
+		var k := kind
+		if kind == "mix":
+			k = "archer" if i % 3 == 2 else "spear"
+		if k == "archer":
+			units[i].archer = true
+		elif k == "cav":
+			units[i].cavalry = true
+			units[i].horses = units[i].alive_count
+
+
+func _check_shooting() -> void:
+	print("[궁병 사격]")
+	var b := _battle(190, "spear", "archer")
+	var archer_x := 0.0
+	var front_x := 0.0
+	var b2 := _battle(190, "spear", "mix")
+	for u in b2.units:
+		if u.side == 1 and u.archer:
+			archer_x = u.pos.x
+		elif u.side == 1:
+			front_x = u.pos.x
+	_expect("궁병은 뒷줄에 섬", archer_x > front_x, "앞줄 x %.0f, 궁병 x %.0f" % [front_x, archer_x])
+	var first_shot_tick := -1
+	var dead_before_melee := 0
+	while not b.finished and b.tick < 400:
+		b.step()
+		var shooting := false
+		var engaged := false
+		for u in b.units:
+			shooting = shooting or u.shot_target != null
+			engaged = engaged or u.state == BattleUnit.State.ENGAGED
+		if shooting and first_shot_tick < 0:
+			first_shot_tick = b.tick
+		if not engaged:
+			dead_before_melee = b.killed[0]
+	var used := GameConfig.ARCHER_VOLLEYS
+	for u in b.units:
+		if u.archer:
+			used = mini(used, GameConfig.ARCHER_VOLLEYS - u.volleys)
+	print("   첫 사격 %d틱, 맞붙기 전 화살 전사 %d명, 부대마다 쏜 횟수 %d이상 / %s" % [first_shot_tick, dead_before_melee, used, b.summary()])
+	_expect("사거리 안에서 화살을 쏨", first_shot_tick > 0 and used > 0, "")
+	_expect("맞붙기 전에 화살로 적이 죽음", dead_before_melee > 0, "%d명" % dead_before_melee)
+
+
+## 같은 수(600 대 600) 세 번 합계로 상성 확인. 교환비 = 상대 전사 ÷ 내 전사
+func _ratio(kind_a: String, kind_b: String) -> float:
+	var dead := [0, 0]
+	for s in [1, 2, 3]:
+		var b := _battle(190 + s, kind_a, kind_b)
+		b.run_to_end()
+		dead[0] += b.killed[0]
+		dead[1] += b.killed[1]
+	var r := float(dead[1]) / maxi(dead[0], 1)
+	print("   %s 대 %s: 전사 %d 대 %d (교환비 %.2f)" % [_name(kind_a), _name(kind_b), dead[0], dead[1], r])
+	return r
+
+
+func _name(kind: String) -> String:
+	return {"spear": "창병", "archer": "궁병", "cav": "기병", "mix": "창병+궁병"}[kind]
+
+
+func _check_matchups() -> void:
+	print("[상성]")
+	var spear_cav := _ratio("spear", "cav")
+	var cav_archer := _ratio("cav", "archer")
+	var spear_archer := _ratio("spear", "archer")
+	_expect("창병은 기병에게 강함 (창벽)", spear_cav > 1.2, "%.2f" % spear_cav)
+	_expect("기병은 궁병에게 강함", cav_archer > 1.5, "%.2f" % cav_archer)
+	_expect("기병이 창병보다 궁병을 더 잘 잡음", cav_archer > spear_archer, "%.2f > %.2f" % [cav_archer, spear_archer])
+	_expect("궁병도 창병에게 일방적으로 지지는 않음 (화살로 깎음)", spear_archer < 8.0, "%.2f" % spear_archer)
+
+
+## 창병 400 + 궁병 200 은 창병 600 보다 강함 (앞에서 막고 뒤에서 쏨)
+func _check_mixed() -> void:
+	print("[섞은 군대]")
+	var mixed := _ratio("mix", "spear")
+	_expect("창병+궁병 섞은 쪽이 유리", mixed > 1.1, "%.2f" % mixed)
+
+
+func _check_dispatch() -> void:
+	print("[출정 편성·비용]")
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
+	EconomySystem.take_census(world)
+	var city := world.cities[0]
+	city.gold = 100000.0
+	city.realm = 0  # 시험장 도시는 주인이 없으므로 출정할 수 있게 임시 주인
+	world.cities[1].realm = 1
+	var plain := Expedition.cost(city, 1000, 0, 0)
+	var with_arc := Expedition.cost(city, 1000, 0, 300)
+	_expect("궁병은 화살값이 더 듦", is_equal_approx(with_arc - plain, 300 * GameConfig.ARCHER_GOLD_EXTRA), "금 %d → %d" % [int(plain), int(with_arc)])
+	var why := Expedition.problem(world, 0, 1000, 1, 0, 300)
+	var army := Expedition.dispatch(world, 0, 1000, 1, false, -1, 0, 300)
+	_expect("출정함", army != null, why)
+	if army == null:
+		return
+	var archers := 0
+	var archer_units := 0
+	var last_is_archer := false
+	for u in army.units:
+		if u.archer:
+			archers += u.alive_count
+			archer_units += 1
+	last_is_archer = army.units[army.units.size() - 1].archer
+	_expect("백인단 단위로 궁병 편성 (뒤쪽 부대부터)", archer_units == 3 and archers == 300 and last_is_archer, "궁병 %d명 (%d개 부대)" % [archers, archer_units])
+	_expect("나머지는 창병", army.units[0].kind_name() == "창병", army.units[0].kind_name())
+
+
+func _expect(name: String, ok: bool, detail: String) -> void:
+	if not ok:
+		failures += 1
+	print("  %s %s  %s" % ["✓" if ok else "✗", name, detail])
