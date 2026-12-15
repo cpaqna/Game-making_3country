@@ -27,6 +27,8 @@ var diplomacy := DiplomacyState.new()
 ## 교역: 길 위의 상단, 세력 사이 교역액 (사용자 결정 2026-12-12)
 var trade := TradeState.new()
 var today := 0
+## 성마다 오늘 날씨 (Weather.Kind, 매일 WeatherSystem. 비어 있으면 모두 맑음)
+var weather := PackedByteArray()
 ## 모든 무작위 계산은 이 rng 하나를 씁니다. 같은 seed 면 언제나 같은 결과가 나옵니다.
 var rng := RandomNumberGenerator.new()
 

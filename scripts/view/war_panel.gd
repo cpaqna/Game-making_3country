@@ -239,7 +239,7 @@ func _battle_status(wb: WarBattle) -> String:
 	for u in b.units:
 		if u.is_on_field():
 			alive[u.side] += u.alive_count
-	var t := "%d틱 · 전장 %d 대 %d명 · 전사 %d 대 %d" % [b.tick, alive[0], alive[1], b.killed[0], b.killed[1]]
+	var t := "%d틱 · %s · 전장 %d 대 %d명 · 전사 %d 대 %d" % [b.tick, Weather.NAMES[b.weather], alive[0], alive[1], b.killed[0], b.killed[1]]
 	if b is SiegeBattle:
 		var sb := b as SiegeBattle
 		var m := sb.siege.map

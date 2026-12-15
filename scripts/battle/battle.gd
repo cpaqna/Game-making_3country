@@ -26,6 +26,7 @@ var killed := [0, 0]
 var captured := [0, 0]
 var escaped := [0, 0]
 var fled := [0, 0]
+var weather := Weather.Kind.CLEAR  # 그 자리 날씨 (WarSystem.battle_tick 이 매 틱 넣음): 활·이동·기병 돌격
 var regrouped := [0, 0]       # 달아났다가 전투 뒤 다시 대열로 (BattlePursuit)
 var pursuit_killed := [0, 0]  # killed 중 추격에 베인 수
 var bandits := [0, 0]         # fled 중 도적이 된 수 / 유민이 된 수 (Bandits)
@@ -234,6 +235,7 @@ func _move(u: BattleUnit) -> void:
 ## 들판 이동 배율: 진형(방진 느림·봉시진 조금 빠름) × 기병(빠름) × 상세 지형(FieldMap.speed_mult, 기병은 평지·길에서만 빠름)
 func _speed_mult(u: BattleUnit) -> float:
 	var f := BattleFormation.speed_mult(u)
+	f *= Weather.speed_mult(weather)  # 비·눈에 땅이 질척함
 	if field_map != null:
 		return field_map.speed_mult(u.pos, u.cavalry) * f
 	return f * (GameConfig.CAVALRY_SPEED_MULT if u.cavalry else 1.0)

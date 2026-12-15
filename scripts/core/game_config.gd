@@ -1070,3 +1070,25 @@ const HERO_SQUAD_DEATH := 20.0
 ## 백인단 사기 - 십의 손실이 ROUT_MORALE 이하가 되면 그 십은 대열을 버리고 달아남 (살아서 고향으로)
 ## 십 하나가 달아날 때 남은 백인단이 잃는 사기
 const SQUAD_FLEE_MORALE := 3.0
+
+
+# ─────────────────────────────────────────────
+# 날씨 (2026-12-15 사용자: "다 해줘" — 비 오는 날 활 약화. Weather)
+# ─────────────────────────────────────────────
+## 달마다 비(눈) 올 확률 (1~12월). 화북(낙양) 한 달 강수일 약 3·4·6·7·8·9·13·12·9·7·5·3일 ÷ 30
+const WEATHER_RAIN_BY_MONTH := [0.10, 0.13, 0.20, 0.23, 0.27, 0.30, 0.43, 0.40, 0.30, 0.23, 0.17, 0.10]
+## 이 위도 아래(대략 회수 남쪽)는 비가 더 잦고 겨울에도 눈 대신 비
+const WEATHER_SOUTH_LAT := 33.0
+const WEATHER_SOUTH_MULT := 1.4
+## 어제 비가 왔으면 오늘도 올 확률 (날씨가 며칠 이어짐)
+const WEATHER_PERSIST := 0.5
+## 비 중 큰비의 비율
+const WEATHER_HEAVY_SHARE := 0.25
+## 지도 좌표 → 위도 (real-terrain 투영: y = (41.5 - 위도) × 79.51)
+const MAP_LAT_TOP := 41.5
+const MAP_UNITS_PER_LAT := 79.51
+## 날씨별 배율 [맑음, 비, 큰비, 눈]: 궁병 명중 / 전장 이동 / 기병 돌격 효과 / 하루 행군
+const WEATHER_ARCHER_MULT := [1.0, 0.6, 0.35, 0.8]
+const WEATHER_SPEED_MULT := [1.0, 0.9, 0.75, 0.85]
+const WEATHER_CHARGE_MULT := [1.0, 0.8, 0.5, 0.7]
+const WEATHER_MARCH_MULT := [1.0, 0.8, 0.5, 0.7]
