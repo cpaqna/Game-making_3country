@@ -9,10 +9,11 @@ extends RefCounted
 ##   진형 사수: 제자리에서 맞섬. 받는 피해 0.8배
 ##   해자 매립: (공성 공격측) 이 부대도 해자 매립에 가담
 ##   후퇴: 야전은 질서 후퇴로 전장을 벗어남, 공성 수비측은 성안 깊이(태수부 쪽) 물러나 지킴
+##   횡진·방진·봉시진으로: (들판 전투) 진형만 바꿈. 돌격·사수·후퇴 명령은 그대로 (BattleFormation)
 ##   성 밖 방화: (공성 수비측) 성 밖 건물을 불태워 적을 불길에 휩싸이게 함. 건물은 영구히 사라짐(청야)
 
-enum Order { NONE, CHARGE, HOLD, FILL, WITHDRAW, BURN }
-const ORDER_NAMES := ["없음", "전군 돌격", "진형 사수", "해자 매립", "후퇴", "성 밖 방화"]
+enum Order { NONE, CHARGE, HOLD, FILL, WITHDRAW, BURN, FORM_LINE, FORM_SQUARE, FORM_WEDGE }
+const ORDER_NAMES := ["없음", "전군 돌격", "진형 사수", "해자 매립", "후퇴", "성 밖 방화", "횡진으로", "방진으로", "봉시진으로"]
 
 
 class Messenger:
@@ -33,6 +34,8 @@ static func available(battle: Battle, side: int) -> Array[int]:
 			out.insert(2, Order.FILL)
 		else:
 			out.append(Order.BURN)
+	else:
+		out.append_array([Order.FORM_LINE, Order.FORM_SQUARE, Order.FORM_WEDGE])
 	return out
 
 
@@ -93,6 +96,9 @@ static func update(battle: Battle) -> void:
 static func apply(u: BattleUnit, order: int) -> void:
 	if u.state == BattleUnit.State.ROUT or u.state == BattleUnit.State.GONE:
 		return  # 패주한 부대는 명령을 듣지 않음 (설계서: 사기 20 이하 명령 불복종)
+	if order >= Order.FORM_LINE:
+		u.formation = order - Order.FORM_LINE  # 진형만 바꿈 (BattleFormation.Kind 순서와 같음)
+		return
 	u.order = order
 	match order:
 		Order.CHARGE:

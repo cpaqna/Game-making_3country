@@ -63,8 +63,9 @@ static func angle_multiplier(attacker: BattleUnit, defender: BattleUnit) -> floa
 static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int) -> void:
 	var store := battle.world.store
 	var rng := battle.world.rng
-	var mult := angle_multiplier(atk, def)
-	var broken := mult > GameConfig.FRONT_MULT
+	var raw := angle_multiplier(atk, def)
+	var broken := BattleFormation.breaks(def, raw)  # 방진은 옆·뒤를 맞아도 무너지지 않음
+	var mult := BattleFormation.angle_mult(def, raw)
 	if broken:
 		def.flanked_this_tick = true
 	var atk_front := atk.front_indices(GameConfig.FRONT_LINE_SIZE)
@@ -86,7 +87,8 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 	if def.cavalry and not atk.cavalry and not atk.archer:
 		cut *= GameConfig.SPEAR_VS_CAVALRY  # 창병이 기병을 침 (긴 창으로 말을 찌름)
 	if battle.field_map != null:
-		cut *= battle.field_map.damage_mult(atk.pos, def.pos)  # 지형: 높은 곳·숲은 덜 맞고 늪·물속은 더 맞음
+		cut *= battle.field_map.damage_mult(atk.pos, def.pos)
+	cut *= BattleFormation.attack_mult(atk)  # 진형: 봉시진은 세게, 방진은 약하게 침  # 지형: 높은 곳·숲은 덜 맞고 늪·물속은 더 맞음
 	var field := not (battle is SiegeBattle)
 	for ai in atk_front:
 		if def.alive_count == 0:
@@ -110,6 +112,8 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 
 ## 기병 돌격이 먹히는 상대인지: 궁병·기병, 또는 옆·뒤를 맞은 부대 (창병의 정면은 창벽이라 안 먹힘)
 static func charge_works(def: BattleUnit, broken: bool) -> bool:
+	if def.formation == BattleFormation.Kind.SQUARE:
+		return false  # 방진에는 돌격이 안 먹힘
 	return def.archer or def.cavalry or broken
 
 
