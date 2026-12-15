@@ -7,10 +7,12 @@ extends Battle
 ##      매립 속도 = 부대원 실제 역부 능력 합 × MOAT_FILL_PER_LABOR (군수물자가 없으면 느려짐)
 ##   2. 성문 부수기: 메운 해자를 건너 성문을 침 (전열 무력 합 × GATE_DAMAGE_PER_MIGHT)
 ##   3. 돌입: 성문이 부서지면 모두 길을 찾아 성안으로 들어가 백병전
+##   궁병 백인단은 매립하지 않고 해자 바깥에 늘어서 성벽 위 수비병을 쏨 (성가퀴 뒤라 SIEGE_WALL_COVER 배만 맞음)
 ##   나머지 백인단은 그동안 뒤에서 대기
 ## 수비측
 ##   - 성문이 부서지기 전: 목표 성문 안쪽에 모여, 가까운 SIEGE 사수 부대가 성벽 위에서 사격
 ##     (공격측은 맞받아칠 수 없음. 그래서 오래 걸릴수록 공격측 사기가 떨어짐)
+##   - 수비 병사의 GARRISON_ARCHER_SHARE 는 궁병: 성벽 위 사격에 먼저 오르고 WALL_ARCHER_MULT 배로 셈
 ##   - 성문이 부서진 뒤: 가장 가까운 적에게 길을 찾아 달려가 백병전
 ## 끝: 수비측이 모두 무너지면 함락(약탈·치안 하락), 공격측이 무너지거나 시간이 다 되면 수비 성공
 
@@ -53,6 +55,11 @@ static func create_siege_from_units(p_world: World, attacker_home: int, a_units:
 	for u in a_units:
 		Battle.prepare_unit(u, 0)
 	var d_units := ArmyBuilder.build(p_world, defender, p_world.cities[defender].census.soldiers, 1)
+	# 수비 병사 중 GARRISON_ARCHER_SHARE 는 궁병 (뒤쪽 백인단부터, 성벽 위 사격을 더 세게)
+	var n_soldiers := 0
+	for u in d_units:
+		n_soldiers += u.alive_count
+	Expedition.arm_archers(d_units, roundi(n_soldiers * GameConfig.GARRISON_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE)
 	b._deploy_attackers(a_units)
 	b._deploy_defenders(d_units)
 	b.compute_hq()
@@ -141,6 +148,7 @@ func step() -> void:
 	var before := _alive_counts()
 	_siege_work(workers)
 	_wall_shooting()
+	BattleArchery.shoot(self, 0)  # 공격측 궁병이 성 밖에서 쏨 (성벽 뒤는 가려짐)
 	SiegeFire.burn_damage(self)
 	BattleCombat.resolve(self)
 	_update_morale(before)
@@ -156,6 +164,8 @@ func _work_units() -> Array[BattleUnit]:
 	for u in units:
 		if u.side != 0 or u.state != State.ADVANCE:
 			continue
+		if u.archer and u.can_shoot() and u.order != BattleOrders.Order.FILL:
+			continue  # 궁병은 매립하지 않고 뒤에서 쏨 (해자 매립 명령을 받으면 가담)
 		if out.size() < GameConfig.SIEGE_WORK_UNITS or (u.order == BattleOrders.Order.FILL and not moat_filled):
 			out.append(u)
 	return out
@@ -224,12 +234,23 @@ func _siege_move(u: BattleUnit, workers: Array[BattleUnit]) -> void:
 			spot = base + perp * offs[k % offs.size()] + out_dir * (k / offs.size())
 			if moat_filled and k == 2:
 				spot = moat_tile
+		elif u.can_shoot():
+			spot = SiegeArchers.spot(self, u)  # 궁병: 해자 바깥에 늘어서 성벽 위를 쏨
 		else:
 			spot = tile_of(u.pos)  # 대기
 		_walk(u, spot, speed)
 		u.facing = -Vector2(out_dir)
 	else:
 		u.facing = Vector2(out_dir)  # 수비측은 성문 쪽을 바라보고 대기
+
+
+## 공성전 궁병 사거리와 성벽 뒤 가림 (규칙은 SiegeArchers)
+func archer_range() -> float:
+	return GameConfig.SIEGE_ARCHER_RANGE
+
+
+func cover_mult(target: BattleUnit) -> float:
+	return SiegeArchers.cover_mult(self, target)
 
 
 ## target 칸 쪽으로 길을 따라 한 틱만큼 움직임
@@ -299,7 +320,10 @@ func _wall_shooting() -> void:
 	for u in units:
 		if u.side == 1 and u.is_fighting() and u.pos.distance_to(center_of(gate_tile)) <= 3.5:
 			shooters.append(u)
+	# 궁병 부대가 먼저 성벽에 오름, 그다음 성문에 가까운 순
 	shooters.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool:
+		if a.archer != b.archer:
+			return a.archer
 		return a.pos.distance_squared_to(center_of(gate_tile)) < b.pos.distance_squared_to(center_of(gate_tile)))
 	var rng := world.rng
 	for s in shooters.slice(0, GameConfig.WALL_DEFENDERS_PER_GATE):
@@ -320,7 +344,8 @@ func _wall_shooting() -> void:
 			var di := pool[rng.randi() % pool.size()]
 			if target.alive[di] == 0:
 				continue
-			target.hp[di] -= GameConfig.HIT_DAMAGE * GameConfig.WALL_SHOT_FACTOR * Walls.shot_share(world.cities[side_city[1]]) * s.morale / 100.0 * rng.randf_range(0.5, 1.5)
+			var bow := GameConfig.WALL_ARCHER_MULT if s.archer else 1.0  # 궁병이면 더 세게
+			target.hp[di] -= GameConfig.HIT_DAMAGE * GameConfig.WALL_SHOT_FACTOR * bow * Walls.shot_share(world.cities[side_city[1]]) * s.morale / 100.0 * rng.randf_range(0.5, 1.5)
 			s.hits[si] += 1
 			if target.hp[di] <= 0.0:
 				kill_member(target, di)

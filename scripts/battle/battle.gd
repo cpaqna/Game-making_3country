@@ -235,6 +235,13 @@ func _speed_mult(u: BattleUnit) -> float:
 	return GameConfig.CAVALRY_SPEED_MULT if u.cavalry else 1.0
 
 
+## 궁병 사거리와 화살에 맞는 배율 (들판. SiegeBattle 은 사거리가 길고 성벽 뒤 수비병을 가림)
+func archer_range() -> float:
+	return GameConfig.ARCHER_RANGE
+func cover_mult(_target: BattleUnit) -> float:
+	return 1.0
+
+
 ## 화살이 남은 궁병은 적이 사거리(조금 안쪽) 안에 들어오면 더 다가가지 않음. 전군 돌격 명령을 받으면 그대로 달려듦
 func _keeps_range(u: BattleUnit, dist: float) -> bool:
 	return u.can_shoot() and u.order != BattleOrders.Order.CHARGE and dist <= GameConfig.ARCHER_RANGE * 0.9

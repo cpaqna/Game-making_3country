@@ -1000,3 +1000,15 @@ const TACTIC_FLANK_BONUS := 4.0
 const TACTIC_ARCHER_BONUS := 3.0
 const TACTIC_WEAK_BONUS := 2.0
 const TACTIC_SPEAR_FRONT_PENALTY := 6.0
+
+# ─────────────────────────────────────────────
+# 공성전의 궁병 (2026-12-15 사용자: "쭉쭉 진행")
+# ─────────────────────────────────────────────
+## 공성전 사거리 (성벽 위·성 밖 모두. 성벽 위 사격 WALL_SHOOT_RANGE 와 같게)
+const SIEGE_ARCHER_RANGE := 6.0
+## 성문이 뚫리기 전 성벽 뒤 수비병이 성 밖 화살에 맞는 배율 (성가퀴에 숨음)
+const SIEGE_WALL_COVER := 0.2
+## 수비 병사 중 궁병 비율 (도시 병사는 성을 지키려 활을 익힘, 백인단 단위로 반올림)
+const GARRISON_ARCHER_SHARE := 0.3
+## 성벽 위 사격에서 궁병 부대가 쏘면 이만큼 더 셈
+const WALL_ARCHER_MULT := 2.0
