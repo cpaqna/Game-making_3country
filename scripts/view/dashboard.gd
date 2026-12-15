@@ -103,11 +103,24 @@ func _build_ui() -> void:
 	palette.setup(game.time)
 	palette.tool_changed.connect(func(_t: int) -> void: _update_build_label())
 	time_bar.build_mode_exit_requested.connect(func() -> void: palette.select_tool(BuildPalette.NO_TOOL))
+	# 범례: 칸 색깔이 무슨 건물인지 (이방·농경지 등 저절로 생기는 건물 포함)
+	left.add_child(MapLegend.new())
+	# 공사 현황은 한 줄만 (넘치면 잘리고, 마우스를 올리면 전체 글이 뜸). 줄이 늘어 아래 글자가 화면 밖으로 밀리지 않게
 	build_label = Label.new()
-	build_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	build_label.clip_text = true
+	build_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	left.add_child(build_label)
+	# 마우스 아래 칸 정보는 지도 왼쪽 아래 구석에 겹쳐 띄움 (화면 크기와 상관없이 늘 보이게)
 	hover_label = Label.new()
-	left.add_child(hover_label)
+	hover_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hover_bg := StyleBoxFlat.new()
+	hover_bg.bg_color = Color(0, 0, 0, 0.65)
+	hover_bg.set_content_margin_all(4)
+	hover_label.add_theme_stylebox_override("normal", hover_bg)
+	hover_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	hover_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hover_label.visible = false
+	world_view.add_child(hover_label)
 
 	side_panel = SidePanel.new()
 	side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -333,6 +346,7 @@ func _update_build_label() -> void:
 	elif _build_message != "":
 		text += "   |   " + _build_message
 	build_label.text = text
+	build_label.tooltip_text = text
 
 
 ## 들판 위: 지형 칸 정보 한 줄 (사용자 결정 2026-12-13: 전국 1.4km 지형 칸)
@@ -343,30 +357,39 @@ func _on_field_hovered(cell: Vector2i) -> void:
 		var fm := wb.battle.field_map
 		var pos := Vector2(t) + Vector2(0.5, 0.5)
 		var k := fm.kind_at(pos)
-		hover_label.text = "%s 전장 (%d, %d) · %s%s · 이동 %d%% · 받는 피해 %d%%%s" % [wb.title(world), t.x, t.y,
+		_set_hover("%s 전장 (%d, %d) · %s%s · 이동 %d%% · 받는 피해 %d%%%s" % [wb.title(world), t.x, t.y,
 			WorldTerrain.NAMES[k], " (길)" if fm.is_road(pos) else "", roundi(fm.speed_mult(pos, false) * 100),
-			roundi(GameConfig.FIELD_TILE_DEFENSE[k] * 100), "" if fm.cavalry_ground(pos) else " · 기병 돌격 불가"]
+			roundi(GameConfig.FIELD_TILE_DEFENSE[k] * 100), "" if fm.cavalry_ground(pos) else " · 기병 돌격 불가"])
 		return
 	var p := Vector2(cell) + Vector2(0.5, 0.5)
 	if cell.x < 0 or cell.y < 0 or cell.x >= WorldTerrain.WIDTH or cell.y >= WorldTerrain.HEIGHT:
-		hover_label.text = ""
+		_set_hover("")
 		return
 	var k := WorldTerrain.at(p)
-	hover_label.text = "들판 (%d, %d) · 지형 %s · 길 행군 속도 %d%% · 들판 이동 %d%% · 숨기 %s" % [cell.x, cell.y, WorldTerrain.NAMES[k],
+	_set_hover("들판 (%d, %d) · 지형 %s · 길 행군 속도 %d%% · 들판 이동 %d%% · 숨기 %s" % [cell.x, cell.y, WorldTerrain.NAMES[k],
 		roundi(GameConfig.TERRAIN_ROAD_SPEED[k] * 100), roundi(GameConfig.TERRAIN_FIELD_SPEED[k] * 100),
-		"좋음" if GameConfig.TERRAIN_HIDE[k] <= 0.6 else ("조금" if GameConfig.TERRAIN_HIDE[k] < 1.0 else "없음")]
+		"좋음" if GameConfig.TERRAIN_HIDE[k] <= 0.6 else ("조금" if GameConfig.TERRAIN_HIDE[k] < 1.0 else "없음")])
 
 
 ## 마우스 아래 정보 한 줄
 func _on_hover_changed(city_id: int, x: int, y: int) -> void:
 	if city_id < 0:
-		hover_label.text = ""
+		_set_hover("")
 		return
 	var city := world.cities[city_id]
 	if x < 0:
-		hover_label.text = "%s (%s)" % [city.name, Realms.realm_name(world, city.realm)]
+		_set_hover("%s (%s)" % [city.name, Realms.realm_name(world, city.realm)])
 		return
 	var m := city.map
 	var where := "성안" if m.is_inside_wall(x, y) else "성 밖"
-	hover_label.text = "%s (%d, %d)  %s · 지형 %s · %s" % [city.name, x, y, where,
-			CityMap.TERRAIN_NAMES[m.get_terrain(x, y)], CityMap.STRUCTURE_NAMES[m.get_structure(x, y)]]
+	_set_hover("%s (%d, %d)  %s · 지형 %s · %s" % [city.name, x, y, where,
+			CityMap.TERRAIN_NAMES[m.get_terrain(x, y)], CityMap.STRUCTURE_NAMES[m.get_structure(x, y)]])
+
+
+## 지도 구석의 칸 정보 글자를 바꿈 (빈 글이면 숨김)
+func _set_hover(text: String) -> void:
+	hover_label.text = text
+	hover_label.visible = text != ""
+	# 글 길이가 바뀌면 크기를 다시 맞추고 지도 왼쪽 아래 구석에 붙임
+	hover_label.reset_size()
+	hover_label.position = Vector2(0, world_view.size.y - hover_label.size.y)

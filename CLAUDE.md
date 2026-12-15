@@ -35,7 +35,7 @@
 - 게임 도중 사람을 추가할 때는 `world.add_person()`을 쓴다 (생일 색인 `BirthdayIndex`에도 등록됨).
 - 도시별 연간 집계는 `CityData.count("births")` 등으로 올리고, 새해에 `LifecycleSystem`이 작년 칸으로 옮긴다.
 - 시스템 실행 순서: 날씨 → 생애주기 → 결혼·출산 → 경제 → 말 → 자연 발생 → 식량 이송·알림 → 유민 → 도적 → 인재 → 건설(방어건물) → 외교 → AI 군주 → 전쟁 → 상인 행렬. 유민은 경제 결산(`last_month_hunger`, `census`)을 보고 판단한다.
-- 도시 지도는 `CityData.map`(`CityMap`: 지형 + 구조물 두 겹, 칸 번호 = y*width+x). 처음 지도는 `MapGenerator`가 인구를 보고 만든다. 이 지도가 Phase 3 공성전 전장이 된다.
+- 도시 지도는 `CityData.map`(`CityMap`: 지형 + 구조물 두 겹, 칸 번호 = y*width+x). 처음 지도는 `MapGenerator`가 인구를 보고 만든다. 지도 한 변 `MAP_SIZE`(96칸, 1칸 ≈ 87m), 내성 크기는 cities.json 의 `wall_radius`(사용자 요청 2026-12-15: 성을 넓힘, 64칸·반지름 5~10 → 96칸·5~16). 지도 아래 범례는 `MapLegend`. 이 지도가 Phase 3 공성전 전장이 된다.
 - 건설 (사용자 결정 2026-12-12: 플레이어·AI 모두 방어건물만 지음. `data/buildings.json` = 판축성벽·해자): `ConstructionSystem.order()`로 착공(비용 선납, `CityMap.site_*`와 `site_queue`), 매일 `census.labor_power`로 진행. 건물 목록·비용은 `data/buildings.json`(`BuildingCatalog`).
 - 성벽 내구도와 군역 (사용자 결정 2026-12-12): `CityData.wall_condition`·`gate_condition`(0~100%). 매일 `ConstructionSystem`이 노역 작업력을 방어건물 공사에 먼저 쓰고, 공사가 없으면 `Walls.daily`로 성벽 관리(성벽·성문 칸 × `WALL_UPKEEP_WORK_PER_TILE`). 모자라거나 공사 중이면 낡고(성문은 `GATE_DECAY_SHARE` 배), `wall_upkeep_gold`를 켜면 모자란 만큼 금. 공성전에서 성문 내구도·성벽 위 사격에 곱함(`Walls.gate_hp_share`·`shot_share`). 성벽 칸 수는 `wall_tiles_cached`(매달 `Walls.recount`).
 - 내정 건물 자연 발생: 농경지·이방·관시·나루터·병영·군창은 짓지 않고 매달 `NaturalGrowthSystem`(`NaturalGrowth.monthly`)이 인구·병사 수에 맞춰 가까운 빈 칸에 조금씩 놓는다. 성마다 농업 한계 `farm_limit`·상업 한계 `market_limit`·`dock_limit`(처음 지도 × cities.json 의 `agri`·`commerce`, `NaturalGrowth.init_limits`), 인구 한계 `pop_cap`(농업 한계로 먹여 살릴 인구). 공방은 없앴다.

@@ -12,6 +12,9 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
+; 창이 화면보다 작거나 크면 글자·버튼을 같은 비율로 줄이거나 늘려 잘리지 않게 함 (2026-12-15)
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [rendering]
 
