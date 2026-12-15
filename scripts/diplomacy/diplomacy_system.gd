@@ -10,3 +10,4 @@ func get_system_name() -> String:
 func on_month_start(world: World) -> void:
 	Alliances.monthly(world)
 	Prisoners.monthly(world)
+	PrisonerFate.monthly_ai(world)  # AI 는 오래 데리고 있던 포로를 병사로 거둠

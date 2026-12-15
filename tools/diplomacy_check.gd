@@ -21,6 +21,7 @@ func _init() -> void:
 	_check_break_and_expiry()
 	_check_refusals()
 	_check_prisoners()
+	_check_prisoner_fate()
 	_check_trade()
 	print("결과: %s" % ("모두 통과" if _failed == 0 else "%d개 실패" % _failed))
 	quit(1 if _failed > 0 else 0)
@@ -191,6 +192,41 @@ func _make_prisoners(world: World, from_city: int, to_city: int, origin: int, ca
 			store.set_role(id, PopulationStore.Role.FARMER, world.today)
 			out.append(id)
 	return out
+
+
+## 포로 처분: 그냥 풀어 주기(신의 +), 편입(내 병사, 낮은 사기), 처형(죽음·신의 -·원한), AI 는 오래 잡은 포로를 편입
+func _check_prisoner_fate() -> void:
+	print("[포로 처분]")
+	var pair := _new_world()
+	var world: World = pair[0]
+	var store := world.store
+	var trust0 := world.realms[ME].trust
+	var freed := _make_prisoners(world, LUOYANG, JINLIU, DONG, ME, 3)
+	PrisonerFate.release(world, ME, DONG)
+	_expect("그냥 풀어 주면 돌아가고 신의가 오름", Prisoners.held(world, ME, DONG).is_empty()
+		and world.cities[store.city_id[freed[0]]].realm == DONG and store.role[freed[0]] == PopulationStore.Role.SOLDIER
+		and is_equal_approx(world.realms[ME].trust, minf(trust0 + GameConfig.PRISONER_RELEASE_TRUST, 100.0)),
+		"신의 %d → %d" % [int(trust0), int(world.realms[ME].trust)])
+	var taken := _make_prisoners(world, LUOYANG, JINLIU, DONG, ME, 3)
+	PrisonerFate.enlist(world, ME, DONG)
+	_expect("편입하면 내 도시의 평병사, 사기 낮음", Prisoners.held(world, ME, DONG).is_empty() and store.city_id[taken[0]] == JINLIU
+		and store.role[taken[0]] == PopulationStore.Role.SOLDIER and store.rank[taken[0]] == PopulationStore.Rank.COMMONER
+		and store.morale[taken[0]] == int(GameConfig.PRISONER_ENLIST_MORALE), "사기 %d" % store.morale[taken[0]])
+	var doomed := _make_prisoners(world, LUOYANG, JINLIU, DONG, ME, 3)
+	var trust1 := world.realms[ME].trust
+	PrisonerFate.execute(world, ME, DONG)
+	_expect("처형하면 죽고 신의가 떨어지고 원한", store.alive[doomed[0]] == 0 and Prisoners.held(world, ME, DONG).is_empty()
+		and world.realms[ME].trust < trust1 and world.diplomacy.has_grudge(DONG, ME),
+		"신의 %d → %d" % [int(trust1), int(world.realms[ME].trust)])
+	_expect("처형당한 세력은 동맹 거절", not AiDiplomacy.ally_offer(world, ME, DONG).ok, str(AiDiplomacy.ally_offer(world, ME, DONG).text))
+	# AI(동탁군)가 붙잡은 내 병사: 오래 데리고 있으면 편입
+	var mine := _make_prisoners(world, JINLIU, LUOYANG, ME, DONG, 2)
+	PrisonerFate.monthly_ai(world)
+	_expect("AI 는 잡은 지 얼마 안 된 포로는 그대로", Prisoners.held(world, DONG, ME).size() == 2)
+	world.today += GameConfig.PRISONER_AI_ENLIST_DAYS
+	PrisonerFate.monthly_ai(world)
+	_expect("AI 는 오래 잡은 포로를 편입", Prisoners.held(world, DONG, ME).is_empty() and store.role[mine[0]] == PopulationStore.Role.SOLDIER
+		and store.city_id[mine[0]] == LUOYANG)
 
 
 ## 물자 교환: 값어치 비율대로, 이윤만큼 덜 받음 (동맹이면 이윤 없음), 상대 비축 한도
