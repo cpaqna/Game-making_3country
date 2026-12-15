@@ -10,9 +10,7 @@ extends RefCounted
 ##       · 궁병 (붙으면 약함), 사기가 무너져 가는 적
 ##       · 기병은 창병의 정면을 피함 (창벽)
 ##     점수 = 거리 - 통솔/100 × 이점 합. 이점이 커도 너무 멀면 가까운 적을 침
-## 무력 = 개인 전투력에만 (BattleCombat.power). 단, 무력 HERO_MIGHT 이상인 용사는
-##   자기 백인단(전투의 가장 작은 단위)의 사기만 받쳐 줌: 용사 1명마다 잃는 사기 HERO_MORALE_CUT 덜함(최대 HERO_MORALE_CUT_MAX),
-##   용사가 쓰러지면 그 백인단 사기 HERO_DEATH_MORALE 하락
+## 무력 = 개인 전투력에만 (BattleCombat.power). 무력 HERO_MIGHT 이상 용사는 자기 십(10명)의 사기만 받침 (BattleSquads)
 
 const State := BattleUnit.State
 
@@ -28,27 +26,9 @@ static func reaction_ticks(battle: Battle, u: BattleUnit) -> int:
 	return roundi(GameConfig.ORDER_DELAY_MAX_TICKS * (1.0 - clampf(leadership(battle, u) / 100.0, 0.0, 1.0)))
 
 
-## 잃는 사기에 곱하는 배율 (통솔·용사)
+## 백인단이 잃는 사기에 곱하는 배율 (통솔)
 static func morale_loss_factor(battle: Battle, u: BattleUnit) -> float:
-	var lead := clampf(leadership(battle, u) / 100.0, 0.0, 1.0)
-	var hero := minf(u.heroes * GameConfig.HERO_MORALE_CUT, GameConfig.HERO_MORALE_CUT_MAX)
-	return (1.0 - GameConfig.LEAD_MORALE_CUT * lead) * (1.0 - hero)
-
-
-## 백인단 안의 살아 있는 용사 수 (전투를 시작할 때 셈)
-static func count_heroes(world: World, u: BattleUnit) -> int:
-	var n := 0
-	for i in u.members.size():
-		if u.alive[i] == 1 and world.store.might[u.members[i]] >= GameConfig.HERO_MIGHT:
-			n += 1
-	return n
-
-
-## 쓰러진 사람이 용사였으면 그 백인단 사기가 떨어짐
-static func on_member_killed(battle: Battle, u: BattleUnit, id: int) -> void:
-	if battle.world.store.might[id] >= GameConfig.HERO_MIGHT and u.heroes > 0:
-		u.heroes -= 1
-		u.morale -= GameConfig.HERO_DEATH_MORALE
+	return 1.0 - GameConfig.LEAD_MORALE_CUT * clampf(leadership(battle, u) / 100.0, 0.0, 1.0)
 
 
 ## 전진하는 부대가 노릴 적 (싸우는 적 중에서. 없으면 null)

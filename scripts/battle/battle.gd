@@ -2,14 +2,12 @@ class_name Battle
 extends RefCounted
 ## 전투 하나를 처음부터 끝까지 진행합니다. (설계서 4-B, 4-D 단일 전투 엔진)
 ##
-## 화면이 있든 없든 똑같이 step() 을 한 틱씩 부르기만 하면 됩니다. (관찰자 효과 없음)
-## 화면(나중 단계)은 units 의 위치·상태를 읽어서 그리기만 합니다.
-##
+## 화면이 있든 없든 똑같이 step() 을 한 틱씩 부르기만 하면 됩니다. (관찰자 효과 없음, 화면은 units 를 읽기만)
 ## 한 틱의 순서:
-##   1. 부대마다 상태 판단 (패주·질서 후퇴 여부)
-##   2. 이동: 전진 부대는 가장 가까운 적에게, 후퇴·패주 부대는 자기 진영 쪽으로
-##   3. 교전: 붙어 있는 적끼리 서로 침 (BattleCombat)
-##   4. 사기 갱신, 지휘관 승계
+##   1. 전령 명령, 부대마다 상태 판단 (패주·질서 후퇴 여부)
+##   2. 이동: 전진 부대는 노릴 적에게(BattleTactics), 후퇴·패주 부대는 자기 진영 쪽으로
+##   3. 화살(BattleArchery), 교전: 붙어 있는 적끼리 서로 침 (BattleCombat)
+##   4. 사기 갱신, 무너진 십(10명)은 달아남(BattleSquads)
 ##   5. 끝났는지 확인: 한쪽에 싸울 수 있는 부대가 없으면 끝
 ## 끝나면 finish() 가 체력·사기·경험치를 사람 데이터에 돌려쓰고, 패주병을 생포 처리합니다.
 
@@ -23,12 +21,12 @@ var tick := 0
 var finished := false
 ## 이긴 쪽 (0, 1), 무승부 -1
 var winner := -1
-## 결과 집계: killed[편] 전사, captured[편] 붙잡힌 수, escaped[편] 살아서 돌아간 수
+## 결과 집계: 전사, 붙잡힌 수, 살아서 돌아간 수, 십이 무너져 먼저 달아난 수(BattleSquads), 기병과 함께 죽은 말 수
 var killed := [0, 0]
 var captured := [0, 0]
-## 기병이 쓰러질 때 함께 죽은 말 수
-var horses_lost := [0, 0]
 var escaped := [0, 0]
+var fled := [0, 0]
+var horses_lost := [0, 0]
 ## 길 위의 전령들 (BattleOrders.Messenger), 양쪽 본진 위치
 var messengers: Array = []
 var hq: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
@@ -86,10 +84,10 @@ static func prepare_unit(u: BattleUnit, side: int) -> void:
 	u.shot_target = null
 
 
-## 본진 = 처음 진을 친 부대들의 가운데 (전령이 여기서 출발). 백인단마다 용사 수도 셈
+## 본진 = 처음 진을 친 부대들의 가운데 (전령이 여기서 출발). 백인단마다 십(10명) 사기도 새로
 func compute_hq() -> void:
 	for u in units:
-		u.heroes = BattleTactics.count_heroes(world, u)
+		BattleSquads.init(u)
 	for side in 2:
 		var total := Vector2.ZERO
 		var n := 0
@@ -149,6 +147,7 @@ func step() -> void:
 	for u in units:
 		u.engaged_ticks = u.engaged_ticks + 1 if u.state == State.ENGAGED else 0  # 기병 돌격 시간
 	_update_morale(deaths_before)
+	BattleSquads.update(self)  # 사기가 무너진 십은 달아남
 	_check_end()
 
 
@@ -313,7 +312,7 @@ func _update_morale(before: PackedInt32Array) -> void:
 		if not u.is_on_field():
 			continue
 		var dead := before[i] - u.alive_count
-		var keep := BattleTactics.morale_loss_factor(self, u)  # 통솔·용사가 사기를 받침
+		var keep := BattleTactics.morale_loss_factor(self, u)  # 통솔이 사기를 받침 (용사는 자기 십만: BattleSquads)
 		if dead > 0:
 			u.morale -= float(dead) / maxi(u.start_count, 1) * 100.0 * GameConfig.MORALE_LOSS_PER_PCT_DEAD * keep
 		if u.flanked_this_tick:
@@ -343,6 +342,7 @@ func _check_end() -> void:
 
 func finish() -> void:
 	finished = true
+	BattleSquads.finish_fled(self)  # 먼저 달아난 십은 군대를 떠나 고향으로
 	var store := world.store
 	var rng := world.rng
 	for u in units:
@@ -380,7 +380,7 @@ func kill_member(u: BattleUnit, i: int) -> void:
 	u.alive_count -= 1
 	killed[u.side] += 1
 	var id := u.members[i]
-	BattleTactics.on_member_killed(self, u, id)  # 용사가 쓰러지면 그 백인단 사기 하락
+	BattleSquads.on_killed(self, u, i)  # 같은 십의 사기 손실 (용사면 더 크게)
 	world.cities[world.store.city_id[id]].count("killed")
 	LifecycleSystem.die(world, id)
 	# 기병이 쓰러지면 말도 함께 죽을 수 있음 (살아남은 말은 부대가 데리고 감)
@@ -396,5 +396,5 @@ func kill_member(u: BattleUnit, i: int) -> void:
 func summary() -> String:
 	var names := [world.cities[side_city[0]].name, world.cities[side_city[1]].name]
 	var w: String = "무승부" if winner < 0 else "%s 승리" % names[winner]
-	return "%s (%d틱) | %s: 전사 %d · 포로 %d · 귀환 %d | %s: 전사 %d · 포로 %d · 귀환 %d" % [
-		w, tick, names[0], killed[0], captured[0], escaped[0], names[1], killed[1], captured[1], escaped[1]]
+	return "%s (%d틱) | %s: 전사 %d · 포로 %d · 귀환 %d · 이탈 %d | %s: 전사 %d · 포로 %d · 귀환 %d · 이탈 %d" % [w, tick,
+		names[0], killed[0], captured[0], escaped[0], fled[0], names[1], killed[1], captured[1], escaped[1], fled[1]]

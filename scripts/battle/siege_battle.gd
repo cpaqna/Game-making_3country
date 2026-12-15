@@ -152,6 +152,7 @@ func step() -> void:
 	SiegeFire.burn_damage(self)
 	BattleCombat.resolve(self)
 	_update_morale(before)
+	BattleSquads.update(self)
 	_check_end()
 
 

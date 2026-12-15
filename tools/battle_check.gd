@@ -30,7 +30,7 @@ func _check_basic() -> void:
 	_expect("승패가 남", b.winner >= 0, "승자 %d" % b.winner)
 	_expect("전사자가 인구에서 빠짐", alive_before - world.store.alive_count == dead and dead > 0, "인구 %d → %d, 전사 %d" % [alive_before, world.store.alive_count, dead])
 	_expect("도시 집계", world.cities[0].this_year.killed == b.killed[0] and world.cities[1].this_year.killed == b.killed[1], "진류 %d, 제남 %d" % [world.cities[0].this_year.killed, world.cities[1].this_year.killed])
-	_expect("모두 처리됨", b.killed[0] + b.captured[0] + b.escaped[0] == 1000 and b.killed[1] + b.captured[1] + b.escaped[1] == 1000, "합계 확인")
+	_expect("모두 처리됨", b.killed[0] + b.captured[0] + b.escaped[0] + b.fled[0] == 1000 and b.killed[1] + b.captured[1] + b.escaped[1] + b.fled[1] == 1000, "합계 확인")
 	if b.winner >= 0 and b.captured[1 - b.winner] > 0:
 		var loser_city: int = b.side_city[1 - b.winner]
 		print("   포로 %d명이 %s 농민이 됨" % [b.captured[1 - b.winner], world.cities[b.side_city[b.winner]].name])
