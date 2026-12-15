@@ -989,11 +989,8 @@ const AI_ARCHER_SHARE := 0.3
 const ORDER_DELAY_MAX_TICKS := 5
 ## 통솔 100 일 때 잃는 사기가 줄어드는 비율 (통솔 50 이면 절반만큼)
 const LEAD_MORALE_CUT := 0.5
-## 용사: 무력이 이 이상인 병사. 1명마다 그 백인단이 잃는 사기 HERO_MORALE_CUT 덜함(최대 HERO_MORALE_CUT_MAX), 쓰러지면 사기 하락
+## 용사: 무력이 이 이상인 병사. 자기 십(10명)의 사기만 받침 (아래 십 구역 HERO_SQUAD_*)
 const HERO_MIGHT := 80.0
-const HERO_MORALE_CUT := 0.1
-const HERO_MORALE_CUT_MAX := 0.3
-const HERO_DEATH_MORALE := 8.0
 ## 부대 지능: 통솔 100 일 때 이만큼(칸) 더 멀어도 노릴 만한 상대 (다른 아군과 싸우는 적의 옆구리 / 궁병 / 무너져 가는 적)
 ## 기병은 창병 정면을 이만큼 꺼림
 const TACTIC_FLANK_BONUS := 4.0
@@ -1025,3 +1022,17 @@ const SQUARE_SIDE_MULT := 1.2
 ## 봉시진: 옆·뒤를 맞으면 이만큼 더 아픔 (앞으로 쏠린 대열), 정면도 좁아서 이만큼 더 맞음
 const WEDGE_FLANK_EXTRA := 1.3
 const WEDGE_TAKEN := 1.1
+
+# ─────────────────────────────────────────────
+# 십(什): 10명 단위 사기 (2026-12-15 사용자: "쭉쭉 진행". 무력 높은 용사는 가장 작은 단위 사기에만 영향)
+# ─────────────────────────────────────────────
+## 십 하나의 인원 (백인단 부대원 순서대로 10명씩. 앞쪽 십이 전열)
+const SQUAD_SIZE := 10
+## 같은 십의 동료가 한 명 쓰러질 때마다 그 십만 더 잃는 사기
+const SQUAD_LOSS_PER_DEATH := 6.0
+## 살아 있는 용사가 있는 십은 위 사기 손실이 이만큼 줄어듦, 용사가 쓰러지면 그 십만 이만큼 더 잃음
+const HERO_SQUAD_CUT := 0.5
+const HERO_SQUAD_DEATH := 20.0
+## 백인단 사기 - 십의 손실이 ROUT_MORALE 이하가 되면 그 십은 대열을 버리고 달아남 (살아서 고향으로)
+## 십 하나가 달아날 때 남은 백인단이 잃는 사기
+const SQUAD_FLEE_MORALE := 3.0
