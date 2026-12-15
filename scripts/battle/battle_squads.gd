@@ -8,7 +8,7 @@ extends RefCounted
 ##     · 그 십에 살아 있는 용사(무력 HERO_MIGHT 이상)가 있으면 손실이 HERO_SQUAD_CUT 만큼 줄어듦
 ##     · 용사가 쓰러지면 그 십만 HERO_SQUAD_DEATH 더 잃음 (사용자 결정: 용사는 가장 작은 단위 사기에만)
 ## - 십의 사기(백인단 사기 - 손실)가 ROUT_MORALE 이하가 되면 그 십은 대열을 버리고 달아남:
-##     전장에서 빠지고(fled) 전투가 끝나면 군대를 떠나 고향 도시로 (BattleSquads.finish_fled)
+##     전장에서 빠지고(fled) 전투가 끝나면 쫓기거나 다시 대열로 돌아오거나 고향으로 (BattlePursuit.settle_fled)
 ##     남은 백인단은 SQUAD_FLEE_MORALE 만큼 사기를 잃음
 ## - 백인단 사기 자체가 ROUT_MORALE 이하면 예전처럼 백인단 전체가 패주
 
@@ -86,17 +86,3 @@ static func _flee(u: BattleUnit, s: int) -> int:
 			n += 1
 	return n
 
-
-## 전투가 끝나면 달아난 사람은 군대를 떠나 고향 도시로 (군대 명부에서 빠짐, 체력·사기는 낮은 채로)
-static func finish_fled(battle: Battle) -> void:
-	var store := battle.world.store
-	for u in battle.units:
-		for i in u.fled.size():
-			if u.fled[i] == 0:
-				continue
-			var id := u.members[i]
-			if store.alive[id] == 0:
-				continue
-			store.set_army(id, PopulationStore.NO_ID)
-			store.set_stamina(id, maxi(int(u.hp[i]), 1))
-			store.set_morale(id, int(GameConfig.ROUT_MORALE))

@@ -26,6 +26,8 @@ var killed := [0, 0]
 var captured := [0, 0]
 var escaped := [0, 0]
 var fled := [0, 0]
+var regrouped := [0, 0]       # 달아났다가 전투 뒤 다시 대열로 (BattlePursuit)
+var pursuit_killed := [0, 0]  # killed 중 추격에 베인 수
 var horses_lost := [0, 0]
 ## 길 위의 전령들 (BattleOrders.Messenger), 양쪽 본진 위치
 var messengers: Array = []
@@ -342,25 +344,17 @@ func _check_end() -> void:
 
 func finish() -> void:
 	finished = true
-	BattleSquads.finish_fled(self)  # 먼저 달아난 십은 군대를 떠나 고향으로
+	BattlePursuit.settle_fled(self)  # 흩어진 십: 이긴 쪽은 일부 다시 대열로, 진 쪽은 쫓기거나 고향으로
 	var store := world.store
-	var rng := world.rng
+	var chase := BattlePursuit.power(self)  # 이긴 쪽 추격 세기 (기병이 많을수록 셈)
 	for u in units:
 		var keep_morale := clampi(roundi(u.morale), 0, 150)
 		for i in u.members.size():
 			if u.alive[i] == 0:
 				continue
 			var id := u.members[i]
-			# 진 쪽 패주병 중 아직 전장에 남은 사람은 일부 붙잡힘 → 이긴 쪽 도시의 농민이 됨
-			if winner >= 0 and u.side != winner and u.state == State.ROUT and rng.randf() < GameConfig.CAPTURE_CHANCE:
-				captured[u.side] += 1
-				# 외교 포로 명단에 올림 (원래 세력·계급을 기억해 두었다가 교환·몸값으로 돌려보냄, Phase 4-⑥)
-				Prisoners.record(world, id, world.cities[u.city_id].realm, world.cities[side_city[winner]].realm, store.rank[id])
-				store.set_army(id, PopulationStore.NO_ID)  # 포로는 군대에서 빠짐
-				store.set_city(id, side_city[winner])
-				store.set_role(id, PopulationStore.Role.FARMER, world.today)
-				store.set_rank(id, PopulationStore.Rank.COMMONER)
-				store.set_stamina(id, maxi(int(u.hp[i]), 1))
+			# 진 쪽 패주병은 쫓겨 일부 베이거나 붙잡힘 (붙잡히면 이긴 쪽 도시 농민·포로 명단)
+			if BattlePursuit.chase(self, u, i, chase):
 				continue
 			escaped[u.side] += 1
 			store.set_stamina(id, maxi(int(u.hp[i]), 1))
@@ -396,5 +390,6 @@ func kill_member(u: BattleUnit, i: int) -> void:
 func summary() -> String:
 	var names := [world.cities[side_city[0]].name, world.cities[side_city[1]].name]
 	var w: String = "무승부" if winner < 0 else "%s 승리" % names[winner]
-	return "%s (%d틱) | %s: 전사 %d · 포로 %d · 귀환 %d · 이탈 %d | %s: 전사 %d · 포로 %d · 귀환 %d · 이탈 %d" % [w, tick,
-		names[0], killed[0], captured[0], escaped[0], fled[0], names[1], killed[1], captured[1], escaped[1], fled[1]]
+	return "%s (%d틱) | %s: 전사 %d(추격 %d) · 포로 %d · 귀환 %d(수습 %d) · 이탈 %d | %s: 전사 %d(추격 %d) · 포로 %d · 귀환 %d(수습 %d) · 이탈 %d" % [w, tick,
+		names[0], killed[0], pursuit_killed[0], captured[0], escaped[0], regrouped[0], fled[0],
+		names[1], killed[1], pursuit_killed[1], captured[1], escaped[1], regrouped[1], fled[1]]

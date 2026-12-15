@@ -367,8 +367,16 @@ const ROUT_MORALE := 20.0
 const RETREAT_STAMINA := 35.0
 ## 질서 후퇴 중에는 통솔 100 기준으로 받는 피해가 이만큼 줄어듦 (통솔 50이면 절반만큼)
 const RETREAT_DAMAGE_CUT := 0.5
-## 전투가 끝날 때 전장에 남은 패주병이 붙잡힐 확률 (붙잡히면 이긴 쪽 도시 농민이 됨)
+## 전투가 끝날 때 쫓기는 패주병(패주 백인단·흩어진 십)이 붙잡힐 확률 (붙잡히면 이긴 쪽 도시 농민이 됨, BattlePursuit)
 const CAPTURE_CHANCE := 0.3
+## 추격 (2026-12-15): 쫓기는 패주병이 베일 확률 (보병만으로 쫓을 때. 위 두 확률에 추격 세기를 곱함)
+const PURSUIT_KILL := 0.1
+## 이긴 쪽 살아남은 병사 중 기병 비율 1당 더하는 추격 세기 (기병 30% → 1 + 0.6)
+const PURSUIT_CAVALRY := 2.0
+## 말 탄 패잔병은 이만큼만 잡힘
+const PURSUIT_MOUNTED_ESCAPE := 0.5
+## 이긴 쪽에서 흩어졌던 십 병사가 전투 뒤 다시 대열로 돌아올 확률 (나머지는 고향으로)
+const REGROUP_CHANCE := 0.6
 ## 한 번 칠 때마다 쌓이는 무력 경험치, 이긴 지휘관의 통솔 경험치
 const HIT_XP_MIGHT := 0.02
 const WIN_XP_LEADERSHIP := 1.0
