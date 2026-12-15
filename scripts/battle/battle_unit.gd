@@ -42,6 +42,8 @@ var hits := PackedInt32Array()
 ## 기병 백인단인지 (부대 전체가 말을 탐, Horses) / 데리고 있는 말 수 (말을 잃으면 줄고, 돌아오면 도시 마구간으로)
 var cavalry := false
 var horses := 0
+## 진형 (BattleFormation.Kind: 횡진·방진·봉시진)
+var formation := 0
 ## 살아 있는 용사 수 (무력 HERO_MIGHT 이상, BattleTactics), 전령이 전한 뒤 아직 따르지 않은 명령과 남은 틱
 var heroes := 0
 var pending_order := 0

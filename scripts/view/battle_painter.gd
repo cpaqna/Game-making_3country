@@ -4,6 +4,7 @@ extends RefCounted
 ##
 ## 백인단 하나 = 바라보는 방향으로 돌린 네모 블록. 남은 인원이 줄수록 블록이 작아집니다.
 ##   빨강 = 0쪽(공격·먼저 온 쪽), 파랑 = 1쪽(수비·상대). 후퇴 중이면 옅게, 패주 중이면 회색.
+##   진형: 횡진 = 옆으로 넓은 네모, 방진 = 정사각형, 봉시진 = 앞이 뾰족한 쐐기
 ##   병종: 기병 = 앞쪽 흰 삼각형, 궁병 = 뒤쪽 흰 활 모양(쏘는 중이면 상대까지 옅은 화살 선), 창병 = 표시 없음
 ##   블록 위 막대 = 사기 (초록 → 빨강), 안쪽 점 = 지휘관 생존 표시. 흰 점 = 길 위의 전령
 ## 야전이면 그 자리의 상세 지형(FieldMap) 칸과 길을 먼저 깔고,
@@ -111,14 +112,22 @@ static func draw_unit(ci: CanvasItem, u: BattleUnit, tile: float, origin: Vector
 	var center := origin + u.pos * tile
 	var ratio := sqrt(float(u.alive_count) / maxi(u.start_count, 1))
 	var across := u.facing.orthogonal()
-	var half_w := 0.6 * tile * ratio   # 옆으로 넓은 대열
+	var half_w := 0.6 * tile * ratio   # 옆으로 넓은 대열 (횡진)
 	var half_d := 0.3 * tile * maxf(ratio, 0.4)
+	if u.formation == BattleFormation.Kind.SQUARE:
+		half_w = 0.42 * tile * ratio  # 방진: 네모
+		half_d = half_w
 	var pts := PackedVector2Array([
 		center + across * half_w + u.facing * half_d,
 		center - across * half_w + u.facing * half_d,
 		center - across * half_w - u.facing * half_d,
 		center + across * half_w - u.facing * half_d,
 	])
+	if u.formation == BattleFormation.Kind.WEDGE:
+		# 봉시진: 앞이 뾰족한 쐐기 (pts[0]~[1] 이 앞쪽 변이 되도록 끝점 둘을 가운데로 모음)
+		var tip := center + u.facing * half_d * 2.0
+		pts = PackedVector2Array([tip + across * 0.01, tip - across * 0.01,
+			center - across * half_w - u.facing * half_d, center + across * half_w - u.facing * half_d])
 	var color: Color = SIDE_COLORS[u.side]
 	match u.state:
 		BattleUnit.State.RETREAT:

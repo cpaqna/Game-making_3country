@@ -75,6 +75,7 @@ static func prepare_unit(u: BattleUnit, side: int) -> void:
 	u.order = 0
 	u.pending_order = 0
 	u.order_wait = 0
+	u.formation = BattleFormation.Kind.LINE
 	u.flanked_this_tick = false
 	u.engaged_ticks = 0
 	u.hits.resize(u.members.size())
@@ -227,12 +228,12 @@ func _move(u: BattleUnit) -> void:
 			u.state = State.GONE  # 전장을 벗어남 (살아서 돌아감)
 
 
-## 기병은 들판에서 빨리 움직임 (공성전은 SiegeBattle 이 따로 움직이므로 해당 없음)
-## 상세 지형이 있으면 발밑 칸의 지형만큼 느려지고, 기병은 평지·길에서만 빨리 달림 (FieldMap.speed_mult)
+## 들판 이동 배율: 진형(방진 느림·봉시진 조금 빠름) × 기병(빠름) × 상세 지형(FieldMap.speed_mult, 기병은 평지·길에서만 빠름)
 func _speed_mult(u: BattleUnit) -> float:
+	var f := BattleFormation.speed_mult(u)
 	if field_map != null:
-		return field_map.speed_mult(u.pos, u.cavalry)
-	return GameConfig.CAVALRY_SPEED_MULT if u.cavalry else 1.0
+		return field_map.speed_mult(u.pos, u.cavalry) * f
+	return f * (GameConfig.CAVALRY_SPEED_MULT if u.cavalry else 1.0)
 
 
 ## 궁병 사거리와 화살에 맞는 배율 (들판. SiegeBattle 은 사거리가 길고 성벽 뒤 수비병을 가림)
