@@ -16,7 +16,10 @@ static func city_brief(world: World, city_id: int) -> String:
 		city.name, color, Realms.realm_name(world, city.realm)]
 	t += "%s\n" % city.description
 	if city.historical_population > 0:
-		t += "[color=#bbbbbb]실제 %s 인구 %s명 (140년 호구 조사)[/color]\n" % [city.commandery, comma(city.historical_population)]
+		# 140년 조사는 군 전체(현 여러 개) 인구. 190년 값은 난리 피해를 어림한 것.
+		var county_text := " %d개 현 전체" % city.counties if city.counties > 0 else ""
+		t += "[color=#bbbbbb]실제 %s%s 인구: 140년 %s명 → 190년 어림 %s명[/color]\n" % [city.commandery, county_text,
+			comma(city.historical_population), comma(roundi(city.historical_population * city.loss_190))]
 	if not Intel.knows_city(world, world.player_realm, city_id):
 		# 정보망 밖: 누구나 아는 것(주인·대략 인구)만 (Phase 4-⑥)
 		t += "인구 %s명\n" % Intel.rough_count(city.census.population)
