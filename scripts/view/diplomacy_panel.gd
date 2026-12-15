@@ -1,6 +1,6 @@
 class_name DiplomacyPanel
 extends VBoxContainer
-## 옆 패널의 "외교" 탭 (Phase 4-⑥ 2부): 동맹, 포로 교환, 물자 교환.
+## 옆 패널의 "외교" 탭 (Phase 4-⑥ 2부): 동맹, 포로 교환·처분(풀어 주기·편입·처형), 물자 교환.
 ##
 ## 위에서 상대 세력을 고르면(지도에서 그 세력 도시를 눌러도 됨) 관계·포로·예상 값이 보이고,
 ## 버튼으로 제안합니다. 상대가 받아들일지는 AiDiplomacy 가 이해관계로 판단하고, 실행은 Alliances·Prisoners·Trade 가 합니다.
@@ -47,6 +47,10 @@ func setup(p_game: GameLoop) -> void:
 	buttons.add_child(_button("포로 맞교환", func() -> void: _act(Prisoners.swap(game.world, _me(), _picked_realm))))
 	buttons.add_child(_button("몸값 받고 풀어 주기", func() -> void: _act(Prisoners.ransom_out(game.world, _me(), _picked_realm))))
 	buttons.add_child(_button("몸값 내고 데려오기", func() -> void: _act(Prisoners.ransom_in(game.world, _me(), _picked_realm))))
+	# 포로 처분 (PrisonerFate): 풀어 주기·편입·처형
+	buttons.add_child(_button("그냥 풀어 주기 (신의 +%d)" % int(GameConfig.PRISONER_RELEASE_TRUST), func() -> void: _act(PrisonerFate.release(game.world, _me(), _picked_realm))))
+	buttons.add_child(_button("우리 병사로 편입", func() -> void: _act(PrisonerFate.enlist(game.world, _me(), _picked_realm))))
+	buttons.add_child(_button("처형 (신의 -%d, 원한)" % int(GameConfig.PRISONER_EXECUTE_TRUST), func() -> void: _act(PrisonerFate.execute(game.world, _me(), _picked_realm))))
 
 	var trade := HFlowContainer.new()
 	add_child(trade)

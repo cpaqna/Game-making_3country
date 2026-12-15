@@ -688,6 +688,13 @@ const PRISONER_VALUE := 20.0
 const PRISONER_RANK_MULT := [1.0, 2.0, 5.0, 15.0, 50.0, 10.0]
 ## 몸값을 받고 풀어 줄 때 상대가 내는 비율 (값어치 × 이 비율)
 const RANSOM_SHARE := 0.8
+## 포로 처분 (2026-12-15, PrisonerFate): 그냥 풀어 주면 신의 +, 처형하면 신의 - (그 세력은 원한)
+const PRISONER_RELEASE_TRUST := 5.0
+const PRISONER_EXECUTE_TRUST := 15.0
+## 편입한 포로 병사의 처음 사기 (낮아서 비축이 모자라면 먼저 탈영하고 전투에서 쉽게 무너짐)
+const PRISONER_ENLIST_MORALE := 30.0
+## AI 는 포로를 이 날수 넘게 데리고 있으면 편입함
+const PRISONER_AI_ENLIST_DAYS := 180
 
 ## 물자 교환: 1단위의 값어치 (식량 기준). 상대는 이윤 TRADE_MARGIN 을 붙이고(동맹이면 없음), 신의가 낮으면 더 붙임
 const TRADE_VALUE := {"food": 1.0, "goods": 25.0, "gold": 25.0, "horses": 750.0}
