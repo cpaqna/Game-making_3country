@@ -13,7 +13,7 @@
 - 로직과 화면을 분리한다.
   - `scripts/data/`: 순수 데이터 (인구 저장소, 도시, 세력, JSON 로더)
   - `scripts/sim/`: 데이터를 바꾸는 시뮬레이션 규칙 (생성, 생애주기, 경제 등)
-  - `scripts/battle/`: 전투 엔진 (`Battle`, `BattleUnit`, `BattleCombat`, `BattleArchery`, `BattleTactics`, `BattleFormation`, `BattleSquads`, `ArmyBuilder`, 공성전 `SiegeBattle`·`SiegeMap`(AStarGrid2D 길찾기)). 화면과 무관하게 `step()` 한 틱씩 진행 (설계서 4-D 관찰자 효과 없음)
+  - `scripts/battle/`: 전투 엔진 (`Battle`, `BattleUnit`, `BattleCombat`, `BattleArchery`, `BattleTactics`, `BattleFormation`, `BattleSquads`, `BattlePursuit`, `ArmyBuilder`, 공성전 `SiegeBattle`·`SiegeMap`(AStarGrid2D 길찾기)). 화면과 무관하게 `step()` 한 틱씩 진행 (설계서 4-D 관찰자 효과 없음)
   - `scripts/view/`: 화면. World를 읽기만 하고 값을 바꾸지 않는다.
 - 조정 가능한 숫자는 `scripts/core/game_config.gd` 또는 `data/*.json`에 모은다. 코드 중간에 숫자를 직접 쓰지 않는다.
 - 변수와 함수 이름은 영어(snake_case), 화면 글자는 한국어.
@@ -51,6 +51,7 @@
 - 병종 (사용자 결정 2026-12-13: 창병·궁병·기병): `BattleUnit.archer`(궁병)·`cavalry`(기병), 둘 다 아니면 창병(`kind_name`). 출정 때 `Expedition.arm_archers`가 뒤쪽 백인단부터 궁병으로(화살값 `ARCHER_GOLD_EXTRA`), AI 는 `AI_ARCHER_SHARE`. 야전에서 궁병은 뒷줄에 서고(`Battle._deploy`) 사거리 `ARCHER_RANGE` 안에서 멈춰 `BattleArchery`가 매 `ARCHER_VOLLEY_TICKS` 틱 일제 사격(전투마다 `ARCHER_VOLLEYS`번), 맞붙으면 `ARCHER_MELEE_MULT`. 창병 정면에는 기병 돌격이 안 먹히고(`BattleCombat.charge_works`) 창병은 기병을 `SPEAR_VS_CAVALRY`배로 침. 공성전(2026-12-15): 수비 병사의 `GARRISON_ARCHER_SHARE`는 궁병(성벽 위 사격에 먼저 오르고 `WALL_ARCHER_MULT`배), 공격측 궁병은 매립하지 않고 해자 바깥에 서서(`SiegeArchers.spot`) 사거리 `SIEGE_ARCHER_RANGE`로 쏘며 성문이 뚫리기 전 성안 수비병은 `SIEGE_WALL_COVER`배만 맞음(`Battle.cover_mult`).
 - 장수 능력 (사용자 결정 2026-12-13): `BattleTactics`(scripts/battle/battle_tactics.gd). 백인단 지휘관 통솔 = 명령 속도(전령이 닿은 뒤 `pending_order`를 `ORDER_DELAY_MAX_TICKS`×(1-통솔/100) 틱 뒤에 따름, `BattleOrders.update`)·사기(잃는 사기 × (1 - `LEAD_MORALE_CUT`×통솔/100))·부대 지능(`pick_target`: 통솔이 높을수록 옆구리·궁병·무너지는 적을 고르고 기병은 창병 정면을 피함, `TACTIC_*`). 무력은 개인 전투력만.
 - 10명 단위(什) 사기 (2026-12-15): `BattleSquads`(scripts/battle/battle_squads.gd). 백인단 병사를 `SQUAD_SIZE`명씩 묶어 단위별 사기 손실(`BattleUnit.squad_loss`)을 따로 셈: 동료가 죽으면 그 단위만 `SQUAD_LOSS_PER_DEATH`, 무력 `HERO_MIGHT` 이상 용사가 있는 단위는 `HERO_SQUAD_CUT`만큼 덜, 용사가 죽으면 `HERO_SQUAD_DEATH` 더. 백인단 사기 - 단위 손실이 `ROUT_MORALE` 이하인 단위는 흩어져 도망(`Battle.fled`, 전투 뒤 군대에서 빠짐)하고 백인단 사기 `SQUAD_FLEE_MORALE` 하락.
+- 추격과 패잔병 수습 (2026-12-15): `BattlePursuit`(scripts/battle/battle_pursuit.gd), `Battle.finish`에서. 진 쪽 패주 백인단 병사와 흩어진 십 병사를 이긴 쪽이 쫓아 `PURSUIT_KILL`로 베고 `CAPTURE_CHANCE`로 사로잡음(둘 다 × 추격 세기 = 1 + `PURSUIT_CAVALRY` × 이긴 쪽 기병 비율, 말 탄 패잔병은 × `PURSUIT_MOUNTED_ESCAPE`). 이긴 쪽의 흩어진 병사는 `REGROUP_CHANCE`만큼 다시 대열로(군대에 남음, `Battle.regrouped`), 나머지·무승부는 고향으로. 추격에 베인 수는 `Battle.pursuit_killed`(killed 에 포함).
 - 진형 (2026-12-15, 들판 전투만): `BattleFormation`(scripts/battle/battle_formation.gd), `BattleUnit.formation`. 전령 명령 `FORM_LINE`·`FORM_SQUARE`·`FORM_WEDGE`는 진형만 바꾸고 돌격·사수·후퇴 명령은 그대로. 방진 = 느림·약하게 침·옆뒤를 맞아도 `SQUARE_SIDE_MULT`까지만·무너지지 않음·돌격 안 먹힘. 봉시진 = 조금 빠름·세게 침(`FORMATION_ATTACK`)·정면 `WEDGE_TAKEN`·옆뒤 `WEDGE_FLANK_EXTRA`배 더 맞음.
 - 말·기병 (사용자 결정 2026-12-12: 말은 매우 비싸 따로 셈, 기병에 쓰고 수레는 소): 도시별 `CityData.horses`(마릿수만), 말 산지 `horse_land`(cities.json: 장안·북평). 규칙은 `Horses`(시작 수·번식·굶주림·시장 구매), 매달 `HorseSystem`. 말은 하루 식량 HORSE_FOOD_PER_DAY(도시 EconomySystem, 출정 중 `Army.daily_food`). 출정 때 `Expedition.mount`가 백인단 단위로 태움 → `BattleUnit.cavalry`/`horses`; 들판에서 속도·돌격 배율(공성전은 해당 없음), 쓰러지면 말도 확률로 죽음, 도시에 들어가면 말은 그 도시로. 물자 교환 종류 "horses".
 - 전국 지도 (Phase 4): 도시 15곳·약 30만 명(cities.json 의 historical_population × population_scale). 시험장 숫자는 data/testbed_cities.json 에 고정. 도시 주인은 `CityData.realm`(세력 ID, -1 = 공백지), 세력은 `World.realms`(`RealmData`, `data/realms.json`), 길은 `World.roads`와 `CityData.neighbors`(cities.json 의 roads 로 채움). 세력 계산은 `Realms`(도시 목록·합계·군주·행군 일수). 플레이어 세력은 `World.player_realm`; 내정·말·출정 창은 플레이어 도시만 보여 준다.
@@ -84,6 +85,7 @@
   `godot --headless --path . --script res://tools/culture_check.gd` (문화: 상업·인구에 따른 학당 확률·한계·굶주림 때 안 생김·3년 학당 증가와 교화도·굶주림에 문 닫음. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/troop_check.gd` (병종: 궁병 사격·뒷줄·상성 창병>기병>궁병·섞은 군대·출정 편성과 화살값. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/commander_check.gd` (장수 능력: 통솔별 명령 속도·사기·10명 단위 사기·용사·부대 지능·통솔 높은 쪽이 이김. 실패 시 종료코드 1)
+  `godot --headless --path . --script res://tools/pursuit_check.gd` (추격: 패주병 베임·붙잡힘·기병 추격·말 탄 패잔병·흩어진 십 수습과 귀향·합계. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/formation_check.gd` (진형: 전령으로 바꾸기·공성전엔 없음·방진/봉시진 규칙·기병 앞 방진·정면 봉시진. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/field_check.gd` (야전 상세 지형: 큰 지형을 따름·잔 지형·길·재현성·이동 속도·기병·언덕 방어. 실패 시 종료코드 1)
   `godot --headless --path . --script res://tools/siege_check.gd` (공성전: 함락·수비 성공·군수 없을 때 매립 속도·성벽 차단. 실패 시 종료코드 1)
