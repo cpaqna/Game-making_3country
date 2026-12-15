@@ -42,6 +42,10 @@ var hits := PackedInt32Array()
 ## 기병 백인단인지 (부대 전체가 말을 탐, Horses) / 데리고 있는 말 수 (말을 잃으면 줄고, 돌아오면 도시 마구간으로)
 var cavalry := false
 var horses := 0
+## 살아 있는 용사 수 (무력 HERO_MIGHT 이상, BattleTactics), 전령이 전한 뒤 아직 따르지 않은 명령과 남은 틱
+var heroes := 0
+var pending_order := 0
+var order_wait := 0
 ## 궁병 백인단인지 (사용자 결정 2026-12-13: 창병·궁병·기병) / 남은 일제 사격 횟수 / 다음 사격까지 남은 틱
 ## 기병도 궁병도 아니면 창병 (기본 보병)
 var archer := false
