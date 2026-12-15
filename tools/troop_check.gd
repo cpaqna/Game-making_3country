@@ -11,6 +11,7 @@ func _init() -> void:
 	_check_matchups()
 	_check_mixed()
 	_check_dispatch()
+	_check_siege()
 	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -133,6 +134,40 @@ func _check_dispatch() -> void:
 	last_is_archer = army.units[army.units.size() - 1].archer
 	_expect("백인단 단위로 궁병 편성 (뒤쪽 부대부터)", archer_units == 3 and archers == 300 and last_is_archer, "궁병 %d명 (%d개 부대)" % [archers, archer_units])
 	_expect("나머지는 창병", army.units[0].kind_name() == "창병", army.units[0].kind_name())
+
+
+## 공성전 궁병 (2026-12-15): 수비 병사 일부가 궁병, 공격측 궁병은 매립하지 않고 성벽 위를 쏨 (성가퀴 뒤라 덜 맞음)
+func _check_siege() -> void:
+	print("[공성전 궁병]")
+	var results := []
+	for with_archers in [false, true]:
+		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
+		EconomySystem.take_census(world)
+		var units := ArmyBuilder.build(world, 0, 1200, 0)
+		if with_archers:
+			Expedition.arm_archers(units, 400)
+		var b := SiegeBattle.create_siege_from_units(world, 0, units, 2)
+		if with_archers:
+			var garrison := 0
+			var garrison_archers := 0
+			for u in b.units:
+				if u.side == 1:
+					garrison += u.alive_count
+					garrison_archers += u.alive_count if u.archer else 0
+			_expect("수비 병사 일부가 궁병", garrison_archers > 0 and garrison_archers <= garrison / 2, "수비 %d명 중 궁병 %d명" % [garrison, garrison_archers])
+		var archer_worked := false
+		var shot_before_breach := 0
+		while not b.finished and b.tick < GameConfig.MAX_BATTLE_TICKS:
+			b.step()
+			for u in b.units:
+				if u.side == 0 and u.archer and u.shot_target != null and not b.breached:
+					shot_before_breach += 1
+		var defenders_dead: int = b.killed[1]
+		results.append([b.killed[0], defenders_dead, b.winner, b.tick])
+		print("   공격 1,200명%s: %s" % [" (궁병 400)" if with_archers else " (모두 창병)", b.summary()])
+		if with_archers:
+			_expect("공격측 궁병이 성문이 뚫리기 전에 성벽 위를 쏨", shot_before_breach > 0, "%d번(부대×틱)" % shot_before_breach)
+	_expect("궁병을 데려가면 수비측 피해가 늘어남", results[1][1] > results[0][1], "수비 전사 %d → %d" % [results[0][1], results[1][1]])
 
 
 func _expect(name: String, ok: bool, detail: String) -> void:

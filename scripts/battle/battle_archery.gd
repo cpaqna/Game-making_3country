@@ -10,14 +10,17 @@ extends RefCounted
 ##     × 지형(맞은 쪽이 숲·언덕이면 덜, 늪·물속이면 더) × 진형 사수 배율
 ##   - 화살은 대열 누구에게나 떨어짐 (전열만이 아님)
 ##   - 맞붙어 싸우는 중(교전)·후퇴·패주 중인 궁병은 쏘지 않음
-## 공성전의 성벽 위 사격은 SiegeBattle._wall_shooting 이 따로 합니다. (여기는 들판 전투만)
+## 공성전 (2026-12-15): 공격측 궁병만 여기서 쏨 (사거리 SIEGE_ARCHER_RANGE). 성문이 뚫리기 전 성벽 뒤 수비병은
+##   SIEGE_WALL_COVER 배만 맞음 (SiegeBattle.cover_mult). 수비측 궁병은 SiegeBattle._wall_shooting 에서 성벽 위 사격을 더 세게 함
 
 const State := BattleUnit.State
 
 
-## 한 틱: 모든 궁병 부대의 사격
-static func shoot(battle: Battle) -> void:
+## 한 틱: 궁병 부대의 사격 (only_side >= 0 이면 그 편만)
+static func shoot(battle: Battle, only_side: int = -1) -> void:
 	for u in battle.units:
+		if only_side >= 0 and u.side != only_side:
+			continue
 		u.shot_target = null
 		if not u.can_shoot() or not (u.state == State.ADVANCE or u.state == State.HOLD):
 			continue
@@ -37,7 +40,7 @@ static func shoot(battle: Battle) -> void:
 ## 사거리 안에서 가장 가까운 적 부대 (없으면 null)
 static func target_of(battle: Battle, u: BattleUnit) -> BattleUnit:
 	var best: BattleUnit = null
-	var best_d := GameConfig.ARCHER_RANGE
+	var best_d := battle.archer_range()
 	for e in battle.units:
 		if e.side == u.side or not e.is_on_field():
 			continue
@@ -54,8 +57,9 @@ static func _volley(battle: Battle, u: BattleUnit, target: BattleUnit) -> void:
 	var rng := battle.world.rng
 	var today := battle.world.today
 	var dist := u.pos.distance_to(target.pos)
-	var chance := GameConfig.ARCHER_HIT_CHANCE * lerpf(1.0, GameConfig.ARCHER_FAR_HIT, clampf(dist / GameConfig.ARCHER_RANGE, 0.0, 1.0))
+	var chance := GameConfig.ARCHER_HIT_CHANCE * lerpf(1.0, GameConfig.ARCHER_FAR_HIT, clampf(dist / battle.archer_range(), 0.0, 1.0))
 	var cut := GameConfig.HOLD_DAMAGE_TAKEN if target.state == State.HOLD else 1.0
+	cut *= battle.cover_mult(target)  # 공성전: 성벽 뒤 수비병은 덜 맞음
 	if battle.field_map != null:
 		cut *= battle.field_map.damage_mult(u.pos, target.pos)
 	var shooter_morale := u.morale / 100.0
