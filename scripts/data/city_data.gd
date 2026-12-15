@@ -167,10 +167,15 @@ func roll_yearly_counts() -> void:
 ## 실제 군 이름 (예: "남양군")과 140년 호구 조사 인구 (화면 표시용)
 var commandery := ""
 var historical_population := 0
+## 그 군에 딸린 현(성) 수. 140년 인구는 이 현들을 모두 합친 수입니다. (화면 표시용)
+var counties := 0
+## 190년까지 난리(황건적·동탁)로 남은 비율 (어림값, 1.0 = 그대로). 시작 인구에 곱합니다.
+var loss_190 := 1.0
 
 
 ## cities.json 의 도시 한 개 항목(Dictionary)으로부터 CityData 를 만듭니다.
-## historical_population 이 있으면 인구 = 실제 인구 × scale (반올림), 없으면 population 값 그대로.
+## historical_population 이 있으면 인구 = 실제 인구 × 190년 피해 배율(loss_190) × scale (반올림),
+## 없으면 population 값 그대로.
 ## food_per_person 등이 있으면 물자 = 인구 × 1인당 값, 없으면 food 등 값 그대로.
 static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	var c := CityData.new()
@@ -179,8 +184,10 @@ static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	c.description = str(d.get("description", ""))
 	c.commandery = str(d.get("commandery", ""))
 	c.historical_population = int(d.get("historical_population", 0))
+	c.counties = int(d.get("counties", 0))
+	c.loss_190 = float(d.get("loss_190", 1.0))
 	if c.historical_population > 0:
-		c.start_population = roundi(c.historical_population * scale)
+		c.start_population = roundi(c.historical_population * c.loss_190 * scale)
 	else:
 		c.start_population = int(d.get("population", 0))
 	c.food = float(d.get("food", 0)) if not d.has("food_per_person") else c.start_population * float(d.food_per_person)
