@@ -28,6 +28,7 @@ func new_world(seed: int) -> void:
 
 ## 시뮬레이션 시스템들을 등록하는 곳. (다음 단계부터 여기에 한 줄씩 추가)
 func _register_systems() -> void:
+	simulation.add_system(WeatherSystem.new())    # 날씨: 성마다 맑음·비·큰비·눈 (전투·행군에 영향)
 	simulation.add_system(LifecycleSystem.new())  # 나이·성인 발현·사망 (새해 집계 정리도 먼저)
 	simulation.add_system(FamilySystem.new())     # 결혼·출산
 	simulation.add_system(EconomySystem.new(world))  # 식량·물자·금, 직업 경험치, 월간 직업 인원 맞추기

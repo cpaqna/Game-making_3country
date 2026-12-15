@@ -20,6 +20,7 @@ func get_system_name() -> String:
 static func battle_tick(world: World) -> void:
 	for wb in world.war.battles:
 		if not wb.battle.finished:
+			wb.battle.weather = Weather.at(world, wb.world_pos)  # 그 자리 오늘 날씨
 			wb.battle.step()
 	world.war.tick_in_day += 1
 
@@ -92,7 +93,8 @@ static func _march(world: World, army: Army) -> void:
 	if not army.is_on_road():
 		_arrive(world, army, army.from_city())
 		return
-	army.progress += army.speed_factor() / Realms.travel_days(world, army.from_city(), army.to_city())
+	army.progress += army.speed_factor() * Weather.march_mult(Weather.at(world, army.world_pos(world))) \
+			/ Realms.travel_days(world, army.from_city(), army.to_city())  # 비·눈이면 길이 진창
 	if army.progress < 1.0:
 		return
 	army.leg += 1

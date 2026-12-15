@@ -83,7 +83,7 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 		cut *= GameConfig.HOLD_DAMAGE_TAKEN  # 진형 사수: 대열을 굳게 지켜 덜 맞음
 	elif atk.is_charging() and not (battle is SiegeBattle) and charge_works(def, broken) \
 			and (battle.field_map == null or battle.field_map.cavalry_ground(atk.pos)):
-		cut *= GameConfig.CAVALRY_CHARGE_MULT  # 기병 돌격 (사수 중인 창벽, 창병 정면, 숲·늪·구릉에서는 먹히지 않음)
+		cut *= 1.0 + (GameConfig.CAVALRY_CHARGE_MULT - 1.0) * Weather.charge_mult(battle.weather)  # 기병 돌격 (진창이면 덜) (사수 중인 창벽, 창병 정면, 숲·늪·구릉에서는 먹히지 않음)
 	if def.cavalry and not atk.cavalry and not atk.archer:
 		cut *= GameConfig.SPEAR_VS_CAVALRY  # 창병이 기병을 침 (긴 창으로 말을 찌름)
 	if battle.field_map != null:

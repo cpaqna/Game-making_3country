@@ -44,6 +44,10 @@ static func city_brief(world: World, city_id: int) -> String:
 		t += "치안 %d · 교화도 %d · 말 %d필 · 성벽 %d%% · 성문 %d%%\n" % [int(city.security), int(city.education), city.horses,
 			int(city.wall_condition), int(city.gate_condition)]
 		t += "병사 훈련도(평균 무력) %d · 사기 %d\n" % [int(city.census.get("soldier_might", 0.0)), int(city.census.get("soldier_morale", 100.0))]
+		if city.bandits > 0:
+			t += "[color=#ff7766]성 둘레 도적 %d명 (치안 하락·식량 노략)[/color]\n" % city.bandits
+	if world.weather.size() == world.cities.size():
+		t += "오늘 날씨: %s\n" % Weather.NAMES[world.weather[city.id]]  # 비·눈이면 활·행군·기병 돌격이 약해짐
 	if city.realm == world.player_realm and world.player_realm != RealmData.NONE:
 		t += "정보망 %s (교화도 %d + 상업 %d)\n" % [_range_text(Intel.intel_range(city)), int(city.education), int(Intel.commerce(city))]
 	var roads := PackedStringArray()

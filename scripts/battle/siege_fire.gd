@@ -12,8 +12,8 @@ const BURNABLE := [CityMap.Structure.MARKET, CityMap.Structure.FARMLAND, CityMap
 
 ## 성 밖 건물을 불태움. 건물은 도시 지도에서 영구히 사라지고, 불길이 FIRE_TICKS 동안 근처 적을 태움
 static func burn_outside(b: SiegeBattle) -> void:
-	if b.burned:
-		return
+	if b.burned or not Weather.fire_ok(b.weather):
+		return  # 비가 오면 불이 붙지 않음 (전령 명령은 날이 갠 뒤 다시 내려야 함)
 	b.burned = true
 	var m := b.siege.map
 	var r := m.wall_radius + GameConfig.MOAT_GAP + 1 + GameConfig.BURN_RADIUS_EXTRA

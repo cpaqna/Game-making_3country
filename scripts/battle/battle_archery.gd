@@ -58,6 +58,7 @@ static func _volley(battle: Battle, u: BattleUnit, target: BattleUnit) -> void:
 	var today := battle.world.today
 	var dist := u.pos.distance_to(target.pos)
 	var chance := GameConfig.ARCHER_HIT_CHANCE * lerpf(1.0, GameConfig.ARCHER_FAR_HIT, clampf(dist / battle.archer_range(), 0.0, 1.0))
+	chance *= Weather.archer_mult(battle.weather)  # 비 오는 날: 젖은 활시위·화살깃
 	var cut := GameConfig.HOLD_DAMAGE_TAKEN if target.state == State.HOLD else 1.0
 	cut *= battle.cover_mult(target)  # 공성전: 성벽 뒤 수비병은 덜 맞음
 	if battle.field_map != null:
