@@ -60,7 +60,7 @@ func _match_marriages(world: World) -> void:
 		if store.alive[id] == 0 or store.spouse_id[id] != NO_ID:
 			continue
 		var role := store.role[id]
-		if role == PopulationStore.Role.REFUGEE:
+		if role == PopulationStore.Role.REFUGEE or role == PopulationStore.Role.BANDIT:
 			continue  # 떠도는 유민은 정착하기 전까지 결혼하지 않음
 		var age := store.get_age(id, world.today)
 		if age < GameConfig.MARRIAGE_MIN_AGE or age > GameConfig.MARRIAGE_MAX_AGE:

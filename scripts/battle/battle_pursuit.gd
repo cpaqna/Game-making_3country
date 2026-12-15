@@ -7,7 +7,7 @@ extends RefCounted
 ##   이긴 쪽이 쫓아 일부는 베고(PURSUIT_KILL) 일부는 사로잡음(CAPTURE_CHANCE).
 ##   이긴 쪽에 살아남은 기병이 많을수록 세게 쫓고(PURSUIT_CAVALRY), 말 탄 패잔병은 덜 잡힘(PURSUIT_MOUNTED_ESCAPE).
 ## - 수습: 이긴 쪽에서 달아났던 십은 REGROUP_CHANCE 만큼 다시 돌아와 대열에 섬(군대에 남음).
-##   진 쪽·무승부의 흩어진 병사는 군대를 떠나 고향 도시로 (예전처럼).
+##   나머지 흩어진 병사는 군대를 떠나 일부는 도적·유민(Bandits.straggler_fate), 나머지는 고향 성 병사로.
 ## 붙잡힌 사람은 이긴 쪽 도시의 농민이 되고 외교 포로 명단에 오름 (Prisoners, Phase 4-⑥).
 
 
@@ -71,8 +71,15 @@ static func settle_fled(battle: Battle) -> void:
 					else:
 						capture(battle, u, i)
 					continue
-			# 남은 사람은 군대를 떠나 고향 도시로 (체력·사기는 낮은 채로)
+			# 남은 사람은 군대를 떠남: 일부는 도적·유민이 되고 나머지는 고향 성 병사로 (Bandits)
 			var id := u.members[i]
+			var fate := Bandits.straggler_fate(battle.world)
+			if fate == 2:
+				Bandits.turn(battle.world, id, PopulationStore.Role.BANDIT)
+				battle.bandits[u.side] += 1
+			elif fate == 1:
+				Bandits.turn(battle.world, id, PopulationStore.Role.REFUGEE)
+				battle.refugees[u.side] += 1
 			store.set_army(id, PopulationStore.NO_ID)
 			store.set_stamina(id, maxi(int(u.hp[i]), 1))
 			store.set_morale(id, int(GameConfig.ROUT_MORALE))

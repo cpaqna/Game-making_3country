@@ -85,7 +85,7 @@ static func _group_workers(world: World, only_city: int) -> Array:
 		if only_city >= 0 and c != only_city:
 			continue
 		var r := roles[id]
-		if r == Role.CHILD or r == Role.REFUGEE:
+		if r == Role.CHILD or r == Role.REFUGEE or r == Role.BANDIT:
 			continue
 		groups[c][r].append(id)
 		groups[c].workers += 1
