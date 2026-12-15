@@ -90,14 +90,14 @@ static func summarize(world: World, only_city: int = -1) -> Array[Dictionary]:
 
 
 ## 직업 가짓수 (PopulationStore.Role 의 개수)
-const N_ROLES := 5
+const N_ROLES := 6
 
 
 static func _empty_summary() -> Dictionary:
 	return {
 		"total": 0, "male": 0, "female": 0, "married": 0, "adult_count": 0,
 		"age_bands": [0, 0, 0, 0],
-		"roles": [0, 0, 0, 0, 0],
+		"roles": [0, 0, 0, 0, 0, 0],
 		"ranks": [0, 0, 0, 0, 0, 0],
 		"avg_stats": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
 	}

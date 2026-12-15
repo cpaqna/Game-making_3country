@@ -377,6 +377,25 @@ const PURSUIT_CAVALRY := 2.0
 const PURSUIT_MOUNTED_ESCAPE := 0.5
 ## 이긴 쪽에서 흩어졌던 십 병사가 전투 뒤 다시 대열로 돌아올 확률 (나머지는 고향으로)
 const REGROUP_CHANCE := 0.6
+
+# ─────────────────────────────────────────────
+# 패잔병과 도적 (2026-12-15 사용자: "다 해줘". Bandits)
+# ─────────────────────────────────────────────
+## 쫓기지 않고 살아남은 흩어진 병사(이긴 쪽 중 대열로 못 돌아온 사람 포함)가 도적·유민이 될 확률 (나머지는 고향 성 병사로)
+const STRAGGLER_BANDIT_CHANCE := 0.25
+const STRAGGLER_REFUGEE_CHANCE := 0.35
+## 도적 100명당 한 달에 떨어지는 성 치안
+const BANDIT_SECURITY_LOSS := 2.0
+## 도적 1명이 한 달에 성 비축에서 빼앗는 식량
+const BANDIT_LOOT_FOOD := 10.0
+## 토벌: 한 달에 잡히는 도적 비율 = 성에 남은 병사 ÷ 도적 × 이 값 (최대 BANDIT_SUPPRESS_MAX). 잡힌 도적 중 죽는 비율
+const BANDIT_SUPPRESS_PER_RATIO := 0.02
+const BANDIT_SUPPRESS_MAX := 0.3
+const BANDIT_SUPPRESS_KILL := 0.5
+## 귀순: 한 달에 도적질을 그만두고 유민이 되는 비율 (치안 100 기준, 치안에 비례)
+const BANDIT_RETURN_RATE := 0.05
+## 내 성 둘레 도적이 이만큼 이상이면 알림
+const BANDIT_ALERT_COUNT := 20
 ## 한 번 칠 때마다 쌓이는 무력 경험치, 이긴 지휘관의 통솔 경험치
 const HIT_XP_MIGHT := 0.02
 const WIN_XP_LEADERSHIP := 1.0

@@ -27,13 +27,13 @@ enum Gender { MALE, FEMALE }
 ## 직업 (사용자 결정 2026-12-12: 공병·상인 직종 없이 백성·병사·장교만)
 ##   FARMER = 백성: 농사짓고, 휴농기엔 노역(군역)에 나가고, 틈틈이 장사도 함 (EconomySystem 이 인구 조사 때 나눠 셈)
 ##   OFFICIAL = 문관(장교), SOLDIER = 병사 (계급이 백부장 이상이면 무관 장교)
-enum Role { CHILD, FARMER, OFFICIAL, SOLDIER, REFUGEE }
+enum Role { CHILD, FARMER, OFFICIAL, SOLDIER, REFUGEE, BANDIT }  # BANDIT: 패잔병이 산적이 됨 (Bandits, 2026-12-15)
 enum Rank { COMMONER, SQUAD_LEADER, CENTURION, CHILIARCH, GENERAL, OFFICIAL }
 ## 6대 능력치 번호 (set_stat / get_stat 에서 사용)
 enum Stat { LEADERSHIP, MIGHT, POLITICS, ADMIN, FARMING, LABOR }
 
 const GENDER_NAMES := ["남", "여"]
-const ROLE_NAMES := ["아동", "백성", "문관", "병사", "유민"]
+const ROLE_NAMES := ["아동", "백성", "문관", "병사", "유민", "도적"]
 const RANK_NAMES := ["평민", "십인장", "백부장", "천인장", "장군", "문관"]
 const STAT_NAMES := ["통솔", "무력", "모사", "행정", "농업", "역부"]
 ## 출신 (인재 시스템, 사용자 결정 2026-12-12): 과거 문과·무과 합격, 특채(천거)

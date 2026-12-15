@@ -19,6 +19,8 @@ var gold := 0.0     # 재화(금): 급여·외교·첩보 비용
 var security := 50.0   # 치안: 결혼·출산·유민 발생에 영향
 var base_security := 50.0  # 평소 치안 수준. 굶주림으로 떨어진 치안은 여기까지만 회복
 var education := 0.0   # 학당 교화도: 14세 성인 발현 시 능력치·인재 출현 보정
+var bandits := 0       # 성 둘레의 도적 수 (매달 Bandits 가 셈)
+var bandit_loot := 0.0  # 도적에게 빼앗긴 식량 누계
 
 ## 인접 도시 ID 목록 (길로 바로 이어진 곳. 유민 이동·행군). cities.json 의 roads 로 채움
 var neighbors: Array[int] = []
@@ -121,7 +123,8 @@ var exam_pending := {}
 ## 올해 집계 (매년 1월 1일에 last_year 로 옮기고 0부터 다시 셈)
 ## 키: births(출생), deaths(사망, 굶주림 포함), marriages(결혼한 쌍), adults(14세 성인 발현), starved(굶어 죽음),
 ## fled(유민이 되어 떠남), arrived(유민 유입), settled(유민이 정착해 농민이 됨), built(완공한 공사 칸 수),
-## killed(전사. deaths 에도 포함), imported(상단이 사 온 곡식), robbed(약탈당한 상단 수)
+## killed(전사. deaths 에도 포함), imported(상단이 사 온 곡식), robbed(약탈당한 상단 수),
+## bandits_new(패잔병이 도적이 됨), bandits_caught(토벌), bandits_returned(귀순해 유민이 됨)
 var this_year := new_yearly_counts()
 var last_year := new_yearly_counts()
 
@@ -146,7 +149,7 @@ func hardship() -> float:
 
 static func new_yearly_counts() -> Dictionary:
 	return {"births": 0, "deaths": 0, "marriages": 0, "adults": 0, "starved": 0,
-			"fled": 0, "arrived": 0, "settled": 0, "built": 0, "killed": 0, "imported": 0, "robbed": 0,
+			"fled": 0, "arrived": 0, "settled": 0, "built": 0, "killed": 0, "imported": 0, "robbed": 0, "bandits_new": 0, "bandits_caught": 0, "bandits_returned": 0,
 			"passed": 0, "recommended": 0, "promoted": 0}
 
 

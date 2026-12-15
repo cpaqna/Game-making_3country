@@ -129,8 +129,8 @@ func _flee(world: World, households: Dictionary) -> void:
 		desert.append(city.military_hardship * GameConfig.DESERTION_MAX_MONTHLY_RATE)
 	for head in households:
 		var role := store.role[head]
-		if role == Role.REFUGEE:
-			continue
+		if role == Role.REFUGEE or role == Role.BANDIT:
+			continue  # 이미 떠도는 사람 (도적은 Bandits 가 따로)
 		var c := store.city_id[head]
 		var rate := maxf(rates[c], desert[c]) if role == Role.SOLDIER else rates[c]
 		if rate <= 0.0 or world.rng.randf() >= rate:

@@ -28,6 +28,8 @@ var escaped := [0, 0]
 var fled := [0, 0]
 var regrouped := [0, 0]       # 달아났다가 전투 뒤 다시 대열로 (BattlePursuit)
 var pursuit_killed := [0, 0]  # killed 중 추격에 베인 수
+var bandits := [0, 0]         # fled 중 도적이 된 수 / 유민이 된 수 (Bandits)
+var refugees := [0, 0]
 var horses_lost := [0, 0]
 ## 길 위의 전령들 (BattleOrders.Messenger), 양쪽 본진 위치
 var messengers: Array = []
@@ -390,6 +392,7 @@ func kill_member(u: BattleUnit, i: int) -> void:
 func summary() -> String:
 	var names := [world.cities[side_city[0]].name, world.cities[side_city[1]].name]
 	var w: String = "무승부" if winner < 0 else "%s 승리" % names[winner]
-	return "%s (%d틱) | %s: 전사 %d(추격 %d) · 포로 %d · 귀환 %d(수습 %d) · 이탈 %d | %s: 전사 %d(추격 %d) · 포로 %d · 귀환 %d(수습 %d) · 이탈 %d" % [w, tick,
-		names[0], killed[0], pursuit_killed[0], captured[0], escaped[0], regrouped[0], fled[0],
-		names[1], killed[1], pursuit_killed[1], captured[1], escaped[1], regrouped[1], fled[1]]
+	var part := "%s: 전사 %d(추격 %d) · 포로 %d · 귀환 %d(수습 %d) · 이탈 %d(도적 %d · 유민 %d)"
+	return ("%s (%d틱) | " + part + " | " + part) % [w, tick,
+		names[0], killed[0], pursuit_killed[0], captured[0], escaped[0], regrouped[0], fled[0], bandits[0], refugees[0],
+		names[1], killed[1], pursuit_killed[1], captured[1], escaped[1], regrouped[1], fled[1], bandits[1], refugees[1]]

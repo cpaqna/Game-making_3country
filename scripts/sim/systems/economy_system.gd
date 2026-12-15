@@ -128,8 +128,8 @@ static func take_census(world: World) -> void:
 		var c := city_of[id]
 		population[c] += 1
 		var r := roles[id]
-		if r == Role.REFUGEE:
-			refugees[c] += 1
+		if r == Role.REFUGEE or r == Role.BANDIT:
+			refugees[c] += 1  # 도적도 일하지 않고 성 둘레 들판에서 먹음 (따로 셈은 Bandits)
 			continue
 		if r == Role.CHILD:
 			continue
