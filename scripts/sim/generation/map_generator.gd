@@ -5,7 +5,7 @@ extends RefCounted
 ## 만드는 순서:
 ##   1. 지형: 평지를 깔고, 노이즈로 숲·언덕을 흩뿌리고, 설정한 방향에 강을 흐르게 함
 ##      (성 주변은 평지로 비워 둠)
-##   2. 내성: 중심에서 wall_radius 거리에 네모난 판축성벽, 동서남북 성문, 바깥에 해자, 해자 위 다리(길)
+##   2. 내성: 중심에서 wall_radius 거리(WallSize: 고증 또는 인구로 정함)에 네모난 판축성벽, 동서남북 성문, 바깥에 해자, 해자 위 다리(길)
 ##   3. 길: 성문에서 지도 끝까지 큰길, 성안 십자 대로
 ##   4. 성안 건물: 태수부(중앙) → 병영·군창·공방·학당 → 인구의 120%가 살 만큼 이방(주거), 나머지는 빈터
 ##   5. 성 밖: 남문 앞 관시, 해자 바깥으로 농경지(농민 수만큼), 강가 나루터, 먼 곳에 오벽
@@ -24,10 +24,12 @@ static func generate_all(world: World) -> void:
 
 
 static func generate(rng: RandomNumberGenerator, city: CityData, summary: Dictionary) -> CityMap:
-	var size := GameConfig.MAP_SIZE
+	# 성 크기: 지정 값 → 고증(실제 성벽 크기) → 인구 어림 순 (WallSize)
+	var r := WallSize.radius(city, int(summary.total))
+	var size := WallSize.map_size(r)
 	var m := CityMap.new(size, size)
 	m.center = Vector2i(size / 2, size / 2)
-	m.wall_radius = int(city.map_settings.get("wall_radius", 6))
+	m.wall_radius = r
 	_make_terrain(rng, m, str(city.map_settings.get("river", "none")))
 	_make_walls(m)
 	_make_roads(m)
