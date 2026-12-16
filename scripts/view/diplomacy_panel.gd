@@ -6,6 +6,9 @@ extends VBoxContainer
 ## 버튼으로 제안합니다. 상대가 받아들일지는 AiDiplomacy 가 이해관계로 판단하고, 실행은 Alliances·Prisoners·Trade 가 합니다.
 ## 이 패널은 요청만 하고 값을 직접 바꾸지 않습니다.
 
+## 상태창 글자 모양 (제목·표, 2026-12-16 가독성 정리)
+const _S := preload("res://scripts/view/report_style.gd")
+
 var game: GameLoop
 ## 물자 교환에 쓸 내 도시 (옆 패널에서 고른 도시가 내 도시면 그 도시, 아니면 내 가장 큰 도시)
 var city_id := 0
@@ -109,23 +112,24 @@ func refresh() -> void:
 
 func _info_text(world: World, me: int, other: int) -> String:
 	var d := world.diplomacy
-	var t := "내 신의 [b]%d[/b] / 100   (배신하면 -%d, 동맹을 끝까지 지키면 +%d)\n" % [int(world.realms[me].trust),
-		int(GameConfig.TRUST_BETRAYAL_LOSS), int(GameConfig.TRUST_KEPT_BONUS)]
-	t += "[b]%s[/b] 관계: %s\n" % [Realms.realm_name(world, other), _relation(world, me, other)]
+	var pairs := [
+		["내 신의", "%d / 100" % int(world.realms[me].trust)],
+		["관계", _relation(world, me, other)],
+	]
 	if not d.allied(me, other):
-		t += "동맹 제안 → %s\n" % str(AiDiplomacy.ally_offer(world, me, other).text)
+		pairs.append(["동맹 제안", str(AiDiplomacy.ally_offer(world, me, other).text)])
 	var theirs := Prisoners.held(world, me, other)
 	var mine := Prisoners.held(world, other, me)
-	t += "포로: 우리가 붙잡은 %s 사람 %d명 (몸값 약 금 %d) · 그들이 붙잡은 우리 사람 %d명 (데려오기 금 %d)" % [
-		Realms.realm_name(world, other), theirs.size(), int(Prisoners.value(theirs) * GameConfig.RANSOM_SHARE),
-		mine.size(), int(Prisoners.ransom_in_price(world, me, other))]
-	return t
+	pairs.append(["우리가 잡은 포로", "%d명 %s" % [theirs.size(), _S.dim("(몸값 약 금 %d)" % int(Prisoners.value(theirs) * GameConfig.RANSOM_SHARE))]])
+	pairs.append(["잡혀 간 우리 사람", "%d명 %s" % [mine.size(), _S.dim("(데려오기 금 %d)" % int(Prisoners.ransom_in_price(world, me, other)))]])
+	return _S.kv(pairs, 1) + _S.dim("신의: 배신하면 -%d, 동맹을 끝까지 지키면 +%d" % [
+		int(GameConfig.TRUST_BETRAYAL_LOSS), int(GameConfig.TRUST_KEPT_BONUS)])
 
 
 func _relation(world: World, me: int, other: int) -> String:
 	var d := world.diplomacy
 	if d.allied(me, other):
-		return "[color=#88ff88]동맹[/color] (%d일 남음)" % Alliances.days_left(world, me, other)
+		return "[color=%s]동맹[/color] (%d일 남음)" % [_S.GOOD, Alliances.days_left(world, me, other)]
 	if d.has_grudge(other, me):
 		return "[color=#ff7777]원한[/color] (배신당함, 동맹·거래 거절)"
 	if AiDiplomacy.at_war(world, me, other):
@@ -135,16 +139,13 @@ func _relation(world: World, me: int, other: int) -> String:
 
 ## 모든 세력과의 관계 한눈에
 func _table_text(world: World, me: int) -> String:
-	var t := "[b]세력별 관계[/b]\n[table=4]"
-	for h in ["세력", "관계", "신의", "포로 (우리가 / 그들이)"]:
-		t += "[cell][b]%s[/b]  [/cell]" % h
+	var rows := []
 	for r in world.realms:
 		if r.id == me:
 			continue
-		t += "[cell][color=#%s]■[/color] %s  [/cell][cell]%s  [/cell][cell]%d  [/cell][cell]%d / %d[/cell]" % [
-			r.color.to_html(false), r.name, _relation(world, me, r.id), int(r.trust),
-			Prisoners.held(world, me, r.id).size(), Prisoners.held(world, r.id, me).size()]
-	return t + "[/table]"
+		rows.append(["[color=%s]■[/color] %s" % [_S.hex(r.color), r.name], _relation(world, me, r.id), int(r.trust),
+			"%d / %d" % [Prisoners.held(world, me, r.id).size(), Prisoners.held(world, r.id, me).size()]])
+	return _S.section("세력별 관계", true) + _S.table(["세력", "관계", "신의", "포로 (우리가 / 그들이)"], rows)
 
 
 func _refresh_quote() -> void:
