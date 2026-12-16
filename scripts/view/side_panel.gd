@@ -12,6 +12,8 @@ signal city_link_clicked(city_id: int)
 ## [이 도시로] / [전국 보기]
 signal fly_requested(city_id: int)
 signal fit_requested
+## [입체 보기] (아이소메트릭 성 화면 시험판)
+signal iso_requested(city_id: int)
 ## 전쟁 탭에서 전투·군대를 눌렀을 때 (지도 좌표)
 signal point_requested(world_pos: Vector2)
 ## 내 세력을 바꿨을 때
@@ -55,6 +57,7 @@ func setup(p_game: GameLoop) -> void:
 	add_child(buttons)
 	buttons.add_child(_button("이 도시로 (두 번 클릭)", func() -> void: fly_requested.emit(selected_city)))
 	buttons.add_child(_button("전국 보기", func() -> void: fit_requested.emit()))
+	buttons.add_child(_button("입체 보기 (시험)", func() -> void: iso_requested.emit(selected_city)))
 
 	tabs = TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
