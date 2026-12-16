@@ -63,6 +63,14 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_NONE
+	# 도시 칸 그림 묶음을 한 번 그려 둠 (다 그려지면 스스로 사라지고 지도를 다시 그림)
+	var atlas := CityTileAtlas.new()
+	atlas.tree_exited.connect(queue_redraw)
+	add_child(atlas)
+	# 도시 지도 한 장 그림 보관함 (멀리서 볼 때 빠르게)
+	var cache := CityMapCache.new()
+	cache.updated.connect(queue_redraw)
+	add_child(cache)
 	_terrain.setup(DataLoader.load_world_map())
 	map_size = _terrain.map_size
 	resized.connect(func() -> void:
@@ -274,19 +282,15 @@ func _draw_roads() -> void:
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LABEL_COLOR)
 
 
-## 멀리서: 세력 색 동그라미 + 테두리 + 이름·인구
+## 멀리서: 세력 색 성곽 모양 (CityIconPainter) + 이름·인구
 func _draw_city_dot(city: CityData) -> void:
 	var p := to_screen(city.world_pos)
 	var r := city_radius(city)
-	draw_circle(p, r, Realms.realm_color(world, city.realm))
-	if city.realm == world.player_realm:
-		draw_arc(p, r + 2.0, 0, TAU, 32, PLAYER_RING_COLOR, 3.0, true)
-	else:
-		draw_arc(p, r, 0, TAU, 32, Color(0, 0, 0, 0.6), 1.5, true)
+	CityIconPainter.draw(self, p, r, Realms.realm_color(world, city.realm), city.realm == world.player_realm)
 	if city.id == selected_city:
-		draw_arc(p, r + 6.0, 0, TAU, 32, Color.WHITE, 2.0, true)
+		draw_arc(p, r * 1.3 + 4.0, 0, TAU, 32, Color.WHITE, 2.0, true)
 	elif city.id == _hover_city:
-		draw_arc(p, r + 5.0, 0, TAU, 32, Color(1, 1, 1, 0.5), 1.5, true)
+		draw_arc(p, r * 1.3 + 3.0, 0, TAU, 32, Color(1, 1, 1, 0.5), 1.5, true)
 	_label(p + Vector2(r + 4.0, -2), city.name, 16, Color.WHITE)
 	_label(p + Vector2(r + 4.0, 14), "%.1f만" % (city.census.population / 10000.0), 12, Color(0.9, 0.9, 0.9))
 	if city.realm != world.player_realm and not Intel.knows_city(world, world.player_realm, city.id):

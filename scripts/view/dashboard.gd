@@ -47,6 +47,7 @@ var _build_message := ""
 
 
 func _ready() -> void:
+	UiTheme.apply(self)  # 화면 전체 색·버튼 모양 (그래픽 개선 2026-12-15)
 	game = GameLoop.new()
 	add_child(game)
 	game.world_created.connect(_on_world_created)
