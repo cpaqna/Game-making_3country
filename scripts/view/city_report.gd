@@ -49,6 +49,10 @@ static func city_brief(world: World, city_id: int) -> String:
 		t += "병사 훈련도(평균 무력) %d · 사기 %d\n" % [int(city.census.get("soldier_might", 0.0)), int(city.census.get("soldier_morale", 100.0))]
 		if city.bandits > 0:
 			t += "[color=#ff7766]성 둘레 도적 %d명 (치안 하락·식량 노략)[/color]\n" % city.bandits
+	if city.map != null:
+		# 성 크기는 누구나 앎. 고증 = 실제 성벽 크기, 인구 = 인구로 어림 (WallSize)
+		var side_km := (city.map.wall_radius * 2 + 1) * GameConfig.CITY_TILE_METERS / 1000.0
+		t += "성 크기: 한 변 약 %.1fkm (%s)\n" % [side_km, {"고증": "실제 성벽 고증", "인구": "인구로 어림", "지정": "시험장 지정"}[WallSize.source(city)]]
 	if world.weather.size() == world.cities.size():
 		t += "오늘 날씨: %s\n" % Weather.NAMES[world.weather[city.id]]  # 비·눈이면 활·행군·기병 돌격이 약해짐
 	if city.realm == world.player_realm and world.player_realm != RealmData.NONE:
