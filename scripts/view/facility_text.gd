@@ -4,23 +4,20 @@ extends RefCounted
 ## 대시보드와 지도 화면이 같은 문장을 쓰도록 한곳에 모았습니다.
 
 
-## 한 줄 요약. 예) "농지 235/376칸 (백성 100% 경작) · 이방 201칸 (60,300명 중 83% 거주) · 학당 3칸 (교화 목표 60)"
+## 건물 표의 줄들: [건물, 칸 수, 효과] (상태창 건물 표, 2026-12-16 가독성 정리)
 ## (내정 건물은 인구에 맞춰 저절로 생김. 농지·관시는 성마다 한계까지만 = NaturalGrowth)
-static func summary(city: CityData) -> String:
+static func rows(city: CityData) -> Array:
 	var f := city.facilities
-	return "농지 %d/%d칸 (백성 %d%% 경작) · 이방 %d칸 (%s명 중 %d%% 거주) · 학당 %d칸 (교화 목표 %d)" % [
-		f.farm_tiles, city.farm_limit, roundi(f.farm_cover * 100),
-		f.housing_tiles, _comma(f.housing_capacity), roundi(f.crowding * 100),
-		f.school_tiles, int(maxf(f.education_target, 0.0))]
-
-
-## 둘째 줄 요약. 예) "병영 6칸 (병사 100% 훈련) · 군창 4칸 (식량 저장 9,000,000) · 관시 11칸 (세금 100%) · 나루터 2칸"
-static func summary2(city: CityData) -> String:
-	var f := city.facilities
-	return "병영 %d칸 (병사 %d%% 훈련) · 군창 %d칸 (식량 저장 한도 %s) · 관시 %d/%d칸 (세금 %d%% 걷힘) · 나루터 %d칸 (교역 금 +%d/일)" % [
-		f.barracks_tiles, roundi(f.barracks_cover * 100), f.granary_tiles,
-		_comma(int(minf(f.food_capacity, 2e9))), f.market_tiles, city.market_limit, roundi(Facilities.market_efficiency(city) * 100),
-		f.dock_tiles, int(f.dock_tiles * GameConfig.DOCK_GOLD_PER_DAY)]
+	return [
+		["농지", "%d/%d" % [f.farm_tiles, city.farm_limit], "백성 %d%% 경작" % roundi(f.farm_cover * 100)],
+		["이방", "%d" % f.housing_tiles, "%s명 살 집 · %d%% 참" % [_comma(f.housing_capacity), roundi(f.crowding * 100)]],
+		["학당", "%d/%d" % [f.school_tiles, Culture.school_limit(city)], "교화 목표 %d · 새 학당 한 해 %d%%" % [
+			int(maxf(f.education_target, 0.0)), roundi(Culture.yearly_chance(city) * 100.0)]],
+		["병영", "%d" % f.barracks_tiles, "병사 %d%% 훈련" % roundi(f.barracks_cover * 100)],
+		["군창", "%d" % f.granary_tiles, "식량 %s까지 저장" % _comma(int(minf(f.food_capacity, 2e9)))],
+		["관시", "%d/%d" % [f.market_tiles, city.market_limit], "세금 %d%% 걷힘" % roundi(Facilities.market_efficiency(city) * 100)],
+		["나루터", "%d" % f.dock_tiles, "교역 금 하루 +%d" % int(f.dock_tiles * GameConfig.DOCK_GOLD_PER_DAY)],
+	]
 
 
 ## 모자란 건물 경고 목록 (없으면 빈 배열). 내정 건물은 저절로 생기므로, 한계에 닿았거나 따라잡는 중임을 알려 줌

@@ -4,7 +4,7 @@ extends VBoxContainer
 ##
 ## 위: [내 세력] 고르기, 고른 도시 짧은 요약, [이 도시로] [전국 보기] 버튼
 ## 아래 탭: 도시 현황(자세한 인구 통계) / 세력(같은 세력 도시·세력 합계 표) / 인재 / 전쟁(WarPanel) / 외교(DiplomacyPanel)
-## 글자는 CityReport 가 만들고, 이 패널은 보여 주기만 합니다.
+## 글자는 CityReport·RealmReport 가 만들고 (모양은 ReportStyle), 이 패널은 보여 주기만 합니다.
 ## 무거운 통계(도시 현황, 인재)는 그 탭이 열려 있을 때만 계산합니다.
 
 ## 글자 속 도시 이름을 눌렀을 때
@@ -62,10 +62,11 @@ func setup(p_game: GameLoop) -> void:
 	add_child(tabs)
 	city_label = _text_label()
 	city_label.name = "도시 현황"
+	city_label.meta_clicked.connect(_on_link)  # 길 목록의 도시 이름
 	tabs.add_child(city_label)
 	realm_label = _text_label()
 	realm_label.name = "세력"
-	realm_label.meta_clicked.connect(func(meta: Variant) -> void: city_link_clicked.emit(int(str(meta))))
+	realm_label.meta_clicked.connect(_on_link)
 	tabs.add_child(realm_label)
 	talent_label = _text_label()
 	talent_label.name = "인재"
@@ -127,10 +128,9 @@ func refresh() -> void:
 			var summaries := PopulationStats.summarize(world, selected_city)
 			city_label.text = CityReport.city_text(world, world.cities[selected_city], summaries[selected_city])
 		Tab.REALM:
-			realm_label.text = CityReport.realm_cities_text(world, selected_city) + "\n\n" \
-					+ CityReport.realm_table(world, selected_city)
+			realm_label.text = RealmReport.realm_text(world, selected_city)
 		Tab.TALENT:
-			talent_label.text = CityReport.talent_text(world, selected_city)
+			talent_label.text = RealmReport.talent_text(world, selected_city)
 		Tab.WAR:
 			war_panel.refresh()
 		Tab.DIPLOMACY:
@@ -147,6 +147,11 @@ func show_battle(wb: WarBattle) -> void:
 func refresh_war() -> void:
 	if tabs.current_tab == Tab.WAR:
 		war_panel.refresh()
+
+
+## 글자 속 [url=도시ID] 를 눌렀을 때
+func _on_link(meta: Variant) -> void:
+	city_link_clicked.emit(int(str(meta)))
 
 
 func _on_player_picked(index: int) -> void:

@@ -9,6 +9,9 @@ extends VBoxContainer
 ## [척후 보내기]를 누르고 지도에서 자리를 고르면 가장 가까운 내 도시가 척후를 보냅니다. (Scouts, Phase 4-⑥)
 
 ## 지도를 이 자리로 옮겨 달라는 요청
+## 상태창 글자 모양 (제목·흐린 글자, 2026-12-16 가독성 정리)
+const _S := preload("res://scripts/view/report_style.gd")
+
 signal fly_requested(world_pos: Vector2)
 ## 지도에서 척후 보낼 자리를 골라 달라는 요청 (Dashboard 가 WorldView 를 자리 고르기 모드로 바꿈)
 signal scout_pick_requested
@@ -87,7 +90,7 @@ func refresh() -> void:
 				break
 	_rebuild_buttons()
 	_refresh_army_row()
-	text_label.text = _battles_text() + "\n" + _armies_text() + "\n" + _depots_text() + "\n" + _scouts_text() + "\n" + _log_text()
+	text_label.text = "\n".join([_battles_text(), _armies_text(), _depots_text(), _scouts_text(), _log_text()])
 
 
 ## 고른 내 군대 한 줄과 [영채 세우기] 버튼
@@ -136,7 +139,7 @@ func _on_build_depot() -> void:
 ## 영채 목록: 내 영채는 창고·수비대, 적 영채는 시야에 들어온 것만
 func _depots_text() -> String:
 	var world := game.world
-	var t := "[b]영채[/b]\n"
+	var t := _S.section("영채", true)
 	var any := false
 	for d in world.war.depots:
 		if not Vision.sees_depot(world, world.player_realm, d):
@@ -150,7 +153,7 @@ func _depots_text() -> String:
 				int(d.food / Depots.consumption(world, d)), ("%d명" % g.alive_count()) if g != null else "없음", farm]
 		else:
 			t += "　%s [url=d%d]%s[/url]  (척후가 발견) 수비대 %s\n" % [mark, d.id, d.label, "있음" if g != null else "없음"]
-	return t if any else t + "  없음\n"
+	return t if any else t + _S.dim("없음") + "\n"
 
 
 ## 지도에서 고른 자리로 척후를 보냄 (Dashboard 가 부름)
@@ -163,7 +166,7 @@ func send_scout(pos: Vector2) -> void:
 ## 내 척후 목록: 상태·남은 군량, [불러들이기]
 func _scouts_text() -> String:
 	var world := game.world
-	var t := "[b]척후[/b]\n"
+	var t := _S.section("척후", true)
 	var any := false
 	for s in world.war.scouts:
 		if s.realm != world.player_realm:
@@ -175,7 +178,7 @@ func _scouts_text() -> String:
 		if s.state != Scout.State.BACK:
 			t += "  [url=r%d][불러들이기][/url]" % s.id
 		t += "\n"
-	return t if any else t + "  없음\n"
+	return t if any else t + _S.dim("없음") + "\n"
 
 
 ## 명령 버튼: 고른 전투에 내 편이 있을 때만
@@ -218,9 +221,9 @@ func _send_order(order: int) -> void:
 
 func _battles_text() -> String:
 	var world := game.world
-	var t := "[b]벌어지는 전투[/b] (이름을 누르면 그 자리로)\n"
+	var t := _S.section("벌어지는 전투  " + _S.dim("(이름을 누르면 그 자리로)"), true)
 	if world.war.battles.is_empty():
-		return t + "  없음\n"
+		return t + _S.dim("없음") + "\n"
 	for i in world.war.battles.size():
 		var wb := world.war.battles[i]
 		if not Vision.sees_battle(world, world.player_realm, wb):
@@ -251,9 +254,9 @@ func _battle_status(wb: WarBattle) -> String:
 
 func _armies_text() -> String:
 	var world := game.world
-	var t := "[b]움직이는 군대[/b]\n"
+	var t := _S.section("움직이는 군대", true)
 	if world.war.armies.is_empty():
-		return t + "  없음\n"
+		return t + _S.dim("없음") + "\n"
 	for a in world.war.armies:
 		if not Vision.sees_army(world, world.player_realm, a):
 			continue
@@ -273,9 +276,9 @@ func _armies_text() -> String:
 
 func _log_text() -> String:
 	var world := game.world
-	var t := "[b]최근 소식[/b]\n"
+	var t := _S.section("최근 소식", true)
 	for line in world.war.log:
-		t += "  %s\n" % line
+		t += "· %s\n" % line
 	return t
 
 
