@@ -34,6 +34,7 @@ var exam_panel: ExamPanel
 var _exam_shown_day := -1
 ## 백성의 보고 팝업 (지도 왼쪽 위)
 var report_toast: ReportToast
+var iso_view: IsoCityView
 ## 지금 보는 도시 ID
 var selected_city := 0
 ## 마지막으로 통계를 다시 그린 뒤 흐른 실제 시간(초)
@@ -135,6 +136,9 @@ func _build_ui() -> void:
 	side_panel.point_requested.connect(func(p: Vector2) -> void: world_view.fly_to_point(p))
 	side_panel.player_realm_changed.connect(_on_player_realm_changed)
 	side_panel.war_panel.scout_pick_requested.connect(func() -> void: world_view.pick_point_mode = true)
+	iso_view = IsoCityView.new()  # 입체(아이소메트릭) 성 화면 시험판: 화면 전체를 덮는 창
+	add_child(iso_view)
+	side_panel.iso_requested.connect(func(c: int) -> void: iso_view.open(game.world, c))
 
 	# 내정 창: 화면 전체를 덮고 가운데에 뜨는 임시 창 (다음 단계에서 내용을 채움)
 	admin_window = PausingWindow.new()
