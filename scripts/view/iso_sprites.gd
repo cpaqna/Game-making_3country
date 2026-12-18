@@ -20,6 +20,10 @@ enum K {
 	TREES_0, TREES_1, TREES_2, TREES_3, HILL_0, HILL_1,
 	HOUSES_0, HOUSES_1, HOUSES_2, HOUSES_3, SCHOOL, GOVERNOR, BARRACKS, GRANARY, MARKET_0, MARKET_1,
 	DOCK, MANOR, WALL_U, WALL_V, TOWER, GATE_U, GATE_V,
+	# 공사 현장 (2026-12-18): 해자 공사는 땅, 성벽 공사는 물건
+	SITE_MOAT, SITE_WALL_U, SITE_WALL_V,
+	# 공성전 흔적 (2026-12-18): 메운 해자(땅), 부서진 성문·불탄 자리(물건). IsoBattleLayer.patch_cells 가 바꿔 끼움
+	MOAT_FILLED, GATE_BROKEN_U, GATE_BROKEN_V, RUINS,
 	COUNT,
 }
 
@@ -35,6 +39,8 @@ static func ground_kind(map: CityMap, x: int, y: int) -> int:
 	var s := map.get_structure(x, y)
 	var t := map.get_terrain(x, y)
 	var inside := map.is_inside_wall(x, y)
+	if map.site_structure[map.index(x, y)] == CityMap.Structure.MOAT:
+		return K.SITE_MOAT  # 해자 파는 중
 	match s:
 		CityMap.Structure.MOAT, CityMap.Structure.DOCK:
 			return K.WATER_0 if h < 0.5 else K.WATER_1
@@ -71,6 +77,9 @@ static func ground_kind(map: CityMap, x: int, y: int) -> int:
 static func object_kind(map: CityMap, x: int, y: int) -> int:
 	var h := tile_hash(x, y)
 	var two := 0 if h < 0.5 else 1
+	if map.site_structure[map.index(x, y)] == CityMap.Structure.WALL:
+		# 성벽 쌓는 중: 이웃 성벽·성벽 현장 방향을 따라 거푸집을 놓음
+		return K.SITE_WALL_V if _is_wall(map, x, y - 1) or _is_wall(map, x, y + 1) else K.SITE_WALL_U
 	match map.get_structure(x, y):
 		CityMap.Structure.NONE:
 			match map.get_terrain(x, y):
@@ -113,6 +122,8 @@ static func object_kind(map: CityMap, x: int, y: int) -> int:
 static func draw_kind(ci: CanvasItem, k: int, o: Vector2) -> void:
 	if k < K.TREES_0:
 		IsoGroundArt.draw(ci, k, o)
+	elif k >= K.SITE_MOAT:
+		IsoSiteArt.draw(ci, k, o)
 	else:
 		IsoBuildingArt.draw(ci, k, o)
 
@@ -137,7 +148,8 @@ static func _is_wall(map: CityMap, x: int, y: int) -> bool:
 	if not map.in_bounds(x, y):
 		return false
 	var s := map.get_structure(x, y)
-	return s == CityMap.Structure.WALL or s == CityMap.Structure.GATE
+	return s == CityMap.Structure.WALL or s == CityMap.Structure.GATE \
+			or map.site_structure[map.index(x, y)] == CityMap.Structure.WALL
 
 
 static func _is_water(map: CityMap, x: int, y: int) -> bool:

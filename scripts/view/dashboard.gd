@@ -138,7 +138,12 @@ func _build_ui() -> void:
 	side_panel.war_panel.scout_pick_requested.connect(func() -> void: world_view.pick_point_mode = true)
 	iso_view = IsoCityView.new()  # 입체(아이소메트릭) 성 화면 시험판: 화면 전체를 덮는 창
 	add_child(iso_view)
-	side_panel.iso_requested.connect(func(c: int) -> void: iso_view.open(game.world, c))
+	iso_view.setup(game.time)
+	iso_view.tile_clicked.connect(_on_iso_tile_clicked)
+	time_bar.build_mode_exit_requested.connect(func() -> void: iso_view.palette.select_tool(BuildPalette.NO_TOOL))
+	side_panel.iso_requested.connect(func(c: int) -> void:
+		palette.select_tool(BuildPalette.NO_TOOL)  # 위에서 본 지도의 건설 도구는 내려놓음
+		iso_view.open(game.world, c))
 
 	# 내정 창: 화면 전체를 덮고 가운데에 뜨는 임시 창 (다음 단계에서 내용을 채움)
 	admin_window = PausingWindow.new()
@@ -315,41 +320,29 @@ func _refresh_all() -> void:
 # ─────────────────────────────────────────────
 
 func _on_tile_clicked(city_id: int, x: int, y: int) -> void:
-	var tool := palette.tool
-	if tool == BuildPalette.NO_TOOL:
+	if palette.tool == BuildPalette.NO_TOOL:
 		return
-	var city := world.cities[city_id]
-	if city.realm != world.player_realm:
-		_build_message = "%s은(는) 내 세력 도시가 아니라 건설할 수 없습니다." % city.name
-	elif world_view.tile_px() < GameConfig.BUILD_MIN_TILE_PX:
+	if world_view.tile_px() < GameConfig.BUILD_MIN_TILE_PX:
 		_build_message = "칸이 너무 작습니다. 조금 더 확대한 뒤 눌러 주세요."
-	elif tool == BuildPalette.CANCEL_TOOL:
-		var ok := ConstructionSystem.cancel(world, city_id, x, y)
-		_build_message = "공사를 취소했습니다 (비용 절반 반환)." if ok else "공사 중인 칸이 아닙니다."
-	elif tool == BuildPalette.DEMOLISH_TOOL:
-		var name: String = CityMap.STRUCTURE_NAMES[city.map.get_structure(x, y)]
-		var problem := ConstructionSystem.demolish(world, city_id, x, y)
-		_build_message = problem if problem != "" else "%s 철거." % name
 	else:
-		var problem := ConstructionSystem.order(world, city_id, x, y, tool)
-		_build_message = problem if problem != "" else "%s 착공!" % BuildingCatalog.info(tool).name
+		_build_message = BuildActions.apply(world, city_id, x, y, palette.tool)
 	world_view.queue_redraw()
 	_update_build_label()
 
 
-## 공사 현황 한 줄: 고른 도시의 현장 수, 하루 작업력, 예상 일수, 남은 금·군수 (+ 방금 한 일의 결과)
+## 입체 성 화면에서 칸을 눌렀을 때 (입체 화면 자체 건설 도구 사용)
+func _on_iso_tile_clicked(city_id: int, x: int, y: int) -> void:
+	iso_view.show_build_message(BuildActions.apply(world, city_id, x, y, iso_view.palette.tool))
+	world_view.queue_redraw()
+	_update_build_label()
+
+
+## 공사 현황 한 줄 (BuildActions.status_text)
 func _update_build_label() -> void:
 	if world == null:
 		return
-	var city := world.cities[selected_city]
-	var days := ConstructionSystem.estimated_days(city)
-	var text := "[%s 공사] 현장 %d곳 · 노역 백성 %d명 · 하루 작업력 %.0f · 모두 끝나기까지 약 %s · 금 %d · 군수 %d" % [
-		city.name, city.map.site_queue.size(), int(city.census.get("corvee", 0)), city.census.labor_power * GameConfig.WORK_PER_LABOR_POINT,
-		("%d일" % days) if days >= 0 else "?", int(city.gold), int(city.goods)]
-	if palette.tool == BuildPalette.NO_TOOL:
-		text += "   |   건물 버튼을 고른 뒤 확대한 내 도시 칸을 누르면 착공 (건설 모드 동안 일시정지)"
-	elif _build_message != "":
-		text += "   |   " + _build_message
+	var text := BuildActions.status_text(world.cities[selected_city], palette.tool, _build_message,
+			"건물 버튼을 고른 뒤 확대한 내 도시 칸을 누르면 착공 (건설 모드 동안 일시정지)")
 	build_label.text = text
 	build_label.tooltip_text = text
 
@@ -385,10 +378,7 @@ func _on_hover_changed(city_id: int, x: int, y: int) -> void:
 	if x < 0:
 		_set_hover("%s (%s)" % [city.name, Realms.realm_name(world, city.realm)])
 		return
-	var m := city.map
-	var where := "성안" if m.is_inside_wall(x, y) else "성 밖"
-	_set_hover("%s (%d, %d)  %s · 지형 %s · %s" % [city.name, x, y, where,
-			CityMap.TERRAIN_NAMES[m.get_terrain(x, y)], CityMap.STRUCTURE_NAMES[m.get_structure(x, y)]])
+	_set_hover(BuildActions.tile_text(world, city_id, x, y))
 
 
 ## 지도 구석의 칸 정보 글자를 바꿈 (빈 글이면 숨김)
