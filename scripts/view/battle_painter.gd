@@ -153,11 +153,20 @@ static func draw_siege_overlay(ci: CanvasItem, b: SiegeBattle, tile: float, orig
 				color = Color(0.95, 0.45, 0.1) if b.fire_left > 0 else Color(0.3, 0.28, 0.25)
 			if color.a > 0.0:
 				ci.draw_rect(Rect2(origin + Vector2(x, y) * tile, Vector2(tile, tile)), color)
-	# 목표 해자 매립 진행 막대, 성문 내구도 막대
-	var fill: float = sm.moat_fill.get(m.index(b.moat_tile.x, b.moat_tile.y), 0.0) / GameConfig.MOAT_FILL_WORK
-	_bar(ci, origin + Vector2(b.moat_tile) * tile, tile, clampf(fill, 0.0, 1.0), Color(0.85, 0.75, 0.35))
-	var hp: float = sm.gate_hp.get(m.index(b.gate_tile.x, b.gate_tile.y), 0.0) / GameConfig.GATE_HP
-	_bar(ci, origin + Vector2(b.gate_tile) * tile, tile, clampf(hp, 0.0, 1.0), Color(0.9, 0.3, 0.2))
+	# 면마다(4개 성문): 해자 매립 진행 막대, 성문 내구도 막대, 걸어 둔 사다리
+	for f: SiegeFront in b.fronts:
+		if f.breached:
+			continue
+		if not f.moat_filled:
+			var fill: float = sm.moat_fill.get(m.index(f.moat.x, f.moat.y), 0.0) / GameConfig.MOAT_FILL_WORK
+			_bar(ci, origin + Vector2(f.moat) * tile, tile, clampf(fill, 0.0, 1.0), Color(0.85, 0.75, 0.35))
+		var hp: float = sm.gate_hp.get(m.index(f.gate.x, f.gate.y), 0.0) / GameConfig.GATE_HP
+		_bar(ci, origin + Vector2(f.gate) * tile, tile, clampf(hp, 0.0, 1.0), Color(0.9, 0.3, 0.2))
+		if f.moat_filled:
+			for l in f.ladders:
+				var a := origin + (Vector2(SiegeFront.ladder_base(f, l)) + Vector2(0.5, 0.5)) * tile
+				var c := origin + (Vector2(l) + Vector2(0.5, 0.5)) * tile
+				ci.draw_line(a, c, Color(0.75, 0.6, 0.35), maxf(tile * 0.12, 1.0))  # 사다리
 
 
 static func _bar(ci: CanvasItem, top_left: Vector2, tile: float, ratio: float, color: Color) -> void:

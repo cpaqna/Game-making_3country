@@ -429,16 +429,45 @@ const MOAT_FILL_GOODS := 300.0
 const MOAT_FILL_PER_LABOR := 0.01
 ## 군수물자가 떨어지면 흙만 퍼 나르므로 매립 속도가 이 배율로 느려짐
 const MOAT_FILL_NO_GOODS := 0.3
-## 동시에 해자를 메우는 / 성문을 치는 공격측 백인단 수
-const SIEGE_WORK_UNITS := 3
+## 4면 공격 (2026-12-18 사용자: "공성전은 4개 문을 다 두들겨야", 십 단위로 "보내고 죽으면 또 달라붙고")
+## 성문 앞이 이만큼(칸) 이상 트였으면 공격할 수 있는 면. 한 면에 적어도 이만큼의 십이 있어야 그 면을 엶
+const SIEGE_FRONT_MIN_OPEN := 4
+const SIEGE_SQUADS_PER_FRONT_MIN := 15
+## 한 면에서 해자를 메우는 십 / 성문을 치는 십 수 (나머지는 사다리·뒤에서 대기했다가 빈자리를 메움)
+const SIEGE_FILL_SQUADS := 20
+const SIEGE_RAM_SQUADS := 6
 ## 성문 내구도, 전열 1명의 실전 무력 1점이 한 틱에 깎는 양
 const GATE_HP := 4000.0
 const GATE_DAMAGE_PER_MIGHT := 0.05
 ## 성벽 위 수비군 사격: 사거리(칸), 한 발의 피해 배율(HIT_DAMAGE 기준). 공격측은 맞받아칠 수 없음
 const WALL_SHOOT_RANGE := 6.0
 const WALL_SHOT_FACTOR := 0.35
-## 성벽 위에 설 수 있는 수비 백인단 수 (성문 하나당). 나머지는 성안에서 대기
-const WALL_DEFENDERS_PER_GATE := 6
+## 성벽 위 수비 한 사람이 한 틱에 쏘는 확률 (예전 백인단 100명 중 앞줄 6명 = 0.06 과 같은 화력)
+const WALL_SHOT_PER_MAN := 0.06
+## 수비 성벽 자리: 성문마다 양옆 성벽 칸 수, 한 칸에 서는 수비 십 수. 나머지는 성안에서 대기
+const WALL_POSTS_PER_FRONT := 8
+const WALL_SQUADS_PER_TILE := 3
+## 성벽 위 싸움: 이 거리(칸) 안 성벽 위의 적에게 성벽을 따라 달려가 맞붙음. 공격측은 이 거리 안에 수비가 없으면 성안으로 내려감
+const WALL_FIGHT_RANGE := 2.5
+const WALL_CLEAR_RANGE := 1.5
+## 사다리 (2026-12-18 사용자: "사다리로 성벽을 올라야"): 한 면에 거는 사다리 수, 사다리마다 밑에서 기다리는 십 수,
+## 오르는 데 걸리는 틱. 오르는 동안 성벽 위 수비 십 하나마다 한 틱에 LADDER_PUSH_CHANCE 로 사다리를 밀어 넘어뜨림
+## → 오르던 십은 LADDER_FALL_DEATH 확률로 죽고(나머지는 체력 LADDER_FALL_HP·사기 LADDER_FALL_MORALE 잃음) 줄 맨 뒤로
+const LADDERS_PER_FRONT := 4
+const LADDER_QUEUE := 2
+const LADDER_CLIMB_TICKS := 6
+const LADDER_PUSH_CHANCE := 0.025
+## 사다리 하나를 밀어 넘어뜨리려 붙을 수 있는 수비 십 최대 수
+const LADDER_PUSHERS_MAX := 2
+const LADDER_FALL_DEATH := 0.35
+const LADDER_FALL_HP := 30.0
+const LADDER_FALL_MORALE := 12.0
+## 사다리에 매달린 십은 성벽 위 사격을 이 배로 맞음 (피할 데가 없음)
+const LADDER_EXPOSED_MULT := 2.0
+## 성안으로 내려간 공격측이 성문 빗장을 열 때 성문 내구도를 깎는 배율 (밖에서 부수는 것보다 훨씬 쉬움)
+const GATE_INSIDE_MULT := 6.0
+## 성문이 뚫리기 전 수비 대기 십은 이 거리(칸) 안에 성안으로 들어온 적이 있으면 달려가 막음
+const DEFENDER_REACT_RANGE := 10.0
 ## 뚫린 성문 둘레 이 거리(칸) 안의 부대는 통로 가운데 줄에 섬 (두 부대가 서로 밀어 성문에 끼는 일 막기, SiegeWallPosts.funnel_gate)
 const GATE_FUNNEL_RADIUS := 1.6
 ## 성이 함락되면 이긴 쪽이 빼앗는 금·군수물자·식량 비율과, 함락된 도시의 치안 하락

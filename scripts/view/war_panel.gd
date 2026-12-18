@@ -245,10 +245,7 @@ func _battle_status(wb: WarBattle) -> String:
 	var t := "%d틱 · %s · 전장 %d 대 %d명 · 전사 %d 대 %d" % [b.tick, Weather.NAMES[b.weather], alive[0], alive[1], b.killed[0], b.killed[1]]
 	if b is SiegeBattle:
 		var sb := b as SiegeBattle
-		var m := sb.siege.map
-		var fill: float = sb.siege.moat_fill.get(m.index(sb.moat_tile.x, sb.moat_tile.y), 0.0) / GameConfig.MOAT_FILL_WORK
-		var hp: float = sb.siege.gate_hp.get(m.index(sb.gate_tile.x, sb.gate_tile.y), 0.0) / GameConfig.GATE_HP
-		t += " · 해자 매립 %d%% · 성문 %d%%%s" % [int(minf(fill, 1.0) * 100), int(hp * 100), " (돌파!)" if sb.breached else ""]
+		t += " · " + sb.fronts_text()  # 북문·남문·동문·서문 매립·성문·사다리
 	return t
 
 

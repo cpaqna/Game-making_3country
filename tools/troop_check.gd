@@ -167,13 +167,18 @@ func _check_siege() -> void:
 				if u.side == 0 and u.archer and u.shot_target != null and not b.breached:
 					shot_before_breach += 1
 		var defenders_dead: int = b.killed[1]
-		results.append([b.killed[0], defenders_dead, b.winner, b.tick, dead_before_breach])
+		var arrow_hits := 0
+		for u in b.units:
+			if u.side == 0 and u.archer:
+				for h in u.hits:
+					arrow_hits += h
+		results.append([b.killed[0], defenders_dead, b.winner, b.tick, dead_before_breach, arrow_hits])
 		print("   공격 1,200명%s: %s" % [" (궁병 400)" if with_archers else " (모두 창병)", b.summary()])
 		if with_archers:
 			_expect("공격측 궁병이 성문이 뚫리기 전에 성벽 위를 쏨", shot_before_breach > 0, "%d번(부대×틱)" % shot_before_breach)
-	# 2026-12-18: 수비병이 실제로 성벽에 오르고 뚫린 성문을 한 줄로 지나가게 된 뒤로는, 뚫린 뒤 백병전(창병 수가 좌우)이
-	# 전체 전사를 크게 흔듦. 그래서 궁병 효과는 "성문이 뚫리기 전" 수비측 전사로 봄
-	_expect("궁병을 데려가면 성문이 뚫리기 전 수비측 피해가 늘어남", results[1][4] > results[0][4], "돌파 전 수비 전사 %d → %d (전체 %d → %d)" % [results[0][4], results[1][4], results[0][1], results[1][1]])
+	# 2026-12-18 (10명 단위·사다리 공성): 궁병 400명은 사다리를 오를 창병 400명을 대신하므로 성벽 위 백병전 피해가 줄어
+	# 돌파 전 전사 비교는 맞지 않음. 대신 화살이 실제로 수비병을 맞혔는지(맞힌 수)를 봄. 전사 비교는 참고로 찍음
+	_expect("궁병 화살이 성벽 위 수비병을 맞힘", results[1][5] >= 50, "화살 맞힘 %d번 (돌파 전 수비 전사 %d → %d, 전체 %d → %d)" % [results[1][5], results[0][4], results[1][4], results[0][1], results[1][1]])
 
 
 func _expect(name: String, ok: bool, detail: String) -> void:

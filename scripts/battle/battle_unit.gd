@@ -85,9 +85,17 @@ const NO_POST := Vector2i(-1, -1)
 var wall_post := NO_POST
 var wall_slot := 0  # 한 성벽 칸에 여러 십이 섬: 칸 안 몇 번째 자리 (WALL_SQUADS_PER_TILE)
 var on_wall := false
-## 공성전 길찾기 기억 (SiegeBattle._walk): 같은 목표면 길을 다시 찾지 않음
+## 공성전 길찾기 기억 (SiegeBattle._walk): 같은 목표·같은 지도 판이면 길을 다시 찾지 않음
 var path_goal := Vector2i(-1, -1)
 var path_cells: Array[Vector2i] = []
+var path_ver := -1
+## 공성전 4면 공격 (SiegeAssault): 맡은 면(SiegeBattle.fronts 번호), 할 일(SiegeAssault.Task), 맡은 사다리 칸(성벽),
+## 사다리를 오른 틱 수 (0 = 안 오르는 중)
+var front := 0
+var task := 0
+var ladder := NO_POST
+var climb := 0
+var task_slot := 0  # 같은 일을 맡은 십 중 몇 번째 (설 자리 나누기)
 
 
 ## 병종 이름
