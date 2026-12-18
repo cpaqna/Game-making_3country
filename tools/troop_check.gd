@@ -157,17 +157,23 @@ func _check_siege() -> void:
 			_expect("수비 병사 일부가 궁병", garrison_archers > 0 and garrison_archers <= garrison / 2, "수비 %d명 중 궁병 %d명" % [garrison, garrison_archers])
 		var archer_worked := false
 		var shot_before_breach := 0
+		var dead_before_breach := 0  # 성문이 뚫리기 전 수비측 전사 (화살 효과. 뚫린 뒤는 백병전이 대부분)
 		while not b.finished and b.tick < GameConfig.MAX_BATTLE_TICKS:
+			var d0: int = b.killed[1]
 			b.step()
+			if not b.breached:
+				dead_before_breach += b.killed[1] - d0
 			for u in b.units:
 				if u.side == 0 and u.archer and u.shot_target != null and not b.breached:
 					shot_before_breach += 1
 		var defenders_dead: int = b.killed[1]
-		results.append([b.killed[0], defenders_dead, b.winner, b.tick])
+		results.append([b.killed[0], defenders_dead, b.winner, b.tick, dead_before_breach])
 		print("   공격 1,200명%s: %s" % [" (궁병 400)" if with_archers else " (모두 창병)", b.summary()])
 		if with_archers:
 			_expect("공격측 궁병이 성문이 뚫리기 전에 성벽 위를 쏨", shot_before_breach > 0, "%d번(부대×틱)" % shot_before_breach)
-	_expect("궁병을 데려가면 수비측 피해가 늘어남", results[1][1] > results[0][1], "수비 전사 %d → %d" % [results[0][1], results[1][1]])
+	# 2026-12-18: 수비병이 실제로 성벽에 오르고 뚫린 성문을 한 줄로 지나가게 된 뒤로는, 뚫린 뒤 백병전(창병 수가 좌우)이
+	# 전체 전사를 크게 흔듦. 그래서 궁병 효과는 "성문이 뚫리기 전" 수비측 전사로 봄
+	_expect("궁병을 데려가면 성문이 뚫리기 전 수비측 피해가 늘어남", results[1][4] > results[0][4], "돌파 전 수비 전사 %d → %d (전체 %d → %d)" % [results[0][4], results[1][4], results[0][1], results[1][1]])
 
 
 func _expect(name: String, ok: bool, detail: String) -> void:

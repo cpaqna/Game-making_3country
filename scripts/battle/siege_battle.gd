@@ -10,8 +10,8 @@ extends Battle
 ##   궁병 백인단은 매립하지 않고 해자 바깥에 늘어서 성벽 위 수비병을 쏨 (성가퀴 뒤라 SIEGE_WALL_COVER 배만 맞음)
 ##   나머지 백인단은 그동안 뒤에서 대기
 ## 수비측
-##   - 성문이 부서지기 전: 목표 성문 안쪽에 모여, 가까운 SIEGE 사수 부대가 성벽 위에서 사격
-##     (공격측은 맞받아칠 수 없음. 그래서 오래 걸릴수록 공격측 사기가 떨어짐)
+##   - 성문이 부서지기 전: 목표 성문 안쪽에 모이고, 성문 양옆 성벽 칸에 백인단이 실제로 올라가 사격 (SiegeWallPosts)
+##     (성 밖 적과 칼은 못 맞대고 공격측 궁병만 맞받아침. 그래서 오래 걸릴수록 공격측 사기가 떨어짐)
 ##   - 수비 병사의 GARRISON_ARCHER_SHARE 는 궁병: 성벽 위 사격에 먼저 오르고 WALL_ARCHER_MULT 배로 셈
 ##   - 성문이 부서진 뒤: 가장 가까운 적에게 길을 찾아 달려가 백병전
 ## 끝: 수비측이 모두 무너지면 함락(약탈·치안 하락), 공격측이 무너지거나 시간이 다 되면 수비 성공
@@ -141,12 +141,15 @@ func step() -> void:
 	for u in units:
 		u.flanked_this_tick = false
 		_decide_state(u)
+	SiegeWallPosts.assign(self)  # 성벽 위 자리 나누기 (오르내리기)
 	var workers := _work_units()
 	for u in units:
 		_siege_move(u, workers)
 	_separate()
 	var before := _alive_counts()
 	_siege_work(workers)
+	if breached:
+		SiegeWallPosts.assign(self)  # 방금 성문이 뚫렸으면 바로 성벽에서 내려옴
 	_wall_shooting()
 	BattleArchery.shoot(self, 0)  # 공격측 궁병이 성 밖에서 쏨 (성벽 뒤는 가려짐)
 	SiegeFire.burn_damage(self)
@@ -181,6 +184,8 @@ func _siege_move(u: BattleUnit, workers: Array[BattleUnit]) -> void:
 	if not u.is_on_field():
 		return
 	var speed := GameConfig.MOVE_SPEED
+	if u.side == 1 and SiegeWallPosts.move(self, u, speed):
+		return  # 성벽 자리로 가서 올라섬
 	match u.state:
 		State.ROUT, State.RETREAT:
 			speed = GameConfig.ROUT_SPEED if u.state == State.ROUT else GameConfig.RETREAT_SPEED
@@ -245,6 +250,11 @@ func _siege_move(u: BattleUnit, workers: Array[BattleUnit]) -> void:
 		u.facing = Vector2(out_dir)  # 수비측은 성문 쪽을 바라보고 대기
 
 
+## 칼을 맞댈 적: 성벽 위와 아래는 서로 닿지 않음 (SiegeWallPosts)
+func nearest_enemy(u: BattleUnit, fighting_only: bool) -> BattleUnit:
+	return SiegeWallPosts.nearest_enemy(self, u, fighting_only)
+
+
 ## 공성전 궁병 사거리와 성벽 뒤 가림 (규칙은 SiegeArchers)
 func archer_range() -> float:
 	return GameConfig.SIEGE_ARCHER_RANGE
@@ -281,6 +291,8 @@ func _separate() -> void:
 	for i in units.size():
 		if siege.is_solid(tile_of(units[i].pos)):
 			units[i].pos = old[i]
+	SiegeWallPosts.snap(self)
+	SiegeWallPosts.funnel_gate(self)  # 뚫린 성문은 한 줄로 지나감
 
 
 ## 해자 매립과 성문 부수기
@@ -313,19 +325,11 @@ func _siege_work(workers: Array[BattleUnit]) -> void:
 						du.state = State.ADVANCE
 
 
-## 성벽 위 사격: 성문에 가까운 수비 백인단이 사거리 안의 성 밖 적을 쏨 (돌파 전까지)
+## 성벽 위 사격: 성벽에 올라선 수비 백인단이 사거리 안의 성 밖 적을 쏨 (돌파 전까지)
 func _wall_shooting() -> void:
 	if breached:
 		return
-	var shooters: Array[BattleUnit] = []
-	for u in units:
-		if u.side == 1 and u.is_fighting() and u.pos.distance_to(center_of(gate_tile)) <= 3.5:
-			shooters.append(u)
-	# 궁병 부대가 먼저 성벽에 오름, 그다음 성문에 가까운 순
-	shooters.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool:
-		if a.archer != b.archer:
-			return a.archer
-		return a.pos.distance_squared_to(center_of(gate_tile)) < b.pos.distance_squared_to(center_of(gate_tile)))
+	var shooters := SiegeWallPosts.shooters(self)  # 성벽 위에 올라선 부대만 (궁병 먼저)
 	var rng := world.rng
 	for s in shooters.slice(0, GameConfig.WALL_DEFENDERS_PER_GATE):
 		var target: BattleUnit = null

@@ -40,8 +40,8 @@ static func _adjacent_enemy(battle: Battle, u: BattleUnit) -> BattleUnit:
 	var best: BattleUnit = null
 	var best_d := GameConfig.ENGAGE_RANGE
 	for e in battle.units:
-		if e.side == u.side or not e.is_on_field():
-			continue
+		if e.side == u.side or not e.is_on_field() or e.on_wall != u.on_wall:
+			continue  # 성벽 위와 아래는 칼이 닿지 않음 (공성전 SiegeWallPosts)
 		var d := u.pos.distance_to(e.pos)
 		if d <= best_d:
 			best_d = d

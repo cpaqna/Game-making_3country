@@ -11,6 +11,7 @@ func _init() -> void:
 	_check_weak_attacker()
 	_check_no_goods()
 	_check_path_blocked()
+	_check_wall_posts()
 	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -67,6 +68,41 @@ func _check_path_blocked() -> void:
 	var p := sm.path(c + Vector2i(0, 20), c)
 	var reached := not p.is_empty() and p[p.size() - 1] == c
 	_expect("공성 시작 시 성안으로 가는 길 없음", not reached, "경로 길이 %d" % p.size())
+
+
+## 수비병이 성벽 위에 올라가 쏘고, 성 밖 적과는 칼을 맞대지 않으며, 성문이 뚫리면 내려옴.
+## 뚫린 성문·메운 해자 한 칸 통로에서 부대가 끼여 끝나지 않는 일이 없음 (2026-12-18)
+func _check_wall_posts() -> void:
+	var on_wall_max := 0
+	var bad_tile := 0
+	var cross_melee := 0
+	var left_on_wall := 0
+	var longest := 0
+	for seed in range(190, 200):
+		var world := World.create_new(seed, GameConfig.TESTBED_CITY_COUNT)
+		EconomySystem.take_census(world)
+		var b := SiegeBattle.create_siege(world, 0, 800, 2)
+		while not b.finished:
+			b.step()
+			var n := 0
+			for u in b.units:
+				if not u.on_wall:
+					continue
+				n += 1
+				var t := SiegeBattle.tile_of(u.pos)
+				if b.siege.map.get_structure(t.x, t.y) != S.WALL:
+					bad_tile += 1
+				if b.breached:
+					left_on_wall += 1
+			for u in b.units:
+				if u.state == BattleUnit.State.ENGAGED and u.opponent != null and u.opponent.on_wall != u.on_wall:
+					cross_melee += 1
+			on_wall_max = maxi(on_wall_max, n)
+		longest = maxi(longest, b.tick)
+	_expect("수비 백인단이 성벽 칸 위에 올라감", on_wall_max > 0 and bad_tile == 0, "한때 최대 %d부대, 성벽 아닌 칸 %d" % [on_wall_max, bad_tile])
+	_expect("성벽 위와 성 밖은 칼을 맞대지 않음", cross_melee == 0, "%d번" % cross_melee)
+	_expect("성문이 뚫리면 성벽에서 내려옴", left_on_wall == 0, "%d번" % left_on_wall)
+	_expect("한 칸 통로에 끼여 끝나지 않는 전투 없음 (10번)", longest < 600, "가장 긴 전투 %d틱" % longest)
 
 
 func _expect(label: String, ok: bool, detail: String) -> void:

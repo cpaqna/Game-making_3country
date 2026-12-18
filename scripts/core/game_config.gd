@@ -437,6 +437,8 @@ const WALL_SHOOT_RANGE := 6.0
 const WALL_SHOT_FACTOR := 0.35
 ## 성벽 위에 설 수 있는 수비 백인단 수 (성문 하나당). 나머지는 성안에서 대기
 const WALL_DEFENDERS_PER_GATE := 6
+## 뚫린 성문 둘레 이 거리(칸) 안의 부대는 통로 가운데 줄에 섬 (두 부대가 서로 밀어 성문에 끼는 일 막기, SiegeWallPosts.funnel_gate)
+const GATE_FUNNEL_RADIUS := 1.6
 ## 성이 함락되면 이긴 쪽이 빼앗는 금·군수물자·식량 비율과, 함락된 도시의 치안 하락
 const PLUNDER_RATIO := 0.3
 const FALL_SECURITY_LOSS := 25.0

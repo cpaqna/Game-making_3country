@@ -59,6 +59,11 @@ var reload := 0
 var shot_target: BattleUnit = null
 ## 기병 돌격: 이번 교전을 시작한 뒤 지난 틱 수 (CAVALRY_CHARGE_TICKS 안이면 돌격 배율)
 var engaged_ticks := 0
+## 공성전 수비 (2026-12-18 사용자: 성벽 위에 군사가 올라가야 함): 맡은 성벽 칸(없으면 NO_POST)과 성벽 위에 올라가 있는지
+## (SiegeWallPosts). 성벽 위 부대는 성 밖 적과 칼을 맞대지 않고 쏘기만 하며, 성가퀴 뒤라 덜 맞음
+const NO_POST := Vector2i(-1, -1)
+var wall_post := NO_POST
+var on_wall := false
 
 
 ## 병종 이름
