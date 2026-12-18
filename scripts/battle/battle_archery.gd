@@ -24,6 +24,8 @@ static func shoot(battle: Battle, only_side: int = -1) -> void:
 		u.shot_target = null
 		if not u.can_shoot() or not (u.state == State.ADVANCE or u.state == State.HOLD):
 			continue
+		if _company_in_melee(u):
+			continue  # 백인단의 다른 십이 칼을 맞대고 있으면 활을 놓고 백병전 채비 (2026-12-18 십 단위)
 		var target := target_of(battle, u)
 		if target == null:
 			continue
@@ -38,17 +40,27 @@ static func shoot(battle: Battle, only_side: int = -1) -> void:
 
 
 ## 사거리 안에서 가장 가까운 적 부대 (없으면 null)
+## 사거리 안에서 가장 가까운 적 부대 (없으면 null). 앞줄 아군 머리 위로 난전 중인 적에게도 쏨
 static func target_of(battle: Battle, u: BattleUnit) -> BattleUnit:
-	var best: BattleUnit = null
-	var best_d := battle.archer_range()
-	for e in battle.units:
-		if e.side == u.side or not e.is_on_field():
-			continue
-		var d := u.pos.distance_to(e.pos)
-		if d <= best_d:
-			best_d = d
-			best = e
-	return best
+	return battle.grid.nearest(u.pos, u.side, battle.archer_range())
+
+
+## 같은 백인단의 십이 교전 중인지
+static func _company_in_melee(u: BattleUnit) -> bool:
+	if u.parent == null:
+		return false
+	for sq: BattleUnit in u.parent.squads:
+		if sq.state == State.ENGAGED:
+			return true
+	return false
+
+
+## 그 적 십이 우리 편과 맞붙어 있는지 (교전 거리 안에 성벽 아래 우리 편이 있음)
+static func _in_melee(battle: Battle, e: BattleUnit) -> bool:
+	for o: BattleUnit in battle.grid.query(e.pos, GameConfig.ENGAGE_RANGE):
+		if o.side != e.side and o.is_on_field() and o.on_wall == e.on_wall and o.pos.distance_to(e.pos) <= GameConfig.ENGAGE_RANGE:
+			return true
+	return false
 
 
 ## 일제 사격 한 번
@@ -59,6 +71,8 @@ static func _volley(battle: Battle, u: BattleUnit, target: BattleUnit) -> void:
 	var dist := u.pos.distance_to(target.pos)
 	var chance := GameConfig.ARCHER_HIT_CHANCE * lerpf(1.0, GameConfig.ARCHER_FAR_HIT, clampf(dist / battle.archer_range(), 0.0, 1.0))
 	chance *= Weather.archer_mult(battle.weather)  # 비 오는 날: 젖은 활시위·화살깃
+	if _in_melee(battle, target):
+		chance *= GameConfig.ARCHER_INTO_MELEE  # 아군과 맞붙은 적: 아군을 피해 조심스레 쏨 (2026-12-18 십 단위)
 	var cut := GameConfig.HOLD_DAMAGE_TAKEN if target.state == State.HOLD else 1.0
 	cut *= battle.cover_mult(target)  # 공성전: 성벽 뒤 수비병은 덜 맞음
 	if battle.field_map != null:

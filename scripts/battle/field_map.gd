@@ -146,7 +146,10 @@ func damage_mult(atk_pos: Vector2, def_pos: Vector2) -> float:
 	var ak := kind_at(atk_pos)
 	var dk := kind_at(def_pos)
 	var m: float = GameConfig.FIELD_TILE_DEFENSE[dk] * GameConfig.FIELD_TILE_ATTACK[ak]
-	if height_rank(dk) > height_rank(ak):
+	# 오르막: 치는 쪽이 선 칸이나 그 한 칸 뒤(올라온 자리)가 더 낮으면
+	# (2026-12-18 십 단위: 맞붙는 거리가 짧아 둘이 같은 언덕 가장자리 칸에 서는 일이 많음)
+	var back := kind_at(atk_pos - (def_pos - atk_pos).normalized())
+	if height_rank(dk) > mini(height_rank(ak), height_rank(back)):
 		m *= GameConfig.FIELD_UPHILL_MULT
 	return m
 

@@ -34,12 +34,23 @@ static func morale_loss_factor(battle: Battle, u: BattleUnit) -> float:
 ## 전진하는 부대가 노릴 적 (싸우는 적 중에서. 없으면 null)
 static func pick_target(battle: Battle, u: BattleUnit) -> BattleUnit:
 	var smart := clampf(leadership(battle, u) / 100.0, 0.0, 1.0)
-	var best: BattleUnit = null
-	var best_score := INF
-	for e in battle.units:
-		if e.side == u.side or not e.is_on_field():
+	var near := battle.nearest_enemy(u, true)
+	if near == null or smart <= 0.0:
+		return near
+	var d0 := u.pos.distance_to(near.pos)
+	if d0 > GameConfig.GRID_SEARCH:
+		return near  # 적이 아직 멀면 가장 가까운 쪽으로 다가감
+	# 이점을 다 더해도 이보다 먼 적은 가까운 적보다 나을 수 없음
+	var reach := d0 + smart * GameConfig.TACTIC_SCAN
+	var allowed := battle.reach_filter(u)
+	var best: BattleUnit = near
+	var best_score := d0 - smart * _advantage(u, near)
+	for e: BattleUnit in battle.grid.query(u.pos, reach):
+		if e.side == u.side or not e.is_on_field() or e == near:
 			continue
 		if not (e.is_fighting() or e.state == State.RETREAT):
+			continue
+		if allowed.is_valid() and not allowed.call(e):
 			continue
 		var d := u.pos.distance_to(e.pos)
 		var score := d - smart * _advantage(u, e)

@@ -341,9 +341,9 @@ const DOCK_GOODS_PER_DAY := 10.0
 # 전투 (설계서 4-B, Phase 3) - 임시값
 # ─────────────────────────────────────────────
 
-## 백인단 최대 인원과 전열 인원 (전열이 먼저 싸우고 먼저 맞음)
+## 백인단 최대 인원과 십(10명)의 전열 인원 (전열이 먼저 싸우고 먼저 맞음. 2026-12-18 부터 전장의 부대는 십)
 const UNIT_SIZE := 100
-const FRONT_LINE_SIZE := 30
+const FRONT_LINE_SIZE := 6
 ## 야전 전장 크기 (칸). 1칸 ≈ 백인단 하나가 서는 자리
 const FIELD_WIDTH := 60
 const FIELD_HEIGHT := 30
@@ -351,10 +351,12 @@ const FIELD_HEIGHT := 30
 const MOVE_SPEED := 0.5
 const RETREAT_SPEED := 0.3
 const ROUT_SPEED := 0.6
-## 이 거리 안이면 교전 (칸)
-const ENGAGE_RANGE := 1.6
-## 아군 부대끼리 이 거리보다 가까우면 서로 밀어냄
-const UNIT_SPACING := 1.3
+## 이 거리 안이면 교전 (칸, 십 기준)
+const ENGAGE_RANGE := 0.7
+## 아군 십끼리 이 거리보다 가까우면 서로 밀어냄
+const UNIT_SPACING := 0.42
+## 적 십끼리 이보다 가까워지지 않음 (맞붙은 대열이 서로 뚫고 섞이지 않게)
+const ENEMY_SPACING := 0.5
 ## 전열 1명이 한 번 칠 때 기본 피해 (체력). 무력이 같으면 이만큼
 const HIT_DAMAGE := 5.0
 ## 충돌 각도 배율 (설계서: 정면 1.0, 측면 2.2, 후방 3.5)
@@ -731,6 +733,8 @@ const HORSE_BREED_PER_MONTH := 0.02
 const CAVALRY_SPEED_MULT := 2.0
 const CAVALRY_CHARGE_MULT := 1.6
 const CAVALRY_CHARGE_TICKS := 6
+## 돌격하려면 교전 전에 이만큼(틱) 달려와야 함 (2026-12-18 십 단위 전투: 바로 옆 십에 잇달아 돌격하지 못하게)
+const CAVALRY_CHARGE_RUNUP := 4
 ## 기병이 전사하면 말도 이 확률로 죽음 (나머지는 살아서 부대에 남음)
 const HORSE_LOSS_ON_DEATH := 0.6
 ## 수레 없이 기병만으로 된 군대의 행군 속도 배율
@@ -991,7 +995,7 @@ const FIELD_TILE_DEFENSE := [1.2, 1.0, 0.9, 0.8, 0.9, 1.1, 1.2]
 ## 그 칸에 선 부대가 주는 피해 배율 (발이 빠지는 늪·물속에서는 제대로 못 침)
 const FIELD_TILE_ATTACK := [0.7, 1.0, 1.0, 0.9, 0.9, 0.8, 0.7]
 ## 낮은 곳에서 높은 곳(구릉·산)의 적을 칠 때 피해 배율 (높은 곳이 유리)
-const FIELD_UPHILL_MULT := 0.9
+const FIELD_UPHILL_MULT := 0.8
 ## 기병이 빨리 달리고 돌격할 수 있는 칸 (평지와 길뿐. 숲·늪·구릉에서는 보병처럼 움직이고 돌격 못 함)
 const FIELD_CAVALRY_KINDS := [1]
 ## 큰 지형 칸 경계를 이만큼(지도 칸) 구불구불하게 흐트림, 흐트림 무늬의 촘촘함 (전장 칸 기준)
@@ -1015,9 +1019,11 @@ const ARCHER_RANGE := 4.0
 const ARCHER_VOLLEY_TICKS := 1
 const ARCHER_VOLLEYS := 40
 ## 화살 한 발이 맞을 확률 (가까울수록 잘 맞음: 사거리 끝에서는 ARCHER_FAR_HIT 배), 맞으면 피해 (실력 비율과 지형·사수 배율을 곱함)
-const ARCHER_HIT_CHANCE := 0.06
+const ARCHER_HIT_CHANCE := 0.07
 const ARCHER_FAR_HIT := 0.4
 const ARCHER_DAMAGE := 80.0
+## 아군과 맞붙어 싸우는 적에게 쏠 때 맞을 확률 배율 (2026-12-18 십 단위: 뒷줄 궁병 십이 난전에 쏨)
+const ARCHER_INTO_MELEE := 1.0
 ## 궁병이 맞붙어 싸울 때 실력 배율 (치는 쪽·맞는 쪽 모두)
 const ARCHER_MELEE_MULT := 0.7
 ## 궁병 출정에 더 드는 금 (화살값, 1명당)
@@ -1079,8 +1085,21 @@ const SQUAD_LOSS_PER_DEATH := 6.0
 const HERO_SQUAD_CUT := 0.5
 const HERO_SQUAD_DEATH := 20.0
 ## 백인단 사기 - 십의 손실이 ROUT_MORALE 이하가 되면 그 십은 대열을 버리고 달아남 (살아서 고향으로)
-## 십 하나가 달아날 때 남은 백인단이 잃는 사기
+## 십 하나가 무너질 때 형제 십(같은 백인단)이 잃는 사기
 const SQUAD_FLEE_MORALE := 3.0
+## 전장의 십 (2026-12-18 사용자 결정 "모든 전투를 10인단으로"): 백인단의 십을 한 줄에 몇 개씩, 십 사이 간격(칸)
+const SQUAD_ROW := 5
+const SQUAD_GAP := 0.45
+## 십 하나가 옆·뒤를 맞으면 형제 십도 그 사기 손실의 이 배만큼 흔들림
+const SQUAD_FLANK_SPREAD := 0.3
+## 공성전: 한 칸(87.5m)에 서는 십 수 (자리 배치·성벽 위 자리)
+const SQUADS_PER_TILE := 4
+## 가까운 적을 칸 묶음(BattleGrid)으로 찾는 최대 반경(칸). 더 멀면 백인단 단위로 찾음
+const GRID_SEARCH := 6.0
+## 통솔 100 지휘관의 십이 가장 가까운 적보다 이만큼(칸) 더 먼 적까지 골라 볼 수 있음 (BattleTactics.pick_target)
+const TACTIC_SCAN := 6.0
+## 전진하는 십이 노릴 적을 다시 고르는 간격(틱). 그사이 노리던 적이 사라지면 바로 다시 고름
+const RETARGET_TICKS := 3
 
 
 # ─────────────────────────────────────────────

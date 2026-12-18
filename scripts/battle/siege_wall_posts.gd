@@ -117,22 +117,6 @@ static func can_reach(u: BattleUnit, e: BattleUnit) -> bool:
 	return u.on_wall == e.on_wall
 
 
-## 가장 가까운 닿을 수 있는 적 (Battle.nearest_enemy 와 같되 성벽 위·아래를 가름)
-static func nearest_enemy(b: SiegeBattle, u: BattleUnit, fighting_only: bool) -> BattleUnit:
-	var best: BattleUnit = null
-	var best_d := INF
-	for e in b.units:
-		if e.side == u.side or not e.is_on_field() or not can_reach(u, e):
-			continue
-		if fighting_only and not (e.is_fighting() or e.state == BattleUnit.State.RETREAT):
-			continue
-		var d := u.pos.distance_squared_to(e.pos)
-		if d < best_d:
-			best_d = d
-			best = e
-	return best
-
-
 ## 한 칸짜리 통로(뚫린 성문, 메운 해자 칸) 가까이 있는 부대를 통로 가운데 줄(out_dir 방향)에 세움
 ## → 밀어내기가 옆(성벽·해자 쪽)이 아니라 앞뒤로 일어나 한 부대씩 줄지어 지나감
 static func funnel_gate(b: SiegeBattle) -> void:

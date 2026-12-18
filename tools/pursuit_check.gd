@@ -58,14 +58,14 @@ func _check_fled() -> void:
 	var b := _battle(302)
 	var store := b.world.store
 	var ids := [[], []]
-	for u in b.units:
+	for c in b.companies:  # 백인단마다 앞 세 십을 흩음
 		for s in [0, 1, 2]:
-			var n := BattleSquads._flee(u, s)
-			b.fled[u.side] += n
-		for i in range(0, 30):
-			if u.fled[i] == 1:
-				ids[u.side].append(u.members[i])
-				store.set_army(u.members[i], 5 + u.side)  # 출정 중이었다고 침
+			var u: BattleUnit = c.squads[s]
+			BattleSquads.scatter(b, u)
+			for i in u.members.size():
+				if u.fled[i] == 1:
+					ids[u.side].append(u.members[i])
+					store.set_army(u.members[i], 5 + u.side)  # 출정 중이었다고 침
 	b.winner = 0
 	var fled_before: Array = b.fled.duplicate()
 	b.finish()

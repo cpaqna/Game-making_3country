@@ -94,24 +94,44 @@ static func tile_of(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x), floori(p.y))
 
 
-## 공격측: 목표 성문 바깥 6칸 뒤부터 성문을 바라보며 줄지어 섬
+## 공격측: 목표 성문 바깥 6칸 뒤부터 성문을 바라보며 줄지어 섬 (백인단을 십으로 나눠 한 칸에 SQUADS_PER_TILE 개씩)
 func _deploy_attackers(list: Array[BattleUnit]) -> void:
 	var perp := Vector2i(out_dir.y, out_dir.x)
-	var spots := _free_spots(moat_tile + out_dir * 4, out_dir, perp, list.size(), false)
-	for i in list.size():
-		list[i].pos = center_of(spots[i])
-		list[i].facing = -Vector2(out_dir)
-		units.append(list[i])
+	var sqs := _split(list)
+	var spots := _free_spots(moat_tile + out_dir * 4, out_dir, perp, ceili(sqs.size() / float(GameConfig.SQUADS_PER_TILE)), false)
+	_place(sqs, spots, -Vector2(out_dir))
 
 
 ## 수비측: 목표 성문 안쪽부터 성안 빈칸에 섬
 func _deploy_defenders(list: Array[BattleUnit]) -> void:
 	var perp := Vector2i(out_dir.y, out_dir.x)
-	var spots := _free_spots(gate_tile - out_dir, -out_dir, perp, list.size(), true)
-	for i in list.size():
-		list[i].pos = center_of(spots[i])
-		list[i].facing = Vector2(out_dir)
-		units.append(list[i])
+	var sqs := _split(list)
+	var spots := _free_spots(gate_tile - out_dir, -out_dir, perp, ceili(sqs.size() / float(GameConfig.SQUADS_PER_TILE)), true)
+	_place(sqs, spots, Vector2(out_dir))
+
+
+## 백인단들을 십으로 나눔
+func _split(list: Array[BattleUnit]) -> Array[BattleUnit]:
+	companies.append_array(list)
+	var sqs := BattleSquads.split(list)
+	units.append_array(sqs)
+	return sqs
+
+
+## 십들을 칸마다 SQUADS_PER_TILE 개씩 (칸 안 네 귀퉁이) 세움
+func _place(sqs: Array[BattleUnit], spots: Array[Vector2i], face: Vector2) -> void:
+	for k in sqs.size():
+		sqs[k].pos = center_of(spots[k / GameConfig.SQUADS_PER_TILE]) + slot_offset(k)
+		sqs[k].facing = face
+	for c in companies:
+		if not c.squads.is_empty():
+			c.pos = c.squads[0].pos
+
+
+## 한 칸 안 k 번째 자리 (칸 가운데에서 조금씩 비켜 섬)
+static func slot_offset(k: int) -> Vector2:
+	var offs := [Vector2(-0.22, -0.22), Vector2(0.22, 0.22), Vector2(0.22, -0.22), Vector2(-0.22, 0.22)]
+	return offs[k % GameConfig.SQUADS_PER_TILE % offs.size()]
 
 
 ## start 에서 back 방향으로 줄을 늘려가며 막히지 않은 칸 n개 (inside 면 성안 칸만)
@@ -137,6 +157,8 @@ func step() -> void:
 	if finished:
 		return
 	tick += 1
+	BattleSquads.sync_companies(self)
+	grid.rebuild(units)
 	BattleOrders.update(self)
 	for u in units:
 		u.flanked_this_tick = false
@@ -146,7 +168,7 @@ func step() -> void:
 	for u in units:
 		_siege_move(u, workers)
 	_separate()
-	var before := _alive_counts()
+	grid.rebuild(units)
 	_siege_work(workers)
 	if breached:
 		SiegeWallPosts.assign(self)  # 방금 성문이 뚫렸으면 바로 성벽에서 내려옴
@@ -154,8 +176,7 @@ func step() -> void:
 	BattleArchery.shoot(self, 0)  # 공격측 궁병이 성 밖에서 쏨 (성벽 뒤는 가려짐)
 	SiegeFire.burn_damage(self)
 	BattleCombat.resolve(self)
-	_update_morale(before)
-	BattleSquads.update(self)
+	BattleSquads.update_morale(self)
 	_check_end()
 
 
@@ -196,6 +217,8 @@ func _siege_move(u: BattleUnit, workers: Array[BattleUnit]) -> void:
 				_walk(u, edge, speed)
 				var t := tile_of(u.pos)
 				if t.x <= 0 or t.y <= 0 or t.x >= width - 1 or t.y >= height - 1:
+					if u.state == State.ROUT:
+						BattleSquads.on_leave(self, u)
 					u.state = State.GONE
 			else:
 				_walk(u, siege.map.center, speed)  # 수비측은 태수부 쪽으로 물러남
@@ -251,8 +274,8 @@ func _siege_move(u: BattleUnit, workers: Array[BattleUnit]) -> void:
 
 
 ## 칼을 맞댈 적: 성벽 위와 아래는 서로 닿지 않음 (SiegeWallPosts)
-func nearest_enemy(u: BattleUnit, fighting_only: bool) -> BattleUnit:
-	return SiegeWallPosts.nearest_enemy(self, u, fighting_only)
+func reach_filter(u: BattleUnit) -> Callable:
+	return func(e: BattleUnit) -> bool: return SiegeWallPosts.can_reach(u, e)
 
 
 ## 공성전 궁병 사거리와 성벽 뒤 가림 (규칙은 SiegeArchers)
@@ -332,14 +355,9 @@ func _wall_shooting() -> void:
 	var shooters := SiegeWallPosts.shooters(self)  # 성벽 위에 올라선 부대만 (궁병 먼저)
 	var rng := world.rng
 	for s in shooters.slice(0, GameConfig.WALL_DEFENDERS_PER_GATE):
-		var target: BattleUnit = null
-		var best := GameConfig.WALL_SHOOT_RANGE
-		for e in units:
-			if e.side == 0 and e.is_fighting() and not siege.is_inside(tile_of(e.pos)):  # 달아나는 적은 쏘지 않음
-				var d: float = s.pos.distance_to(e.pos)
-				if d <= best:
-					best = d
-					target = e
+		# 성 밖에서 싸우는 적 중 가장 가까운 것 (달아나는 적은 쏘지 않음)
+		var target := grid.nearest(s.pos, 1, GameConfig.WALL_SHOOT_RANGE, func(e: BattleUnit) -> bool:
+			return e.is_fighting() and not siege.is_inside(tile_of(e.pos)))
 		if target == null:
 			continue
 		var pool := target.alive_indices()

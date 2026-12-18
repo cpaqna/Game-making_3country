@@ -3,7 +3,7 @@ extends RefCounted
 ## 전령 명령 (설계서 4-C: 플레이어는 전투 중 [전령 파견] 버튼으로만 개입)
 ##
 ## 버튼을 누르면 그 편 본진(처음 진을 친 곳)에서 전령이 백인단마다 하나씩 출발합니다.
-## 전령이 그 백인단에 닿아야 명령이 적용됩니다. (멀리 있는 부대일수록 늦게 바뀜)
+## 전령이 그 백인단(십들의 가운데)에 닿아야 그 백인단의 모든 십에 명령이 적용됩니다. (멀리 있는 부대일수록 늦게 바뀜)
 ## 닿은 뒤에도 그 백인단 지휘관의 통솔만큼 늦게 따릅니다 (통솔 0 = ORDER_DELAY_MAX_TICKS 틱, 100 = 바로).
 ##   전군 돌격: 진형 사수·후퇴를 풀고 다시 적에게. 사기 +5, 체력이 낮아도 물러나지 않음
 ##   진형 사수: 제자리에서 맞섬. 받는 피해 0.8배
@@ -53,7 +53,7 @@ static func dispatch(battle: Battle, side: int, order: int) -> int:
 		m.dest = SiegeBattle.center_of(sb.gate_tile - sb.out_dir)
 		battle.messengers.append(m)
 		return 1
-	for u in battle.units:
+	for u in battle.companies:
 		if u.side == side and u.is_on_field() and u.state != BattleUnit.State.ROUT:
 			var m := Messenger.new()
 			m.side = side
@@ -80,9 +80,11 @@ static func update(battle: Battle) -> void:
 		if m.order == Order.BURN:
 			(battle as SiegeBattle).burn_outside()
 		elif m.target != null and m.target.is_on_field():
-			# 명령 속도: 지휘관 통솔이 낮을수록 늦게 따름 (BattleTactics.reaction_ticks)
-			m.target.pending_order = m.order
-			m.target.order_wait = BattleTactics.reaction_ticks(battle, m.target)
+			# 명령 속도: 지휘관 통솔이 낮을수록 늦게 따름 (BattleTactics.reaction_ticks). 백인단의 모든 십이 받음
+			for sq in (m.target.squads if not m.target.squads.is_empty() else [m.target]):
+				if sq.is_on_field():
+					sq.pending_order = m.order
+					sq.order_wait = BattleTactics.reaction_ticks(battle, sq)
 	for u in battle.units:
 		if u.pending_order != Order.NONE:
 			if u.order_wait > 0:

@@ -31,28 +31,29 @@ static func resolve(battle: Battle) -> void:
 		if target != null:
 			pairs.append([u, target])
 	# 후퇴·패주 중인 부대는 치지 않지만, 바로 옆 적에게 맞음 (위 pairs 에서 target 으로 들어감)
+	# 치는 순서를 섞음: 목록 앞쪽(공격측) 십이 늘 먼저 쳐서 상대가 받아치기 전에 쓰러뜨리는 치우침을 없앰
+	var rng := battle.world.rng
+	for i in range(pairs.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var tmp = pairs[i]
+		pairs[i] = pairs[j]
+		pairs[j] = tmp
 	for p in pairs:
 		_attack(battle, p[0], p[1], today)
 
 
 ## 교전 거리 안의 아무 적 부대 (가장 가까운 것)
 static func _adjacent_enemy(battle: Battle, u: BattleUnit) -> BattleUnit:
-	var best: BattleUnit = null
-	var best_d := GameConfig.ENGAGE_RANGE
-	for e in battle.units:
-		if e.side == u.side or not e.is_on_field() or e.on_wall != u.on_wall:
-			continue  # 성벽 위와 아래는 칼이 닿지 않음 (공성전 SiegeWallPosts)
-		var d := u.pos.distance_to(e.pos)
-		if d <= best_d:
-			best_d = d
-			best = e
-	return best
+	# 성벽 위와 아래는 칼이 닿지 않음 (공성전 reach_filter)
+	return battle.grid.nearest(u.pos, u.side, GameConfig.ENGAGE_RANGE, battle.reach_filter(u))
 
 
 ## 충돌 각도 배율: 맞는 부대가 바라보는 방향과, 맞는 부대에서 본 공격자 방향의 각도
+## 십은 소속 백인단 대열이 바라보는 방향으로 셈 (난전에서 이웃 십이 서로 옆을 막아 줌. 백인단 대열의 옆·뒤를 쳐야 측면)
 static func angle_multiplier(attacker: BattleUnit, defender: BattleUnit) -> float:
 	var to_attacker := (attacker.pos - defender.pos).normalized()
-	var dot := defender.facing.dot(to_attacker)
+	var face := defender.parent.facing if defender.parent != null else defender.facing
+	var dot := face.dot(to_attacker)
 	if dot >= 0.5:      # 정면 ±60도
 		return GameConfig.FRONT_MULT
 	if dot >= -0.5:     # 측면
@@ -77,7 +78,7 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 	var cut := 1.0
 	if def.state == State.RETREAT:
 		# 질서 후퇴: 지휘관 통솔이 높을수록 덜 맞음
-		var lead: float = store.leadership[def.commander_id()] if def.commander >= 0 else 0.0
+		var lead: float = store.leadership[def.commander_id()] if def.commander_id() >= 0 else 0.0
 		cut = 1.0 - GameConfig.RETREAT_DAMAGE_CUT * lead / 100.0
 	if def.state == State.HOLD:
 		cut *= GameConfig.HOLD_DAMAGE_TAKEN  # 진형 사수: 대열을 굳게 지켜 덜 맞음
@@ -126,7 +127,10 @@ static func power(store: PopulationStore, u: BattleUnit, i: int, morale_factor: 
 
 
 ## 지휘관 전사 시 승계: 살아 있는 부대원 중 통솔 + 무력 합이 가장 높은 사람 (설계서 2-C 현장 임시 승격)
+## u 는 백인단 (십을 주면 그 백인단). 십들의 지휘관 표시(commander)도 맞춤
 static func choose_successor(world: World, u: BattleUnit) -> void:
+	if u.parent != null:
+		u = u.parent
 	var store := world.store
 	var best := -1
 	var best_score := -1.0
@@ -139,3 +143,5 @@ static func choose_successor(world: World, u: BattleUnit) -> void:
 			best_score = score
 			best = i
 	u.commander = best
+	for sq in u.squads:
+		sq.commander = sq.parent_idx.find(best) if best >= 0 else -1
