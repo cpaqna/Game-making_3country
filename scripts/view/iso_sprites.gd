@@ -22,6 +22,8 @@ enum K {
 	DOCK, MANOR, WALL_U, WALL_V, TOWER, GATE_U, GATE_V,
 	# 공사 현장 (2026-12-18): 해자 공사는 땅, 성벽 공사는 물건
 	SITE_MOAT, SITE_WALL_U, SITE_WALL_V,
+	# 공성전 흔적 (2026-12-18): 메운 해자(땅), 부서진 성문·불탄 자리(물건). IsoBattleLayer.patch_cells 가 바꿔 끼움
+	MOAT_FILLED, GATE_BROKEN_U, GATE_BROKEN_V, RUINS,
 	COUNT,
 }
 
