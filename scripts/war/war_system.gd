@@ -8,7 +8,7 @@ extends SimSystem
 ##   어느 쪽이든 전투 결과는 똑같습니다. (설계서 4-D: 보든 안 보든 같은 엔진)
 ##
 ## [하루 순서] (날짜 넘기기 전 남은 전투 틱: Simulation.step_day) → 끝난 전투 정리(WarOutcome) → 자연사 정리
-##   → 현지 조달·군량 → 행군(수송대는 Convoys.march) → 마주침 → 도착 → 영채(꺼내기·둔전·적 도착) → 수송대 약탈·마중 → 새 수송대
+##   → 현지 조달·군량 → 행군(수송대는 Convoys.march) → 마주침 → 포위(Blockades) → 영채(꺼내기·둔전·적 도착) → 수송대 약탈·마중 → 새 수송대
 ##   → 척후 → 백성의 보고 (Phase 4-⑥)
 
 
@@ -34,7 +34,8 @@ func on_day(world: World) -> void:
 			WarOutcome.resolve(world, wb)
 	war.battles = war.battles.filter(func(wb: WarBattle) -> bool: return not wb.resolved)
 	for army in war.armies:
-		if army.state == Army.State.MARCH or army.state == Army.State.WAIT or army.state == Army.State.CAMP:
+		if army.state == Army.State.MARCH or army.state == Army.State.WAIT or army.state == Army.State.CAMP \
+				or army.state == Army.State.BLOCKADE:
 			army.compact(world.store)  # 자연사한 사람 정리
 			if army.is_convoy() and army.crew.is_empty():
 				army.state = Army.State.DONE
@@ -48,12 +49,14 @@ func on_day(world: World) -> void:
 		elif army.state == Army.State.MARCH:
 			_supply(world, army)
 			_march(world, army)
-		elif army.state == Army.State.WAIT or army.state == Army.State.BATTLE or army.state == Army.State.CAMP:
+		elif army.state == Army.State.WAIT or army.state == Army.State.BATTLE or army.state == Army.State.CAMP \
+				or army.state == Army.State.BLOCKADE:
 			Depots.forage(world, army)  # 적 도시 앞이면 들판에서 거둠
-			_supply(world, army)  # 기다리거나 싸우거나 영채를 지키는 동안에도 먹음
+			_supply(world, army)  # 기다리거나 싸우거나 영채를 지키거나 포위하는 동안에도 먹음
 			if army.state == Army.State.WAIT:
 				_arrive_hostile(world, army, army.from_city())
 	_find_encounters(world)
+	Blockades.daily(world)  # 포위: 성이 떨어질 압력·항복·내응·AI 강습 (2026-12-19)
 	Depots.daily(world)
 	Convoys.find_meetings(world)
 	Convoys.order_convoys(world)
@@ -116,7 +119,8 @@ static func _arrive(world: World, army: Army, city_id: int) -> void:
 		WarOutcome.enter_city(world, army, city_id)
 
 
-## 적(또는 주인 없는) 도시 앞: 이미 다른 공성전이 있으면 기다리고, 지키는 병사가 없으면 바로 점령, 있으면 공성전
+## 적(또는 주인 없는) 도시 앞: 이미 공성전이 있으면 기다리고, 지키는 병사가 없으면 바로 점령,
+## 있으면 성을 둘러싸 포위 (2026-12-19 포위전, Blockades). "도착하면 바로 강습"을 고른 군대만 곧바로 공성전
 static func _arrive_hostile(world: World, army: Army, city_id: int) -> void:
 	var war := world.war
 	var city := world.cities[city_id]
@@ -129,8 +133,24 @@ static func _arrive_hostile(world: World, army: Army, city_id: int) -> void:
 	army.target_city = city_id
 	world.diplomacy.mark_war(army.realm, city.realm, world.today)  # 상단 교역이 끊김 (Merchants)
 	if _garrison(world, city_id) <= 0:
+		var b := war.blockade_at(city_id)
+		if b != null:
+			war.blockades.erase(b)  # 남의 포위가 있던 빈 성: 먼저 들어간 쪽이 차지
 		WarOutcome.capture(world, army, city_id)
 		return
+	if war.blockade_at(city_id) != null and not Blockades.joinable(world, army, city_id):
+		army.state = Army.State.WAIT  # 다른 세력이 이미 둘러싸고 있음 → 그쪽이 끝나기를 기다림
+		return
+	if army.assault_on_arrival and war.blockade_at(city_id) == null:
+		start_siege(world, army, city_id)
+		return
+	Blockades.start(world, army, city_id)
+
+
+## 군대가 성벽에 붙어 공성전(강습)을 시작함 (도착 즉시 강습 또는 포위 중 강습 명령)
+static func start_siege(world: World, army: Army, city_id: int) -> WarBattle:
+	var war := world.war
+	var city := world.cities[city_id]
 	var wb := WarBattle.new()
 	wb.kind = WarBattle.Kind.SIEGE
 	wb.city = city_id
@@ -138,9 +158,12 @@ static func _arrive_hostile(world: World, army: Army, city_id: int) -> void:
 	wb.world_pos = city.world_pos
 	wb.battle = SiegeBattle.create_siege_from_units(world, army.home_city, army.units, city_id)
 	army.state = Army.State.BATTLE
+	army.target_city = city_id
 	war.battles.append(wb)
+	city.blockaded = true
 	war.add_log(world, "%s 공성전 시작: %s %d명 대 수비 %d명" % [city.name, Realms.realm_name(world, army.realm),
 			army.alive_count(), _garrison(world, city_id)])
+	return wb
 
 
 ## 도시에 남아 지키는 병사 수 (출정 중인 군대 제외)

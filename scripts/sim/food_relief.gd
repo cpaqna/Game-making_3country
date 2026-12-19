@@ -75,7 +75,7 @@ static func daily_need(city: CityData) -> float:
 
 
 static func _besieged(world: World, city: CityData) -> bool:
-	return world.war.siege_at(city.id) != null
+	return world.war.besieged(city.id)
 
 
 # ─────────────────────────────────────────────

@@ -16,6 +16,7 @@ extends RefCounted
 ##   성마다 땅·농사 솜씨가 달라 기본 세율이 다름. 이 "먹고살 세율"(subsistence_tax)은 해마다 1월에 다시 어림함
 ##   (1월은 노역철이라 소출이 가장 적은 달 → 이 세율이면 한 해 내내 먹고살 수 있음).
 ##   여력 있는 성은 세금을 그보다 낮춰 상업 발달 → 문화 → 인재·인구 증가 쪽으로 키울 수 있음.
+## [포위] 둘러싸인 성(CityData.blockaded)은 수확이 BLOCKADE_HARVEST_SHARE 로 줄고, 백성도 창고에서 배급을 받아 비축이 빨리 줄어듦.
 ## [세율 효과] 먹고살 세율보다 낮으면 백성 몫이 많아 출산이 늘고(FamilySystem.food_factor), 유민이 몰려오고 덜 떠나며, 상업이 발달.
 ##   높으면 비축이 빨리 쌓이지만 백성 살림이 빠듯해짐.
 
@@ -30,6 +31,8 @@ static func daily(city: CityData) -> void:
 	var security_rate := clampf(city.security / 100.0, 0.0, 1.0)
 	# 백성이 거둔 것 (세금 전)
 	var harvest: float = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city) * work
+	if city.blockaded:
+		harvest *= GameConfig.BLOCKADE_HARVEST_SHARE  # 포위: 성 밖 들판은 적 차지, 성안 텃밭만 (Blockades)
 	var gross_gold: float = (c.commerce_power * GameConfig.GOLD_PER_COMMERCE_POINT
 			+ c.adults * GameConfig.TAX_PER_ADULT * security_rate * Facilities.market_efficiency(city)
 			* EconomySystem.official_tax_factor(city)) * work
@@ -49,6 +52,11 @@ static func daily(city: CityData) -> void:
 		var take := minf(city.market_grain, need - own)
 		city.market_grain -= take
 		own += take
+	# 포위된 성: 백성도 성 창고를 나눠 먹음 (모자란 몫의 BLOCKADE_CIVIL_RATION 만큼 배급, 나머지는 굶음)
+	if city.blockaded and own < need:
+		var ration := minf((need - own) * GameConfig.BLOCKADE_CIVIL_RATION, maxf(city.food + d.food_in - d.food_out, 0.0))
+		own += ration
+		d.food_out += ration
 	d.civil_food = own
 	d.civil_need = need
 	city.civil_ratio_sum += minf(own / need, GameConfig.CIVIL_RATIO_CAP) if need > 0.0 else 1.0

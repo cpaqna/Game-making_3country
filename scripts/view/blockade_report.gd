@@ -1,0 +1,42 @@
+class_name BlockadeReport
+extends RefCounted
+## 전쟁 탭의 "포위 중인 성" 글자 (2026-12-19 포위전). 화면 전용: World 를 읽기만 합니다.
+##
+## 한 줄 = 포위 하나: 둘러싼 세력·병력·며칠째, 성안 병사·남은 식량(아는 성만)·성이 떨어질 압력·구원군 소식.
+## 내가 둘러싼 포위에는 [강습]·[포위 풀기] 링크를 붙입니다 (누르면 WarPanel 이 Blockades 에 요청).
+##   링크 이름: "k도시ID" = 강습, "l도시ID" = 포위 풀기
+
+const _S := preload("res://scripts/view/report_style.gd")
+
+
+static func text(world: World) -> String:
+	var me := world.player_realm
+	var t := _S.section("포위 중인 성", true)
+	var any := false
+	for b in world.war.blockades:
+		var city := world.cities[b.city]
+		var mine := b.realm == me
+		var theirs := city.realm == me
+		var seen := mine or theirs
+		if not seen:
+			for a in b.armies:
+				if Vision.sees_army(world, me, a):
+					seen = true
+					break
+		if not seen:
+			continue
+		any = true
+		var mark := "[color=#%s]■[/color]" % Realms.realm_color(world, b.realm).to_html(false)
+		t += "　%s %s  %s %d명 · %d일째\n" % [mark, _S.gold(city.name), Realms.realm_name(world, b.realm), b.soldiers(), b.days(world)]
+		var info := "성안 병사 %d명" % int(city.census.soldiers)
+		if theirs or Intel.knows_city(world, me, b.city):
+			info += " · 식량 %d일분" % int(city.food_reserve_days())
+		else:
+			info += " · 식량 " + _S.dim("모름")
+		info += " · 함락 압력 %d%%" % int(b.pressure * 100.0)
+		if Blockades.relief_coming(world, b.city):
+			info += " · 구원군 오는 중"
+		t += "　　%s\n" % info
+		if mine:
+			t += "　　[url=k%d]▶ 강습[/url]   [url=l%d]▶ 포위 풀기[/url]\n" % [b.city, b.city]
+	return t if any else t + _S.dim("없음") + "\n"

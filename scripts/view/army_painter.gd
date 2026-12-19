@@ -35,6 +35,8 @@ static func draw_army(v: WorldView, world: World, army: Army) -> void:
 		text += " (대기)"
 	elif army.state == Army.State.CAMP:
 		text += " (영채 수비)"
+	elif army.state == Army.State.BLOCKADE:
+		text += " (포위)"
 	v.draw_label(p + Vector2(21, -14), text, 13, Color.WHITE)
 
 

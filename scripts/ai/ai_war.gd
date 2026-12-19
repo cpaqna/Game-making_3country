@@ -31,7 +31,7 @@ static func plan(world: World, realm: RealmData) -> void:
 			continue
 		for dst in city.neighbors:
 			var target := world.cities[dst]
-			if world.diplomacy.friendly(target.realm, realm.id) or _targeted(world, realm.id, dst) or world.war.siege_at(dst) != null:
+			if world.diplomacy.friendly(target.realm, realm.id) or _targeted(world, realm.id, dst) or world.war.besieged(dst):
 				continue
 			# 수비 병력은 아는 만큼만 (정보망·척후로 알면 실제, 아니면 기억·어림, Phase 4-⑥)
 			var defense := maxf(Intel.believed_soldiers(world, realm.id, dst) * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)

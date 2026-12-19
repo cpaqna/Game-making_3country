@@ -168,7 +168,7 @@ static func capture(world: World, depot: Depot, raider: Army) -> void:
 static func forage(world: World, army: Army) -> void:
 	if army.is_convoy() or army.is_on_road():
 		return
-	if army.state != Army.State.WAIT and army.state != Army.State.BATTLE:
+	if army.state != Army.State.WAIT and army.state != Army.State.BATTLE and army.state != Army.State.BLOCKADE:
 		return
 	var city := world.cities[army.from_city()]
 	if world.diplomacy.friendly(city.realm, army.realm):

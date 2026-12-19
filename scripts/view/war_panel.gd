@@ -4,6 +4,7 @@ extends VBoxContainer
 ##
 ## 전투·군대 이름을 누르면 지도가 그 자리로 날아갑니다.
 ## 전령 명령은 내 세력이 낀 전투에서만, 내 편 부대에게 보낼 수 있습니다. (BattleOrders 에 요청만 함)
+## 포위 중인 성 (BlockadeReport): 내 포위에는 [강습]·[포위 풀기] (Blockades 에 요청만 함, 2026-12-19)
 ## 내 군대 이름을 누르면 그 군대를 고르고 [영채 세우기]를 할 수 있습니다. (Depots.build 에 요청만 함, Phase 4-⑤)
 ## 적 군대·수송대·영채·전투는 내 시야 안에 있을 때만 보입니다. (Vision)
 ## [척후 보내기]를 누르고 지도에서 자리를 고르면 가장 가까운 내 도시가 척후를 보냅니다. (Scouts, Phase 4-⑥)
@@ -90,7 +91,7 @@ func refresh() -> void:
 				break
 	_rebuild_buttons()
 	_refresh_army_row()
-	text_label.text = "\n".join([_battles_text(), _armies_text(), _depots_text(), _scouts_text(), _log_text()])
+	text_label.text = "\n".join([_battles_text(), BlockadeReport.text(world), _armies_text(), _depots_text(), _scouts_text(), _log_text()])
 
 
 ## 고른 내 군대 한 줄과 [영채 세우기] 버튼
@@ -303,6 +304,16 @@ func _on_meta(meta: Variant) -> void:
 					refresh()
 				else:
 					fly_requested.emit(sc.pos)
+	elif key.begins_with("k") or key.begins_with("l"):
+		# 포위 명령: k = 강습, l = 포위 풀기 (Blockades 에 요청만 함, 2026-12-19)
+		var b := world.war.blockade_at(int(key.substr(1)))
+		if b != null and b.realm == world.player_realm:
+			if key.begins_with("k"):
+				order_label.text = "강습 명령: 성벽에 붙습니다." if Blockades.assault(world, b) != null else "강습할 군대가 없습니다."
+			else:
+				Blockades.lift(world, b)
+				order_label.text = "포위를 풀고 물러납니다."
+			refresh()
 	elif key.begins_with("d"):
 		var d := world.war.find_depot(int(key.substr(1)))
 		if d != null:

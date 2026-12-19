@@ -255,7 +255,8 @@ func _draw() -> void:
 		if Vision.sees_battle(world, me, wb):
 			_draw_battle(wb, detailed)
 	for army in world.war.armies:
-		if (army.state == Army.State.MARCH or army.state == Army.State.WAIT or army.state == Army.State.CAMP) \
+		if (army.state == Army.State.MARCH or army.state == Army.State.WAIT or army.state == Army.State.CAMP
+				or army.state == Army.State.BLOCKADE) \
 				and Vision.sees_army(world, me, army):
 			ArmyPainter.draw_army(self, world, army)
 	CaravanPainter.draw_all(self, world)  # 상인 행렬
