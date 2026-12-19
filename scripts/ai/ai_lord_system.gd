@@ -4,7 +4,8 @@ extends SimSystem
 ##
 ## 매달 GameConfig.AI_THINK_DAY 일에, 플레이어 세력을 뺀 모든 세력이 차례로 생각합니다.
 ##   1. 내정 (AiDomestic.plan_roles): 식량·위협·호전성을 보고 도시별 병사·문관 비율을 정함
-##   2. 전쟁 (AiWar.plan): 이길 만한 이웃 도시가 있으면 수비 병력을 남기고 출정
+##   2. 구원 (AiRelief.plan): 포위당한 내 성이 있으면 이길 만큼 모아 구원군을 보냄
+##   3. 전쟁 (AiWar.plan): 이길 만한 이웃 도시가 있으면 수비 병력을 남기고 출정
 ##   (먼저) 정보 (Intel.remember, AiScouts.plan): 아는 성의 병력을 기억하고, 모르는 이웃 성에는 척후를 보냄 (Phase 4-⑥)
 ##   AI 는 플레이어처럼 아는 정보로만 판단합니다.
 ## 플레이어와 똑같은 규칙(RoleAllocator 목표, Expedition.dispatch)만 씁니다.
@@ -33,4 +34,5 @@ static func think_all(world: World) -> void:
 		AiScouts.plan(world, realm)
 		for c in cities:
 			AiDomestic.plan_roles(world, realm, world.cities[c])
+		AiRelief.plan(world, realm)  # 포위당한 내 성에 구원군 (2026-12-19 포위전 2단계)
 		AiWar.plan(world, realm)

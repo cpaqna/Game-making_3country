@@ -31,6 +31,8 @@ static func _resolve_field(world: World, wb: WarBattle) -> void:
 			army.state = Army.State.DONE
 			world.war.add_log(world, "%s 전멸" % army.label)
 			continue
+		if BlockadeBattles.after_field(world, army, side == w):
+			continue  # 출격대는 성으로, 이긴 포위군은 다시 포위로 (2026-12-19 포위전 2단계)
 		if side == w:
 			# 이긴 쪽은 가던 길을 계속 (영채 수비대는 다시 영채를 지킴)
 			army.state = Army.State.CAMP if army.mission == Army.Mission.GUARD else Army.State.MARCH

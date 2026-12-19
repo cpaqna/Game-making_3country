@@ -5,6 +5,7 @@ extends RefCounted
 ## 매달 한 번, 출정을 쉬는 기간이 아니면 호전성 확률로 출정을 고민합니다.
 ##   - 후보: 내 도시와 길로 바로 이어진 다른 세력(또는 공백지) 도시
 ##   - 보낼 병력 = 출발 도시 병사 × (1 - 남길 비율). 위협받는 도시는 더 많이 남김
+##     단 치중대 수레·식량으로 꾸릴 수 있는 만큼만, 수송대가 닿지 못할 만큼 먼 곳은 후보에서 뺌 (Supply.reach_count)
 ##   - 수비 힘 = 목표 도시 병사(아는 만큼: Intel.believed_soldiers) × AI_SIEGE_DEFENSE_FACTOR (성벽·해자)
 ##   - 보낼 병력 ÷ 수비 힘 이 (기준 - 호전성 × 감소폭) 이상이어야 출정
 ##   - 그런 후보 중 "힘의 비율 × 목표 인구 ÷ 거리" 가 가장 큰 곳 한 곳만 공격
@@ -34,8 +35,12 @@ static func plan(world: World, realm: RealmData) -> void:
 			if world.diplomacy.friendly(target.realm, realm.id) or _targeted(world, realm.id, dst) or world.war.besieged(dst):
 				continue
 			# 수비 병력은 아는 만큼만 (정보망·척후로 알면 실제, 아니면 기억·어림, Phase 4-⑥)
+			# 치중대·수송대로 먹일 수 있는 만큼만 (너무 멀면 0: 도착하자마자 굶던 문제, 2026-12-19)
+			var sendable := Supply.reach_count(world, src, dst, count)
+			if sendable < GameConfig.AI_MIN_ARMY:
+				continue
 			var defense := maxf(Intel.believed_soldiers(world, realm.id, dst) * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)
-			var ratio := count / defense
+			var ratio := sendable / defense
 			if ratio < need:
 				continue
 			var score: float = minf(ratio, 4.0) * (target.census.population + 1000) / maxf(Realms.travel_days(world, src, dst), 1)
@@ -43,7 +48,7 @@ static func plan(world: World, realm: RealmData) -> void:
 				best_score = score
 				best_src = src
 				best_dst = dst
-				best_count = count
+				best_count = sendable
 	if best_src < 0:
 		return
 	# 출정 비용(금)이 모자라면 낼 수 있는 만큼만 보냄

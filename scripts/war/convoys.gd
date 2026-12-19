@@ -2,7 +2,7 @@ class_name Convoys
 extends RefCounted
 ## 수송대: 뒤쪽 도시에서 앞쪽 군대·영채로 군량을 나르는 흐름 (Phase 4-⑤)
 ##
-## [언제] 군대의 군량이 SUPPLY_REORDER_DAYS 일분보다 적고 가까운 영채에서 꺼낼 수도 없을 때,
+## [언제] 군대의 군량이 (SUPPLY_REORDER_DAYS + 수송대가 닿는 날) 일분보다 적고 가까운 영채에서 꺼낼 수도 없을 때,
 ##        또는 영채의 군량이 (근처 군대 소비 × DEPOT_REORDER_DAYS)보다 적을 때
 ## [어디서] 내 도시만 지나는 길로 이어진 가장 가까운 내 도시
 ## [무엇으로] 지나는 길이 모두 물길(data/waterways.json)이고 그 도시에 배가 있으면 배(빠르고 많이 실음), 아니면 소 수레
@@ -15,9 +15,13 @@ const NO_TARGET := -1
 
 static func order_convoys(world: World) -> void:
 	for army in world.war.armies:
-		if army.is_convoy() or army.state == Army.State.DONE or army.mission != Army.Mission.ATTACK:
+		if army.is_convoy() or army.sally or army.state == Army.State.DONE or army.mission != Army.Mission.ATTACK:
 			continue
-		if army.food_days() >= GameConfig.SUPPLY_REORDER_DAYS or _has_convoy(world, army.id, NO_TARGET):
+		# 수송대가 닿는 데 걸리는 날만큼 미리 주문 (멀리 있는 군대가 수송대를 기다리며 굶지 않게, 2026-12-19)
+		if army.food_days() >= GameConfig.SUPPLY_REORDER_DAYS + GameConfig.SUPPLY_LEAD_MAX_DAYS \
+				or _has_convoy(world, army.id, NO_TARGET):
+			continue
+		if army.food_days() >= GameConfig.SUPPLY_REORDER_DAYS + lead_days(world, army):
 			continue
 		if Depots.nearest_with_food(world, army) != null:
 			continue  # 가까운 영채에서 꺼내 먹음
@@ -26,6 +30,17 @@ static func order_convoys(world: World) -> void:
 		if depot.food >= Depots.reorder_level(world, depot) or _has_convoy(world, NO_TARGET, depot.id):
 			continue
 		send_to_depot(world, depot)
+
+
+## 가장 가까운 내 도시에서 수레로 이 군대(가 향하는 도시)까지 걸리는 날 (최대 SUPPLY_LEAD_MAX_DAYS)
+static func lead_days(world: World, army: Army) -> float:
+	var best := float(GameConfig.SUPPLY_LEAD_MAX_DAYS)
+	var to := army.anchor_city()
+	for c in Realms.cities_of(world, army.realm):
+		var p := Realms.find_path(world, c, to, army.realm)
+		if not p.is_empty():
+			best = minf(best, Realms.path_days(world, p) / GameConfig.CART_SPEED_FACTOR)
+	return best
 
 
 static func _has_convoy(world: World, army_id: int, depot_id: int) -> bool:
@@ -38,7 +53,9 @@ static func _has_convoy(world: World, army_id: int, depot_id: int) -> bool:
 
 
 static func send_to_army(world: World, army: Army) -> bool:
-	var amount := GameConfig.SUPPLY_CONVOY_DAYS * army.daily_food()
+	# 다음 수송대가 닿을 때까지 버틸 만큼 (먼 곳이면 SUPPLY_CONVOY_DAYS 보다 많이: 수송대 사이에 굶지 않게)
+	var days := maxf(GameConfig.SUPPLY_CONVOY_DAYS, lead_days(world, army) + GameConfig.SUPPLY_REORDER_DAYS)
+	var amount := days * army.daily_food()
 	return _dispatch(world, army.realm, [army.anchor_city()] as Array[int], null, amount, army.id, army)
 
 
@@ -191,6 +208,38 @@ static func deliver_depot(world: World, convoy: Army, depot: Depot) -> void:
 	if depot.realm == world.player_realm:
 		world.war.add_log(world, "%s → %s 군량 %d (창고 %d)" % [convoy.label, depot.label, int(put), int(depot.food)])
 	_go_home(world, convoy, convoy.from_city())
+
+
+## 짐을 다 부린 치중대를 빈 수송대로 바꿔 고향으로 돌려보냄 (포위를 시작한 군대, Blockades.start).
+## 돌아간 수레·수송인은 고향에서 다시 수송대로 쓰임 → 먼 포위도 수레가 모자라 굶지 않게 (2026-12-19)
+static func send_train_home(world: World, army: Army) -> void:
+	if army.carts <= 0 or army.crew.is_empty():
+		return
+	var convoy := Army.new()
+	convoy.id = world.war.next_army_id
+	world.war.next_army_id += 1
+	convoy.kind = Army.Kind.CONVOY
+	convoy.realm = army.realm
+	convoy.home_city = army.home_city
+	convoy.supply_for = NO_TARGET
+	convoy.carts = army.carts
+	convoy.crew = army.crew
+	for pid in convoy.crew:
+		world.store.set_army(pid, convoy.id)
+	var here := army.from_city()
+	convoy.path = [here] as Array[int]
+	convoy.target_city = here
+	convoy.label = "%s 빈 수레 (치중대 귀환)" % Realms.realm_name(world, army.realm)
+	# 돌아가는 길에 수송인이 먹을 몫은 군대 군량에서 덜어 줌
+	var home := Realms.find_path(world, here, army.home_city)
+	var days := maxf(Realms.path_days(world, home) / GameConfig.CART_SPEED_FACTOR, 1.0) if not home.is_empty() else 1.0
+	var need := convoy.daily_food() * days
+	convoy.food = minf(need, army.food * 0.5)
+	army.food -= convoy.food
+	army.carts = 0
+	army.crew = PackedInt32Array()
+	world.war.armies.append(convoy)
+	_go_home(world, convoy, here)
 
 
 ## 집으로 (또는 가장 가까운 내 도시로) 길을 잡음. 길 한가운데면 그 자리에서 돌아섬. 갈 곳이 없으면 그 자리에 풀어 줌

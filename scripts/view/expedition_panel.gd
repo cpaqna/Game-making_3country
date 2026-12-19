@@ -159,7 +159,7 @@ func _update_info() -> void:
 	var cav := mini(int(cavalry_box.value), mini(src.horses, count))
 	archer_box.max_value = maxi(count - cav, 0)
 	var arc := mini(int(archer_box.value), count - cav)
-	var carts := mini(Supply.carts_needed(count), src.carts) if train_check.button_pressed else 0
+	var carts := mini(Supply.carts_needed(count, Supply.train_days_for(path, world)), src.carts) if train_check.button_pressed else 0
 	var speed := GameConfig.CART_SPEED_FACTOR if carts > 0 else (GameConfig.CAVALRY_MARCH_FACTOR if cav >= count else 1.0)
 	var days := ceili(Realms.path_days(world, path) / speed)
 	var names := PackedStringArray()

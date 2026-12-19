@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## 한 줄 = 포위 하나: 둘러싼 세력·병력·며칠째, 성안 병사·남은 식량(아는 성만)·성이 떨어질 압력·구원군 소식.
 ## 내가 둘러싼 포위에는 [강습]·[포위 풀기] 링크를 붙입니다 (누르면 WarPanel 이 Blockades 에 요청).
-##   링크 이름: "k도시ID" = 강습, "l도시ID" = 포위 풀기
+##   링크 이름: "k도시ID" = 강습, "l도시ID" = 포위 풀기, "o도시ID" = 출격 (내 성이 포위당했을 때)
 
 const _S := preload("res://scripts/view/report_style.gd")
 
@@ -37,6 +37,10 @@ static func text(world: World) -> String:
 		if Blockades.relief_coming(world, b.city):
 			info += " · 구원군 오는 중"
 		t += "　　%s\n" % info
-		if mine:
+		if b.fighting():
+			t += "　　" + _S.alert("포위군이 야전 중 (구원군·출격대)", false)
+		elif mine:
 			t += "　　[url=k%d]▶ 강습[/url]   [url=l%d]▶ 포위 풀기[/url]\n" % [b.city, b.city]
+		elif theirs:
+			t += "　　[url=o%d]▶ 출격[/url] %s\n" % [b.city, _S.dim("(성안 병사 %d%%가 나가 싸움)" % int(GameConfig.SALLY_SHARE * 100.0))]
 	return t if any else t + _S.dim("없음") + "\n"

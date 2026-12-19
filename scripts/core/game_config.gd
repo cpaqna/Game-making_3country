@@ -609,6 +609,25 @@ const AI_LATE_ASSAULT_RATIO := 1.5
 ## AI 포위군: 평균 사기가 이보다 떨어지면 포위를 풀고 물러남 (군량이 끊겨 굶을 때)
 const AI_BLOCKADE_GIVEUP_MORALE := 25.0
 
+# 구원군과 출격 (2026-12-19 포위전 2단계, BlockadeBattles·AiRelief)
+## 출격할 때 성안 병사 중 나가는 비율 / 들고 나가는 식량 일수
+const SALLY_SHARE := 0.7
+const SALLY_FOOD_DAYS := 3
+## AI 성: 출격대 ÷ 포위군이 이 이상이면 출격
+const AI_SALLY_RATIO := 1.2
+## AI 성: 식량이 이 일수보다 적게 남았으면 출격대 ÷ 포위군이 DESPERATE_RATIO 만 넘어도 마지막으로 출격
+const AI_SALLY_DESPERATE_DAYS := 15.0
+const AI_SALLY_DESPERATE_RATIO := 0.6
+## AI 성: 한 번 출격한 뒤 이 일수 동안은 다시 나가지 않음
+const AI_SALLY_COOLDOWN_DAYS := 30
+## AI 구원군: (구원군 + 성안 병사 × GARRISON_SHARE) ≥ 포위군 × 이 값이어야 보냄 (모자라면 보내지 않음)
+const AI_RELIEF_RATIO := 1.2
+const AI_RELIEF_GARRISON_SHARE := 0.5
+## AI 구원군을 보낼 도시 수 최대 (가까운 도시부터)
+const AI_RELIEF_MAX_CITIES := 3
+## AI 출정: 수송대 한 대가 실제로 건네는 몫(나머지는 오가는 수송인이 먹음)이 이보다 적은 먼 곳에는 출정하지 않음
+const AI_SUPPLY_MIN_NET := 0.35
+
 
 # ─────────────────────────────────────────────
 # AI 군주 (Phase 4-④)
@@ -669,6 +688,10 @@ const CART_GOODS_COST := 2.0
 const SUPPLY_REORDER_DAYS := 7
 ## 수송대 한 번에 보내는 양 (군대 소비 일수)
 const SUPPLY_CONVOY_DAYS := 30
+## 수송대 주문을 앞당기는 날의 최대치: 군량이 (SUPPLY_REORDER_DAYS + 가장 가까운 내 도시에서 수레로 닿는 날)보다 적으면 주문
+const SUPPLY_LEAD_MAX_DAYS := 60
+## 치중대는 목적지에 닿은 뒤에도 이 일수만큼 남도록 싣고 감 (먼 길이면 TRAIN_DAYS 보다 많이, Supply.train_days_for)
+const SUPPLY_ARRIVE_SPARE_DAYS := 10
 
 
 # ─────────────────────────────────────────────

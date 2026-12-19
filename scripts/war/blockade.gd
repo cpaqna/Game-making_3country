@@ -17,6 +17,16 @@ var armies: Array[Army] = []
 var start_day := 0
 ## 오늘 계산한 "성이 떨어질 압력" (0~1, 화면 표시용)
 var pressure := 0.0
+## 성안 군대가 마지막으로 출격한 날 (BlockadeBattles, 출격을 너무 자주 하지 않게)
+var last_sally_day := -100000
+
+
+## 포위군 중 지금 야전(구원군·출격)을 치르는 군대가 있는지
+func fighting() -> bool:
+	for a in armies:
+		if a.state == Army.State.BATTLE:
+			return true
+	return false
 
 
 ## 포위한 지 며칠
