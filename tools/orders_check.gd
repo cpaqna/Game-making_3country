@@ -25,9 +25,9 @@ func _check_delay() -> void:
 	var got := {}
 	while got.size() < sent and b.tick < 60:
 		b.step()
-		for u in b.units:
-			if u.side == 0 and u.order == O.HOLD and not got.has(u):
-				got[u] = b.tick
+		for c in b.companies:  # 전령은 백인단마다 하나, 닿으면 그 백인단의 십들이 따름
+			if c.side == 0 and not got.has(c) and c.squads.any(func(q: BattleUnit) -> bool: return q.order == O.HOLD):
+				got[c] = b.tick
 	var ticks := got.values()
 	ticks.sort()
 	_expect("전령 도착 시간차", sent == 20 and ticks.size() == sent and ticks[0] >= 1 and ticks[-1] > ticks[0],

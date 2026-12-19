@@ -22,6 +22,8 @@ var raised_bridges: Array[int] = []
 ## 성문 4개의 칸 위치와 바깥 방향
 var gates: Array[Vector2i] = []
 var gate_dirs: Array[Vector2i] = []
+## 막힌 칸이 바뀔 때마다 1씩 커짐 (해자 메움·성문 부서짐 → 부대들이 기억한 길을 다시 찾음)
+var version := 0
 
 
 func _init(p_map: CityMap) -> void:
@@ -78,6 +80,7 @@ func add_fill(p: Vector2i, amount: float) -> bool:
 	moat_fill[i] = moat_fill.get(i, 0.0) + amount
 	if moat_fill[i] >= GameConfig.MOAT_FILL_WORK:
 		astar.set_point_solid(p, false)
+		version += 1
 		return true
 	return false
 
@@ -88,6 +91,7 @@ func hit_gate(p: Vector2i, amount: float) -> bool:
 	gate_hp[i] = maxf(gate_hp.get(i, 0.0) - amount, 0.0)
 	if gate_hp[i] <= 0.0:
 		astar.set_point_solid(p, false)
+		version += 1
 		return true
 	return false
 

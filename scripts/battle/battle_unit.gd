@@ -1,7 +1,11 @@
 class_name BattleUnit
 extends RefCounted
-## 전장의 백인단 하나 (설계서 4-B-1: 화면에는 부대 블록, 속은 개인 ID 배열)
+## 부대 하나: 백인단(100명) 또는 전장에서 움직이는 십(什, 10명) (설계서 4-B-1: 화면에는 부대 블록, 속은 개인 ID 배열)
 ##
+## 2026-12-18 사용자 결정 "모든 전투를 10인단으로": 군대(Army)·출정·편성은 백인단으로 하고,
+## 전투가 시작되면 BattleSquads.split 이 백인단마다 십(같은 BattleUnit 클래스, parent = 그 백인단)으로 나눕니다.
+## 전장에서 움직이고 싸우고 사기를 잃는 것은 십이고, 백인단은 지휘관·전령 명령·사기 연대를 묶는 지휘 단위입니다.
+## 전투가 끝나면 BattleSquads.merge 가 십의 결과(생사·체력·사기·말)를 백인단에 돌려씁니다.
 ## members 는 사람 ID 목록이고, 앞쪽 FRONT_LINE_SIZE 명(살아 있는 사람 기준)이 전열입니다.
 ## 체력(hp)은 전투 동안 여기서 소수점까지 계산하고, 끝날 때 사람 데이터(stamina)에 돌려씁니다.
 ## 사기는 부대 단위로 계산하고 끝날 때 부대원 모두에게 적용합니다.
@@ -30,9 +34,21 @@ var alive_count := 0
 var start_count := 0
 var morale := 100.0
 ## 지휘관 (members 안의 위치). 전사하면 생존자 중 통솔+무력 최고가 승계
+## 십은 백인단 지휘관이 그 십에 있을 때만 그 위치, 아니면 -1 (지휘관 능력은 commander_id() 로 백인단 것을 씀)
 var commander := -1
+## 십이면 소속 백인단과, 십의 i 번째 사람이 백인단 members 의 몇 번째인지 (백인단이면 null)
+var parent: BattleUnit = null
+var parent_idx := PackedInt32Array()
+## 백인단이면 전투 중 나뉜 십들 (BattleSquads.split)
+var squads: Array = []
+## 백인단이면 이번 틱에 전사한 부대원 수 (BattleSquads.update_morale 이 모든 십의 사기에 씀)
+var tick_deaths := 0
+## 이번 틱 Battle.units 안의 순번 (BattleGrid.rebuild 가 적음)
+var slot := 0
 ## 지금 붙어 싸우는 상대 (없으면 null). 교전 중엔 이 상대 쪽을 바라봄
 var opponent: BattleUnit = null
+## 전진하며 노리는 적 (RETARGET_TICKS 마다 다시 고름)
+var aim: BattleUnit = null
 ## 이번 틱에 측면·후방을 맞았는지 (사기 감소용)
 var flanked_this_tick := false
 ## 전령이 전해 준 마지막 명령 (BattleOrders.Order). 0 = 없음 → 기본 AI
@@ -42,8 +58,7 @@ var hits := PackedInt32Array()
 ## 기병 백인단인지 (부대 전체가 말을 탐, Horses) / 데리고 있는 말 수 (말을 잃으면 줄고, 돌아오면 도시 마구간으로)
 var cavalry := false
 var horses := 0
-## 십(10명) 단위 사기 손실과 달아난 사람 표시 (BattleSquads)
-var squad_loss := PackedFloat32Array()
+## 대열이 무너져 전장 밖으로 흩어진 사람 표시 (BattleSquads.on_leave)
 var fled := PackedByteArray()
 ## 진형 (BattleFormation.Kind: 횡진·방진·봉시진)
 var formation := 0
@@ -59,6 +74,28 @@ var reload := 0
 var shot_target: BattleUnit = null
 ## 기병 돌격: 이번 교전을 시작한 뒤 지난 틱 수 (CAVALRY_CHARGE_TICKS 안이면 돌격 배율)
 var engaged_ticks := 0
+## 기병 돌격은 교전 전에 CAVALRY_CHARGE_RUNUP 틱 이상 달려왔을 때만 (십이 적을 하나 무찌르고 바로 옆 십에 또 돌격하지 못하게)
+var runup := 0
+var charge_ok := false
+## 십이 무너질 때 형제 십은 아직 싸우고 있었는지 (BattleSquads.on_rout)
+var broke_alone := false
+## 공성전 수비 (2026-12-18 사용자: 성벽 위에 군사가 올라가야 함): 맡은 성벽 칸(없으면 NO_POST)과 성벽 위에 올라가 있는지
+## (SiegeWallPosts). 성벽 위 부대는 성 밖 적과 칼을 맞대지 않고 쏘기만 하며, 성가퀴 뒤라 덜 맞음
+const NO_POST := Vector2i(-1, -1)
+var wall_post := NO_POST
+var wall_slot := 0  # 한 성벽 칸에 여러 십이 섬: 칸 안 몇 번째 자리 (WALL_SQUADS_PER_TILE)
+var on_wall := false
+## 공성전 길찾기 기억 (SiegeBattle._walk): 같은 목표·같은 지도 판이면 길을 다시 찾지 않음
+var path_goal := Vector2i(-1, -1)
+var path_cells: Array[Vector2i] = []
+var path_ver := -1
+## 공성전 4면 공격 (SiegeAssault): 맡은 면(SiegeBattle.fronts 번호), 할 일(SiegeAssault.Task), 맡은 사다리 칸(성벽),
+## 사다리를 오른 틱 수 (0 = 안 오르는 중)
+var front := 0
+var task := 0
+var ladder := NO_POST
+var climb := 0
+var task_slot := 0  # 같은 일을 맡은 십 중 몇 번째 (설 자리 나누기)
 
 
 ## 병종 이름
@@ -79,7 +116,7 @@ func is_fighting() -> bool:
 
 ## 지금 돌격 중인지 (기병이 교전을 막 시작했을 때)
 func is_charging() -> bool:
-	return cavalry and state == State.ENGAGED and engaged_ticks < GameConfig.CAVALRY_CHARGE_TICKS
+	return cavalry and charge_ok and state == State.ENGAGED and engaged_ticks < GameConfig.CAVALRY_CHARGE_TICKS
 
 
 func is_on_field() -> bool:
@@ -112,5 +149,8 @@ func average_hp() -> float:
 	return total / alive_count
 
 
+## 지휘관 사람 ID. 십이면 소속 백인단 지휘관 (없으면 -1)
 func commander_id() -> int:
-	return members[commander] if commander >= 0 else -1
+	if parent != null:
+		return parent.commander_id()
+	return members[commander] if commander >= 0 and alive[commander] == 1 else -1
