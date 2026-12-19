@@ -13,10 +13,13 @@ extends RefCounted
 ##   INSIDE  성안: 막아서는 수비와 싸우며 성문 안쪽으로 가 빗장을 엶 (밖에서 부수는 것의 GATE_INSIDE_MULT 배)
 ##   SHOOT   화살이 남은 궁병: 해자 바깥에서 성벽 위를 쏨 (SiegeArchers)
 ##   RESERVE 뒤에서 기다림
-## 성문이 부서지거나 열리면 그 면은 돌파 → 그 면의 십은 길을 찾아 성안의 가장 가까운 적에게.
+## 성문이 부서지거나 열리면 그 면은 돌파 (2026-12-19 사용자: 하나씩 밀려 들어가 문 안에서 둘러싸이지 않게):
+##   MASS    성문 앞(메운 해자 바깥)에 모임. STORM_MIN_SQUADS 개가 모이거나 STORM_WAIT_TICKS 가 지나면 한꺼번에 돌입
+##   GATEHOLD 돌입한 첫 BRIDGEHEAD_SQUADS 개 십: 성문 안쪽 양옆을 잡고 버팀 (뒤따르는 십이 들어와 펼칠 자리를 지킴)
+##   NONE    나머지는 들어가서 성안의 가장 가까운 적에게
 
-enum Task { NONE, FILL, RAM, LADDER, WALL, INSIDE, RESERVE, SHOOT }
-const TASK_NAMES := ["", "해자 매립", "성문 치기", "사다리", "성벽 위", "빗장 열기", "예비", "사격"]
+enum Task { NONE, FILL, RAM, LADDER, WALL, INSIDE, RESERVE, SHOOT, MASS, GATEHOLD }
+const TASK_NAMES := ["", "해자 매립", "성문 치기", "사다리", "성벽 위", "빗장 열기", "예비", "사격", "돌입 대기", "성문 안 거점"]
 const State := BattleUnit.State
 const NO_POST := BattleUnit.NO_POST
 
@@ -43,7 +46,7 @@ static func _plan_front(b: SiegeBattle, f: SiegeFront, list: Array) -> void:
 		if u.task == Task.INSIDE:
 			continue  # 이미 성안: 끝까지 성문 쪽으로
 		if not (u.state == State.ADVANCE or u.state == State.ENGAGED) or u.order == BattleOrders.Order.HOLD \
-				or u.order == BattleOrders.Order.WITHDRAW or f.breached:
+				or u.order == BattleOrders.Order.WITHDRAW:
 			release(f, u)
 			u.task = Task.NONE
 			continue
@@ -55,6 +58,7 @@ static func _plan_front(b: SiegeBattle, f: SiegeFront, list: Array) -> void:
 		able.append(u)
 	_number(shooters)
 	if f.breached:
+		_plan_storm(b, f, able)
 		return
 	if not f.moat_filled:
 		var n := 0
@@ -101,6 +105,38 @@ static func _plan_front(b: SiegeBattle, f: SiegeFront, list: Array) -> void:
 	_number(able)
 
 
+## 뚫린 면: 성문 앞에 모였다가(MASS) 한꺼번에 돌입, 첫 십들은 성문 안쪽 거점(GATEHOLD)
+static func _plan_storm(b: SiegeBattle, f: SiegeFront, able: Array[BattleUnit]) -> void:
+	for u in able:
+		release(f, u)
+	if not f.storming:
+		var rally := SiegeBattle.center_of(f.moat + f.out * 2)
+		var near := 0
+		for u in able:
+			if u.pos.distance_to(rally) <= GameConfig.STORM_GATHER_RANGE:
+				near += 1
+		if near >= mini(GameConfig.STORM_MIN_SQUADS, able.size()) or b.tick - f.breach_tick >= GameConfig.STORM_WAIT_TICKS:
+			f.storming = true  # 다 모였거나 오래 기다림: 돌입
+	if not f.storming:
+		for u in able:
+			u.task = Task.MASS
+		_number(able)
+		return
+	var holders := 0
+	for u in able:  # 이미 거점을 맡은 십은 그대로
+		if u.task == Task.GATEHOLD:
+			holders += 1
+	for u in able:
+		if u.task == Task.GATEHOLD:
+			continue
+		if holders < GameConfig.BRIDGEHEAD_SQUADS and u.task == Task.MASS:
+			u.task = Task.GATEHOLD
+			holders += 1
+		else:
+			u.task = Task.NONE
+	_number(able)
+
+
 ## 같은 일을 맡은 십들에게 차례 번호(task_slot)를 매김 (설 자리를 나눌 때 씀)
 static func _number(list: Array[BattleUnit]) -> void:
 	var count := {}
@@ -135,6 +171,12 @@ static func spot(b: SiegeBattle, f: SiegeFront, u: BattleUnit) -> Vector2i:
 			return SiegeArchers.spot(b, u)
 		Task.RESERVE:
 			return f.moat + f.out * (3 + k / offs.size()) + perp * offs[k % offs.size()]
+		Task.MASS:  # 메운 해자 바로 바깥에 모임
+			return f.moat + f.out * (1 + k / 5) + perp * offs[k % 5]
+		Task.GATEHOLD:  # 성문 안쪽 양옆 (가운데 길은 비워 둠)
+			var spots := [f.gate_inner() + perp, f.gate_inner() - perp, f.gate_inner() - f.out + perp * 2, f.gate_inner() - f.out - perp * 2]
+			var p: Vector2i = spots[u.task_slot % spots.size()]
+			return p if not b.siege.is_solid(p) else f.gate_inner() - f.out
 	return NO_POST
 
 

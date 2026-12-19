@@ -38,7 +38,13 @@ static func resolve(battle: Battle) -> void:
 		var tmp = pairs[i]
 		pairs[i] = pairs[j]
 		pairs[j] = tmp
+	var wall_hits := {}  # 성벽 위 싸움: 한 십을 한 틱에 칠 수 있는 적 십 수 (좁은 성벽 길은 양쪽에서만 붙음)
 	for p in pairs:
+		if p[0].on_wall and p[1].on_wall:
+			var n: int = wall_hits.get(p[1], 0)
+			if n >= GameConfig.WALL_MELEE_MAX_ATTACKERS:
+				continue
+			wall_hits[p[1]] = n + 1
 		_attack(battle, p[0], p[1], today)
 
 
@@ -65,6 +71,8 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 	var store := battle.world.store
 	var rng := battle.world.rng
 	var raw := angle_multiplier(atk, def)
+	if atk.on_wall and def.on_wall:
+		raw = GameConfig.FRONT_MULT  # 성벽 길은 한 칸 폭: 옆·뒤로 돌아 칠 수 없음 (백인단 대열 방향은 성벽 위와 무관)
 	var broken := BattleFormation.breaks(def, raw)  # 방진은 옆·뒤를 맞아도 무너지지 않음
 	var mult := BattleFormation.angle_mult(def, raw)
 	if broken:

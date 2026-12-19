@@ -22,6 +22,8 @@ var open_len := 0            # 성문 앞이 트인 길이 (칸)
 var posts: Array[Vector2i] = []    # 수비가 오르는 성벽 칸
 var ladders: Array[Vector2i] = []  # 사다리를 거는 성벽 칸
 var climbers := {}                 # 사다리 칸 → 지금 오르는 십
+var breach_tick := -1              # 성문이 뚫린 틱 (돌입 기다림을 셈)
+var storming := false              # 뚫린 뒤 성문 앞에 모였다가 한꺼번에 밀고 들어가는 중
 
 
 func perp() -> Vector2i:

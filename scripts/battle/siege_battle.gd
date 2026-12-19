@@ -155,13 +155,11 @@ func step() -> void:
 	SiegeWallPosts.find_intruders(self)
 	for u in order:
 		_siege_move(u)
-	for u in units:  # 상대가 성벽에서 내려가거나 올라가 칼이 안 닿게 되면 맞붙음을 풂
-		if u.state == State.ENGAGED and u.opponent != null and not SiegeWallPosts.can_reach(u, u.opponent):
-			u.state = State.ADVANCE
-			u.opponent = null
+	SiegeWallPosts.drop_unreachable(self)
 	_separate()
 	grid.rebuild(units)
 	SiegeAssault.work(self)        # 매립·성문·사다리·빗장
+	SiegeWallPosts.drop_unreachable(self)  # 사다리를 다 오르거나 성문이 뚫려 내려온 십
 	SiegeWallPosts.shoot(self)     # 성벽 위 사격
 	BattleArchery.shoot(self, 0)   # 공격측 궁병이 성 밖에서 쏨 (성벽 뒤는 가려짐)
 	SiegeFire.burn_damage(self)
@@ -173,6 +171,7 @@ func step() -> void:
 ## 면 f 의 성문이 뚫림 (SiegeAssault.work): 그 면 수비는 성벽에서 내려오고 모두 가장 가까운 적에게
 func on_breach(f: SiegeFront) -> void:
 	f.breached = true
+	f.breach_tick = tick
 	breached = true
 	SiegeWallPosts.assign(self)
 	for du in units:
@@ -216,7 +215,12 @@ func _siege_move(u: BattleUnit) -> void:
 		return
 	# 전진: 공격측은 맡은 일대로(돌파한 면·성안이면 싸우러), 수비측은 성문 안쪽에서 대기(들어온 적은 막음)
 	var e: BattleUnit = null
-	if u.side == 0 and not f.breached and u.task != Task.INSIDE and u.task != Task.NONE:
+	if u.side == 0 and f.breached and (u.task == Task.MASS or u.task == Task.GATEHOLD):
+		e = grid.nearest(u.pos, 0, GameConfig.ENGAGE_RANGE + GameConfig.HOLD_REACH, reach_filter(u))
+		if e == null:  # 막아서는 적이 없으면 모이는 자리·거점으로
+			_walk(u, SiegeAssault.spot(self, f, u), speed)
+			return
+	elif u.side == 0 and not f.breached and u.task != Task.INSIDE and u.task != Task.NONE:
 		var spot := SiegeAssault.spot(self, f, u)
 		if spot != BattleUnit.NO_POST:
 			_walk(u, spot, speed)

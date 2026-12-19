@@ -470,6 +470,18 @@ const GATE_INSIDE_MULT := 6.0
 const DEFENDER_REACT_RANGE := 10.0
 ## 뚫린 성문 둘레 이 거리(칸) 안의 부대는 통로 가운데 줄에 섬 (두 부대가 서로 밀어 성문에 끼는 일 막기, SiegeWallPosts.funnel_gate)
 const GATE_FUNNEL_RADIUS := 1.6
+## 한 줄 묶기는 통로 칸 안쪽 이 거리(칸)까지만. 빠져나온 십은 바로 펼침 (2026-12-19: 문 안에서 줄지어 둘러싸이던 문제)
+const FUNNEL_INSIDE := 0.5
+## 성벽 위 칼싸움: 한 십을 한 틱에 칠 수 있는 적 십 수 (성벽 길이 좁아 앞뒤 두 쪽에서만 붙음). 옆·뒤 배율도 없음
+const WALL_MELEE_MAX_ATTACKERS := 2
+## 성문이 뚫린 뒤 돌입: 성문 앞(메운 해자 바깥 2칸) 이 거리 안에 공격 십이 STORM_MIN_SQUADS 개 모이거나
+## STORM_WAIT_TICKS 틱이 지나면 한꺼번에 밀고 들어감. 첫 BRIDGEHEAD_SQUADS 개는 성문 안쪽 양옆을 잡고 버팀
+const STORM_GATHER_RANGE := 3.0
+const STORM_MIN_SQUADS := 10
+const STORM_WAIT_TICKS := 12
+const BRIDGEHEAD_SQUADS := 4
+## 모이는·거점 십이 자리에서 벗어나 맞붙으러 가는 거리 (칸, ENGAGE_RANGE 에 더함)
+const HOLD_REACH := 0.5
 ## 성이 함락되면 이긴 쪽이 빼앗는 금·군수물자·식량 비율과, 함락된 도시의 치안 하락
 const PLUNDER_RATIO := 0.3
 const FALL_SECURITY_LOSS := 25.0

@@ -130,6 +130,14 @@ static func can_reach(u: BattleUnit, e: BattleUnit) -> bool:
 	return u.on_wall == e.on_wall and u.climb <= 0 and e.climb <= 0
 
 
+## 상대가 성벽에서 내려가거나 올라가 칼이 안 닿게 되면 맞붙음을 풂
+static func drop_unreachable(b: SiegeBattle) -> void:
+	for u in b.units:
+		if u.state == State.ENGAGED and u.opponent != null and not can_reach(u, u.opponent):
+			u.state = State.ADVANCE
+			u.opponent = null
+
+
 ## 성문이 뚫리기 전 성안 대기 수비 십이 막으러 갈, 성안에 들어온 적 (없으면 null)
 static func intruder(b: SiegeBattle, u: BattleUnit) -> BattleUnit:
 	var best: BattleUnit = null
@@ -167,6 +175,8 @@ static func funnel_gate(b: SiegeBattle) -> void:
 					continue
 				if absf((u.pos - c).dot(Vector2(f.perp()))) > 0.9:
 					continue  # 옆으로 비켜 선 십(성벽 밑 땅의 사다리 줄)은 그대로
+				if (u.pos - c).dot(along) < -GameConfig.FUNNEL_INSIDE:
+					continue  # 통로를 빠져나온 십(성안 쪽)은 묶지 않음 → 바로 좌우로 펼침
 				if neck == f.moat and u.task == SiegeAssault.Task.LADDER and (u.pos - c).dot(along) < -0.4:
 					continue  # 해자를 건너 성벽 밑에 닿은 사다리 십은 옆으로 걸어가야 함
 				var lined := c + along * (u.pos - c).dot(along)
