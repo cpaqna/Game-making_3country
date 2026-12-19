@@ -341,9 +341,9 @@ const DOCK_GOODS_PER_DAY := 10.0
 # 전투 (설계서 4-B, Phase 3) - 임시값
 # ─────────────────────────────────────────────
 
-## 백인단 최대 인원과 전열 인원 (전열이 먼저 싸우고 먼저 맞음)
+## 백인단 최대 인원과 십(10명)의 전열 인원 (전열이 먼저 싸우고 먼저 맞음. 2026-12-18 부터 전장의 부대는 십)
 const UNIT_SIZE := 100
-const FRONT_LINE_SIZE := 30
+const FRONT_LINE_SIZE := 6
 ## 야전 전장 크기 (칸). 1칸 ≈ 백인단 하나가 서는 자리
 const FIELD_WIDTH := 60
 const FIELD_HEIGHT := 30
@@ -351,10 +351,12 @@ const FIELD_HEIGHT := 30
 const MOVE_SPEED := 0.5
 const RETREAT_SPEED := 0.3
 const ROUT_SPEED := 0.6
-## 이 거리 안이면 교전 (칸)
-const ENGAGE_RANGE := 1.6
-## 아군 부대끼리 이 거리보다 가까우면 서로 밀어냄
-const UNIT_SPACING := 1.3
+## 이 거리 안이면 교전 (칸, 십 기준)
+const ENGAGE_RANGE := 0.7
+## 아군 십끼리 이 거리보다 가까우면 서로 밀어냄
+const UNIT_SPACING := 0.42
+## 적 십끼리 이보다 가까워지지 않음 (맞붙은 대열이 서로 뚫고 섞이지 않게)
+const ENEMY_SPACING := 0.5
 ## 전열 1명이 한 번 칠 때 기본 피해 (체력). 무력이 같으면 이만큼
 const HIT_DAMAGE := 5.0
 ## 충돌 각도 배율 (설계서: 정면 1.0, 측면 2.2, 후방 3.5)
@@ -427,16 +429,59 @@ const MOAT_FILL_GOODS := 300.0
 const MOAT_FILL_PER_LABOR := 0.01
 ## 군수물자가 떨어지면 흙만 퍼 나르므로 매립 속도가 이 배율로 느려짐
 const MOAT_FILL_NO_GOODS := 0.3
-## 동시에 해자를 메우는 / 성문을 치는 공격측 백인단 수
-const SIEGE_WORK_UNITS := 3
+## 4면 공격 (2026-12-18 사용자: "공성전은 4개 문을 다 두들겨야", 십 단위로 "보내고 죽으면 또 달라붙고")
+## 성문 앞이 이만큼(칸) 이상 트였으면 공격할 수 있는 면. 한 면에 적어도 이만큼의 십이 있어야 그 면을 엶
+const SIEGE_FRONT_MIN_OPEN := 4
+const SIEGE_SQUADS_PER_FRONT_MIN := 15
+## 한 면에서 해자를 메우는 십 / 성문을 치는 십 수 (나머지는 사다리·뒤에서 대기했다가 빈자리를 메움)
+const SIEGE_FILL_SQUADS := 20
+const SIEGE_RAM_SQUADS := 6
 ## 성문 내구도, 전열 1명의 실전 무력 1점이 한 틱에 깎는 양
 const GATE_HP := 4000.0
 const GATE_DAMAGE_PER_MIGHT := 0.05
 ## 성벽 위 수비군 사격: 사거리(칸), 한 발의 피해 배율(HIT_DAMAGE 기준). 공격측은 맞받아칠 수 없음
 const WALL_SHOOT_RANGE := 6.0
 const WALL_SHOT_FACTOR := 0.35
-## 성벽 위에 설 수 있는 수비 백인단 수 (성문 하나당). 나머지는 성안에서 대기
-const WALL_DEFENDERS_PER_GATE := 6
+## 성벽 위 수비 한 사람이 한 틱에 쏘는 확률 (예전 백인단 100명 중 앞줄 6명 = 0.06 과 같은 화력)
+const WALL_SHOT_PER_MAN := 0.06
+## 수비 성벽 자리: 성문마다 양옆 성벽 칸 수, 한 칸에 서는 수비 십 수. 나머지는 성안에서 대기
+const WALL_POSTS_PER_FRONT := 8
+const WALL_SQUADS_PER_TILE := 3
+## 성벽 위 싸움: 이 거리(칸) 안 성벽 위의 적에게 성벽을 따라 달려가 맞붙음. 공격측은 이 거리 안에 수비가 없으면 성안으로 내려감
+const WALL_FIGHT_RANGE := 2.5
+const WALL_CLEAR_RANGE := 1.5
+## 사다리 (2026-12-18 사용자: "사다리로 성벽을 올라야"): 한 면에 거는 사다리 수, 사다리마다 밑에서 기다리는 십 수,
+## 오르는 데 걸리는 틱. 오르는 동안 성벽 위 수비 십 하나마다 한 틱에 LADDER_PUSH_CHANCE 로 사다리를 밀어 넘어뜨림
+## → 오르던 십은 LADDER_FALL_DEATH 확률로 죽고(나머지는 체력 LADDER_FALL_HP·사기 LADDER_FALL_MORALE 잃음) 줄 맨 뒤로
+const LADDERS_PER_FRONT := 4
+const LADDER_QUEUE := 2
+const LADDER_CLIMB_TICKS := 6
+const LADDER_PUSH_CHANCE := 0.025
+## 사다리 하나를 밀어 넘어뜨리려 붙을 수 있는 수비 십 최대 수
+const LADDER_PUSHERS_MAX := 2
+const LADDER_FALL_DEATH := 0.35
+const LADDER_FALL_HP := 30.0
+const LADDER_FALL_MORALE := 12.0
+## 사다리에 매달린 십은 성벽 위 사격을 이 배로 맞음 (피할 데가 없음)
+const LADDER_EXPOSED_MULT := 2.0
+## 성안으로 내려간 공격측이 성문 빗장을 열 때 성문 내구도를 깎는 배율 (밖에서 부수는 것보다 훨씬 쉬움)
+const GATE_INSIDE_MULT := 6.0
+## 성문이 뚫리기 전 수비 대기 십은 이 거리(칸) 안에 성안으로 들어온 적이 있으면 달려가 막음
+const DEFENDER_REACT_RANGE := 10.0
+## 뚫린 성문 둘레 이 거리(칸) 안의 부대는 통로 가운데 줄에 섬 (두 부대가 서로 밀어 성문에 끼는 일 막기, SiegeWallPosts.funnel_gate)
+const GATE_FUNNEL_RADIUS := 1.6
+## 한 줄 묶기는 통로 칸 안쪽 이 거리(칸)까지만. 빠져나온 십은 바로 펼침 (2026-12-19: 문 안에서 줄지어 둘러싸이던 문제)
+const FUNNEL_INSIDE := 0.5
+## 성벽 위 칼싸움: 한 십을 한 틱에 칠 수 있는 적 십 수 (성벽 길이 좁아 앞뒤 두 쪽에서만 붙음). 옆·뒤 배율도 없음
+const WALL_MELEE_MAX_ATTACKERS := 2
+## 성문이 뚫린 뒤 돌입: 성문 앞(메운 해자 바깥 2칸) 이 거리 안에 공격 십이 STORM_MIN_SQUADS 개 모이거나
+## STORM_WAIT_TICKS 틱이 지나면 한꺼번에 밀고 들어감. 첫 BRIDGEHEAD_SQUADS 개는 성문 안쪽 양옆을 잡고 버팀
+const STORM_GATHER_RANGE := 3.0
+const STORM_MIN_SQUADS := 10
+const STORM_WAIT_TICKS := 12
+const BRIDGEHEAD_SQUADS := 4
+## 모이는·거점 십이 자리에서 벗어나 맞붙으러 가는 거리 (칸, ENGAGE_RANGE 에 더함)
+const HOLD_REACH := 0.5
 ## 성이 함락되면 이긴 쪽이 빼앗는 금·군수물자·식량 비율과, 함락된 도시의 치안 하락
 const PLUNDER_RATIO := 0.3
 const FALL_SECURITY_LOSS := 25.0
@@ -729,6 +774,8 @@ const HORSE_BREED_PER_MONTH := 0.02
 const CAVALRY_SPEED_MULT := 2.0
 const CAVALRY_CHARGE_MULT := 1.6
 const CAVALRY_CHARGE_TICKS := 6
+## 돌격하려면 교전 전에 이만큼(틱) 달려와야 함 (2026-12-18 십 단위 전투: 바로 옆 십에 잇달아 돌격하지 못하게)
+const CAVALRY_CHARGE_RUNUP := 4
 ## 기병이 전사하면 말도 이 확률로 죽음 (나머지는 살아서 부대에 남음)
 const HORSE_LOSS_ON_DEATH := 0.6
 ## 수레 없이 기병만으로 된 군대의 행군 속도 배율
@@ -989,7 +1036,7 @@ const FIELD_TILE_DEFENSE := [1.2, 1.0, 0.9, 0.8, 0.9, 1.1, 1.2]
 ## 그 칸에 선 부대가 주는 피해 배율 (발이 빠지는 늪·물속에서는 제대로 못 침)
 const FIELD_TILE_ATTACK := [0.7, 1.0, 1.0, 0.9, 0.9, 0.8, 0.7]
 ## 낮은 곳에서 높은 곳(구릉·산)의 적을 칠 때 피해 배율 (높은 곳이 유리)
-const FIELD_UPHILL_MULT := 0.9
+const FIELD_UPHILL_MULT := 0.8
 ## 기병이 빨리 달리고 돌격할 수 있는 칸 (평지와 길뿐. 숲·늪·구릉에서는 보병처럼 움직이고 돌격 못 함)
 const FIELD_CAVALRY_KINDS := [1]
 ## 큰 지형 칸 경계를 이만큼(지도 칸) 구불구불하게 흐트림, 흐트림 무늬의 촘촘함 (전장 칸 기준)
@@ -1013,9 +1060,11 @@ const ARCHER_RANGE := 4.0
 const ARCHER_VOLLEY_TICKS := 1
 const ARCHER_VOLLEYS := 40
 ## 화살 한 발이 맞을 확률 (가까울수록 잘 맞음: 사거리 끝에서는 ARCHER_FAR_HIT 배), 맞으면 피해 (실력 비율과 지형·사수 배율을 곱함)
-const ARCHER_HIT_CHANCE := 0.06
+const ARCHER_HIT_CHANCE := 0.07
 const ARCHER_FAR_HIT := 0.4
 const ARCHER_DAMAGE := 80.0
+## 아군과 맞붙어 싸우는 적에게 쏠 때 맞을 확률 배율 (2026-12-18 십 단위: 뒷줄 궁병 십이 난전에 쏨)
+const ARCHER_INTO_MELEE := 1.0
 ## 궁병이 맞붙어 싸울 때 실력 배율 (치는 쪽·맞는 쪽 모두)
 const ARCHER_MELEE_MULT := 0.7
 ## 궁병 출정에 더 드는 금 (화살값, 1명당)
@@ -1077,8 +1126,21 @@ const SQUAD_LOSS_PER_DEATH := 6.0
 const HERO_SQUAD_CUT := 0.5
 const HERO_SQUAD_DEATH := 20.0
 ## 백인단 사기 - 십의 손실이 ROUT_MORALE 이하가 되면 그 십은 대열을 버리고 달아남 (살아서 고향으로)
-## 십 하나가 달아날 때 남은 백인단이 잃는 사기
+## 십 하나가 무너질 때 형제 십(같은 백인단)이 잃는 사기
 const SQUAD_FLEE_MORALE := 3.0
+## 전장의 십 (2026-12-18 사용자 결정 "모든 전투를 10인단으로"): 백인단의 십을 한 줄에 몇 개씩, 십 사이 간격(칸)
+const SQUAD_ROW := 5
+const SQUAD_GAP := 0.45
+## 십 하나가 옆·뒤를 맞으면 형제 십도 그 사기 손실의 이 배만큼 흔들림
+const SQUAD_FLANK_SPREAD := 0.3
+## 공성전: 한 칸(87.5m)에 서는 십 수 (자리 배치·성벽 위 자리)
+const SQUADS_PER_TILE := 4
+## 가까운 적을 칸 묶음(BattleGrid)으로 찾는 최대 반경(칸). 더 멀면 백인단 단위로 찾음
+const GRID_SEARCH := 6.0
+## 통솔 100 지휘관의 십이 가장 가까운 적보다 이만큼(칸) 더 먼 적까지 골라 볼 수 있음 (BattleTactics.pick_target)
+const TACTIC_SCAN := 6.0
+## 전진하는 십이 노릴 적을 다시 고르는 간격(틱). 그사이 노리던 적이 사라지면 바로 다시 고름
+const RETARGET_TICKS := 3
 
 
 # ─────────────────────────────────────────────

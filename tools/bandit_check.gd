@@ -51,13 +51,14 @@ func _check_stragglers() -> void:
 	var d := ArmyBuilder.build(world, 1, 600, 1)
 	var b := Battle.create_from_units(world, [0, 1], a, d)
 	var ids := []
-	for u in b.units:
+	for c in b.companies:  # 백인단마다 앞 여섯 십을 흩음
 		for s in range(6):
-			b.fled[u.side] += BattleSquads._flee(u, s)
-		for i in range(60):
-			if u.fled[i] == 1:
-				ids.append(u.members[i])
-				world.store.set_army(u.members[i], 5)
+			var u: BattleUnit = c.squads[s]
+			BattleSquads.scatter(b, u)
+			for i in u.members.size():
+				if u.fled[i] == 1:
+					ids.append(u.members[i])
+					world.store.set_army(u.members[i], 5)
 	b.winner = -1
 	b.finish()
 	var bandits := _count(world, ids, Role.BANDIT)

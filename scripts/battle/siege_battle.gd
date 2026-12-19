@@ -2,35 +2,40 @@ class_name SiegeBattle
 extends Battle
 ## 공성전: 수비측 도시 지도 위에서 싸웁니다. (설계서 4-A, 4-C 해자 매립)
 ##
-## 공격측 순서 (목표 성문 하나를 정해 집중 공격)
-##   1. 해자 매립: 앞쪽 백인단 SIEGE_WORK_UNITS 개가 성문 앞 해자에 토낭·목재를 부어 메움
-##      매립 속도 = 부대원 실제 역부 능력 합 × MOAT_FILL_PER_LABOR (군수물자가 없으면 느려짐)
-##   2. 성문 부수기: 메운 해자를 건너 성문을 침 (전열 무력 합 × GATE_DAMAGE_PER_MIGHT)
-##   3. 돌입: 성문이 부서지면 모두 길을 찾아 성안으로 들어가 백병전
-##   궁병 백인단은 매립하지 않고 해자 바깥에 늘어서 성벽 위 수비병을 쏨 (성가퀴 뒤라 SIEGE_WALL_COVER 배만 맞음)
-##   나머지 백인단은 그동안 뒤에서 대기
-## 수비측
-##   - 성문이 부서지기 전: 목표 성문 안쪽에 모여, 가까운 SIEGE 사수 부대가 성벽 위에서 사격
-##     (공격측은 맞받아칠 수 없음. 그래서 오래 걸릴수록 공격측 사기가 떨어짐)
-##   - 수비 병사의 GARRISON_ARCHER_SHARE 는 궁병: 성벽 위 사격에 먼저 오르고 WALL_ARCHER_MULT 배로 셈
-##   - 성문이 부서진 뒤: 가장 가까운 적에게 길을 찾아 달려가 백병전
+## 2026-12-18 사용자: "공성전은 4개 문을 다 두들겨야", "사다리로 성벽을 올라야", "10인단 보내고 죽으면 또 달라 붙고"
+## 공격측은 바깥이 트인 성문마다 면(SiegeFront)을 열어 백인단을 고루 나누고, 면마다 십들이 할 일을 맡아 차례로 덤빔 (SiegeAssault)
+##   1. 해자 매립: 성문 앞 해자에 토낭·목재를 부어 메움 (매립 속도 = 실제 역부 능력 합 × MOAT_FILL_PER_LABOR, 군수가 없으면 느림)
+##   2. 메운 해자를 건너 성문을 치고, 성문 양옆 성벽에 사다리를 걸어 한 십씩 오름 (밀려 떨어지면 줄의 다음 십이 오름)
+##   3. 성벽 위에 올라선 십은 성벽 위 수비와 싸우고, 둘레가 비면 성안으로 내려가 성문 빗장을 엶
+##   4. 성문이 부서지거나 열리면 그 면은 돌파: 길을 찾아 성안으로 들어가 백병전
+##   궁병 십은 해자 바깥에서 성벽 위를 쏨 (성가퀴 뒤라 SIEGE_WALL_COVER 배만 맞음). 나머지는 뒤에서 기다렸다가 빈자리를 메움
+## 수비측 (SiegeWallPosts): 면마다 나뉘어 성문 안쪽에 서고, 성벽 위 자리에 올라 쏘고 사다리를 밀고 올라온 적과 싸움.
+##   수비 병사의 GARRISON_ARCHER_SHARE 는 궁병 (성벽 위 사격에 먼저 오르고 WALL_ARCHER_MULT 배)
+##   성안으로 내려온 적이 있으면 대기 십이 달려가 막고, 성문이 뚫리면 가장 가까운 적에게 달려감
 ## 끝: 수비측이 모두 무너지면 함락(약탈·치안 하락), 공격측이 무너지거나 시간이 다 되면 수비 성공
 
+const Task := SiegeAssault.Task
+
 var siege: SiegeMap
+var fronts: Array[SiegeFront] = []
+## 가장 트인 면(fronts[0])의 성문·해자·바깥 방향 (방화 전령·옛 화면·점검 도구용)
 var target_gate := 0
 var gate_tile := Vector2i.ZERO
 var moat_tile := Vector2i.ZERO
 var out_dir := Vector2i.ZERO
+## 어느 면이든 성문이 뚫렸는지 / 해자를 메웠는지
 var breached := false
 var moat_filled := false
-## 결과: 매립한 해자 칸 수, 쓴 군수물자, 약탈한 양
+## 결과: 쓴 군수물자, 사다리가 밀려 넘어진 횟수, 약탈한 양
 var goods_used := 0.0
+var ladder_falls := 0
 ## 성 밖 방화(청야): 했는지, 불탄 건물 칸 수, 불이 남은 틱, 불 난 칸
 var burned := false
 var burned_tiles := 0
 var fire_left := 0
 var fire_tiles := {}
 var plunder := {"gold": 0.0, "goods": 0.0, "food": 0.0}
+var intruders: Array[BattleUnit] = []  # 이번 틱 성안에 들어온 공격측 십 (SiegeWallPosts.find_intruders)
 
 
 static func create_siege(p_world: World, attacker: int, a_count: int, defender: int) -> SiegeBattle:
@@ -51,7 +56,6 @@ static func create_siege_from_units(p_world: World, attacker_home: int, a_units:
 		b.siege.gate_hp[gi] = GameConfig.GATE_HP * Walls.gate_hp_share(p_world.cities[defender])
 	b.width = map.width
 	b.height = map.height
-	b._choose_gate()
 	for u in a_units:
 		Battle.prepare_unit(u, 0)
 	var d_units := ArmyBuilder.build(p_world, defender, p_world.cities[defender].census.soldiers, 1)
@@ -60,30 +64,22 @@ static func create_siege_from_units(p_world: World, attacker_home: int, a_units:
 	for u in d_units:
 		n_soldiers += u.alive_count
 	Expedition.arm_archers(d_units, roundi(n_soldiers * GameConfig.GARRISON_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE)
-	b._deploy_attackers(a_units)
-	b._deploy_defenders(d_units)
+	var a_sq := b._split(a_units)
+	var d_sq := b._split(d_units)
+	b.fronts = SiegeFront.choose(b, a_sq.size())
+	var main := b.fronts[0]
+	b.target_gate = main.gate_index
+	b.gate_tile = main.gate
+	b.moat_tile = main.moat
+	b.out_dir = main.out
+	SiegeFront.assign(a_units, b.fronts)
+	SiegeFront.assign(d_units, b.fronts)
+	for f in b.fronts:
+		# 공격측: 그 면 해자 바깥 4칸 뒤부터 성문을 바라보며 / 수비측: 성문 안쪽부터 성안 빈칸에
+		b._deploy_side(a_sq, f, f.moat + f.out * 4, f.out, false)
+		b._deploy_side(d_sq, f, f.gate - f.out, -f.out, true)
 	b.compute_hq()
 	return b
-
-
-## 목표 성문: 바깥으로 강·막힘 없이 가장 길게 트인 성문
-func _choose_gate() -> void:
-	var best := -1
-	for g in siege.gates.size():
-		var dir := siege.gate_dirs[g]
-		var moat := siege.gates[g] + dir * (GameConfig.MOAT_GAP + 1)
-		var open := 0
-		for k in range(1, 12):
-			var p := moat + dir * k
-			if siege.is_solid(p):
-				break
-			open += 1
-		if open > best:
-			best = open
-			target_gate = g
-	gate_tile = siege.gates[target_gate]
-	out_dir = siege.gate_dirs[target_gate]
-	moat_tile = gate_tile + out_dir * (GameConfig.MOAT_GAP + 1)
 
 
 static func center_of(t: Vector2i) -> Vector2:
@@ -94,24 +90,33 @@ static func tile_of(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x), floori(p.y))
 
 
-## 공격측: 목표 성문 바깥 6칸 뒤부터 성문을 바라보며 줄지어 섬
-func _deploy_attackers(list: Array[BattleUnit]) -> void:
-	var perp := Vector2i(out_dir.y, out_dir.x)
-	var spots := _free_spots(moat_tile + out_dir * 4, out_dir, perp, list.size(), false)
-	for i in list.size():
-		list[i].pos = center_of(spots[i])
-		list[i].facing = -Vector2(out_dir)
-		units.append(list[i])
+## 백인단들을 십으로 나눔
+func _split(list: Array[BattleUnit]) -> Array[BattleUnit]:
+	companies.append_array(list)
+	var sqs := BattleSquads.split(list)
+	units.append_array(sqs)
+	return sqs
 
 
-## 수비측: 목표 성문 안쪽부터 성안 빈칸에 섬
-func _deploy_defenders(list: Array[BattleUnit]) -> void:
-	var perp := Vector2i(out_dir.y, out_dir.x)
-	var spots := _free_spots(gate_tile - out_dir, -out_dir, perp, list.size(), true)
-	for i in list.size():
-		list[i].pos = center_of(spots[i])
-		list[i].facing = Vector2(out_dir)
-		units.append(list[i])
+## 면 f 를 맡은 십들을 start 에서 back 방향으로 칸마다 SQUADS_PER_TILE 개씩 세움 (inside 면 성안 칸만)
+func _deploy_side(all: Array[BattleUnit], f: SiegeFront, start: Vector2i, back: Vector2i, inside: bool) -> void:
+	var sqs: Array[BattleUnit] = []
+	for u in all:
+		if u.front == f.index:
+			sqs.append(u)
+	var spots := _free_spots(start, back, f.perp(), ceili(sqs.size() / float(GameConfig.SQUADS_PER_TILE)), inside)
+	for k in sqs.size():
+		sqs[k].pos = center_of(spots[k / GameConfig.SQUADS_PER_TILE]) + slot_offset(k)
+		sqs[k].facing = -Vector2(back)
+	for c in companies:
+		if not c.squads.is_empty():
+			c.pos = c.squads[0].pos
+
+
+## 한 칸 안 k 번째 자리 (칸 가운데에서 조금씩 비켜 섬)
+static func slot_offset(k: int) -> Vector2:
+	var offs := [Vector2(-0.22, -0.22), Vector2(0.22, 0.22), Vector2(0.22, -0.22), Vector2(-0.22, 0.22)]
+	return offs[k % offs.size()]
 
 
 ## start 에서 back 방향으로 줄을 늘려가며 막히지 않은 칸 n개 (inside 면 성안 칸만)
@@ -137,39 +142,41 @@ func step() -> void:
 	if finished:
 		return
 	tick += 1
+	BattleSquads.sync_companies(self)
+	grid.rebuild(units)
 	BattleOrders.update(self)
-	for u in units:
+	var order := turn_order()
+	for u in order:
 		u.flanked_this_tick = false
 		_decide_state(u)
-	var workers := _work_units()
-	for u in units:
-		_siege_move(u, workers)
+	SiegeAssault.tick_cooldowns(self)
+	SiegeAssault.plan(self)        # 공격측 십마다 할 일 (면별)
+	SiegeWallPosts.assign(self)    # 수비측 성벽 위 자리 (오르내리기)
+	SiegeWallPosts.find_intruders(self)
+	for u in order:
+		_siege_move(u)
+	SiegeWallPosts.drop_unreachable(self)
 	_separate()
-	var before := _alive_counts()
-	_siege_work(workers)
-	_wall_shooting()
-	BattleArchery.shoot(self, 0)  # 공격측 궁병이 성 밖에서 쏨 (성벽 뒤는 가려짐)
+	grid.rebuild(units)
+	SiegeAssault.work(self)        # 매립·성문·사다리·빗장
+	SiegeWallPosts.drop_unreachable(self)  # 사다리를 다 오르거나 성문이 뚫려 내려온 십
+	SiegeWallPosts.shoot(self)     # 성벽 위 사격
+	BattleArchery.shoot(self, 0)   # 공격측 궁병이 성 밖에서 쏨 (성벽 뒤는 가려짐)
 	SiegeFire.burn_damage(self)
 	BattleCombat.resolve(self)
-	_update_morale(before)
-	BattleSquads.update(self)
+	BattleSquads.update_morale(self)
 	_check_end()
 
 
-## 매립·성문 공격을 맡는 공격측 백인단: 앞 번호 SIEGE_WORK_UNITS 개 + 해자 매립 명령을 받은 부대
-## (진형 사수·후퇴 명령을 받은 부대는 빠짐)
-func _work_units() -> Array[BattleUnit]:
-	var out: Array[BattleUnit] = []
-	if breached:
-		return out
-	for u in units:
-		if u.side != 0 or u.state != State.ADVANCE:
-			continue
-		if u.archer and u.can_shoot() and u.order != BattleOrders.Order.FILL:
-			continue  # 궁병은 매립하지 않고 뒤에서 쏨 (해자 매립 명령을 받으면 가담)
-		if out.size() < GameConfig.SIEGE_WORK_UNITS or (u.order == BattleOrders.Order.FILL and not moat_filled):
-			out.append(u)
-	return out
+## 면 f 의 성문이 뚫림 (SiegeAssault.work): 그 면 수비는 성벽에서 내려오고 모두 가장 가까운 적에게
+func on_breach(f: SiegeFront) -> void:
+	f.breached = true
+	f.breach_tick = tick
+	breached = true
+	SiegeWallPosts.assign(self)
+	for du in units:
+		if du.side == 1 and du.is_fighting() and (du.order == 0 or du.order == BattleOrders.Order.CHARGE):
+			du.state = State.ADVANCE
 
 
 ## 공성 수비측의 후퇴 명령은 전장 이탈이 아니라 성안 깊이 물러나 지키기
@@ -177,23 +184,16 @@ func _withdraw_retreats(u: BattleUnit) -> bool:
 	return u.side == 0
 
 
-func _siege_move(u: BattleUnit, workers: Array[BattleUnit]) -> void:
-	if not u.is_on_field():
-		return
+func _siege_move(u: BattleUnit) -> void:
+	if not u.is_on_field() or u.climb > 0:
+		return  # 사다리를 오르는 중이면 SiegeAssault 가 움직임
 	var speed := GameConfig.MOVE_SPEED
+	var f: SiegeFront = fronts[u.front]
+	if u.side == 1 and SiegeWallPosts.move(self, u, speed):
+		return  # 성벽 자리로 가서 올라섬 / 성벽 위 싸움
 	match u.state:
 		State.ROUT, State.RETREAT:
-			speed = GameConfig.ROUT_SPEED if u.state == State.ROUT else GameConfig.RETREAT_SPEED
-			if u.side == 0:
-				# 공격측은 성 밖 지도 끝으로 달아남 → 끝에 닿으면 전장 이탈
-				var edge := tile_of(u.pos) + out_dir * 30
-				edge = Vector2i(clampi(edge.x, 0, width - 1), clampi(edge.y, 0, height - 1))
-				_walk(u, edge, speed)
-				var t := tile_of(u.pos)
-				if t.x <= 0 or t.y <= 0 or t.x >= width - 1 or t.y >= height - 1:
-					u.state = State.GONE
-			else:
-				_walk(u, siege.map.center, speed)  # 수비측은 태수부 쪽으로 물러남
+			_leave(u, f)
 			return
 		State.ENGAGED:
 			if u.opponent != null:
@@ -210,39 +210,88 @@ func _siege_move(u: BattleUnit, workers: Array[BattleUnit]) -> void:
 	if u.order == BattleOrders.Order.HOLD:
 		u.state = State.HOLD
 		return
-	# 전진(ADVANCE): 성문이 부서졌으면 가장 가까운 적에게, 아니면 공성 역할대로
-	if breached:
-		var e := nearest_enemy(u, true)
+	if u.side == 0 and u.on_wall:
+		_wall_attacker(u, f, speed)
+		return
+	# 전진: 공격측은 맡은 일대로(돌파한 면·성안이면 싸우러), 수비측은 성문 안쪽에서 대기(들어온 적은 막음)
+	var e: BattleUnit = null
+	if u.side == 0 and f.breached and (u.task == Task.MASS or u.task == Task.GATEHOLD):
+		e = grid.nearest(u.pos, 0, GameConfig.ENGAGE_RANGE + GameConfig.HOLD_REACH, reach_filter(u))
+		if e == null:  # 막아서는 적이 없으면 모이는 자리·거점으로
+			_walk(u, SiegeAssault.spot(self, f, u), speed)
+			return
+	elif u.side == 0 and not f.breached and u.task != Task.INSIDE and u.task != Task.NONE:
+		var spot := SiegeAssault.spot(self, f, u)
+		if spot != BattleUnit.NO_POST:
+			_walk(u, spot, speed)
+			u.facing = -Vector2(f.out)
+			return
+	elif u.side == 0 and u.task == Task.INSIDE and not f.breached:
+		e = grid.nearest(u.pos, 0, 2.5, reach_filter(u))  # 막아서는 수비만 상대하고 성문 빗장으로
+		if e == null:
+			_walk(u, f.gate_inner(), speed)
+			return
+	elif u.side == 1 and not breached:
+		e = SiegeWallPosts.intruder(self, u)
+		if e == null:
+			u.facing = Vector2(f.out)  # 성문 쪽을 바라보고 대기
+			return
+	if e == null:
+		e = nearest_enemy(u, true)
 		if e == null:
 			e = nearest_enemy(u, false)
-		if e == null:
-			return
+	if e == null:
+		return
+	if u.pos.distance_to(e.pos) <= GameConfig.ENGAGE_RANGE:
+		u.state = State.ENGAGED
+		u.opponent = e
+		u.facing = (e.pos - u.pos).normalized()
+		return
+	_walk(u, tile_of(e.pos), speed)
+
+
+## 패주·후퇴: 공격측은 성 밖 지도 끝으로(닿으면 전장 이탈), 수비측은 태수부 쪽으로
+func _leave(u: BattleUnit, f: SiegeFront) -> void:
+	var speed := GameConfig.ROUT_SPEED if u.state == State.ROUT else GameConfig.RETREAT_SPEED
+	if u.on_wall:
+		u.on_wall = false  # 성벽 위에서 무너지면 안쪽 계단으로 내려옴
+		u.pos = center_of(tile_of(u.pos) - f.out) if u.side == 1 else center_of(tile_of(u.pos) + f.out)
+	if u.side == 1:
+		_walk(u, siege.map.center, speed)
+		return
+	var straight := u.pos + Vector2(f.out) * speed  # 성 밖으로 곧장 (막혔을 때만 길 찾기 — 매 틱 길 찾기는 느림)
+	if not siege.is_solid(tile_of(straight)) and siege.map.in_bounds(tile_of(straight).x, tile_of(straight).y):
+		u.pos = straight
+		u.facing = Vector2(f.out)
+	else:
+		_walk(u, f.moat + f.out * 4, speed)  # 막혔으면(성벽 밑 땅) 메운 해자를 건너 바깥으로 먼저
+	var t := tile_of(u.pos)
+	if t.x <= 0 or t.y <= 0 or t.x >= width - 1 or t.y >= height - 1:
+		if u.state == State.ROUT:
+			BattleSquads.on_leave(self, u)
+		u.state = State.GONE
+
+
+## 성벽 위의 공격측 십: 둘레 성벽 위 수비와 싸우고, 없으면 성안으로 내려가 성문을 열러 감
+func _wall_attacker(u: BattleUnit, f: SiegeFront, speed: float) -> void:
+	var e := SiegeWallPosts.wall_enemy(self, u)
+	if e != null and u.pos.distance_to(e.pos) <= GameConfig.WALL_CLEAR_RANGE + GameConfig.ENGAGE_RANGE:
+		u.facing = (e.pos - u.pos).normalized()
 		if u.pos.distance_to(e.pos) <= GameConfig.ENGAGE_RANGE:
 			u.state = State.ENGAGED
 			u.opponent = e
-			u.facing = (e.pos - u.pos).normalized()
-			return
-		_walk(u, tile_of(e.pos), speed)
-		return
-	if u.side == 0:
-		var perp := Vector2i(out_dir.y, out_dir.x)
-		var k := workers.find(u)
-		var spot: Vector2i
-		if k >= 0:
-			# 해자를 메우는 중이면 해자 바로 바깥, 메웠으면 성문 앞 (메운 해자와 성벽 사이)
-			var base := moat_tile + out_dir if not moat_filled else gate_tile + out_dir
-			var offs := [0, 1, -1, 2, -2, 3, -3, 4, -4]
-			spot = base + perp * offs[k % offs.size()] + out_dir * (k / offs.size())
-			if moat_filled and k == 2:
-				spot = moat_tile
-		elif u.can_shoot():
-			spot = SiegeArchers.spot(self, u)  # 궁병: 해자 바깥에 늘어서 성벽 위를 쏨
 		else:
-			spot = tile_of(u.pos)  # 대기
-		_walk(u, spot, speed)
-		u.facing = -Vector2(out_dir)
-	else:
-		u.facing = Vector2(out_dir)  # 수비측은 성문 쪽을 바라보고 대기
+			u.pos = u.pos.move_toward(e.pos, speed)
+		return
+	# 둘레가 비었음: 안쪽 계단으로 내려감
+	u.on_wall = false
+	u.task = Task.INSIDE
+	u.pos = center_of(tile_of(u.pos) - f.out)
+
+
+## 칼을 맞댈 적: 성벽 위와 아래, 사다리를 오르는 중인 십은 서로 닿지 않음 (SiegeWallPosts)
+func reach_filter(u: BattleUnit) -> Callable:
+	return func(e: BattleUnit) -> bool: return SiegeWallPosts.can_reach(u, e)
 
 
 ## 공성전 궁병 사거리와 성벽 뒤 가림 (규칙은 SiegeArchers)
@@ -254,102 +303,46 @@ func cover_mult(target: BattleUnit) -> float:
 	return SiegeArchers.cover_mult(self, target)
 
 
-## target 칸 쪽으로 길을 따라 한 틱만큼 움직임
+## target 칸 쪽으로 길을 따라 한 틱만큼 움직임. 길은 목표·지도 판이 같으면 기억해 두고 따라감 (십이 많아 매번 찾으면 느림)
 func _walk(u: BattleUnit, target: Vector2i, speed: float) -> void:
 	var from := tile_of(u.pos)
 	if from == target:
 		u.pos = u.pos.move_toward(center_of(target), speed)
 		return
-	var p := siege.path(from, target)
-	if p.size() < 2:
+	var at := -1
+	if u.path_goal == target and u.path_ver == siege.version:
+		at = u.path_cells.find(from)
+	if at < 0 or at >= u.path_cells.size() - 1:
+		u.path_cells = siege.path(from, target)
+		u.path_goal = target
+		u.path_ver = siege.version
+		at = 0
+	if u.path_cells.size() < at + 2:
 		return
-	var next := center_of(p[1])
+	var next := center_of(u.path_cells[at + 1])
 	var d := next - u.pos
-	if d.length() > 0.01 and u.state != State.ROUT:
-		u.facing = d.normalized() if u.state != State.RETREAT else u.facing
-	elif u.state == State.ROUT:
+	if d.length() > 0.01 and u.state != State.RETREAT:
 		u.facing = d.normalized()
 	u.pos = u.pos.move_toward(next, speed)
 
 
-## 밀어내기 후 막힌 칸에 들어간 부대는 제자리로
+## 밀어내기 후 막힌 칸에 들어간 십은 제자리로 (성벽 위 십은 성벽·성문 칸 안에서만)
 func _separate() -> void:
 	var old: Array[Vector2] = []
 	for u in units:
 		old.append(u.pos)
 	super._separate()
+	var m := siege.map
 	for i in units.size():
-		if siege.is_solid(tile_of(units[i].pos)):
-			units[i].pos = old[i]
-
-
-## 해자 매립과 성문 부수기
-func _siege_work(workers: Array[BattleUnit]) -> void:
-	var store := world.store
-	var today := world.today
-	var city: CityData = world.cities[side_city[0]]
-	for u in workers:
-		if not moat_filled and u.pos.distance_to(center_of(moat_tile)) <= GameConfig.FILL_REACH:
-			var labor := 0.0
-			for i in u.alive_indices():
-				labor += StatModifiers.effective_labor(store, u.members[i], today)
-			var work := labor * GameConfig.MOAT_FILL_PER_LABOR
-			var goods_need := work * GameConfig.MOAT_FILL_GOODS / GameConfig.MOAT_FILL_WORK
-			if city.goods >= goods_need:
-				city.goods -= goods_need
-				goods_used += goods_need
-			else:
-				work *= GameConfig.MOAT_FILL_NO_GOODS
-			if siege.add_fill(moat_tile, work):
-				moat_filled = true
-		elif moat_filled and u.pos.distance_to(center_of(gate_tile)) <= GameConfig.ENGAGE_RANGE + 0.5:
-			var might := 0.0
-			for i in u.front_indices(GameConfig.FRONT_LINE_SIZE):
-				might += StatModifiers.effective_might(store, u.members[i], today)
-			if siege.hit_gate(gate_tile, might * GameConfig.GATE_DAMAGE_PER_MIGHT * u.morale / 100.0):
-				breached = true
-				for du in units:
-					if du.side == 1 and du.is_fighting() and (du.order == 0 or du.order == BattleOrders.Order.CHARGE):
-						du.state = State.ADVANCE
-
-
-## 성벽 위 사격: 성문에 가까운 수비 백인단이 사거리 안의 성 밖 적을 쏨 (돌파 전까지)
-func _wall_shooting() -> void:
-	if breached:
-		return
-	var shooters: Array[BattleUnit] = []
-	for u in units:
-		if u.side == 1 and u.is_fighting() and u.pos.distance_to(center_of(gate_tile)) <= 3.5:
-			shooters.append(u)
-	# 궁병 부대가 먼저 성벽에 오름, 그다음 성문에 가까운 순
-	shooters.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool:
-		if a.archer != b.archer:
-			return a.archer
-		return a.pos.distance_squared_to(center_of(gate_tile)) < b.pos.distance_squared_to(center_of(gate_tile)))
-	var rng := world.rng
-	for s in shooters.slice(0, GameConfig.WALL_DEFENDERS_PER_GATE):
-		var target: BattleUnit = null
-		var best := GameConfig.WALL_SHOOT_RANGE
-		for e in units:
-			if e.side == 0 and e.is_fighting() and not siege.is_inside(tile_of(e.pos)):  # 달아나는 적은 쏘지 않음
-				var d: float = s.pos.distance_to(e.pos)
-				if d <= best:
-					best = d
-					target = e
-		if target == null:
-			continue
-		var pool := target.alive_indices()
-		for si in s.front_indices(GameConfig.FRONT_LINE_SIZE):
-			if target.alive_count == 0:
-				break
-			var di := pool[rng.randi() % pool.size()]
-			if target.alive[di] == 0:
-				continue
-			var bow := GameConfig.WALL_ARCHER_MULT if s.archer else 1.0  # 궁병이면 더 세게
-			target.hp[di] -= GameConfig.HIT_DAMAGE * GameConfig.WALL_SHOT_FACTOR * bow * Walls.shot_share(world.cities[side_city[1]]) * s.morale / 100.0 * rng.randf_range(0.5, 1.5)
-			s.hits[si] += 1
-			if target.hp[di] <= 0.0:
-				kill_member(target, di)
+		var u := units[i]
+		var t := tile_of(u.pos)
+		var ok := not siege.is_solid(t)
+		if u.on_wall:
+			ok = m.in_bounds(t.x, t.y) and m.get_structure(t.x, t.y) in [CityMap.Structure.WALL, CityMap.Structure.GATE]
+		if not ok or u.climb > 0:
+			u.pos = old[i]
+	SiegeWallPosts.snap(self)
+	SiegeWallPosts.funnel_gate(self)  # 뚫린 성문·메운 해자는 한 줄로 지나감
 
 
 # ─────────────────────────────────────────────
@@ -381,12 +374,20 @@ func finish() -> void:
 	Facilities.refresh(world.cities[side_city[1]])
 
 
+## 면마다 진행 (예: "남문 성문 40% · 사다리 2")
+func fronts_text() -> String:
+	var dirs := {Vector2i(0, -1): "북문", Vector2i(0, 1): "남문", Vector2i(-1, 0): "서문", Vector2i(1, 0): "동문"}
+	var parts := PackedStringArray()
+	for f in fronts:
+		parts.append("%s %s" % [dirs.get(f.out, "성문"), f.status_text(siege)])
+	return " · ".join(parts)
+
+
 func summary() -> String:
 	var names := [world.cities[side_city[0]].name, world.cities[side_city[1]].name]
 	var head := "%s 함락!" % names[1] if winner == 0 else "%s 수비 성공" % names[1]
-	var stage := "성문 돌파" if breached else ("해자 매립 완료, 성문 공격 중" if moat_filled else "해자 매립 중")
-	var t := "%s (%d틱, %s) | %s: 전사 %d · 포로 %d · 귀환 %d | %s: 전사 %d · 포로 %d · 귀환 %d | 매립에 군수 %d" % [
-		head, tick, stage, names[0], killed[0], captured[0], escaped[0], names[1], killed[1], captured[1], escaped[1], int(goods_used)]
+	var t := "%s (%d틱, %s) | %s: 전사 %d · 포로 %d · 귀환 %d | %s: 전사 %d · 포로 %d · 귀환 %d | 매립에 군수 %d · 사다리 넘어짐 %d" % [
+		head, tick, fronts_text(), names[0], killed[0], captured[0], escaped[0], names[1], killed[1], captured[1], escaped[1], int(goods_used), ladder_falls]
 	if burned:
 		t += " | 성 밖 방화로 건물 %d칸 불탐" % burned_tiles
 	if winner == 0:

@@ -3,18 +3,21 @@ extends RefCounted
 ## 전투 하나를 처음부터 끝까지 진행합니다. (설계서 4-B, 4-D 단일 전투 엔진)
 ##
 ## 화면이 있든 없든 똑같이 step() 을 한 틱씩 부르기만 하면 됩니다. (관찰자 효과 없음, 화면은 units 를 읽기만)
+## 전장의 부대(units)는 십(10명)이고, 백인단(companies)은 지휘관·전령·사기 연대를 묶는 지휘 단위 (BattleSquads)
 ## 한 틱의 순서:
 ##   1. 전령 명령, 부대마다 상태 판단 (패주·질서 후퇴 여부)
 ##   2. 이동: 전진 부대는 노릴 적에게(BattleTactics), 후퇴·패주 부대는 자기 진영 쪽으로
 ##   3. 화살(BattleArchery), 교전: 붙어 있는 적끼리 서로 침 (BattleCombat)
-##   4. 사기 갱신, 무너진 십(10명)은 달아남(BattleSquads)
+##   4. 사기 갱신 (십마다, 백인단 연대: BattleSquads.update_morale)
 ##   5. 끝났는지 확인: 한쪽에 싸울 수 있는 부대가 없으면 끝
 ## 끝나면 finish() 가 체력·사기·경험치를 사람 데이터에 돌려쓰고, 패주병을 생포 처리합니다.
 
 const State := BattleUnit.State
 
 var world: World
-var units: Array[BattleUnit] = []
+var units: Array[BattleUnit] = []      # 전장의 십
+var companies: Array[BattleUnit] = []  # 십을 거느린 백인단
+var grid := BattleGrid.new()           # 가까운 부대 찾기 (매 틱 다시 담음)
 ## 양쪽 도시 번호 [공격측, 방어측]
 var side_city := [0, 0]
 var tick := 0
@@ -89,10 +92,9 @@ static func prepare_unit(u: BattleUnit, side: int) -> void:
 	u.shot_target = null
 
 
-## 본진 = 처음 진을 친 부대들의 가운데 (전령이 여기서 출발). 백인단마다 십(10명) 사기도 새로
+## 본진 = 처음 진을 친 부대들의 가운데 (전령이 여기서 출발)
 func compute_hq() -> void:
-	for u in units:
-		BattleSquads.init(u)
+	BattleSquads.sync_companies(self)
 	for side in 2:
 		var total := Vector2.ZERO
 		var n := 0
@@ -103,7 +105,7 @@ func compute_hq() -> void:
 		hq[side] = total / maxi(n, 1)
 
 
-## 부대들을 x 위치에 세로 줄로 세움 (한 줄 최대 10부대, 2칸 간격, 줄 사이 2칸)
+## 백인단들을 x 위치에 세로 줄로 세움 (한 줄 최대 10부대, 2칸 간격, 줄 사이 2칸). 백인단마다 십으로 나눠 그 자리에 섬
 ## 창병·기병이 앞줄, 궁병은 그 뒤 줄에 섬
 func _deploy(all: Array[BattleUnit], x: float, face: Vector2) -> void:
 	var melee: Array[BattleUnit] = []
@@ -113,21 +115,27 @@ func _deploy(all: Array[BattleUnit], x: float, face: Vector2) -> void:
 			archers.append(u)
 		else:
 			melee.append(u)
-	var lines := _deploy_lines(melee, x, face, 0)
-	_deploy_lines(archers, x, face, lines)
+	# 앞줄은 궁병 줄만큼 넓게 벌려 섬 (2026-12-18 십 단위: 좁은 앞줄은 넓은 적 대열에 양옆을 감싸임)
+	var width := mini(maxi(melee.size(), archers.size()), 10)
+	var lines := _deploy_lines(melee, x, face, 0, width)
+	_deploy_lines(archers, x, face, lines, width)
 
 
-## list 를 first_line 번째 줄부터 세움. 쓴 줄 수를 돌려줌
-func _deploy_lines(list: Array[BattleUnit], x: float, face: Vector2, first_line: int) -> int:
+## list 를 first_line 번째 줄부터 세움 (한 줄 width 자리 너비에 고루). 쓴 줄 수를 돌려줌
+func _deploy_lines(list: Array[BattleUnit], x: float, face: Vector2, first_line: int, width: int) -> int:
 	var per_line := 10
 	for i in list.size():
 		var line := i / per_line
 		var slot := i % per_line
 		var in_line := mini(per_line, list.size() - line * per_line)
-		var y := height / 2.0 + (slot - (in_line - 1) / 2.0) * 2.0
-		list[i].pos = Vector2(x - face.x * (first_line + line) * 2.0, y)
-		list[i].facing = face
-		units.append(list[i])
+		var gap := 2.0 * maxf(float(width) / in_line, 1.0) if in_line > 1 else 2.0
+		var y := height / 2.0 + (slot - (in_line - 1) / 2.0) * minf(gap, 3.0)
+		companies.append(list[i])
+		var sqs := BattleSquads.split([list[i]] as Array[BattleUnit])
+		BattleSquads.place(list[i], Vector2(x - face.x * (first_line + line) * 2.0, y), face)
+		for sq in sqs:  # 조금씩 흐트러지게 (두 편이 완전히 거울처럼 서면 거리 같음 판정이 목록 순서로 갈려 한쪽이 유리)
+			sq.pos += Vector2(world.rng.randf_range(-0.05, 0.05), world.rng.randf_range(-0.05, 0.05))
+		units.append_array(sqs)
 	return ceili(list.size() / float(per_line))
 
 
@@ -139,21 +147,28 @@ func step() -> void:
 	if finished:
 		return
 	tick += 1
+	BattleSquads.sync_companies(self)  # 전령이 찾아갈 백인단 위치
+	grid.rebuild(units)
 	BattleOrders.update(self)
-	for u in units:
+	var order := turn_order()
+	for u in order:
 		u.flanked_this_tick = false
 		_decide_state(u)
-	for u in units:
+	for u in order:
 		_move(u)
 	_separate()
-	var deaths_before := _alive_counts()
+	grid.rebuild(units)
 	BattleArchery.shoot(self)  # 궁병의 화살 (들판 전투만. SiegeBattle.step 은 부르지 않음)
 	BattleCombat.resolve(self)
-	for u in units:
-		u.engaged_ticks = u.engaged_ticks + 1 if u.state == State.ENGAGED else 0  # 기병 돌격 시간
-	_update_morale(deaths_before)
-	BattleSquads.update(self)  # 사기가 무너진 십은 달아남
+	for u in units:  # 기병 돌격 시간과 달려온 거리 (BattleUnit.is_charging)
+		u.runup = 0 if u.state == State.ENGAGED else (u.runup + 1 if u.state == State.ADVANCE else 0)
+		u.engaged_ticks = u.engaged_ticks + 1 if u.state == State.ENGAGED else 0
+	BattleSquads.update_morale(self)
 	_check_end()
+
+
+func turn_order() -> Array[BattleUnit]:  # 판단·움직이는 순서 (BattleSpace)
+	return BattleSpace.turn_order(self)
 
 
 func run_to_end() -> void:
@@ -169,7 +184,9 @@ func _decide_state(u: BattleUnit) -> void:
 		u.state = State.GONE
 		return
 	if u.morale <= GameConfig.ROUT_MORALE:
-		u.state = State.ROUT
+		if u.state != State.ROUT:
+			u.state = State.ROUT
+			BattleSquads.on_rout(self, u)  # 형제 십이 흔들림
 		u.opponent = null
 		return
 	if u.is_fighting() and u.order == BattleOrders.Order.WITHDRAW and _withdraw_retreats(u):
@@ -199,16 +216,24 @@ func _move(u: BattleUnit) -> void:
 		State.HOLD:
 			_hold(u)
 		State.ADVANCE:
-			var target := BattleTactics.pick_target(self, u)  # 통솔이 높을수록 상대를 골라 침
-			if target == null:
-				target = nearest_enemy(u, false)  # 싸우는 적이 없으면 달아나는 적을 추격
+			var target := u.aim
+			if target == null or not target.is_on_field() or (tick + u.slot) % GameConfig.RETARGET_TICKS == 0:
+				target = BattleTactics.pick_target(self, u)  # 통솔이 높을수록 상대를 골라 침
+				if target == null:
+					target = nearest_enemy(u, false)  # 싸우는 적이 없으면 달아나는 적을 추격
+				u.aim = target  # 몇 틱마다만 다시 고름 (십이 많아 매 틱 고르면 느림)
 			if target == null:
 				return
+			# 적 대열을 뚫고 지나갈 수 없음: 노리던 적이 아니어도 칼이 닿는 적이 있으면 그 적과 맞붙음
+			var block := grid.nearest(u.pos, u.side, GameConfig.ENGAGE_RANGE, reach_filter(u))
+			if block != null:
+				target = block
 			var d := target.pos - u.pos
 			u.facing = d.normalized()
 			if d.length() <= GameConfig.ENGAGE_RANGE:
 				u.state = State.ENGAGED
 				u.opponent = target
+				u.charge_ok = u.runup >= GameConfig.CAVALRY_CHARGE_RUNUP  # 충분히 달려와야 돌격
 			elif _keeps_range(u, d.length()):
 				pass  # 궁병: 사거리 안이면 멈춰 서서 쏨 (BattleArchery)
 			else:
@@ -229,6 +254,8 @@ func _move(u: BattleUnit) -> void:
 			u.pos += home2 * GameConfig.ROUT_SPEED * _speed_mult(u)
 	if u.state == State.RETREAT or u.state == State.ROUT:
 		if u.pos.x < 0.0 or u.pos.x > width:
+			if u.state == State.ROUT:
+				BattleSquads.on_leave(self, u)  # 형제 십이 아직 싸우면 대열을 버린 패잔병
 			u.state = State.GONE  # 전장을 벗어남 (살아서 돌아감)
 
 
@@ -255,8 +282,8 @@ func _keeps_range(u: BattleUnit, dist: float) -> bool:
 
 ## 진형 사수: 움직이지 않고, 교전 거리 안의 적이 있으면 그쪽을 바라보고 맞섬
 func _hold(u: BattleUnit) -> void:
-	var e := nearest_enemy(u, false)
-	if e != null and u.pos.distance_to(e.pos) <= GameConfig.ENGAGE_RANGE:
+	var e := grid.nearest(u.pos, u.side, GameConfig.ENGAGE_RANGE, reach_filter(u))
+	if e != null:
 		u.opponent = e
 		u.facing = (e.pos - u.pos).normalized()
 
@@ -268,62 +295,25 @@ func _home_dir(u: BattleUnit) -> Vector2:
 
 ## 가장 가까운 적 부대. fighting_only 면 싸우는 부대만
 func nearest_enemy(u: BattleUnit, fighting_only: bool) -> BattleUnit:
-	var best: BattleUnit = null
-	var best_d := INF
-	for e in units:
-		if e.side == u.side or not e.is_on_field():
-			continue
-		if fighting_only and not (e.is_fighting() or e.state == State.RETREAT):
-			continue
-		var d := u.pos.distance_squared_to(e.pos)
-		if d < best_d:
-			best_d = d
-			best = e
-	return best
+	var reach := reach_filter(u)
+	if not fighting_only:
+		return find_enemy(u, reach)
+	return find_enemy(u, func(e: BattleUnit) -> bool:
+		return (e.is_fighting() or e.state == State.RETREAT) and (not reach.is_valid() or reach.call(e)))
 
 
-## 아군끼리 겹치지 않게 살짝 밀어냄
+## 칼이 닿을 수 있는 적만 고르는 조건 (들판은 없음. 공성전은 성벽 위·아래를 가름)
+func reach_filter(_u: BattleUnit) -> Callable:
+	return Callable()
+
+
+func find_enemy(u: BattleUnit, filter: Callable) -> BattleUnit:  # 조건에 맞는 가장 가까운 적 (BattleSpace)
+	return BattleSpace.find_enemy(self, u, filter)
+
+
+## 십끼리 겹치지 않게 밀어냄 (BattleSpace.separate)
 func _separate() -> void:
-	for i in units.size():
-		var a := units[i]
-		if not a.is_on_field():
-			continue
-		for j in range(i + 1, units.size()):
-			var b := units[j]
-			if b.side != a.side or not b.is_on_field():
-				continue
-			var d := b.pos - a.pos
-			var dist := d.length()
-			if dist < GameConfig.UNIT_SPACING and dist > 0.001:
-				var push := d / dist * (GameConfig.UNIT_SPACING - dist) * 0.5
-				a.pos -= push
-				b.pos += push
-			elif dist <= 0.001:
-				b.pos.y += 0.5
-	for u in units:
-		u.pos.y = clampf(u.pos.y, 0.5, height - 0.5)
-
-
-func _alive_counts() -> PackedInt32Array:
-	var out := PackedInt32Array()
-	for u in units:
-		out.append(u.alive_count)
-	return out
-
-
-## 사기: 이번 틱 전사 비율, 측면·후방 피습 (설계서 4-B-4)
-func _update_morale(before: PackedInt32Array) -> void:
-	for i in units.size():
-		var u := units[i]
-		if not u.is_on_field():
-			continue
-		var dead := before[i] - u.alive_count
-		var keep := BattleTactics.morale_loss_factor(self, u)  # 통솔이 사기를 받침 (용사는 자기 십만: BattleSquads)
-		if dead > 0:
-			u.morale -= float(dead) / maxi(u.start_count, 1) * 100.0 * GameConfig.MORALE_LOSS_PER_PCT_DEAD * keep
-		if u.flanked_this_tick:
-			u.morale -= GameConfig.MORALE_LOSS_FLANKED * keep
-		u.morale = clampf(u.morale, 0.0, 150.0)
+	BattleSpace.separate(self)
 
 
 func _check_end() -> void:
@@ -348,6 +338,7 @@ func _check_end() -> void:
 
 func finish() -> void:
 	finished = true
+	BattleSquads.scatter_broken(self)  # 혼자 무너져 달아나던 십은 흩어진 패잔병
 	BattlePursuit.settle_fled(self)  # 흩어진 십: 이긴 쪽은 일부 다시 대열로, 진 쪽은 쫓기거나 고향으로
 	var store := world.store
 	var chase := BattlePursuit.power(self)  # 이긴 쪽 추격 세기 (기병이 많을수록 셈)
@@ -365,9 +356,11 @@ func finish() -> void:
 			store.set_morale(id, keep_morale)
 			if u.hits[i] > 0:
 				store.add_stat_experience(id, PopulationStore.Stat.MIGHT, u.hits[i] * GameConfig.HIT_XP_MIGHT)
-		# 이긴 쪽 지휘관은 통솔 경험치와 공적
-		if u.side == winner and u.commander >= 0 and u.alive[u.commander] == 1:
-			var cid := u.commander_id()
+	BattleSquads.merge(self)  # 십의 결과를 백인단(군대)에 돌려씀
+	# 이긴 쪽 백인단 지휘관은 통솔 경험치와 공적
+	for c in companies:
+		var cid := c.commander_id()
+		if c.side == winner and cid >= 0 and store.alive[cid] == 1:
 			store.add_stat_experience(cid, PopulationStore.Stat.LEADERSHIP, GameConfig.WIN_XP_LEADERSHIP)
 			store.merits[cid] += 1
 
@@ -378,6 +371,12 @@ func kill_member(u: BattleUnit, i: int) -> void:
 	u.alive_count -= 1
 	killed[u.side] += 1
 	var id := u.members[i]
+	var c := u.parent if u.parent != null else u
+	var ci := u.parent_idx[i] if u.parent != null else i
+	if u.parent != null:
+		c.alive[ci] = 0
+		c.alive_count -= 1
+	c.tick_deaths += 1
 	BattleSquads.on_killed(self, u, i)  # 같은 십의 사기 손실 (용사면 더 크게)
 	world.cities[world.store.city_id[id]].count("killed")
 	LifecycleSystem.die(world, id)
@@ -385,12 +384,13 @@ func kill_member(u: BattleUnit, i: int) -> void:
 	if u.cavalry and u.horses > 0 and world.rng.randf() < GameConfig.HORSE_LOSS_ON_DEATH:
 		u.horses -= 1
 		horses_lost[u.side] += 1
-	if i == u.commander:
-		u.morale -= GameConfig.MORALE_LOSS_COMMANDER
-		BattleCombat.choose_successor(world, u)
+	if ci == c.commander:
+		# 백인단 지휘관 전사: 모든 십이 흔들리고, 살아 있는 부대원 중에서 승계
+		for sq in (c.squads if not c.squads.is_empty() else [u]):
+			sq.morale -= GameConfig.MORALE_LOSS_COMMANDER
+		BattleCombat.choose_successor(world, c)
 
 
-## 결과 한 줄 요약
 func summary() -> String:
 	var names := [world.cities[side_city[0]].name, world.cities[side_city[1]].name]
 	var w: String = "무승부" if winner < 0 else "%s 승리" % names[winner]

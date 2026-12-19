@@ -13,6 +13,8 @@ const MESSENGER_RADIUS := 6.0
 const PICK_RADIUS := 0.8         # 마우스로 부대를 고르는 거리 (칸)
 const FLAME_COLORS := [Color(0.95, 0.35, 0.08, 0.9), Color(1.0, 0.65, 0.15, 0.9), Color(1.0, 0.9, 0.4, 0.85)]
 const SIDE_LIGHT := [Color(1.0, 0.75, 0.65, 0.9), Color(0.75, 0.85, 1.0, 0.9)]
+const LADDER_HALF_W := 4.0      # 사다리 반 너비 (그림 픽셀)
+const LADDER_RUNGS := 7          # 사다리 가로대 칸 수
 
 ## 칸 좌표 → 그림 좌표에 쓰는 땅 층, 병사 무리를 넣을 물건 층
 var layer: TileMapLayer
@@ -53,6 +55,8 @@ func sync(b: SiegeBattle) -> void:
 				var center_y := layer.map_to_local(cell).y + 2.0
 				lift = IsoBuildingArt.WALL_Z + (center_y - foot.y)
 				foot.y = center_y
+			if u.climb > 0:  # 사다리를 오르는 중: 오른 만큼 올려 그림
+				lift = IsoBuildingArt.WALL_Z * clampf(float(u.climb) / GameConfig.LADDER_CLIMB_TICKS, 0.0, 1.0)
 			t.position = foot
 			t.lift = lift
 			t.highlighted = u == hovered
@@ -90,8 +94,9 @@ func unit_at(stage_pt: Vector2) -> BattleUnit:
 ## 부대 한 줄 정보 (마우스 아래)
 static func unit_text(world: World, b: SiegeBattle, u: BattleUnit) -> String:
 	var who := "공격" if u.side == 0 else "수비"
-	return "[%s] %s %s 백인단 %s · %d/%d명 · 사기 %d · %s" % [who, world.cities[b.side_city[u.side]].name, u.kind_name(),
-		u.label, u.alive_count, u.start_count, roundi(u.morale), BattleUnit.STATE_NAMES[u.state]]
+	var job: String = SiegeAssault.TASK_NAMES[u.task] if u.side == 0 else ("성벽 위" if u.on_wall else "")
+	return "[%s] %s %s 백인단 %s · %d/%d명 · 사기 %d · %s%s" % [who, world.cities[b.side_city[u.side]].name, u.kind_name(),
+		u.label, u.alive_count, u.start_count, roundi(u.morale), BattleUnit.STATE_NAMES[u.state], (" · " + job) if job != "" else ""]
 
 
 ## 전투 한 줄 요약 (창 위쪽)
@@ -101,7 +106,7 @@ static func battle_text(world: World, wb: WarBattle) -> String:
 	for u in b.units:
 		if u.is_on_field():
 			men[u.side] += u.alive_count
-	var stage := "성문 돌파!" if b.breached else ("해자 매립 완료, 성문 공격 중" if b.moat_filled else "해자 매립 중")
+	var stage := b.fronts_text()  # 면마다 매립·성문·사다리
 	return "⚔ %s — %s · 공격 %s %d명 / 수비 %s %d명" % [wb.title(world), stage,
 		world.cities[b.side_city[0]].name, men[0], world.cities[b.side_city[1]].name, men[1]]
 
@@ -156,14 +161,30 @@ func _draw() -> void:
 		var p := stage_pos(msg.pos) + Vector2(0, -8)
 		draw_circle(p, MESSENGER_RADIUS, IsoTroop.SIDE_COLORS[msg.side])
 		draw_circle(p, MESSENGER_RADIUS * 0.55, Color.WHITE)
-	# 목표 해자 매립 진행, 목표 성문 내구도
+	# 면마다(4개 성문): 해자 매립 진행, 성문 내구도, 걸어 둔 사다리
 	var m := b.siege.map
-	if not b.moat_filled:
-		var fill: float = b.siege.moat_fill.get(m.index(b.moat_tile.x, b.moat_tile.y), 0.0) / GameConfig.MOAT_FILL_WORK
-		_bar(layer.map_to_local(b.moat_tile) + Vector2(0, -30), clampf(fill, 0.0, 1.0), Color(0.85, 0.75, 0.35), "매립")
-	if not b.breached:
-		var hp: float = b.siege.gate_hp.get(m.index(b.gate_tile.x, b.gate_tile.y), 0.0) / GameConfig.GATE_HP
-		_bar(layer.map_to_local(b.gate_tile) + Vector2(0, -IsoBuildingArt.WALL_Z - 50), clampf(hp, 0.0, 1.0), Color(0.9, 0.3, 0.2), "성문")
+	for f: SiegeFront in b.fronts:
+		if f.breached:
+			continue
+		if not f.moat_filled:
+			var fill: float = b.siege.moat_fill.get(m.index(f.moat.x, f.moat.y), 0.0) / GameConfig.MOAT_FILL_WORK
+			_bar(layer.map_to_local(f.moat) + Vector2(0, -30), clampf(fill, 0.0, 1.0), Color(0.85, 0.75, 0.35), "매립")
+			continue
+		var hp: float = b.siege.gate_hp.get(m.index(f.gate.x, f.gate.y), 0.0) / GameConfig.GATE_HP
+		_bar(layer.map_to_local(f.gate) + Vector2(0, -IsoBuildingArt.WALL_Z - 50), clampf(hp, 0.0, 1.0), Color(0.9, 0.3, 0.2), "성문")
+		for l in f.ladders:
+			_ladder(layer.map_to_local(SiegeFront.ladder_base(f, l)), layer.map_to_local(l) + Vector2(0, -IsoBuildingArt.WALL_Z))
+
+
+## 사다리: 성벽 밑 땅에서 성벽 위까지 두 기둥과 가로대
+func _ladder(foot: Vector2, top: Vector2) -> void:
+	var side := Vector2(LADDER_HALF_W, 0)
+	var wood := Color(0.62, 0.45, 0.24)
+	draw_line(foot - side, top - side, wood, 2.0)
+	draw_line(foot + side, top + side, wood, 2.0)
+	for k in range(1, LADDER_RUNGS):
+		var p := foot.lerp(top, float(k) / LADDER_RUNGS)
+		draw_line(p - side, p + side, wood, 1.5)
 
 
 ## 화살: 쏘는 쪽에서 맞는 쪽으로 포물선 + 화살촉

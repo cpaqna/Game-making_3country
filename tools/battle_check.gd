@@ -1,5 +1,5 @@
 extends SceneTree
-## 백인단 전투 엔진을 화면 없이 점검하는 도구입니다.
+## 백인단·십 전투 엔진을 화면 없이 점검하는 도구입니다. (2026-12-18 부터 전장에서 움직이는 부대는 십)
 ## 실행: godot --headless --path . --script res://tools/battle_check.gd
 
 var failures := 0
@@ -21,7 +21,8 @@ func _check_basic() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var alive_before := world.store.alive_count
 	var b := Battle.create_field(world, 0, 1000, 1, 1000)
-	_expect("편성", b.units.size() == 20 and b.units[0].alive_count == 100, "%d개 백인단, 첫 부대 %d명, 사기 %.0f" % [b.units.size(), b.units[0].alive_count, b.units[0].morale])
+	_expect("편성", b.companies.size() == 20 and b.units.size() == 200 and b.companies[0].alive_count == 100 and b.units[0].alive_count == 10 \
+			and b.units[0].parent == b.companies[0], "%d개 백인단, 십 %d개, 첫 십 %d명, 사기 %.0f" % [b.companies.size(), b.units.size(), b.units[0].alive_count, b.units[0].morale])
 	var t0 := Time.get_ticks_msec()
 	b.run_to_end()
 	var ms := Time.get_ticks_msec() - t0
@@ -68,8 +69,10 @@ func _check_morale() -> void:
 	var low_b: Battle = results[1]
 	print("   보통: ", normal.summary())
 	print("   제남 사기 50: ", low_b.summary())
-	_expect("사기 낮으면 불리", low_b.winner == 0 and low_b.killed[1] - low_b.killed[0] > normal.killed[1] - normal.killed[0],
-			"전사 차이 %d → %d" % [normal.killed[1] - normal.killed[0], low_b.killed[1] - low_b.killed[0]])
+	# 잃은 병사 = 전사 + 포로 + 흩어짐 (사기가 낮으면 덜 싸우고 일찍 무너져 흩어지거나 붙잡힘)
+	var lost_gap := func(x: Battle) -> int: return (x.killed[1] + x.captured[1] + x.fled[1]) - (x.killed[0] + x.captured[0] + x.fled[0])
+	_expect("사기 낮으면 불리", low_b.winner == 0 and lost_gap.call(low_b) > lost_gap.call(normal),
+			"잃은 병사 차이 %d → %d" % [lost_gap.call(normal), lost_gap.call(low_b)])
 
 
 ## 충돌 각도 배율: 정면 1.0, 측면 2.2, 후방 3.5
@@ -85,16 +88,17 @@ func _check_angles() -> void:
 	_expect("충돌 각도 배율", got == [1.0, 2.2, 3.5], str(got))
 
 
-## 지휘관이 전사하면 승계
+## 백인단 지휘관이 전사하면 승계, 그 백인단의 모든 십이 흔들림
 func _check_successor() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var b := Battle.create_field(world, 0, 100, 1, 100)
 	var u := b.units[0]
+	var far: BattleUnit = b.companies[0].squads[5]
 	var old := u.commander_id()
-	var morale := u.morale
+	var morale := far.morale
 	b.kill_member(u, u.commander)
-	_expect("지휘관 승계", u.commander >= 0 and u.commander_id() != old and u.morale < morale,
-			"%s 전사 → %s 승계, 사기 %.0f → %.0f" % [world.store.names[old], world.store.names[u.commander_id()], morale, u.morale])
+	_expect("지휘관 승계", far.commander_id() >= 0 and far.commander_id() != old and far.morale <= morale - GameConfig.MORALE_LOSS_COMMANDER,
+			"%s 전사 → %s 승계, 다른 십 사기 %.0f → %.0f" % [world.store.names[old], world.store.names[far.commander_id()], morale, far.morale])
 
 
 func _check_determinism() -> void:
