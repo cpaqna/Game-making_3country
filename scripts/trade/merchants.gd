@@ -82,7 +82,7 @@ static func max_caravans(city: CityData) -> int:
 
 ## 팔 수 있는 곡식: SELL_RESERVE_DAYS 일분을 남기고 넘는 몫. 땅이 빠듯하거나 포위된 성은 안 팖
 static func spare(world: World, city: CityData) -> float:
-	if world.war.siege_at(city.id) != null:
+	if world.war.besieged(city.id):
 		return 0.0
 	if city.land_cap > 0 and float(city.census.population) / city.land_cap >= GameConfig.IMPORT_PRESSURE:
 		return 0.0
@@ -103,7 +103,7 @@ static func blocked_cities(world: World, realm: int) -> Dictionary:
 # ─────────────────────────────────────────────
 
 static func _send_from(world: World, home: CityData, reserved: Dictionary) -> void:
-	if world.war.siege_at(home.id) != null or not needs_grain(home):
+	if world.war.besieged(home.id) or not needs_grain(home):
 		return
 	var room := max_caravans(home) - world.trade.count_from(home.id)
 	if room <= 0:

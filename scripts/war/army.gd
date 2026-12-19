@@ -20,8 +20,9 @@ enum State {
 	WAIT,    # 목표 도시에서 다른 전투가 끝나기를 기다리는 중
 	DONE,    # 도시로 들어갔거나 전멸 (곧 목록에서 지움)
 	CAMP,    # 영채를 지키며 길 위에 머무는 중 (Phase 4-⑤ 영채 수비대)
+	BLOCKADE,  # 적 성을 둘러싸고 굶기는 중 (Blockades, 2026-12-19 포위전)
 }
-const STATE_NAMES := ["행군", "전투", "대기", "끝", "영채 수비"]
+const STATE_NAMES := ["행군", "전투", "대기", "끝", "영채 수비", "포위"]
 
 enum Mission {
 	ATTACK,  # 목표 도시를 공격 (적 도시면 공성전, 내 도시면 들어가 주둔)
@@ -49,6 +50,8 @@ var realm := RealmData.NONE
 var home_city := 0
 var target_city := 0
 var mission := Mission.ATTACK
+## 도착하면 포위하지 않고 바로 강습할지 (기본은 포위, Blockades)
+var assault_on_arrival := false
 var state := State.MARCH
 var units: Array[BattleUnit] = []
 ## 지나갈 도시 ID 목록 (처음 = 출발 도시, 끝 = 목적지)

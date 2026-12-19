@@ -42,8 +42,9 @@ static func problem(world: World, from_city: int, count: int, target: int, caval
 ## raid_policy: 적 수송대를 만났을 때의 방식. -1 이면 치중대가 있으면 수레째, 없으면(빠른 기습) 일부만 챙김
 ## cavalry: 말을 태울 병사 수 (도시의 말 수까지. 백인단 단위로 태움)
 ## archers: 궁병 수 (백인단 단위. 기병이 아닌 뒤쪽 부대부터)
+## assault: true 면 적 성에 닿자마자 강습(공성전), false 면 먼저 성을 둘러싸 포위 (2026-12-19 포위전, Blockades)
 static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1,
-		cavalry: int = 0, archers: int = 0) -> Army:
+		cavalry: int = 0, archers: int = 0, assault: bool = false) -> Army:
 	if problem(world, from_city, count, target, cavalry, archers) != "":
 		return null
 	var city := world.cities[from_city]
@@ -71,6 +72,7 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	army.realm = city.realm
 	army.home_city = from_city
 	army.target_city = target
+	army.assault_on_arrival = assault  # 도착하면 포위 대신 바로 강습 (2026-12-19 포위전)
 	army.units = units
 	army.path = Realms.find_path(world, from_city, target)
 	army.prev_road_t = army.road_t()

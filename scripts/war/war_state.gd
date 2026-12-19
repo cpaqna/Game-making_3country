@@ -9,6 +9,8 @@ var next_army_id := 1
 ## 영채 창고 (Phase 4-⑤)
 var depots: Array[Depot] = []
 var next_depot_id := 1
+## 포위 중인 성 (Blockades, 2026-12-19). 성 하나에 하나
+var blockades: Array[Blockade] = []
 ## 척후 (Phase 4-⑥). 번호는 next_army_id 를 같이 씀 (사람의 army_id 가 겹치지 않게)
 var scouts: Array[Scout] = []
 ## 백성이 달려오는 중인 보고 (FarmerWatch). 사전: day(닿는 날), city, realm(보고받는 세력), text, pos
@@ -61,6 +63,19 @@ func siege_at(city_id: int) -> WarBattle:
 		if b.kind == WarBattle.Kind.SIEGE and b.city == city_id and not b.resolved:
 			return b
 	return null
+
+
+## 이 도시를 둘러싼 포위 (없으면 null)
+func blockade_at(city_id: int) -> Blockade:
+	for b in blockades:
+		if b.city == city_id:
+			return b
+	return null
+
+
+## 이 도시가 적에게 둘러싸여 있는지: 포위 중이거나 강습(공성전) 중
+func besieged(city_id: int) -> bool:
+	return blockade_at(city_id) != null or siege_at(city_id) != null
 
 
 func add_log(world: World, text: String) -> void:

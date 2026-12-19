@@ -574,6 +574,43 @@ const WAR_LOG_SIZE := 12
 
 
 # ─────────────────────────────────────────────
+# 포위전 (2026-12-19, Blockades: 성은 굶겨서 떨어뜨림)
+# ─────────────────────────────────────────────
+
+## 포위된 성의 수확: 평소의 이만큼만 (성 밖 들판은 적 차지, 성안 텃밭만)
+const BLOCKADE_HARVEST_SHARE := 0.1
+## 포위된 성의 백성이 모자란 먹을 것 가운데 성 창고에서 배급받는 비율 (나머지는 굶주림 → 치안·일손·떠남)
+const BLOCKADE_CIVIL_RATION := 1.0
+## 성이 떨어질 압력 = 굶주림 × HUNGER_WEIGHT + 포위 기간 × LONG_WEIGHT
+##   굶주림 = (HUNGER_DAYS - 남은 식량 일수) ÷ HUNGER_DAYS (0~1, 식량이 바닥나면 1)
+##   포위 기간 = 포위 일수 ÷ LONG_DAYS (0~1)
+const BLOCKADE_HUNGER_DAYS := 30.0
+const BLOCKADE_HUNGER_WEIGHT := 0.85
+const BLOCKADE_LONG_DAYS := 240.0
+const BLOCKADE_LONG_WEIGHT := 0.25
+## 병력 차 배율: (포위군 ÷ 성안 병사) ÷ RATIO_REF, MIN~MAX 사이
+const BLOCKADE_RATIO_REF := 3.0
+const BLOCKADE_RATIO_MULT_MIN := 0.5
+const BLOCKADE_RATIO_MULT_MAX := 1.5
+## 구원군이 오는 중이면 압력에 곱함 (버틸 희망)
+const BLOCKADE_RELIEF_HOPE := 0.3
+## 하루에 성이 떨어질 확률 = 압력² × 이 값 (압력 1이면 평균 약 12일 안에 떨어짐)
+const BLOCKADE_FALL_CHANCE := 0.08
+## 떨어질 때 "항복"일 확률 = 포위군 세력 신의 ÷ 100 (MIN~MAX), 아니면 "내응"(성문이 열린 채 강습)
+const BLOCKADE_SURRENDER_MIN := 0.2
+const BLOCKADE_SURRENDER_MAX := 0.8
+## 내응으로 성문이 열리면 성안 수비 사기에 곱함
+const BLOCKADE_BETRAY_MORALE := 0.6
+## AI 포위군: 포위군 ÷ 성안 병사가 이 이상이면 바로 강습
+const AI_ASSAULT_RATIO := 3.0
+## AI 포위군: 이 일수를 넘게 포위했고 병력 비율이 LATE_ASSAULT_RATIO 이상이면 강습
+const AI_BLOCKADE_PATIENCE_DAYS := 150
+const AI_LATE_ASSAULT_RATIO := 1.5
+## AI 포위군: 평균 사기가 이보다 떨어지면 포위를 풀고 물러남 (군량이 끊겨 굶을 때)
+const AI_BLOCKADE_GIVEUP_MORALE := 25.0
+
+
+# ─────────────────────────────────────────────
 # AI 군주 (Phase 4-④)
 # ─────────────────────────────────────────────
 

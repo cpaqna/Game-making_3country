@@ -183,8 +183,11 @@ func _check_farmer_report() -> void:
 	var reported := false
 	for d in 15:
 		sim2.step_day()
-		if not w2.war.pending_reports.is_empty() or not w2.war.reports.is_empty():
+		if not w2.war.pending_reports.is_empty():
 			reported = true
+		for r in w2.war.reports:
+			if r.get("kind", "") != "domestic":  # 내정 알림(포위당함 등)은 백성의 보고가 아님
+				reported = true
 		if e2.state != Army.State.MARCH:
 			break
 	_expect("이미 척후가 보고 있는 적은 백성이 따로 보고하지 않음", not reported)

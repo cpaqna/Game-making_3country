@@ -59,7 +59,7 @@ func _check_march_and_siege() -> void:
 	var jl := world.cities[JINLIU]
 	var soldiers_before: int = jl.census.soldiers
 	var food_before := jl.food
-	var army := Expedition.dispatch(world, JINLIU, soldiers_before, YINGCHUAN)
+	var army := Expedition.dispatch(world, JINLIU, soldiers_before, YINGCHUAN, true, -1, 0, 0, true)  # 바로 강습 (포위는 blockade_check)
 	_expect("군대 출발", army != null and world.war.armies.size() == 1)
 	var n := army.alive_count()
 	_expect("병사 전원 출정, 진류 인구 조사에서 빠짐", jl.census.soldiers == 0 and n > 800, "%d명" % n)
