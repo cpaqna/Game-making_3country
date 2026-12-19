@@ -5,7 +5,8 @@ extends VBoxContainer
 ## [출정!] 을 누르면 군대가 만들어져 길을 따라 실시간으로 행군합니다. (Expedition.dispatch)
 ##   - 치중대(소 수레)를 데려가면 군량이 넉넉하지만 수레 속도로 느려짐 (Supply)
 ##   - 가는 길에 다른 세력 군대와 마주치면 그 자리에서 야전
-##   - 목표 도시에 닿으면 그 도시 지도 위에서 공성전 (병사가 없으면 싸우지 않고 점령)
+##   - 목표 도시에 닿으면 성을 둘러싸 포위(Blockades), "바로 강습"을 고르면 그 도시 지도 위에서 공성전
+##     (병사가 없으면 싸우지 않고 점령)
 ##   - 이기면 도시를 차지하고 성안에 주둔, 지면 고향으로 퇴각
 ## 이 패널은 고르고 요청만 합니다. 계산은 Expedition / WarSystem 이 합니다.
 
@@ -19,6 +20,8 @@ var count_box: SpinBox
 var cavalry_box: SpinBox
 var archer_box: SpinBox
 var train_check: CheckBox
+## 도착하면 바로 강습할지 (끄면 먼저 성을 둘러싸 포위, 2026-12-19)
+var assault_check: CheckBox
 var raid_pick: OptionButton
 var info_label: Label
 var go_button: Button
@@ -73,6 +76,13 @@ func setup(p_game: GameLoop) -> void:
 	train_check.focus_mode = Control.FOCUS_NONE
 	train_check.toggled.connect(func(_on: bool) -> void: _update_info())
 	grid.add_child(train_check)
+
+	grid.add_child(_label("성에 닿으면"))
+	assault_check = CheckBox.new()
+	assault_check.text = "바로 강습 (끄면 성을 둘러싸 굶김. 포위 중에도 전쟁 탭에서 강습 가능)"
+	assault_check.button_pressed = false
+	assault_check.focus_mode = Control.FOCUS_NONE
+	grid.add_child(assault_check)
 
 	grid.add_child(_label("적 수송대를 만나면"))
 	raid_pick = OptionButton.new()
@@ -179,7 +189,8 @@ func _update_info() -> void:
 
 func _on_go() -> void:
 	var army := Expedition.dispatch(game.world, attacker_pick.get_selected_id(), int(count_box.value), target_pick.get_selected_id(),
-			train_check.button_pressed, raid_pick.get_selected_id() - 1, int(cavalry_box.value), int(archer_box.value))
+			train_check.button_pressed, raid_pick.get_selected_id() - 1, int(cavalry_box.value), int(archer_box.value),
+			assault_check.button_pressed)
 	if army != null:
 		dispatched.emit(army)
 	else:

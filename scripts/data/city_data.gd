@@ -109,6 +109,8 @@ var civil_hunger := 0.0
 var work_factor := 1.0
 ## 병사의 어려움 (0~1): 비축 식량이 바닥나거나 봉록이 밀리거나 비축이 줄어 듦. 사기 하락·탈영
 var military_hardship := 0.0
+## 적에게 둘러싸여 있는지 (포위·강습 중). Blockades 가 매일 적어 둠 → Taxation 이 성 밖 수확을 끊고 백성도 비축을 나눠 먹음
+var blockaded := false
 ## 지난달 1일의 비축 식량 (비축이 줄고 있는지 보려고)
 var last_month_food := 0.0
 ## 상단이 사 온 곡식 중 아직 시장에 남은 것 (백성의 세후 식량이 모자랄 때 풀림)
