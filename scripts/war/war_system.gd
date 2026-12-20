@@ -111,6 +111,8 @@ static func _arrive(world: World, army: Army, city_id: int) -> void:
 	var city := world.cities[city_id]
 	if not world.diplomacy.friendly(city.realm, army.realm):
 		_arrive_hostile(world, army, city_id)
+	elif BlockadeBattles.relief_arrive(world, army, city_id):
+		pass  # 우리 편 성을 적이 둘러싸고 있음 → 성 앞에서 포위군과 야전 (구원군)
 	elif city.realm != army.realm:
 		if not army.is_on_road():  # 가는 사이 목표가 동맹이 됨 → 돌아감 (지나가는 동맹 도시는 그냥 지나감)
 			WarOutcome.retreat(world, army)

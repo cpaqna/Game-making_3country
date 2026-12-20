@@ -2,7 +2,7 @@ class_name Supply
 extends RefCounted
 ## 보급: 치중대와 수송대 (Phase 4-⑤, 1부)
 ##
-## [치중대] 출정할 때 병사는 각자 SOLDIER_CARRY_DAYS 일분을 들고, 소 수레가 TRAIN_DAYS 일분을 더 싣고 함께 떠납니다.
+## [치중대] 출정할 때 병사는 각자 SOLDIER_CARRY_DAYS 일분을 들고, 소 수레가 TRAIN_DAYS 일분(먼 길이면 도착까지 먹을 만큼)을 더 싣고 함께 떠납니다.
 ##   수레 한 대 = CART_CAPACITY 일분, 수송인 CART_CREW 명. 수송인은 고향 도시의 실제 사람(역부 → 농민 순)이고,
 ##   출정 동안 도시 인구 조사에서 빠지며 하루 1일분씩 먹습니다. 수레가 있으면 군대가 수레 속도로 느려집니다.
 ## [수송대] (움직임은 Convoys) 군대의 군량이 SUPPLY_REORDER_DAYS 일보다 적게 남으면, 가장 가까운 내 도시가 수레를 보내
@@ -19,12 +19,49 @@ const Role := PopulationStore.Role
 # 치중대 (출정할 때)
 # ─────────────────────────────────────────────
 
-## 병사 count 명이 TRAIN_DAYS 일분을 싣고 가려면 필요한 수레 수 (수송인 자신이 먹을 몫까지 계산)
-static func carts_needed(count: int) -> int:
+## 병사 count 명이 days 일분(기본 TRAIN_DAYS)을 싣고 가려면 필요한 수레 수 (수송인 자신이 먹을 몫까지 계산)
+static func carts_needed(count: int, days: int = GameConfig.TRAIN_DAYS) -> int:
 	var f := GameConfig.FOOD_PER_PERSON_PER_DAY
-	var need := GameConfig.TRAIN_DAYS * count * GameConfig.MARCH_FOOD_MULTIPLIER * f
-	var net := GameConfig.CART_CAPACITY - GameConfig.TRAIN_DAYS * GameConfig.CART_CREW * GameConfig.CREW_FOOD_MULTIPLIER * f
+	var need := days * count * GameConfig.MARCH_FOOD_MULTIPLIER * f
+	var net := maxf(GameConfig.CART_CAPACITY - days * GameConfig.CART_CREW * GameConfig.CREW_FOOD_MULTIPLIER * f, 1.0)
 	return ceili(need / net)
+
+
+## 치중대가 실을 일수: 목적지까지 수레 속도로 걷는 날 + SUPPLY_ARRIVE_SPARE_DAYS 를 병사 휴대분으로 못 채우는 만큼
+## (최소 TRAIN_DAYS). 먼 길일수록 수레가 많이 필요함 (2026-12-19 포위전 2단계: 먼 원정이 도착하자마자 굶던 문제)
+static func train_days_for(path: Array[int], world: World) -> int:
+	var march := Realms.path_days(world, path) / GameConfig.CART_SPEED_FACTOR
+	return maxi(GameConfig.TRAIN_DAYS, ceili(march + GameConfig.SUPPLY_ARRIVE_SPARE_DAYS - GameConfig.SOLDIER_CARRY_DAYS))
+
+
+## 수레로 march 일 걸리는 곳에 수송대를 보낼 때 한 대가 실제로 건네는 몫 (0~1, 나머지는 오가는 수송인이 먹음)
+static func line_net_share(march: float) -> float:
+	var crew_food := GameConfig.CART_CREW * GameConfig.CREW_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY * 2.0 * march
+	return 1.0 - crew_food / GameConfig.CART_CAPACITY
+
+
+## AI 출정 한도: src 에서 dst 까지 치중대를 끌고 가 도착할 때 군량이 남고, 그 뒤에도 수송대로 먹일 수 있는 병사 수.
+## 보급선이 너무 길면(수송대가 AI_SUPPLY_MIN_NET 도 못 건넴) 0. 아니면 도시 수레·식량으로 치중대를 꾸리고,
+## 포위 동안 수송대 흐름(오가는 데 걸리는 날 × 하루 군량 ÷ 한 대가 건네는 양)을 댈 수 있는 만큼 (want 이하)
+static func reach_count(world: World, src: int, dst: int, want: int) -> int:
+	var path := Realms.find_path(world, src, dst)
+	if path.is_empty():
+		return 0
+	var march := Realms.path_days(world, path) / GameConfig.CART_SPEED_FACTOR
+	if line_net_share(march) < GameConfig.AI_SUPPLY_MIN_NET:
+		return 0
+	var city := world.cities[src]
+	var days := train_days_for(path, world)
+	var carts_per := carts_needed(1000, days) / 1000.0
+	var by_carts := int(city.carts / maxf(carts_per, 0.0001))
+	var food_per := GameConfig.SOLDIER_CARRY_DAYS * GameConfig.MARCH_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY \
+			+ carts_per * GameConfig.CART_CAPACITY
+	var by_food := int(city.food * GameConfig.MARCH_FOOD_MAX_SHARE / food_per)
+	# 포위하며 버티려면 수송대가 계속 날라야 함: 병사 1명을 먹이는 데 늘 길 위에 있어야 하는 수레 (현지 조달 몫은 뺌)
+	var need_per_day := (GameConfig.MARCH_FOOD_MULTIPLIER - GameConfig.FORAGE_PER_SOLDIER) * GameConfig.FOOD_PER_PERSON_PER_DAY
+	var flow_per := need_per_day * 2.0 * march / (GameConfig.CART_CAPACITY * line_net_share(march))
+	var by_flow := int(city.carts / maxf(flow_per, 0.0001))
+	return mini(want, mini(by_carts, mini(by_food, by_flow)))
 
 
 ## 출정할 때 싣고 가는 군량 = 병사 휴대분 + 수레 적재량 (단 고향 식량의 MARCH_FOOD_MAX_SHARE 까지)

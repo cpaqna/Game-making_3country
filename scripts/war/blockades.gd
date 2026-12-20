@@ -7,6 +7,7 @@ extends RefCounted
 ##
 ## [시작] 군대가 적 성에 닿으면 (지키는 병사가 있으면) 바로 성벽에 붙지 않고 성을 둘러쌈 (start).
 ##   - 같은 성을 둘러싼 우리 편(같은 세력·동맹) 군대가 이미 있으면 그 포위에 합류
+##   - 짐을 부린 치중대(수레·수송인)는 빈 수레로 고향에 돌아가 다음 수송대로 쓰임 (Convoys.send_train_home)
 ##   - 출정할 때 "도착하면 바로 강습"을 고른 군대는 예전처럼 곧바로 공성전 (Army.assault_on_arrival)
 ## [매일] (daily, WarSystem 이 부름)
 ##   - 둘러싸인 성은 CityData.blockaded = true → Taxation 이 성 밖 수확을 끊고 백성도 비축을 나눠 먹음
@@ -16,6 +17,7 @@ extends RefCounted
 ##       포위군 세력의 신의가 높을수록 "항복"(성문을 열고 넘어옴, 수비병은 새 주인의 병사)
 ##       아니면 "내응"(누군가 밤에 성문을 엶 → 성문이 부서진 채로 강습 공성전, 수비 사기 꺾임)
 ##   - AI 포위군은 병력이 넉넉하면 강습하고, 사기가 무너지면 포위를 풂 (_ai_decide)
+##   - 구원군이 닿거나 성안 군대가 출격하면 포위군과 야전 (BlockadeBattles). 야전 중에는 함락·강습 판단을 쉼
 ## [명령] 플레이어는 전쟁 탭에서 [강습](assault)·[포위 풀기](lift)를 고름.
 
 const Role := PopulationStore.Role
@@ -27,6 +29,7 @@ static func start(world: World, army: Army, city_id: int) -> void:
 	var b := war.blockade_at(city_id)
 	army.state = Army.State.BLOCKADE
 	army.target_city = city_id
+	Convoys.send_train_home(world, army)  # 짐을 부린 치중대는 돌아가 수송대로 쓰임 (2026-12-19)
 	if b != null:
 		if not b.armies.has(army):
 			b.armies.append(army)
@@ -43,8 +46,8 @@ static func start(world: World, army: Army, city_id: int) -> void:
 	war.add_log(world, "%s 포위 시작: %s %d명이 성을 둘러쌈 (성안 병사 %d명)" % [city.name,
 			Realms.realm_name(world, army.realm), army.alive_count(), int(city.census.soldiers)])
 	if city.realm == world.player_realm:
-		FoodRelief.alert(world, city, "blockade", "%s이(가) %s군에게 포위되었습니다! 성 밖 수확이 끊기고 비축으로 버텨야 합니다 (식량 %d일분)" % [
-				city.name, Realms.realm_name(world, army.realm), int(city.food_reserve_days())], 0)
+		FoodRelief.alert(world, city, "blockade", "%s이(가) %s에게 포위되었습니다! 성 밖 수확이 끊기고 비축으로 버텨야 합니다 (온 성이 먹으면 식량 약 %d일분)" % [
+				city.name, Realms.realm_name(world, army.realm), int(city.food / maxf(city.census.population * GameConfig.FOOD_PER_PERSON_PER_DAY, 1.0))], 0)
 
 
 ## 이 성을 둘러싼 포위가 우리 편 것인지 (합류할 수 있는지)
@@ -65,6 +68,8 @@ static func daily(world: World) -> void:
 		if world.diplomacy.friendly(city.realm, b.realm):
 			_end_all(world, b)  # 다른 길로 우리 편이 이미 차지함
 			continue
+		if b.fighting():
+			continue  # 구원군·출격대와 야전 중: 끝날 때까지 함락·강습 판단을 미룸
 		if city.census.soldiers <= 0:
 			_take(world, b, "지키는 병사가 모두 흩어져 %s이(가) 성에 들어감" % Realms.realm_name(world, b.realm))
 			continue
@@ -74,6 +79,8 @@ static func daily(world: World) -> void:
 			continue
 		if b.realm != world.player_realm:
 			_ai_decide(world, b)
+		if world.war.blockades.has(b) and city.realm != world.player_realm:
+			BlockadeBattles.ai_sally(world, b)  # 성안 AI 수비가 나가 싸울지
 	# 성마다 "둘러싸여 있음" 표시 (강습 공성전 중인 성도 포함) → 내일 Taxation 이 읽음
 	for city in world.cities:
 		city.blockaded = war.besieged(city.id)
@@ -113,6 +120,8 @@ static func relief_coming(world: World, city_id: int) -> bool:
 ## 강습: 주력 군대가 성벽에 붙어 공성전을 시작함. 나머지 군대는 공성전이 끝나기를 기다림
 static func assault(world: World, b: Blockade, gates_open: bool = false) -> WarBattle:
 	_tidy(world, b)
+	if b.fighting():
+		return null  # 구원군·출격대와 야전 중에는 성벽에 붙지 못함
 	if b.armies.is_empty():
 		_remove(world, b)
 		return null
@@ -132,6 +141,8 @@ static func assault(world: World, b: Blockade, gates_open: bool = false) -> WarB
 ## 포위 풀기: 모든 포위군이 물러남
 static func lift(world: World, b: Blockade) -> void:
 	_tidy(world, b)
+	if b.fighting():
+		return  # 야전 중에는 물러나지 못함 (싸움이 끝난 뒤에)
 	_remove(world, b)
 	for a in b.armies:
 		WarOutcome.retreat(world, a)
@@ -212,7 +223,8 @@ static func _ai_decide(world: World, b: Blockade) -> void:
 ## 전멸했거나 다른 일로 떠난 군대를 포위에서 뺌
 static func _tidy(world: World, b: Blockade) -> void:
 	b.armies = b.armies.filter(func(a: Army) -> bool:
-		return a.state == Army.State.BLOCKADE and not a.units.is_empty() and world.war.armies.has(a))
+		return (a.state == Army.State.BLOCKADE or a.state == Army.State.BATTLE) and not a.units.is_empty() \
+				and world.war.armies.has(a))
 
 
 ## 포위가 끝난 군대들: 우리 편이 성을 가졌으면 들어가고, 아니면 물러남

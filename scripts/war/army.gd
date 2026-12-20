@@ -52,6 +52,8 @@ var target_city := 0
 var mission := Mission.ATTACK
 ## 도착하면 포위하지 않고 바로 강습할지 (기본은 포위, Blockades)
 var assault_on_arrival := false
+## 포위된 성에서 잠깐 나와 싸우는 출격대인지 (싸움이 끝나면 성으로 돌아감, BlockadeBattles)
+var sally := false
 var state := State.MARCH
 var units: Array[BattleUnit] = []
 ## 지나갈 도시 ID 목록 (처음 = 출발 도시, 끝 = 목적지)

@@ -5,7 +5,7 @@ extends RefCounted
 ## 1. 길 찾기 (Realms.find_path, 행군 일수 합이 가장 적은 길)
 ## 2. 백인단 편성 (ArmyBuilder: 계급 높은 사람부터)
 ## 3. 부대원에게 군대 번호를 적음 (PopulationStore.army_id) → 도시 인구 조사에서 빠지고 군량을 먹음
-## 4. 치중대(Supply): 소 수레와 수송인을 붙임 (with_train 이 false 면 병사 휴대분만 들고 빠르게)
+## 4. 치중대(Supply): 소 수레와 수송인을 붙임. 먼 길이면 도착할 때까지 먹을 만큼 더 실음 (with_train 이 false 면 병사 휴대분만 들고 빠르게)
 ## 5. 군량을 고향 도시 식량에서 덜어 감 (병사 휴대분 + 수레 적재량, 최대 고향 식량의 절반)
 ## 6. 출정 비용: 병사 1명당 금 DISPATCH_GOLD_PER_SOLDIER (기병은 CAVALRY_GOLD_EXTRA 더). 병장기를 만들거나 사는 값
 ##    (사용자 결정 2026-12-12: 병장기·군수품 개념을 없애고 출정할 때 금을 씀)
@@ -81,7 +81,7 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	for pid in army.member_ids():
 		world.store.set_army(pid, army.id)
 	if with_train:
-		Supply.attach_train(world, army, from_city, Supply.carts_needed(n))
+		Supply.attach_train(world, army, from_city, Supply.carts_needed(n, Supply.train_days_for(army.path, world)))
 	army.raid_policy = raid_policy if raid_policy >= 0 else (Army.RaidPolicy.HAUL if army.carts > 0 else Army.RaidPolicy.SKIM)
 	# 군량: 고향 식량에서 덜어 감
 	var food := Supply.starting_food(n, army.carts, city.food)

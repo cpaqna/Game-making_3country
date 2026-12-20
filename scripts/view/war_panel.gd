@@ -307,12 +307,20 @@ func _on_meta(meta: Variant) -> void:
 	elif key.begins_with("k") or key.begins_with("l"):
 		# 포위 명령: k = 강습, l = 포위 풀기 (Blockades 에 요청만 함, 2026-12-19)
 		var b := world.war.blockade_at(int(key.substr(1)))
-		if b != null and b.realm == world.player_realm:
+		if b != null and b.realm == world.player_realm and b.fighting():
+			order_label.text = "포위군이 야전 중입니다. 싸움이 끝난 뒤에 명령하세요."
+		elif b != null and b.realm == world.player_realm:
 			if key.begins_with("k"):
 				order_label.text = "강습 명령: 성벽에 붙습니다." if Blockades.assault(world, b) != null else "강습할 군대가 없습니다."
 			else:
 				Blockades.lift(world, b)
 				order_label.text = "포위를 풀고 물러납니다."
+			refresh()
+	elif key.begins_with("o"):
+		# 출격: 포위당한 내 성의 병사가 나가 포위군과 야전 (BlockadeBattles 에 요청만 함)
+		var ob := world.war.blockade_at(int(key.substr(1)))
+		if ob != null and world.cities[ob.city].realm == world.player_realm:
+			order_label.text = "출격! 성문을 열고 나가 싸웁니다." if BlockadeBattles.sally(world, ob) != null else "지금은 출격할 수 없습니다."
 			refresh()
 	elif key.begins_with("d"):
 		var d := world.war.find_depot(int(key.substr(1)))
