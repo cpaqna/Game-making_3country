@@ -855,8 +855,10 @@ const HORSE_FOOD_PER_DAY := 2.0
 ## 처음 말 수 = 병사 수 × 이 비율. 말 산지(cities.json 의 horse_land)는 HORSE_LAND_START_SHARE
 const HORSE_START_SHARE := 0.03
 const HORSE_LAND_START_SHARE := 0.3
-## 말 산지는 매달 가진 말의 이 비율만큼 새끼를 침 (목장)
-const HORSE_BREED_PER_MONTH := 0.02
+## 번식률은 성마다 cities.json 의 horse_breed (사용자 결정 2026-12-20: 북방·서북 목장 0.02, 중원 0.001~0.002, 강남 0)
+## 말의 자연 감소 (사용자 결정 2026-12-20: 말도 나이가 있음): 매달 가진 말의 이 비율이 늙어 죽거나 부릴 수 없게 됨.
+## 군마로 부리는 기간을 약 12년(4~16살)으로 보고 한 해 약 7%. 전장에서 죽는 말은 따로(HORSE_LOSS_ON_DEATH)
+const HORSE_AGING_PER_MONTH := 0.006
 ## 목장 한도 (2026-12-20, 장안 문제: 말이 끝없이 불어나 성 비축을 다 먹고 군량이 끊겨 인구가 1/6로 줄었음):
 ## 말 수가 인구 × HORSE_PASTURE_PER_PERSON 이상이거나 비축 식량이 HORSE_BREED_MIN_FOOD_DAYS 일분 아래면 새끼를 치지 않음
 const HORSE_PASTURE_PER_PERSON := 0.05
