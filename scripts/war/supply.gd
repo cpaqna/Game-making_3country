@@ -51,17 +51,25 @@ static func reach_count(world: World, src: int, dst: int, want: int) -> int:
 	if line_net_share(march) < GameConfig.AI_SUPPLY_MIN_NET:
 		return 0
 	var city := world.cities[src]
+	var by_train := train_count(world, src, path, want)
+	# 포위하며 버티려면 수송대가 계속 날라야 함: 병사 1명을 먹이는 데 늘 길 위에 있어야 하는 수레 (현지 조달 몫은 뺌)
+	var need_per_day := (GameConfig.MARCH_FOOD_MULTIPLIER - GameConfig.FORAGE_PER_SOLDIER) * GameConfig.FOOD_PER_PERSON_PER_DAY
+	var flow_per := need_per_day * 2.0 * march / (GameConfig.CART_CAPACITY * line_net_share(march))
+	var by_flow := int(city.carts / maxf(flow_per, 0.0001))
+	return mini(by_train, by_flow)
+
+
+## 치중대만으로 꾸릴 수 있는 병사 수 (want 이하): 목적지까지 걷는 날 + 여유만큼 실을 수레와 고향 식량 한도.
+## 수송대 흐름은 따지지 않음 → 닿자마자 치는 짧은 출정(AiWar 의 기습 강습)에 씀 (2026-12-20)
+static func train_count(world: World, src: int, path: Array[int], want: int) -> int:
+	var city := world.cities[src]
 	var days := train_days_for(path, world)
 	var carts_per := carts_needed(1000, days) / 1000.0
 	var by_carts := int(city.carts / maxf(carts_per, 0.0001))
 	var food_per := GameConfig.SOLDIER_CARRY_DAYS * GameConfig.MARCH_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY \
 			+ carts_per * GameConfig.CART_CAPACITY
 	var by_food := int(city.food * GameConfig.MARCH_FOOD_MAX_SHARE / food_per)
-	# 포위하며 버티려면 수송대가 계속 날라야 함: 병사 1명을 먹이는 데 늘 길 위에 있어야 하는 수레 (현지 조달 몫은 뺌)
-	var need_per_day := (GameConfig.MARCH_FOOD_MULTIPLIER - GameConfig.FORAGE_PER_SOLDIER) * GameConfig.FOOD_PER_PERSON_PER_DAY
-	var flow_per := need_per_day * 2.0 * march / (GameConfig.CART_CAPACITY * line_net_share(march))
-	var by_flow := int(city.carts / maxf(flow_per, 0.0001))
-	return mini(want, mini(by_carts, mini(by_food, by_flow)))
+	return mini(want, mini(by_carts, by_food))
 
 
 ## 출정할 때 싣고 가는 군량 = 병사 휴대분 + 수레 적재량 (단 고향 식량의 MARCH_FOOD_MAX_SHARE 까지)

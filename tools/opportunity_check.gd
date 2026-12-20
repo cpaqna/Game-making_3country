@@ -2,6 +2,7 @@ extends SceneTree
 ## AI 출정 기회(2026-12-20, AiOpportunity) 점검 도구.
 ## 평소 기준·강할 때 큰 성·굶주린 성·빈집·너무 강한 세력은 안 침·커진 이웃은 바쁠 때만·강한 이웃이 바쁜 틈에 약소국
 ## + 여러 성 병력 모으기·갓 빼앗은 성의 빈 창고 채우기·안쪽 성 병력을 국경으로 재배치
+## + 보급선이 먼 성이라도 수비가 아주 적으면 치중대만 끌고 가 바로 강습 (장안 문제)
 ## 실행: godot --headless --path . --script res://tools/opportunity_check.gd   (몇 초, 실패 시 종료코드 1)
 ##
 ## 전국 지도(seed 190). "나" = 진류(0)의 조조군, 목표 = 평원(2)의 유비군. 내 성 교화도를 아주 높여 모든 성을 안다고 둠.
@@ -18,6 +19,7 @@ func _init() -> void:
 	_check_rules()
 	_check_gather_and_capture()
 	_check_deploy()
+	_check_raid()
 	print("결과: %s" % ("모두 통과" if _failed == 0 else "%d개 실패" % _failed))
 	quit(1 if _failed > 0 else 0)
 
@@ -183,3 +185,29 @@ func _check_deploy() -> void:
 	_expect("안쪽 성 병사를 국경 성으로 보냄", moving != null and AiDeploy.is_frontier(world, moving.target_city)
 			and moving.alive_count() >= int(before * (1.0 - GameConfig.AI_INTERIOR_KEEP)) - GameConfig.EXPEDITION_STEP,
 			"%d명 → %s" % [moving.alive_count() if moving else 0, world.cities[moving.target_city].name if moving else "-"])
+
+
+## 완 → 장안 (29일 길): 수송대로 포위를 이어 갈 수 없는 먼 길(reach_count 0)이라도 수비가 적으면 기습 강습 병력을 냄
+func _check_raid() -> void:
+	print("[먼 성 기습 강습]")
+	var world := World.create_new(190)
+	const WAN := 8
+	const CHANGAN := 4
+	var wc := world.cities[WAN]
+	wc.realm = world.cities[JINLIU].realm
+	wc.carts = 1000
+	wc.food = 2000000.0
+	var reach := Supply.reach_count(world, WAN, CHANGAN, 1000)
+	var plan := AiWar._raid(world, {WAN: 1000}, CHANGAN, 56.0)
+	_expect("먼 길이라 오래 포위할 병력은 0", reach == 0, "reach %d" % reach)
+	_expect("수비 56명이면 기습 강습 병력을 냄", plan.size() == 1 and plan[0][0] == WAN and plan[0][1] >= GameConfig.AI_MIN_ARMY,
+			str(plan))
+	plan = AiWar._raid(world, {WAN: 5000}, CHANGAN, GameConfig.AI_RAID_MAX_DEFENDERS + 100.0)
+	_expect("수비가 많으면 기습 강습 안 함", plan.is_empty(), str(plan))
+	wc.carts = 0
+	plan = AiWar._raid(world, {WAN: 1000}, CHANGAN, 56.0)
+	_expect("치중대 수레가 없으면 못 감", plan.is_empty(), str(plan))
+	# 실제 출정: 닿자마자 강습하는 군대
+	wc.carts = 1000
+	var army := Expedition.dispatch(world, WAN, 400, CHANGAN, true, -1, 0, 0, true)
+	_expect("기습 강습 군대는 도착 즉시 강습", army != null and army.assault_on_arrival)
