@@ -82,6 +82,7 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 	if old_realm != RealmData.NONE and Realms.cities_of(world, old_realm).is_empty():
 		world.war.add_log(world, "%s 멸망 (마지막 도시 %s를 잃음)" % [old, city.name])
 	enter_city(world, army, city_id)
+	FoodRelief.after_capture(world, city_id)  # 포위로 빈 창고를 새 주인이 곧바로 채움 (2026-12-20)
 
 
 ## 군대가 도시에 들어가 주둔: 부대원은 그 도시 사람이 되고, 남은 군량은 그 도시 창고로, 말은 그 도시 마구간으로
