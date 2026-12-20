@@ -627,6 +627,10 @@ const AI_RELIEF_GARRISON_SHARE := 0.5
 const AI_RELIEF_MAX_CITIES := 3
 ## AI 출정: 수송대 한 대가 실제로 건네는 몫(나머지는 오가는 수송인이 먹음)이 이보다 적은 먼 곳에는 출정하지 않음
 const AI_SUPPLY_MIN_NET := 0.35
+## AI 기습 강습 (2026-12-20, 보급선이 길어 아무도 못 치던 장안 문제): 오래 포위할 수 없는 성이라도 수비가 이보다 적으면
+## 치중대만 끌고 가 닿자마자 강습. 보내는 병력 = 수비 힘(병사 × AI_SIEGE_DEFENSE_FACTOR) × AI_RAID_RATIO (최소 AI_MIN_ARMY)
+const AI_RAID_MAX_DEFENDERS := 300
+const AI_RAID_RATIO := 2.0
 
 
 # ─────────────────────────────────────────────
@@ -853,6 +857,16 @@ const HORSE_START_SHARE := 0.03
 const HORSE_LAND_START_SHARE := 0.3
 ## 말 산지는 매달 가진 말의 이 비율만큼 새끼를 침 (목장)
 const HORSE_BREED_PER_MONTH := 0.02
+## 목장 한도 (2026-12-20, 장안 문제: 말이 끝없이 불어나 성 비축을 다 먹고 군량이 끊겨 인구가 1/6로 줄었음):
+## 말 수가 인구 × HORSE_PASTURE_PER_PERSON 이상이거나 비축 식량이 HORSE_BREED_MIN_FOOD_DAYS 일분 아래면 새끼를 치지 않음
+const HORSE_PASTURE_PER_PERSON := 0.05
+const HORSE_BREED_MIN_FOOD_DAYS := 180.0
+## 말 팔기 (사용자 요청 2026-12-20: 곡식처럼 말도 팔 수 있게): 한 필 = 그 도시 사는 값 × HORSE_SELL_SHARE 금,
+## 한 도시에서 한 달 HORSE_SELL_PER_MONTH 필까지. AI 는 목장 한도를 넘거나 비축이 빠듯하면
+## 기병에 쓸 만큼(병사 × AI_HORSE_KEEP_PER_SOLDIER)만 남기고 팜
+const HORSE_SELL_SHARE := 0.6
+const HORSE_SELL_PER_MONTH := 100
+const AI_HORSE_KEEP_PER_SOLDIER := 0.3
 ## 기병: 전장에서 움직이는 속도 배율, 교전을 시작한 뒤 CAVALRY_CHARGE_TICKS 틱 동안 돌격 배율
 const CAVALRY_SPEED_MULT := 2.0
 const CAVALRY_CHARGE_MULT := 1.6

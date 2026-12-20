@@ -10,6 +10,8 @@ extends RefCounted
 ##   - 수비 힘 = 목표 도시 병사(아는 만큼: Intel.believed_soldiers) × AI_SIEGE_DEFENSE_FACTOR (성벽·해자)
 ##   - 보낼 병력 ÷ 수비 힘 이 (기준 - 호전성 × 감소폭) 이상이어야 출정
 ##     기회가 있으면 기준을 낮춤: 강할 때 큰 성·굶주린 성·빈집. 커진 이웃에는 다른 적과 싸우는 틈이 아니면 안 나섬 (AiOpportunity)
+##   - 그래도 모자라거나 보급선이 너무 먼 곳: 수비가 AI_RAID_MAX_DEFENDERS 이하면 치중대만으로 닿는 성 하나가
+##     수비 힘 × AI_RAID_RATIO 를 보내 닿자마자 강습 (_raid, 2026-12-20)
 ##   - 그런 후보 중 "힘의 비율 × 목표 인구 ÷ 거리 ÷ 기회 배율" 이 가장 큰 곳 한 곳만 공격
 ## 이미 출정한 도시, 이미 노리는 목표, 다른 군대가 공성 중인 도시는 건너뜁니다.
 
@@ -36,26 +38,30 @@ static func plan(world: World, realm: RealmData) -> void:
 	var best_dst := -1
 	var best_plan: Array = []
 	var best_reasons := PackedStringArray()
+	var best_assault := false
 	for dst in _candidates(world, realm.id):
 		var target := world.cities[dst]
 		# 기회 (2026-12-20 사용자 결정): 강할 때 큰 성·굶주린 성·빈집이면 기준을 낮추고, 커진 이웃에는 혼자 안 나섬
 		var opp := AiOpportunity.assess(world, realm, dst)
 		if opp.blocked:
 			continue
-		# 여러 성의 병력을 모음 (2026-12-20: 성 하나로만 치다 큰 세력도 멈추던 문제). 치중대·수송대로 먹일 수 있는 만큼만
-		var gathered := _gather(world, spare, dst)
-		var total := 0
-		for item in gathered:
-			total += item[1]
-		if total < GameConfig.AI_MIN_ARMY:
-			continue
 		# 수비 병력은 아는 만큼만 (정보망·척후로 알면 실제, 아니면 기억·어림, Phase 4-⑥)
 		var believed := Intel.believed_soldiers(world, realm.id, dst)
 		if opp.defense_cap >= 0.0:
 			believed = minf(believed, opp.defense_cap)  # 빈집: 지금 남은 병사만
+		# 여러 성의 병력을 모음 (2026-12-20: 성 하나로만 치다 큰 세력도 멈추던 문제). 치중대·수송대로 먹일 수 있는 만큼만
+		var gathered := _gather(world, spare, dst)
+		var total := _total(gathered)
 		var ratio := total / maxf(believed * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)
-		if ratio < need * opp.mult:
-			continue
+		var assault := false
+		if total < GameConfig.AI_MIN_ARMY or ratio < need * opp.mult:
+			# 오래 포위할 보급선은 안 되지만 수비가 아주 적으면: 치중대만 끌고 가 닿자마자 치는 짧은 출정 (2026-12-20, 장안 문제)
+			gathered = _raid(world, spare, dst, believed)
+			total = _total(gathered)
+			if total < GameConfig.AI_MIN_ARMY:
+				continue
+			ratio = total / maxf(believed * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)
+			assault = true
 		# 기회가 클수록(기준이 많이 낮아질수록), 가까울수록, 클수록 먼저 고름
 		var score: float = minf(ratio, 4.0) * (target.census.population + 1000) / maxf(gathered[0][2], 1) / opp.mult
 		if score > best_score:
@@ -63,6 +69,7 @@ static func plan(world: World, realm: RealmData) -> void:
 			best_dst = dst
 			best_plan = gathered
 			best_reasons = opp.reasons
+			best_assault = assault
 	if best_dst < 0:
 		return
 	var sent := 0
@@ -71,11 +78,13 @@ static func plan(world: World, realm: RealmData) -> void:
 		# 기병: 가진 말 한도 안에서 AI_CAVALRY_SHARE, 궁병: AI_ARCHER_SHARE (백인단 단위, 사용자 결정 2026-12-13: 병종)
 		var cavalry := int(count * GameConfig.AI_CAVALRY_SHARE)
 		var archers := roundi(count * GameConfig.AI_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE
-		if Expedition.dispatch(world, item[0], count, best_dst, true, -1, cavalry, archers) != null:
+		if Expedition.dispatch(world, item[0], count, best_dst, true, -1, cavalry, archers, best_assault) != null:
 			sent += count
 	if sent <= 0:
 		return
 	realm.ai_next_war_day = world.today + GameConfig.AI_WAR_COOLDOWN_DAYS
+	if best_assault:
+		best_reasons.append("수비가 적어 바로 강습")
 	var why := (" (기회: %s)" % ", ".join(best_reasons)) if not best_reasons.is_empty() else ""
 	if best_plan.size() > 1 or why != "":
 		world.war.add_log(world, "%s, %d개 성에서 %d명을 모아 %s을(를) 침%s" % [realm.name, best_plan.size(), sent,
@@ -114,6 +123,33 @@ static func _gather(world: World, spare: Dictionary, dst: int) -> Array:
 			break
 		out.append(item)
 	return out
+
+
+## 기습 강습할 병력: 수비 힘 × AI_RAID_RATIO (최소 AI_MIN_ARMY) 를 치중대만으로 꾸릴 수 있는 가장 가까운 성 하나.
+## 수송대 흐름은 따지지 않음(닿자마자 침). 수비가 AI_RAID_MAX_DEFENDERS 를 넘으면 안 함. 돌려주는 값은 _gather 와 같은 꼴
+static func _raid(world: World, spare: Dictionary, dst: int, believed: float) -> Array:
+	if believed > GameConfig.AI_RAID_MAX_DEFENDERS:
+		return []
+	var size := maxi(GameConfig.AI_MIN_ARMY, ceili(believed * GameConfig.AI_SIEGE_DEFENSE_FACTOR * GameConfig.AI_RAID_RATIO))
+	size = ceili(float(size) / GameConfig.EXPEDITION_STEP) * GameConfig.EXPEDITION_STEP
+	var best: Array = []
+	for src in spare:
+		if spare[src] < size:
+			continue
+		var p := Realms.find_path(world, src, dst)
+		if p.is_empty() or Supply.train_count(world, src, p, size) < size:
+			continue
+		var days := Realms.path_days(world, p)
+		if best.is_empty() or days < best[0][2]:
+			best = [[src, size, days]]
+	return best
+
+
+static func _total(plan: Array) -> int:
+	var t := 0
+	for item in plan:
+		t += item[1]
+	return t
 
 
 ## AI 출정 병사 1명당 드는 금 (기병·궁병 섞는 비율로 어림)

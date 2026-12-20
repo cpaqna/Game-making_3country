@@ -2,19 +2,19 @@ class_name HorsePanel
 extends GridContainer
 ## 내정 창 아래쪽: 도시별 말 (사용자 결정 2026-12-12: 말은 매우 비싸서 따로 셈, 기병에 씀)
 ##
-## 줄 = 내 세력(플레이어) 도시. 칸 = 말 수 / 하루 먹는 식량 / 이번 달 더 살 수 있는 수 / [말 사기] 버튼
-## 버튼은 Horses.buy 만 부르고, 번식·굶주림은 매달 1일 HorseSystem 이 합니다.
+## 줄 = 내 세력(플레이어) 도시. 칸 = 말 수 / 하루 먹는 식량 / 이번 달 더 살 수 있는 수 / [말 사기] / [말 팔기] 버튼
+## 버튼은 Horses.buy·Horses.sell 만 부르고 (말 팔기는 2026-12-20 사용자 요청), 번식·굶주림은 매달 1일 HorseSystem 이 합니다.
 
 var game: GameLoop
-var _rows: Dictionary = {}  # 도시ID → [말, 먹이, 살 수 있는 수, 말 사기 버튼]
+var _rows: Dictionary = {}  # 도시ID → [말, 먹이, 살 수 있는 수, 말 사기 버튼, 말 팔기 버튼]
 
-## 말 사기 버튼 한 번에 사는 수
+## 말 사기·팔기 버튼 한 번에 사고파는 수
 const HORSE_BUY_STEP := 10
 
 
 func setup(p_game: GameLoop) -> void:
 	game = p_game
-	columns = 5
+	columns = 6
 	add_theme_constant_override("h_separation", 16)
 	add_theme_constant_override("v_separation", 6)
 
@@ -23,7 +23,7 @@ func rebuild() -> void:
 	for child in get_children():
 		child.queue_free()
 	_rows.clear()
-	for h in ["말", "가진 말", "하루 먹이 (식량)", "이번 달 살 수 있음", "말 사기"]:
+	for h in ["말", "가진 말", "하루 먹이 (식량)", "이번 달 살 수 있음", "말 사기", "말 팔기"]:
 		add_child(_label(h, 16))
 	for city_id in Realms.cities_of(game.world, game.world.player_realm):
 		var city := game.world.cities[city_id]
@@ -40,6 +40,13 @@ func rebuild() -> void:
 			refresh())
 		add_child(buy)
 		labels.append(buy)
+		var sell := Button.new()
+		sell.focus_mode = Control.FOCUS_NONE
+		sell.pressed.connect(func() -> void:
+			Horses.sell(game.world.cities[city.id], HORSE_BUY_STEP)
+			refresh())
+		add_child(sell)
+		labels.append(sell)
 		_rows[city.id] = labels
 	refresh()
 
@@ -57,6 +64,9 @@ func refresh() -> void:
 		var buy: Button = row[3]
 		buy.text = "%d필 (금 %d)" % [HORSE_BUY_STEP, int(HORSE_BUY_STEP * Horses.price(city))]
 		buy.disabled = Horses.can_buy(city) < HORSE_BUY_STEP
+		var sell: Button = row[4]
+		sell.text = "%d필 (금 +%d)" % [HORSE_BUY_STEP, int(HORSE_BUY_STEP * Horses.sell_price(city))]
+		sell.disabled = Horses.can_sell(city) < HORSE_BUY_STEP
 
 
 func _label(text: String, font_size: int) -> Label:

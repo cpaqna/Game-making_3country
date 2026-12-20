@@ -40,8 +40,22 @@ func _check_monthly(world: World) -> void:
 	var ca := world.cities[CHANGAN]
 	var j0 := jl.horses
 	var c0 := ca.horses
+	var ca_food := ca.food
+	ca.food = ca.census.population * 400.0  # 비축 넉넉 (새끼는 비축이 HORSE_BREED_MIN_FOOD_DAYS 넘을 때만)
 	Horses.monthly(world)
 	_expect("산지는 새끼를 침, 다른 곳은 그대로", ca.horses > c0 and jl.horses == j0, "장안 %d → %d, 진류 %d → %d" % [c0, ca.horses, j0, jl.horses])
+	# 목장 한도 (2026-12-20): 인구 × HORSE_PASTURE_PER_PERSON 이상이면 더 늘지 않음
+	var c1 := ca.horses
+	ca.horses = int(ca.census.population * GameConfig.HORSE_PASTURE_PER_PERSON)
+	var full := ca.horses
+	Horses.monthly(world)
+	_expect("목장이 차면 새끼를 안 침", ca.horses == full, "한도 %d → %d" % [full, ca.horses])
+	ca.horses = c1
+	# 비축이 빠듯하면 새끼를 안 침 (말이 성 창고를 다 먹지 않게)
+	ca.food = ca.census.population * 30.0
+	Horses.monthly(world)
+	_expect("비축이 빠듯하면 새끼를 안 침", ca.horses == c1, "%d → %d (비축 %d일분)" % [c1, ca.horses, int(ca.food_reserve_days())])
+	ca.food = ca_food
 	var food := jl.food
 	jl.food = 0.0
 	Horses.monthly(world)
@@ -62,6 +76,33 @@ func _check_buy(world: World) -> void:
 	_expect("한 달 한도", jl.horses_bought == GameConfig.HORSE_BUY_PER_MONTH, "이번 달 %d필" % jl.horses_bought)
 	Horses.monthly(world)
 	_expect("다음 달엔 다시 살 수 있음", Horses.can_buy(jl) == GameConfig.HORSE_BUY_PER_MONTH)
+	# 말 팔기 (2026-12-20): 사는 값보다 싸게, 한 달 한도까지
+	var g0 := ca.gold
+	var c0 := ca.horses
+	var sold := Horses.sell(ca, 20)
+	_expect("말을 팖", sold == 20 and ca.horses == c0 - 20 and is_equal_approx(ca.gold, g0 + 20 * Horses.sell_price(ca)),
+			"%d필, 금 +%d" % [sold, int(ca.gold - g0)])
+	_expect("파는 값은 사는 값보다 쌈", Horses.sell_price(ca) < Horses.price(ca))
+	ca.horses = 5000
+	Horses.sell(ca, 5000)
+	_expect("한 달에 팔 수 있는 한도", ca.horses_sold == GameConfig.HORSE_SELL_PER_MONTH, "이번 달 %d필" % ca.horses_sold)
+	# AI: 목장이 넘치면 한도까지 팔고, 비축이 빠듯하면 기병 몫만 남김
+	ca.horses_sold = 0
+	var pasture := int(ca.census.population * GameConfig.HORSE_PASTURE_PER_PERSON)
+	ca.horses = pasture + 50
+	ca.food = ca.census.population * 400.0
+	Horses.ai_sell(ca)
+	_expect("AI: 목장이 넘치면 넘친 만큼 팖", ca.horses == maxi(pasture, int(ca.census.soldiers * GameConfig.AI_HORSE_KEEP_PER_SOLDIER)),
+			"%d필 (한도 %d)" % [ca.horses, pasture])
+	ca.horses_sold = 0
+	ca.horses = 300
+	ca.food = 0.0
+	var keep := int(ca.census.soldiers * GameConfig.AI_HORSE_KEEP_PER_SOLDIER)
+	Horses.ai_sell(ca)
+	_expect("AI: 곡식이 빠듯하면 기병 몫만 남김", ca.horses == maxi(keep, 300 - GameConfig.HORSE_SELL_PER_MONTH), "%d필 (기병 몫 %d)" % [ca.horses, keep])
+	ca.food = ca.census.population * 400.0
+	ca.horses = c0
+	ca.horses_sold = 0
 
 
 ## 출정: 말을 태운 백인단이 기병이 되고, 모두 기병이면 빨리 걷고, 돌아오면 말이 마구간으로

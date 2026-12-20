@@ -78,6 +78,7 @@ var import_rate := 0.0
 var farm_yield := 0.0
 var horse_land := false
 var horses_bought := 0
+var horses_sold := 0   # 이번 달 판 말 (HORSE_SELL_PER_MONTH 까지)
 
 ## 건물 효과 (Facilities.refresh 가 매달·완공 때 갱신). 농지·공방 가동률, 이방 수용 인원, 학당 교화도 목표 등
 var facilities: Dictionary = Facilities.empty()
