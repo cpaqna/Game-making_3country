@@ -4,12 +4,13 @@ extends RefCounted
 ##
 ## 매달 한 번, 출정을 쉬는 기간이 아니면 호전성 확률로 출정을 고민합니다.
 ##   - 후보: 내 도시와 길로 바로 이어진 다른 세력(또는 공백지) 도시
+##   - 가까운 내 성부터 최대 AI_ATTACK_MAX_CITIES 곳의 병력을 모아 함께 보냄 (비슷한 때 닿는 성만, 2026-12-20)
 ##   - 보낼 병력 = 출발 도시 병사 × (1 - 남길 비율). 위협받는 도시는 더 많이 남김
 ##     단 치중대 수레·식량으로 꾸릴 수 있는 만큼만, 수송대가 닿지 못할 만큼 먼 곳은 후보에서 뺌 (Supply.reach_count)
 ##   - 수비 힘 = 목표 도시 병사(아는 만큼: Intel.believed_soldiers) × AI_SIEGE_DEFENSE_FACTOR (성벽·해자)
 ##   - 보낼 병력 ÷ 수비 힘 이 (기준 - 호전성 × 감소폭) 이상이어야 출정
 ##     기회가 있으면 기준을 낮춤: 강할 때 큰 성·굶주린 성·빈집. 커진 이웃에는 다른 적과 싸우는 틈이 아니면 안 나섬 (AiOpportunity)
-##   - 그런 후보 중 "힘의 비율 × 목표 인구 ÷ 거리" 가 가장 큰 곳 한 곳만 공격
+##   - 그런 후보 중 "힘의 비율 × 목표 인구 ÷ 거리 ÷ 기회 배율" 이 가장 큰 곳 한 곳만 공격
 ## 이미 출정한 도시, 이미 노리는 목표, 다른 군대가 공성 중인 도시는 건너뜁니다.
 
 
@@ -19,64 +20,106 @@ static func plan(world: World, realm: RealmData) -> void:
 	if world.rng.randf() > realm.aggression:
 		return  # 이번 달은 싸우지 않기로 함
 	var need := GameConfig.AI_ATTACK_RATIO_BASE - realm.aggression * GameConfig.AI_ATTACK_RATIO_AGGRESSION
-	var best_score := 0.0
-	var best_src := -1
-	var best_dst := -1
-	var best_count := 0
-	var best_reasons := PackedStringArray()
+	# 성마다 내보낼 수 있는 병사 (출정 중인 성은 빼고, 위협받는 성은 더 남김)
+	var spare := {}
 	for src in Realms.cities_of(world, realm.id):
 		if _army_out_from(world, src):
 			continue
 		var city := world.cities[src]
 		var keep := GameConfig.AI_GARRISON_KEEP_THREAT if threat_to(world, src) > city.census.soldiers else GameConfig.AI_GARRISON_KEEP
-		var count := int(city.census.soldiers * (1.0 - keep))
-		if count < GameConfig.AI_MIN_ARMY:
+		var count := mini(int(city.census.soldiers * (1.0 - keep)), int(city.gold / _gold_per_soldier()))
+		count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
+		if count >= GameConfig.EXPEDITION_STEP:
+			spare[src] = count
+	# 후보 = 내 성과 길로 이어진 적(또는 공백지) 성
+	var best_score := 0.0
+	var best_dst := -1
+	var best_plan: Array = []
+	var best_reasons := PackedStringArray()
+	for dst in _candidates(world, realm.id):
+		var target := world.cities[dst]
+		# 기회 (2026-12-20 사용자 결정): 강할 때 큰 성·굶주린 성·빈집이면 기준을 낮추고, 커진 이웃에는 혼자 안 나섬
+		var opp := AiOpportunity.assess(world, realm, dst)
+		if opp.blocked:
 			continue
-		for dst in city.neighbors:
+		# 여러 성의 병력을 모음 (2026-12-20: 성 하나로만 치다 큰 세력도 멈추던 문제). 치중대·수송대로 먹일 수 있는 만큼만
+		var gathered := _gather(world, spare, dst)
+		var total := 0
+		for item in gathered:
+			total += item[1]
+		if total < GameConfig.AI_MIN_ARMY:
+			continue
+		# 수비 병력은 아는 만큼만 (정보망·척후로 알면 실제, 아니면 기억·어림, Phase 4-⑥)
+		var believed := Intel.believed_soldiers(world, realm.id, dst)
+		if opp.defense_cap >= 0.0:
+			believed = minf(believed, opp.defense_cap)  # 빈집: 지금 남은 병사만
+		var ratio := total / maxf(believed * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)
+		if ratio < need * opp.mult:
+			continue
+		# 기회가 클수록(기준이 많이 낮아질수록), 가까울수록, 클수록 먼저 고름
+		var score: float = minf(ratio, 4.0) * (target.census.population + 1000) / maxf(gathered[0][2], 1) / opp.mult
+		if score > best_score:
+			best_score = score
+			best_dst = dst
+			best_plan = gathered
+			best_reasons = opp.reasons
+	if best_dst < 0:
+		return
+	var sent := 0
+	for item in best_plan:
+		var count: int = item[1]
+		# 기병: 가진 말 한도 안에서 AI_CAVALRY_SHARE, 궁병: AI_ARCHER_SHARE (백인단 단위, 사용자 결정 2026-12-13: 병종)
+		var cavalry := int(count * GameConfig.AI_CAVALRY_SHARE)
+		var archers := roundi(count * GameConfig.AI_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE
+		if Expedition.dispatch(world, item[0], count, best_dst, true, -1, cavalry, archers) != null:
+			sent += count
+	if sent <= 0:
+		return
+	realm.ai_next_war_day = world.today + GameConfig.AI_WAR_COOLDOWN_DAYS
+	var why := (" (기회: %s)" % ", ".join(best_reasons)) if not best_reasons.is_empty() else ""
+	if best_plan.size() > 1 or why != "":
+		world.war.add_log(world, "%s, %d개 성에서 %d명을 모아 %s을(를) 침%s" % [realm.name, best_plan.size(), sent,
+				world.cities[best_dst].name, why])
+
+
+## 칠 만한 성: 내 성과 길로 바로 이어진, 우리 편이 아니고 아직 노리지 않았고 포위되지 않은 성
+static func _candidates(world: World, realm_id: int) -> Array[int]:
+	var out: Array[int] = []
+	for c in Realms.cities_of(world, realm_id):
+		for dst in world.cities[c].neighbors:
 			var target := world.cities[dst]
-			if world.diplomacy.friendly(target.realm, realm.id) or _targeted(world, realm.id, dst) or world.war.besieged(dst):
+			if out.has(dst) or world.diplomacy.friendly(target.realm, realm_id) or _targeted(world, realm_id, dst) \
+					or world.war.besieged(dst):
 				continue
-			# 수비 병력은 아는 만큼만 (정보망·척후로 알면 실제, 아니면 기억·어림, Phase 4-⑥)
-			# 치중대·수송대로 먹일 수 있는 만큼만 (너무 멀면 0: 도착하자마자 굶던 문제, 2026-12-19)
-			var sendable := Supply.reach_count(world, src, dst, count)
-			if sendable < GameConfig.AI_MIN_ARMY:
-				continue
-			# 기회 (2026-12-20 사용자 결정): 강할 때 큰 성·굶주린 성·빈집이면 기준을 낮추고, 커진 이웃에는 혼자 안 나섬
-			var opp := AiOpportunity.assess(world, realm, dst)
-			if opp.blocked:
-				continue
-			var believed := Intel.believed_soldiers(world, realm.id, dst)
-			if opp.defense_cap >= 0.0:
-				believed = minf(believed, opp.defense_cap)  # 빈집: 지금 남은 병사만
-			var defense := maxf(believed * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)
-			var ratio := sendable / defense
-			if ratio < need * opp.mult:
-				continue
-			# 기회가 클수록(기준이 많이 낮아질수록) 먼저 고름
-			var score: float = minf(ratio, 4.0) * (target.census.population + 1000) / maxf(Realms.travel_days(world, src, dst), 1) / opp.mult
-			if score > best_score:
-				best_score = score
-				best_src = src
-				best_dst = dst
-				best_count = sendable
-				best_reasons = opp.reasons
-	if best_src < 0:
-		return
-	# 출정 비용(금)이 모자라면 낼 수 있는 만큼만 보냄
-	var per_soldier := GameConfig.DISPATCH_GOLD_PER_SOLDIER + GameConfig.CAVALRY_GOLD_EXTRA * GameConfig.AI_CAVALRY_SHARE \
+			out.append(dst)
+	return out
+
+
+## dst 를 칠 병력 모으기: 가까운 성부터 최대 AI_ATTACK_MAX_CITIES 곳, 가장 가까운 성보다 AI_ATTACK_JOIN_DAYS 일 넘게
+## 먼 성은 빼서 비슷한 때 닿게 함. 돌려주는 값 = [[성, 병사 수, 길 일수], ...] (가까운 순)
+static func _gather(world: World, spare: Dictionary, dst: int) -> Array:
+	var near: Array = []
+	for src in spare:
+		var p := Realms.find_path(world, src, dst)
+		if p.is_empty():
+			continue
+		var n := Supply.reach_count(world, src, dst, spare[src])
+		n = n / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
+		if n >= GameConfig.EXPEDITION_STEP:
+			near.append([src, n, Realms.path_days(world, p)])
+	near.sort_custom(func(x: Array, y: Array) -> bool: return x[2] < y[2])
+	var out: Array = []
+	for item in near:
+		if out.size() >= GameConfig.AI_ATTACK_MAX_CITIES or item[2] > near[0][2] + GameConfig.AI_ATTACK_JOIN_DAYS:
+			break
+		out.append(item)
+	return out
+
+
+## AI 출정 병사 1명당 드는 금 (기병·궁병 섞는 비율로 어림)
+static func _gold_per_soldier() -> float:
+	return GameConfig.DISPATCH_GOLD_PER_SOLDIER + GameConfig.CAVALRY_GOLD_EXTRA * GameConfig.AI_CAVALRY_SHARE \
 			+ GameConfig.ARCHER_GOLD_EXTRA * GameConfig.AI_ARCHER_SHARE
-	var affordable := int(world.cities[best_src].gold / per_soldier) / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
-	best_count = mini(best_count, affordable)
-	if best_count < GameConfig.EXPEDITION_STEP:
-		return
-	# 기병: 가진 말 한도 안에서 출정 병력의 AI_CAVALRY_SHARE 까지 태움
-	var cavalry := int(best_count * GameConfig.AI_CAVALRY_SHARE)
-	# 궁병: 출정 병력의 AI_ARCHER_SHARE (백인단 단위로 반올림, 사용자 결정 2026-12-13: 병종)
-	var archers := roundi(best_count * GameConfig.AI_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE
-	if Expedition.dispatch(world, best_src, best_count, best_dst, true, -1, cavalry, archers) != null:
-		realm.ai_next_war_day = world.today + GameConfig.AI_WAR_COOLDOWN_DAYS
-		if not best_reasons.is_empty():
-			world.war.add_log(world, "%s, %s을(를) 칠 기회로 봄 (%s)" % [realm.name, world.cities[best_dst].name, ", ".join(best_reasons)])
 
 
 ## 이 도시를 노릴 수 있는 적의 힘: 이웃 다른 세력 도시 병사 × AI_NEIGHBOR_THREAT_SHARE + 이 도시로 오는 적군

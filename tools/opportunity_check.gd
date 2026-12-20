@@ -1,6 +1,7 @@
 extends SceneTree
 ## AI 출정 기회(2026-12-20, AiOpportunity) 점검 도구.
 ## 평소 기준·강할 때 큰 성·굶주린 성·빈집·너무 강한 세력은 안 침·커진 이웃은 바쁠 때만·강한 이웃이 바쁜 틈에 약소국
+## + 여러 성 병력 모으기·갓 빼앗은 성의 빈 창고 채우기·안쪽 성 병력을 국경으로 재배치
 ## 실행: godot --headless --path . --script res://tools/opportunity_check.gd   (몇 초, 실패 시 종료코드 1)
 ##
 ## 전국 지도(seed 190). "나" = 진류(0)의 조조군, 목표 = 평원(2)의 유비군. 내 성 교화도를 아주 높여 모든 성을 안다고 둠.
@@ -15,6 +16,8 @@ var _failed := 0
 
 func _init() -> void:
 	_check_rules()
+	_check_gather_and_capture()
+	_check_deploy()
 	print("결과: %s" % ("모두 통과" if _failed == 0 else "%d개 실패" % _failed))
 	quit(1 if _failed > 0 else 0)
 
@@ -130,3 +133,53 @@ func _check_rules() -> void:
 	o = AiOpportunity.assess(world, me, weak)
 	_expect("④ 강한 이웃이 다른 적과 싸우는 틈에 약소국을 칠 기준을 낮춤", army != null and o.mult < before and "강한 이웃이 바쁜 틈" in o.reasons,
 			"×%.2f → ×%.2f %s" % [before, o.mult, str(o.reasons)])
+
+
+## 여러 성 병력을 모아 침, 갓 빼앗은 성의 빈 창고를 새 주인이 채움
+func _check_gather_and_capture() -> void:
+	print("[병력 모으기·빼앗은 성 창고]")
+	var world := World.create_new(190)
+	var plan := AiWar._gather(world, {JINLIU: 500, JENAN: 200}, PINGYUAN)
+	var srcs := []
+	for item in plan:
+		srcs.append(item[0])
+	_expect("가까운 내 성 여러 곳에서 병력을 모음 (진류·제남 → 평원)", srcs.size() == 2 and JINLIU in srcs and JENAN in srcs, str(plan))
+	plan = AiWar._gather(world, {JINLIU: 500, 4: 500}, PINGYUAN)  # 장안은 너무 멀어 같이 닿지 못함
+	_expect("너무 먼 성은 함께 보내지 않음", plan.size() == 1 and plan[0][0] == JINLIU, str(plan))
+	var me := world.cities[JINLIU].realm
+	var pc := world.cities[PINGYUAN]
+	pc.realm = me
+	pc.food = 0.0
+	for c in world.cities:
+		c.daily["food_out"] = c.census.soldiers * GameConfig.FOOD_PER_PERSON_PER_DAY  # 평소처럼 성 창고는 병사만 먹임
+	var donor_before := 0.0
+	for c in Realms.cities_of(world, me):
+		if c != PINGYUAN:
+			donor_before += world.cities[c].food
+	FoodRelief.after_capture(world, PINGYUAN)
+	var donor_after := 0.0
+	for c in Realms.cities_of(world, me):
+		if c != PINGYUAN:
+			donor_after += world.cities[c].food
+	var want: float = pc.census.population * GameConfig.FOOD_PER_PERSON_PER_DAY * GameConfig.CAPTURE_RELIEF_DAYS
+	_expect("빼앗은 날 새 주인이 빈 창고를 채움", pc.food >= want * 0.9 and donor_after < donor_before,
+			"%d (목표 %d)" % [int(pc.food), int(want)])
+
+
+## 안쪽 성의 병사를 국경 성으로 옮김 (원소군: 남피는 안쪽, 업은 국경)
+func _check_deploy() -> void:
+	print("[병력 재배치]")
+	var world := World.create_new(190)
+	var realm := world.realms[world.cities[NANPI].realm]
+	world.cities[7].realm = realm.id  # 북평·평원도 원소 땅으로 → 남피는 안쪽 성
+	world.cities[PINGYUAN].realm = realm.id
+	_expect("남피는 안쪽 성, 업은 국경 성", not AiDeploy.is_frontier(world, NANPI) and AiDeploy.is_frontier(world, 5))
+	var before: float = world.cities[NANPI].census.soldiers
+	AiDeploy.plan(world, realm)
+	var moving: Army = null
+	for a in world.war.armies:
+		if a.home_city == NANPI and a.realm == realm.id:
+			moving = a
+	_expect("안쪽 성 병사를 국경 성으로 보냄", moving != null and AiDeploy.is_frontier(world, moving.target_city)
+			and moving.alive_count() >= int(before * (1.0 - GameConfig.AI_INTERIOR_KEEP)) - GameConfig.EXPEDITION_STEP,
+			"%d명 → %s" % [moving.alive_count() if moving else 0, world.cities[moving.target_city].name if moving else "-"])

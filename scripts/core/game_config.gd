@@ -639,6 +639,11 @@ const AI_THINK_DAY := 2
 const AI_WAR_START_DAY := 90
 ## 한 번 출정한 세력은 이 일수 동안 새로 출정하지 않음
 const AI_WAR_COOLDOWN_DAYS := 60
+## AI 재배치: 안쪽 성(적과 맞닿지 않은 성)은 병사의 이 비율만 남기고 나머지를 국경 성으로 보냄 (AiDeploy, 2026-12-20)
+const AI_INTERIOR_KEEP := 0.3
+## AI 출정: 병력을 모을 내 성 수 최대 / 가장 가까운 성보다 이 일수 넘게 먼 성은 빼서 비슷한 때 닿게 함 (2026-12-20)
+const AI_ATTACK_MAX_CITIES := 3
+const AI_ATTACK_JOIN_DAYS := 10
 ## AI 출정 기회 (2026-12-20 사용자 결정, AiOpportunity): 기준(AI_ATTACK_RATIO_*)에 곱해 낮춤
 ## ① 내 국력 ≥ 상대 세력 국력 × DOMINANT_RATIO 이고 목표 성 인구 ≥ PRIZE_POPULATION
 const AI_DOMINANT_RATIO := 2.0
@@ -925,6 +930,8 @@ const RELIEF_DONOR_DAYS := 180.0
 const RELIEF_LOSS := 0.1
 ## 이보다 적은 양은 보내지 않음
 const RELIEF_MIN_AMOUNT := 1000.0
+## 성을 빼앗은 날 새 주인이 곡식을 보내 채우는 양: 온 성 사람이 이 일수만큼 먹을 만큼 (FoodRelief.after_capture)
+const CAPTURE_RELIEF_DAYS := 90.0
 ## 알림: 식량이 줄고 있고 남은 식량이 이 일수 아래면 "식량이 줄고 있음"
 const FOOD_ALERT_DAYS := 90.0
 ## 알림: 인구가 인구 한계의 이만큼 이상이면 "땅이 빠듯함"
