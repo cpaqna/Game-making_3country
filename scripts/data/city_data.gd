@@ -18,6 +18,7 @@ var gold := 0.0     # 재화(금): 급여·외교·첩보 비용
 # 도시 상태 지표 (0~100)
 var security := 50.0   # 치안: 결혼·출산·유민 발생에 영향
 var base_security := 50.0  # 평소 치안 수준. 굶주림으로 떨어진 치안은 여기까지만 회복
+var hunger_security_loss := 0.0  # 굶주림으로 떨어진 치안 중 아직 안 돌아온 몫 (배부르면 빨리 돌아옴, 2026-12-21)
 var education := 0.0   # 학당 교화도: 14세 성인 발현 시 능력치·인재 출현 보정
 var bandits := 0       # 성 둘레의 도적 수 (매달 Bandits 가 셈)
 var bandit_loot := 0.0  # 도적에게 빼앗긴 식량 누계

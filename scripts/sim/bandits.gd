@@ -6,7 +6,7 @@ extends RefCounted
 ## - 생김: 전투에서 흩어져 쫓기지 않고 살아남은 병사(BattlePursuit.settle_fled)가
 ##   STRAGGLER_BANDIT_CHANCE 로 도적, STRAGGLER_REFUGEE_CHANCE 로 유민이 되고 나머지는 고향 성의 병사로 돌아감
 ## - 매달(BanditSystem):
-##   · 치안: 도적 100명당 BANDIT_SECURITY_LOSS 만큼 성 치안이 떨어짐
+##   · 치안: 성안 치안은 건드리지 않음 (사용자 결정 2026-12-21: 둘레 소성의 일)
 ##   · 노략: 도적 1명당 BANDIT_LOOT_FOOD 만큼 성 비축 식량을 빼앗아 감 (먹는 것은 유민처럼 들판에서)
 ##   · 토벌: 성에 남은 병사가 도적보다 많을수록 일부를 잡음 (반은 죽고 반은 붙잡혀 백성이 됨)
 ##   · 귀순: 치안이 좋을수록 BANDIT_RETURN_RATE 만큼 도적질을 그만두고 유민이 됨 (MigrationSystem 이 정착시킴)
@@ -62,14 +62,13 @@ static func monthly(world: World) -> void:
 		city.bandits = ids.size() - caught.size()
 
 
-## 치안 하락과 노략
+## 노략 (성 치안은 건드리지 않음, 사용자 결정 2026-12-21: 도적은 성안이 아니라 둘레 소성의 일 — 소성이 생기면 그쪽에 반영)
 static func _harm(world: World, city: CityData, n: int) -> void:
-	city.security = maxf(city.security - GameConfig.BANDIT_SECURITY_LOSS * n / 100.0, 0.0)
 	var loot := minf(city.food, n * GameConfig.BANDIT_LOOT_FOOD)
 	city.food -= loot
 	city.bandit_loot += loot
 	if city.realm == world.player_realm and n >= GameConfig.BANDIT_ALERT_COUNT:
-		FoodRelief.alert(world, city, "bandits", "%s 둘레에 도적 %d명이 들끓습니다 (치안 하락, 식량 노략). 병사를 성에 두면 토벌합니다" % [city.name, n])
+		FoodRelief.alert(world, city, "bandits", "%s 둘레에 도적 %d명이 들끓습니다 (식량 노략). 병사를 성에 두면 토벌합니다" % [city.name, n])
 
 
 ## 토벌: 성에 남은 병사 ÷ 도적 수에 비례해 일부를 잡음. 잡힌 사람 ID 목록

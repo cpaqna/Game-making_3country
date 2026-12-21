@@ -179,4 +179,3 @@ static func forage(world: World, army: Army) -> void:
 		return
 	city.food -= take
 	army.food += take
-	city.security = maxf(city.security - GameConfig.FORAGE_SECURITY_LOSS, 0.0)

@@ -191,13 +191,7 @@ func _apply_month_end(world: World) -> void:
 		civil_hunger.append(city.civil_hunger)
 		civil_death.append(clampf((city.civil_hunger - GameConfig.CIVIL_DEATH_START) / (1.0 - GameConfig.CIVIL_DEATH_START), 0.0, 1.0))
 		mil_hardship.append(city.military_hardship)
-		if city.civil_hunger > 0.0:
-			# 백성이 덜 먹으면 치안이 떨어짐
-			city.security = maxf(city.security - GameConfig.STARVE_SECURITY_LOSS * city.civil_hunger, 0.0)
-		elif city.security < city.base_security:
-			# 배불리 먹으면 치안이 평소 수준까지 회복 (유민을 받으면 조금 느림). 많이 떨어졌을수록 빨리 (전란 뒤 질서 회복)
-			var gain := GameConfig.FED_SECURITY_RECOVERY + (city.base_security - city.security) * GameConfig.SECURITY_RECOVERY_GAP_SHARE
-			city.security = minf(city.security + gain * PopulationPolicy.security_recovery_factor(city), city.base_security)
+		update_security(city)
 		city.starving_days = 0
 
 	# [속도] 9만 명 반복문이므로 배열을 지역 변수로 꺼내 고친 뒤 마지막에 한 번에 돌려놓습니다.
@@ -297,3 +291,23 @@ func _apply_month_end(world: World) -> void:
 	for id in to_kill:
 		world.cities[city_of[id]].count("starved")
 		LifecycleSystem.die(world, id)
+
+
+## 한 달 치안 변화 (매달 결산): 굶으면 떨어지고(그 몫은 따로 기억), 배부르면 굶주림 몫은 빨리, 나머지는 천천히 회복
+static func update_security(city: CityData) -> void:
+	if city.civil_hunger > 0.0:
+		# 백성이 덜 먹으면 치안이 떨어짐. 굶주림 탓으로 떨어진 몫은 따로 기억 (일시적, 사용자 결정 2026-12-21)
+		var before := city.security
+		city.security = maxf(city.security - GameConfig.STARVE_SECURITY_LOSS * city.civil_hunger, 0.0)
+		city.hunger_security_loss += before - city.security
+	elif city.security < city.base_security:
+		# 굶주림이 풀리면 굶주림 탓으로 떨어진 몫을 빨리 되돌림 (1년 안에 거의 다)
+		if city.hunger_security_loss > 0.0:
+			var back := maxf(city.hunger_security_loss * GameConfig.HUNGER_SECURITY_RETURN_SHARE, minf(1.0, city.hunger_security_loss))
+			city.hunger_security_loss -= back
+			city.security = minf(city.security + back, city.base_security)
+		# 나머지(함락 등)는 평소 수준까지 회복 (유민을 받으면 조금 느림). 많이 떨어졌을수록 빨리 (전란 뒤 질서 회복)
+		var gain := GameConfig.FED_SECURITY_RECOVERY + (city.base_security - city.security) * GameConfig.SECURITY_RECOVERY_GAP_SHARE
+		city.security = minf(city.security + gain * PopulationPolicy.security_recovery_factor(city), city.base_security)
+	if city.security >= city.base_security:
+		city.hunger_security_loss = 0.0
