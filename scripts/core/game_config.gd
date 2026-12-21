@@ -202,6 +202,9 @@ const STARVE_DEATH_CHANCE := 0.03   # 한 달 내내 굶으면 아동·노인·�
 const FED_STAMINA_RECOVERY := 10
 const FED_MORALE_RECOVERY := 5
 const FED_SECURITY_RECOVERY := 0.5
+## 치안이 평소보다 많이 떨어졌으면 그 차이의 이만큼을 달마다 더 회복 (2026-12-21: 빼앗긴 성의 치안이 0 근처에서
+## 10년 넘게 안 올라 백성이 계속 떠나고 유민이 정착 못 하던 문제. 0.04 → 차이가 한 해 반쯤에 절반으로)
+const SECURITY_RECOVERY_GAP_SHARE := 0.04
 ## 체력이 이 값 이하인 사람은 굶주림 사망 위험군
 const WEAK_STAMINA := 40
 
@@ -643,8 +646,35 @@ const AI_THINK_DAY := 2
 const AI_WAR_START_DAY := 90
 ## 한 번 출정한 세력은 이 일수 동안 새로 출정하지 않음
 const AI_WAR_COOLDOWN_DAYS := 60
+## AI 장기 판단 (사용자 결정 2026-12-21, AiStrategy). 세력 지력 = 군주 모사 × AI_WISDOM_RULER_WEIGHT + 모사 높은 문관 순서대로
+## AI_COUNCIL_WEIGHTS 의 가중 평균. 지력 AI_WISDOM_MIN 이하면 눈앞 이득만, AI_WISDOM_FULL 이상이면 장기 점수를 다 봄
+const AI_WISDOM_RULER_WEIGHT := 3.0
+const AI_COUNCIL_WEIGHTS := [2.0, 1.5, 1.0, 1.0, 0.5]
+const AI_WISDOM_MIN := 40.0
+const AI_WISDOM_FULL := 80.0
+## 지력이 낮을 때 장기 점수 항목마다 끼는 오차 (표준편차, × (1 - 내다보는 힘))
+const AI_JUDGE_NOISE := 0.6
+## 장기 점수 가중치: 방어선이 길어짐·두 번째 전선·주적 집중(덜어 줌)·회복 기간·빈집 위험·얻는 사람(덜어 줌)
+const AI_W_FRONTIER := 0.5
+const AI_W_SECOND_FRONT := 1.0
+const AI_W_FOCUS := 0.3
+const AI_W_RECOVERY := 0.5
+const AI_W_HOME_RISK := 1.0
+const AI_W_PRIZE := 0.5
+## 주적 = 이 날수 안에 싸운 세력 중 가장 센 세력
+const AI_MAIN_ENEMY_DAYS := 360
+## 회복 기간: 잃을 병사 = 아는 수비 × AI_EXPECTED_LOSS_PER_DEFENDER, 한 해에 다시 뽑을 병사 = 인구 × AI_RECRUIT_PER_YEAR,
+## AI_RECOVERY_REF_YEARS 년이면 항목 값 1
+const AI_EXPECTED_LOSS_PER_DEFENDER := 0.8
+const AI_RECRUIT_PER_YEAR := 0.02
+const AI_RECOVERY_REF_YEARS := 2.0
+## 장기 배율 범위 (기준 × 기회 배율에 곱함)
+const AI_STRATEGY_MULT_MIN := 0.5
+const AI_STRATEGY_MULT_MAX := 3.0
 ## AI 재배치: 안쪽 성(적과 맞닿지 않은 성)은 병사의 이 비율만 남기고 나머지를 국경 성으로 보냄 (AiDeploy, 2026-12-20)
 const AI_INTERIOR_KEEP := 0.3
+## 출정 준비 성으로 옮길 때 보내는 성 수레 중 함께 보낼 몫 (군량 수송 흐름도 앞으로 옮김, 2026-12-21)
+const AI_STAGE_CART_SHARE := 0.5
 ## AI 출정: 병력을 모을 내 성 수 최대 / 가장 가까운 성보다 이 일수 넘게 먼 성은 빼서 비슷한 때 닿게 함 (2026-12-20)
 const AI_ATTACK_MAX_CITIES := 3
 const AI_ATTACK_JOIN_DAYS := 10
@@ -673,6 +703,9 @@ const AI_GARRISON_KEEP_THREAT := 0.6
 const AI_MIN_ARMY := 300
 ## 성을 지키는 쪽의 힘을 병사 수의 몇 배로 볼지 (성벽·해자 때문에 공성은 어려움)
 const AI_SIEGE_DEFENSE_FACTOR := 2.0
+## 내다보는 세력(AiStrategy.foresight)은 포위전이면 성벽이 싸우지 않고 성안 병사가 오히려 빨리 굶는 것을 앎:
+## 수비 배수가 지력에 따라 AI_SIEGE_DEFENSE_FACTOR → 이 값으로 내려감 (2026-12-21, 장기 판단)
+const AI_BLOCKADE_DEFENSE_FACTOR := 1.0
 ## 출정 조건: 보낼 병력 ÷ (수비 병사 × 위 배수) 가 (기준 - 호전성 × 감소폭) 이상
 const AI_ATTACK_RATIO_BASE := 1.3
 const AI_ATTACK_RATIO_AGGRESSION := 0.6
@@ -684,6 +717,8 @@ const AI_SOLDIER_THREAT_BONUS := 0.04
 const AI_SOLDIER_FAMINE_CUT := 0.03
 const AI_SOLDIER_MIN := 0.03
 const AI_SOLDIER_MAX := 0.22
+## 국경 성 병사 목표 ≥ 지금 병사 비율 × 이 값 (AiDeploy 로 옮겨 온 병사가 인구 조사 때 백성으로 돌아가지 않게, 2026-12-21)
+const AI_FRONTIER_HOLD_MARGIN := 1.0
 ## 비축 식량이 이 일수보다 적으면 "식량 부족"으로 판단
 const AI_FOOD_LOW_DAYS := 90
 

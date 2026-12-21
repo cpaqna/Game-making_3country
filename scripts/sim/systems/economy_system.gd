@@ -195,9 +195,9 @@ func _apply_month_end(world: World) -> void:
 			# 백성이 덜 먹으면 치안이 떨어짐
 			city.security = maxf(city.security - GameConfig.STARVE_SECURITY_LOSS * city.civil_hunger, 0.0)
 		elif city.security < city.base_security:
-			# 배불리 먹으면 치안이 평소 수준까지 천천히 회복 (유민을 받으면 조금 느림)
-			city.security = minf(city.security + GameConfig.FED_SECURITY_RECOVERY * PopulationPolicy.security_recovery_factor(city),
-					city.base_security)
+			# 배불리 먹으면 치안이 평소 수준까지 회복 (유민을 받으면 조금 느림). 많이 떨어졌을수록 빨리 (전란 뒤 질서 회복)
+			var gain := GameConfig.FED_SECURITY_RECOVERY + (city.base_security - city.security) * GameConfig.SECURITY_RECOVERY_GAP_SHARE
+			city.security = minf(city.security + gain * PopulationPolicy.security_recovery_factor(city), city.base_security)
 		city.starving_days = 0
 
 	# [속도] 9만 명 반복문이므로 배열을 지역 변수로 꺼내 고친 뒤 마지막에 한 번에 돌려놓습니다.

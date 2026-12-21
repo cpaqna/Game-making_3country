@@ -40,6 +40,22 @@ static func line_net_share(march: float) -> float:
 	return 1.0 - crew_food / GameConfig.CART_CAPACITY
 
 
+## src 에서 dst 까지 수송대가 군량을 건넬 수 있는 보급선인지 (AI_SUPPLY_MIN_NET 이상 남음)
+static func line_ok(world: World, src: int, dst: int) -> bool:
+	var path := Realms.find_path(world, src, dst)
+	return not path.is_empty() and line_net_share(Realms.path_days(world, path) / GameConfig.CART_SPEED_FACTOR) >= GameConfig.AI_SUPPLY_MIN_NET
+
+
+## 병사 1명을 포위 동안 먹이는 데 늘 길 위에 있어야 하는 수레 수 (src → dst 수송대 흐름, reach_count 와 같은 셈)
+static func flow_carts_per_soldier(world: World, src: int, dst: int) -> float:
+	var path := Realms.find_path(world, src, dst)
+	if path.is_empty():
+		return 0.0
+	var march := Realms.path_days(world, path) / GameConfig.CART_SPEED_FACTOR
+	var need_per_day := (GameConfig.MARCH_FOOD_MULTIPLIER - GameConfig.FORAGE_PER_SOLDIER) * GameConfig.FOOD_PER_PERSON_PER_DAY
+	return need_per_day * 2.0 * march / (GameConfig.CART_CAPACITY * maxf(line_net_share(march), 0.01))
+
+
 ## AI 출정 한도: src 에서 dst 까지 치중대를 끌고 가 도착할 때 군량이 남고, 그 뒤에도 수송대로 먹일 수 있는 병사 수.
 ## 보급선이 너무 길면(수송대가 AI_SUPPLY_MIN_NET 도 못 건넴) 0. 아니면 도시 수레·식량으로 치중대를 꾸리고,
 ## 포위 동안 수송대 흐름(오가는 데 걸리는 날 × 하루 군량 ÷ 한 대가 건네는 양)을 댈 수 있는 만큼 (want 이하)

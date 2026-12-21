@@ -20,6 +20,11 @@ var description := ""
 var aggression := 0.5
 ## AI: 이 날짜 전에는 새로 출정하지 않음 (한 번 출정한 뒤 쉬는 기간)
 var ai_next_war_day := 0
+## AI: 세력 지력 (군주·높은 문관 모사의 가중 평균, 매달 AiStrategy.update_wisdom). 높을수록 출정을 멀리 내다봄
+var ai_wisdom := 0.0
+## AI 출정 준비 (2026-12-21, AiStrategy): 다음에 칠 성과 그 앞에서 병력·수레를 모을 내 성 (-1 = 없음)
+var ai_stage_target := -1
+var ai_stage_city := -1
 ## AI 가 기억하는 다른 성의 병사 수: 도시 ID → [병사 수, 알아낸 날] (Phase 4-⑥, Intel.remember)
 var known_soldiers := {}
 ## 신의 (0~100, Phase 4-⑥ 외교). 동맹을 배신하면 크게 깎이고, 낮으면 아무도 동맹을 맺지 않거나 더 큰 예물을 요구

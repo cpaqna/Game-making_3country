@@ -7,11 +7,12 @@ extends RefCounted
 ##   - 가까운 내 성부터 최대 AI_ATTACK_MAX_CITIES 곳의 병력을 모아 함께 보냄 (비슷한 때 닿는 성만, 2026-12-20)
 ##   - 보낼 병력 = 출발 도시 병사 × (1 - 남길 비율). 위협받는 도시는 더 많이 남김
 ##     단 치중대 수레·식량으로 꾸릴 수 있는 만큼만, 수송대가 닿지 못할 만큼 먼 곳은 후보에서 뺌 (Supply.reach_count)
-##   - 수비 힘 = 목표 도시 병사(아는 만큼: Intel.believed_soldiers) × AI_SIEGE_DEFENSE_FACTOR (성벽·해자)
+##   - 수비 힘 = 목표 도시 병사(아는 만큼: Intel.believed_soldiers) × AI_SIEGE_DEFENSE_FACTOR (성벽·해자; 지력이 높으면 포위전을 알아 AI_BLOCKADE_DEFENSE_FACTOR 쪽으로, AiStrategy.defense_factor)
 ##   - 보낼 병력 ÷ 수비 힘 이 (기준 - 호전성 × 감소폭) 이상이어야 출정
 ##     기회가 있으면 기준을 낮춤: 강할 때 큰 성·굶주린 성·빈집. 커진 이웃에는 다른 적과 싸우는 틈이 아니면 안 나섬 (AiOpportunity)
 ##   - 그래도 모자라거나 보급선이 너무 먼 곳: 수비가 AI_RAID_MAX_DEFENDERS 이하면 치중대만으로 닿는 성 하나가
 ##     수비 힘 × AI_RAID_RATIO 를 보내 닿자마자 강습 (_raid, 2026-12-20)
+##   - 장기 판단(AiStrategy, 2026-12-21): 세력 지력이 높을수록 기준에 장기 배율을 곱함 (방어선·두 번째 전선·회복·빈집 위험)
 ##   - 그런 후보 중 "힘의 비율 × 목표 인구 ÷ 거리 ÷ 기회 배율" 이 가장 큰 곳 한 곳만 공격
 ## 이미 출정한 도시, 이미 노리는 목표, 다른 군대가 공성 중인 도시는 건너뜁니다.
 
@@ -39,6 +40,10 @@ static func plan(world: World, realm: RealmData) -> void:
 	var best_plan: Array = []
 	var best_reasons := PackedStringArray()
 	var best_assault := false
+	# 출정 준비 (2026-12-21): 지력이 있는 세력은 아직 못 치는 성 중 가장 탐나는 곳 앞에 병력·수레를 모음 (AiDeploy)
+	var plans_ahead := AiStrategy.foresight(realm) > 0.0
+	var wish_score := 0.0
+	var wish_dst := -1
 	for dst in _candidates(world, realm.id):
 		var target := world.cities[dst]
 		# 기회 (2026-12-20 사용자 결정): 강할 때 큰 성·굶주린 성·빈집이면 기준을 낮추고, 커진 이웃에는 혼자 안 나섬
@@ -52,24 +57,36 @@ static func plan(world: World, realm: RealmData) -> void:
 		# 여러 성의 병력을 모음 (2026-12-20: 성 하나로만 치다 큰 세력도 멈추던 문제). 치중대·수송대로 먹일 수 있는 만큼만
 		var gathered := _gather(world, spare, dst)
 		var total := _total(gathered)
-		var ratio := total / maxf(believed * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)
+		var ratio := total / maxf(believed * AiStrategy.defense_factor(realm), 1.0)
 		var assault := false
-		if total < GameConfig.AI_MIN_ARMY or ratio < need * opp.mult:
+		# 장기 판단 (2026-12-21): 지력이 높을수록 방어선·두 번째 전선·회복·빈집 위험을 따져 기준을 올리거나 내림
+		var strat := AiStrategy.assess(world, realm, dst, gathered if not gathered.is_empty() else _raid(world, spare, dst, believed), believed)
+		var bar: float = need * opp.mult * strat.mult
+		if plans_ahead and _supplied_stage(world, realm.id, dst) >= 0:
+			var wish: float = (target.census.population + 1000) / maxf(believed * AiStrategy.defense_factor(realm), 100.0) / opp.mult / strat.mult
+			if wish > wish_score:
+				wish_score = wish
+				wish_dst = dst
+		if total < GameConfig.AI_MIN_ARMY or ratio < bar:
 			# 오래 포위할 보급선은 안 되지만 수비가 아주 적으면: 치중대만 끌고 가 닿자마자 치는 짧은 출정 (2026-12-20, 장안 문제)
 			gathered = _raid(world, spare, dst, believed)
 			total = _total(gathered)
 			if total < GameConfig.AI_MIN_ARMY:
 				continue
 			ratio = total / maxf(believed * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)
+			if ratio < GameConfig.AI_RAID_RATIO * strat.mult:
+				continue  # 장기로 보면 안 칠 곳
 			assault = true
 		# 기회가 클수록(기준이 많이 낮아질수록), 가까울수록, 클수록 먼저 고름
-		var score: float = minf(ratio, 4.0) * (target.census.population + 1000) / maxf(gathered[0][2], 1) / opp.mult
+		var score: float = minf(ratio, 4.0) * (target.census.population + 1000) / maxf(gathered[0][2], 1) / opp.mult / strat.mult
 		if score > best_score:
 			best_score = score
 			best_dst = dst
 			best_plan = gathered
 			best_reasons = opp.reasons
 			best_assault = assault
+	realm.ai_stage_target = wish_dst
+	realm.ai_stage_city = _supplied_stage(world, realm.id, wish_dst) if wish_dst >= 0 else -1
 	if best_dst < 0:
 		return
 	var sent := 0
@@ -89,6 +106,29 @@ static func plan(world: World, realm: RealmData) -> void:
 	if best_plan.size() > 1 or why != "":
 		world.war.add_log(world, "%s, %d개 성에서 %d명을 모아 %s을(를) 침%s" % [realm.name, best_plan.size(), sent,
 				world.cities[best_dst].name, why])
+
+
+## dst 를 치러 갈 때 병력을 모을 내 성: dst 와 길로 맞닿은 내 성 중 길이 가장 짧은 성 (없으면 -1)
+static func stage_for(world: World, realm_id: int, dst: int) -> int:
+	var best := -1
+	var best_days := INF
+	for c in world.cities[dst].neighbors:
+		if world.cities[c].realm != realm_id:
+			continue
+		var p := Realms.find_path(world, c, dst)
+		if p.is_empty():
+			continue
+		var d := Realms.path_days(world, p)
+		if d < best_days:
+			best_days = d
+			best = c
+	return best
+
+
+## 보급선이 닿는 준비 성 (stage_for 가 수송대로 dst 까지 먹일 수 있는 길이면 그 성, 아니면 -1)
+static func _supplied_stage(world: World, realm_id: int, dst: int) -> int:
+	var stage := stage_for(world, realm_id, dst)
+	return stage if stage >= 0 and Supply.line_ok(world, stage, dst) else -1
 
 
 ## 칠 만한 성: 내 성과 길로 바로 이어진, 우리 편이 아니고 아직 노리지 않았고 포위되지 않은 성

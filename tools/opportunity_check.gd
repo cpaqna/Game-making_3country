@@ -3,6 +3,7 @@ extends SceneTree
 ## 평소 기준·강할 때 큰 성·굶주린 성·빈집·너무 강한 세력은 안 침·커진 이웃은 바쁠 때만·강한 이웃이 바쁜 틈에 약소국
 ## + 여러 성 병력 모으기·갓 빼앗은 성의 빈 창고 채우기·안쪽 성 병력을 국경으로 재배치
 ## + 보급선이 먼 성이라도 수비가 아주 적으면 치중대만 끌고 가 바로 강습 (장안 문제)
+## + 장기 판단(2026-12-21, AiStrategy): 세력 지력 가중 평균·지력이 낮으면 눈앞만·두 번째 전선·주적 집중·빈집 위험·방어선
 ## 실행: godot --headless --path . --script res://tools/opportunity_check.gd   (몇 초, 실패 시 종료코드 1)
 ##
 ## 전국 지도(seed 190). "나" = 진류(0)의 조조군, 목표 = 평원(2)의 유비군. 내 성 교화도를 아주 높여 모든 성을 안다고 둠.
@@ -20,6 +21,7 @@ func _init() -> void:
 	_check_gather_and_capture()
 	_check_deploy()
 	_check_raid()
+	_check_strategy()
 	print("결과: %s" % ("모두 통과" if _failed == 0 else "%d개 실패" % _failed))
 	quit(1 if _failed > 0 else 0)
 
@@ -211,3 +213,53 @@ func _check_raid() -> void:
 	wc.carts = 1000
 	var army := Expedition.dispatch(world, WAN, 400, CHANGAN, true, -1, 0, 0, true)
 	_expect("기습 강습 군대는 도착 즉시 강습", army != null and army.assault_on_arrival)
+
+
+func _check_strategy() -> void:
+	print("[장기 판단]")
+	var world := _fresh()
+	var me := world.realms[world.cities[JINLIU].realm]
+	var enemy := world.cities[PINGYUAN].realm  # 유비군
+	var other := world.cities[13].realm        # 하비 도겸군
+	# 지력 가중 평균: 군주 80 × 군주 가중 + 문관 60·40 × 순서 가중
+	var rid := me.ruler_id
+	world.store.politics[rid] = 80
+	var w := AiStrategy.wisdom_of(world, me, [40, 60])
+	var cw: Array = GameConfig.AI_COUNCIL_WEIGHTS
+	var want: float = (80.0 * GameConfig.AI_WISDOM_RULER_WEIGHT + 60.0 * cw[0] + 40.0 * cw[1]) / (GameConfig.AI_WISDOM_RULER_WEIGHT + cw[0] + cw[1])
+	_expect("세력 지력 = 군주·높은 문관 순 가중 평균", is_equal_approx(w, want), "%.1f (기대 %.1f)" % [w, want])
+	AiStrategy.update_wisdom(world)
+	_expect("매달 모든 세력의 지력을 셈", me.ai_wisdom > 0.0, "%.1f" % me.ai_wisdom)
+
+	_set_soldiers(world, me.id, 1000.0)
+	_set_soldiers(world, enemy, 1500.0)
+	_set_soldiers(world, other, 300.0)
+	var plan := [[JINLIU, 400, 5]]
+	# 지력이 아주 낮으면 장기 배율 없음 (눈앞 이득만)
+	me.ai_wisdom = 0.0
+	var a := AiStrategy.assess(world, me, 13, plan, 300.0)
+	_expect("지력이 낮으면 눈앞 이득만 봄 (배율 1)", is_equal_approx(a.mult, 1.0), str(a.mult))
+	# 지력이 아주 높으면(오차 없음) 유비와 싸우는 중에 도겸을 치는 것은 두 번째 전선
+	me.ai_wisdom = 100.0
+	world.diplomacy.mark_war(me.id, enemy, world.today)
+	_expect("최근 싸운 가장 센 세력이 주적", AiStrategy.main_enemy(world, me.id) == enemy)
+	var second := AiStrategy.assess(world, me, 13, plan, 300.0)
+	var focus := AiStrategy.assess(world, me, PINGYUAN, plan, 300.0)
+	_expect("주적과 싸우는 중 딴 세력을 치면 두 번째 전선 벌점", second.terms["두 번째 전선"] > 0.0, str(second.terms))
+	_expect("주적의 성을 치는 편이 덜 꺼려짐", focus.terms["주적 집중"] > 0.0 and focus.mult < second.mult,
+		"주적 ×%.2f · 딴 세력 ×%.2f" % [focus.mult, second.mult])
+	var calm := AiStrategy.assess(world, me, 13, plan, 300.0)
+	world.diplomacy.last_war.clear()
+	calm = AiStrategy.assess(world, me, 13, plan, 300.0)
+	_expect("주적이 없으면 두 번째 전선 벌점 없음", calm.terms["두 번째 전선"] == 0.0 and calm.mult < second.mult,
+		"×%.2f" % calm.mult)
+	# 빈집 위험: 센 이웃 옆 성의 병사를 거의 다 빼면 벌점
+	_set_soldiers(world, enemy, 5000.0)
+	var light := AiStrategy.assess(world, me, 13, [[JINLIU, 100, 5]], 300.0)
+	var heavy := AiStrategy.assess(world, me, 13, [[JINLIU, 990, 5]], 300.0)
+	_expect("센 이웃 옆 성을 비우면 빈집 위험이 큼", heavy.terms["빈집 위험"] > light.terms["빈집 위험"],
+		"조금 %.2f · 거의 다 %.2f" % [light.terms["빈집 위험"], heavy.terms["빈집 위험"]])
+	# 중간 지력: 배율이 1과 아주 높은 지력 사이 쪽으로 (오차가 있어 범위만 봄)
+	me.ai_wisdom = (GameConfig.AI_WISDOM_MIN + GameConfig.AI_WISDOM_FULL) * 0.5
+	var mid := AiStrategy.assess(world, me, 13, plan, 300.0)
+	_expect("배율은 정한 범위 안", mid.mult >= GameConfig.AI_STRATEGY_MULT_MIN and mid.mult <= GameConfig.AI_STRATEGY_MULT_MAX, "×%.2f" % mid.mult)

@@ -101,7 +101,7 @@ static func enter_city(world: World, army: Army, city_id: int) -> void:
 		city.horses += u.horses
 		u.horses = 0
 	# 치중대는 고향(내 도시일 때)으로 돌아가 원래 살던 곳에 풀림. 고향을 잃었으면 이 도시로
-	var home := army.home_city if world.cities[army.home_city].realm == army.realm else city_id
+	var home := army.home_city if world.cities[army.home_city].realm == army.realm and not army.settle_train else city_id
 	Supply.release_train(world, army, home)
 	city.food += army.food
 	army.food = 0.0
