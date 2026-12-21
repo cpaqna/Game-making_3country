@@ -37,7 +37,9 @@ static func refresh(city: CityData) -> void:
 	f.farm_tiles = int(counts.get(S.FARMLAND, 0))
 	f.school_tiles = int(counts.get(S.SCHOOL, 0))
 	f.housing_tiles = int(counts.get(S.HOUSING, 0))
-	f.farm_capacity = f.farm_tiles * GameConfig.FARMERS_PER_FARM_TILE
+	# 농업 한계(farm_limit)를 넘는 농경지는 놀림 (땅의 생산력 한계, 2026-12-21)
+	var worked: int = mini(f.farm_tiles, city.farm_limit) if city.farm_limit > 0 else f.farm_tiles
+	f.farm_capacity = worked * GameConfig.FARMERS_PER_FARM_TILE
 	f.housing_capacity = f.housing_tiles * GameConfig.PEOPLE_PER_HOUSING_TILE
 	f.farm_cover = _cover(f.farm_capacity, int(c.get("farmers", 0)))
 	f.crowding = settled_people(city) / maxf(f.housing_capacity, 1.0)
