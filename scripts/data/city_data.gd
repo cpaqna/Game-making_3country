@@ -18,6 +18,7 @@ var gold := 0.0     # 재화(금): 급여·외교·첩보 비용
 # 도시 상태 지표 (0~100)
 var security := 50.0   # 치안: 결혼·출산·유민 발생에 영향
 var base_security := 50.0  # 평소 치안 수준. 굶주림으로 떨어진 치안은 여기까지만 회복
+var hunger_security_loss := 0.0  # 굶주림으로 떨어진 치안 중 아직 안 돌아온 몫 (배부르면 빨리 돌아옴, 2026-12-21)
 var education := 0.0   # 학당 교화도: 14세 성인 발현 시 능력치·인재 출현 보정
 var bandits := 0       # 성 둘레의 도적 수 (매달 Bandits 가 셈)
 var bandit_loot := 0.0  # 도적에게 빼앗긴 식량 누계
@@ -52,7 +53,7 @@ var census := {"population": 0, "adults": 0, "farm_power": 0.0, "commerce_power"
 var carts := 0
 ## 배 수 (강가 도시만, 물길 수송용)
 var boats := 0
-## 말 수 (기병용, 매우 비쌈). 말 산지(horse_land)는 처음 많고 매달 새끼를 침. 이번 달 시장에서 산 말 수
+## 말 수 (기병용, 매우 비쌈). 말 산지(horse_land)는 처음 많고 값이 쌈. 새끼는 성마다 horse_breed 만큼 (2026-12-20 지역별)
 var horses := 0
 ## 성벽·성문 내구도(0~100%), 모자란 관리를 금으로 메울지, 성벽·성문 칸 수(매달 셈) (Walls)
 var wall_condition := 100.0
@@ -77,6 +78,7 @@ var import_rate := 0.0
 ## 백성 한 사람이 하루 거두는 식량 (인구 한계 계산용, 천천히 따라가는 평균)
 var farm_yield := 0.0
 var horse_land := false
+var horse_breed := 0.0  # 한 달 번식률 (cities.json, 북방·서북 목장이 높고 강남은 0)
 var horses_bought := 0
 var horses_sold := 0   # 이번 달 판 말 (HORSE_SELL_PER_MONTH 까지)
 
@@ -210,6 +212,7 @@ static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	if str(c.map_settings.get("river", "none")) != "none":
 		c.boats = int(c.start_population * GameConfig.BOATS_PER_PERSON)
 	c.horse_land = bool(d.get("horse_land", false))
+	c.horse_breed = float(d.get("horse_breed", 0.0))
 	c.agri = float(d.get("agri", 1.0))
 	c.commerce = float(d.get("commerce", 1.0))  # 말 수는 병사가 정해진 뒤 Horses.give_start 가 채움
 	return c

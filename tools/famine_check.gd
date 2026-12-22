@@ -8,6 +8,7 @@ var failures := 0
 func _init() -> void:
 	_check_vital_table()
 	_check_peacetime_growth()
+	_check_hunger_security()
 	_check_famine()
 	_check_relief()
 	_check_alerts()
@@ -72,7 +73,7 @@ func _check_peacetime_growth() -> void:
 			deaths += c.last_year.deaths
 	var end := _total_pop(world)
 	var rate := pow(float(end) / start, 0.1) - 1.0
-	_expect("평시 인구 증가 1년 0.5~2%", rate >= 0.005 and rate <= 0.02,
+	_expect("평시 인구 증가 1년 1.2~2% (사용자 결정 2026-12-21: 약 1.5%)", rate >= 0.012 and rate <= 0.02,
 		"%d → %d명, 1년 %.2f%% (10년 출생 %d, 사망 %d)" % [start, end, rate * 100, births, deaths])
 	var cbr := births / 10.0 / ((start + end) / 2.0) * 1000.0
 	var cdr := deaths / 10.0 / ((start + end) / 2.0) * 1000.0
@@ -171,3 +172,25 @@ func _total_pop(world: World) -> int:
 	for c in world.cities:
 		n += c.census.population
 	return n
+
+
+## 굶주림 치안 저하는 일시적: 굶주림이 풀리면 1년 안에 거의 돌아옴 (사용자 결정 2026-12-21)
+func _check_hunger_security() -> void:
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
+	var city := world.cities[0]
+	city.base_security = 70.0
+	city.security = 70.0
+	city.civil_hunger = 1.0
+	for m in 4:
+		EconomySystem.update_security(city)
+	var low := city.security
+	city.civil_hunger = 0.0
+	for m in 12:
+		EconomySystem.update_security(city)
+	_expect("굶주림으로 떨어진 치안이 1년 안에 돌아옴", low <= 70.0 - 3.0 * GameConfig.STARVE_SECURITY_LOSS and city.security >= 69.0,
+		"4달 굶주림 %.0f → 1년 뒤 %.1f" % [low, city.security])
+	city.security = 30.0  # 함락 등 다른 까닭의 저하는 천천히
+	city.hunger_security_loss = 0.0
+	for m in 12:
+		EconomySystem.update_security(city)
+	_expect("다른 까닭(함락 등)으로 떨어진 치안은 더 천천히", city.security < 69.0 and city.security > 40.0, "30 → 1년 뒤 %.1f" % city.security)

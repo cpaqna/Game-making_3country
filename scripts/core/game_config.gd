@@ -116,10 +116,11 @@ const DASHBOARD_REFRESH_INTERVAL := 0.5
 ## 생일마다 "방금 보낸 한 해"(만 나이 - 1)로 검사하므로, 0세 줄 = 첫돌 전 영아 사망입니다.
 ## 사용자 결정 (2026-12-13): 어른이 된 사람은 60세 안팎까지 살아 장수가 오래 활약하게 하고,
 ## 인구 증가는 높은 영아·유아 사망으로 맞춤 (전근대 기록: 영아 사망 200~300‰, 15세까지 절반 남짓 생존).
-##   영아 33%, 1~4세 해마다 8% → 15세까지 사는 아이 약 42%. 15세 어른은 평균 약 60세에 죽음.
+##   영아 26%, 1~4세 해마다 6% → 15세까지 사는 아이 약 50%. 15세 어른은 평균 약 60세에 죽음.
+## 사용자 결정 (2026-12-21): 평시 증가율 1년 약 1.5% (역사 장기 평균 1% 안팎에는 전쟁·기근 사망이 들어 있으므로 평시는 더 높음).
 const YEARLY_DEATH_CHANCE := [
-	[0, 0.33],    # 0세: 영아 (첫돌 전)
-	[4, 0.08],    # 1~4세: 유아
+	[0, 0.26],    # 0세: 영아 (첫돌 전)
+	[4, 0.06],    # 1~4세: 유아
 	[13, 0.015],  # 5~13세
 	[45, 0.008],  # 14~45세: 청장년
 	[59, 0.015],  # 46~59세
@@ -202,6 +203,12 @@ const STARVE_DEATH_CHANCE := 0.03   # 한 달 내내 굶으면 아동·노인·�
 const FED_STAMINA_RECOVERY := 10
 const FED_MORALE_RECOVERY := 5
 const FED_SECURITY_RECOVERY := 0.5
+## 치안이 평소보다 많이 떨어졌으면 그 차이의 이만큼을 달마다 더 회복 (2026-12-21: 빼앗긴 성의 치안이 0 근처에서
+## 10년 넘게 안 올라 백성이 계속 떠나고 유민이 정착 못 하던 문제. 0.04 → 차이가 한 해 반쯤에 절반으로)
+const SECURITY_RECOVERY_GAP_SHARE := 0.04
+## 굶주림으로 떨어진 치안은 따로 기억해 두었다가(CityData.hunger_security_loss) 배가 부른 달마다 그 남은 몫의 이만큼씩 되돌림
+## (사용자 결정 2026-12-21: 굶주림 치안 저하는 일시적, 해소되면 1년 안에 회복. 0.3 → 12달 뒤 1.4%만 남음)
+const HUNGER_SECURITY_RETURN_SHARE := 0.3
 ## 체력이 이 값 이하인 사람은 굶주림 사망 위험군
 const WEAK_STAMINA := 40
 
@@ -395,8 +402,6 @@ const REGROUP_CHANCE := 0.6
 ## 쫓기지 않고 살아남은 흩어진 병사(이긴 쪽 중 대열로 못 돌아온 사람 포함)가 도적·유민이 될 확률 (나머지는 고향 성 병사로)
 const STRAGGLER_BANDIT_CHANCE := 0.25
 const STRAGGLER_REFUGEE_CHANCE := 0.35
-## 도적 100명당 한 달에 떨어지는 성 치안
-const BANDIT_SECURITY_LOSS := 2.0
 ## 도적 1명이 한 달에 성 비축에서 빼앗는 식량
 const BANDIT_LOOT_FOOD := 10.0
 ## 토벌: 한 달에 잡히는 도적 비율 = 성에 남은 병사 ÷ 도적 × 이 값 (최대 BANDIT_SUPPRESS_MAX). 잡힌 도적 중 죽는 비율
@@ -643,8 +648,35 @@ const AI_THINK_DAY := 2
 const AI_WAR_START_DAY := 90
 ## 한 번 출정한 세력은 이 일수 동안 새로 출정하지 않음
 const AI_WAR_COOLDOWN_DAYS := 60
+## AI 장기 판단 (사용자 결정 2026-12-21, AiStrategy). 세력 지력 = 군주 모사 × AI_WISDOM_RULER_WEIGHT + 모사 높은 문관 순서대로
+## AI_COUNCIL_WEIGHTS 의 가중 평균. 지력 AI_WISDOM_MIN 이하면 눈앞 이득만, AI_WISDOM_FULL 이상이면 장기 점수를 다 봄
+const AI_WISDOM_RULER_WEIGHT := 3.0
+const AI_COUNCIL_WEIGHTS := [2.0, 1.5, 1.0, 1.0, 0.5]
+const AI_WISDOM_MIN := 40.0
+const AI_WISDOM_FULL := 80.0
+## 지력이 낮을 때 장기 점수 항목마다 끼는 오차 (표준편차, × (1 - 내다보는 힘))
+const AI_JUDGE_NOISE := 0.6
+## 장기 점수 가중치: 방어선이 길어짐·두 번째 전선·주적 집중(덜어 줌)·회복 기간·빈집 위험·얻는 사람(덜어 줌)
+const AI_W_FRONTIER := 0.5
+const AI_W_SECOND_FRONT := 1.0
+const AI_W_FOCUS := 0.3
+const AI_W_RECOVERY := 0.5
+const AI_W_HOME_RISK := 1.0
+const AI_W_PRIZE := 0.5
+## 주적 = 이 날수 안에 싸운 세력 중 가장 센 세력
+const AI_MAIN_ENEMY_DAYS := 360
+## 회복 기간: 잃을 병사 = 아는 수비 × AI_EXPECTED_LOSS_PER_DEFENDER, 한 해에 다시 뽑을 병사 = 인구 × AI_RECRUIT_PER_YEAR,
+## AI_RECOVERY_REF_YEARS 년이면 항목 값 1
+const AI_EXPECTED_LOSS_PER_DEFENDER := 0.8
+const AI_RECRUIT_PER_YEAR := 0.02
+const AI_RECOVERY_REF_YEARS := 2.0
+## 장기 배율 범위 (기준 × 기회 배율에 곱함)
+const AI_STRATEGY_MULT_MIN := 0.5
+const AI_STRATEGY_MULT_MAX := 3.0
 ## AI 재배치: 안쪽 성(적과 맞닿지 않은 성)은 병사의 이 비율만 남기고 나머지를 국경 성으로 보냄 (AiDeploy, 2026-12-20)
 const AI_INTERIOR_KEEP := 0.3
+## 출정 준비 성으로 옮길 때 보내는 성 수레 중 함께 보낼 몫 (군량 수송 흐름도 앞으로 옮김, 2026-12-21)
+const AI_STAGE_CART_SHARE := 0.5
 ## AI 출정: 병력을 모을 내 성 수 최대 / 가장 가까운 성보다 이 일수 넘게 먼 성은 빼서 비슷한 때 닿게 함 (2026-12-20)
 const AI_ATTACK_MAX_CITIES := 3
 const AI_ATTACK_JOIN_DAYS := 10
@@ -673,6 +705,9 @@ const AI_GARRISON_KEEP_THREAT := 0.6
 const AI_MIN_ARMY := 300
 ## 성을 지키는 쪽의 힘을 병사 수의 몇 배로 볼지 (성벽·해자 때문에 공성은 어려움)
 const AI_SIEGE_DEFENSE_FACTOR := 2.0
+## 내다보는 세력(AiStrategy.foresight)은 포위전이면 성벽이 싸우지 않고 성안 병사가 오히려 빨리 굶는 것을 앎:
+## 수비 배수가 지력에 따라 AI_SIEGE_DEFENSE_FACTOR → 이 값으로 내려감 (2026-12-21, 장기 판단)
+const AI_BLOCKADE_DEFENSE_FACTOR := 1.0
 ## 출정 조건: 보낼 병력 ÷ (수비 병사 × 위 배수) 가 (기준 - 호전성 × 감소폭) 이상
 const AI_ATTACK_RATIO_BASE := 1.3
 const AI_ATTACK_RATIO_AGGRESSION := 0.6
@@ -684,6 +719,8 @@ const AI_SOLDIER_THREAT_BONUS := 0.04
 const AI_SOLDIER_FAMINE_CUT := 0.03
 const AI_SOLDIER_MIN := 0.03
 const AI_SOLDIER_MAX := 0.22
+## 국경 성 병사 목표 ≥ 지금 병사 비율 × 이 값 (AiDeploy 로 옮겨 온 병사가 인구 조사 때 백성으로 돌아가지 않게, 2026-12-21)
+const AI_FRONTIER_HOLD_MARGIN := 1.0
 ## 비축 식량이 이 일수보다 적으면 "식량 부족"으로 판단
 const AI_FOOD_LOW_DAYS := 90
 
@@ -751,10 +788,10 @@ const BOAT_SPEED_FACTOR := 1.0
 ## 강가 도시(지도에 강이 있는 도시)가 가진 배 수 = 인구 × 이 값
 const BOATS_PER_PERSON := 0.002
 ## 현지 조달: 적 도시 앞에 머무는 군대는 병사 1명당 하루 이만큼을 그 도시 들판에서 거둠 (도시 식량에서 빠짐)
-## 단 하루에 그 도시 식량의 FORAGE_MAX_SHARE 까지만, 거둘 때마다 치안이 FORAGE_SECURITY_LOSS 떨어짐
+## 단 하루에 그 도시 식량의 FORAGE_MAX_SHARE 까지만. 성 치안은 건드리지 않음 (사용자 결정 2026-12-21: 성 둘레 약탈은
+## 성안 치안이 아니라 둘레 소성의 일 — 소성(현성)이 생기면 그쪽에 반영)
 const FORAGE_PER_SOLDIER := 0.3
 const FORAGE_MAX_SHARE := 0.002
-const FORAGE_SECURITY_LOSS := 0.05
 
 
 # ─────────────────────────────────────────────
@@ -855,8 +892,10 @@ const HORSE_FOOD_PER_DAY := 2.0
 ## 처음 말 수 = 병사 수 × 이 비율. 말 산지(cities.json 의 horse_land)는 HORSE_LAND_START_SHARE
 const HORSE_START_SHARE := 0.03
 const HORSE_LAND_START_SHARE := 0.3
-## 말 산지는 매달 가진 말의 이 비율만큼 새끼를 침 (목장)
-const HORSE_BREED_PER_MONTH := 0.02
+## 번식률은 성마다 cities.json 의 horse_breed (사용자 결정 2026-12-20: 북방·서북 목장 0.02, 중원 0.001~0.002, 강남 0)
+## 말의 자연 감소 (사용자 결정 2026-12-20: 말도 나이가 있음): 매달 가진 말의 이 비율이 늙어 죽거나 부릴 수 없게 됨.
+## 군마로 부리는 기간을 약 12년(4~16살)으로 보고 한 해 약 7%. 전장에서 죽는 말은 따로(HORSE_LOSS_ON_DEATH)
+const HORSE_AGING_PER_MONTH := 0.006
 ## 목장 한도 (2026-12-20, 장안 문제: 말이 끝없이 불어나 성 비축을 다 먹고 군량이 끊겨 인구가 1/6로 줄었음):
 ## 말 수가 인구 × HORSE_PASTURE_PER_PERSON 이상이거나 비축 식량이 HORSE_BREED_MIN_FOOD_DAYS 일분 아래면 새끼를 치지 않음
 const HORSE_PASTURE_PER_PERSON := 0.05
@@ -895,6 +934,12 @@ const NATURAL_GROWTH_SHARE := 0.25
 ## 성마다 농업 한계(농경지 최대 칸) = 처음 농경지 × cities.json 의 agri(기본 1.0) × 이 배율
 ## 1.2 이면 시작 인구가 땅 한계의 약 70% (190년은 황건적 난 뒤라 땅이 남음). 평시 1%씩 늘면 수십 년 뒤 기근
 const FARM_LIMIT_FACTOR := 1.2
+## 실제 인구(140년 호구)가 있는 성의 농업 한계 (사용자 결정 2026-12-21: 땅의 생산력 이상으로 인구가 늘면 안 됨).
+## 후한 전성기 140년 인구를 그 땅이 먹여 살리는 한계에 가깝다고 보고, 한계 인구 = 140년 인구 × scale × 이 배율.
+## 처음 농경지 칸을 (한계 인구 ÷ 시작 인구)배 함. 난리 피해가 큰 중원은 다시 늘 여지가 크고, 피해가 없던 성도는 한계 가까이에서 시작
+## (이때는 agri 를 곱하지 않음: 땅의 넓이·비옥함은 이미 140년 인구에 들어 있음)
+const LAND_CAP_HISTORY_FACTOR := 1.1
+const LAND_CAP_MIN_START := 1.05
 ## 성마다 상업 한계(관시 최대 칸) = 처음 관시 × cities.json 의 commerce(기본 1.0) × 이 배율
 const MARKET_LIMIT_FACTOR := 2.0
 ## 나루터 최대 칸 (강가 도시) = 이 값 × commerce

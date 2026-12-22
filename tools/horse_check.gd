@@ -39,28 +39,52 @@ func _check_monthly(world: World) -> void:
 	var jl := world.cities[JINLIU]
 	var ca := world.cities[CHANGAN]
 	var j0 := jl.horses
-	var c0 := ca.horses
 	var ca_food := ca.food
-	ca.food = ca.census.population * 400.0  # 비축 넉넉 (새끼는 비축이 HORSE_BREED_MIN_FOOD_DAYS 넘을 때만)
-	Horses.monthly(world)
-	_expect("산지는 새끼를 침, 다른 곳은 그대로", ca.horses > c0 and jl.horses == j0, "장안 %d → %d, 진류 %d → %d" % [c0, ca.horses, j0, jl.horses])
+	# 지역별 번식 + 늙어 빠짐 (사용자 결정 2026-12-20): 1년 동안 서북 목장(장안)은 늘고, 중원(진류)·강남(장사)은 줆
+	var cs := world.cities[_city_id(world, "장사")]
+	var saved := [ca.horses, jl.horses, cs.horses, jl.food, cs.food]
+	for c in [ca, jl, cs]:
+		c.food = c.census.population * 400.0  # 비축 넉넉 (새끼는 비축이 HORSE_BREED_MIN_FOOD_DAYS 넘을 때만)
+	ca.horses = 300
+	jl.horses = 1000
+	cs.horses = 1000
+	for m in 12:
+		Horses.monthly(world)
+	_expect("서북 목장(장안)은 1년에 크게 늚", ca.horses > 330, "300 → %d (번식 %.3f)" % [ca.horses, ca.horse_breed])
+	_expect("중원(진류)은 새끼가 늙는 수보다 적어 조금 줆", jl.horses < 1000 and jl.horses > 900, "1000 → %d (번식 %.3f)" % [jl.horses, jl.horse_breed])
+	_expect("강남(장사)은 새끼를 안 치고 늙어서만 줆 (한 해 약 7%)", cs.horse_breed == 0.0 and cs.horses < jl.horses and cs.horses > 900,
+			"1000 → %d" % cs.horses)
+	_expect("번식률은 북방이 높고 강남이 0", ca.horse_breed > world.cities[_city_id(world, "업")].horse_breed \
+			and world.cities[_city_id(world, "업")].horse_breed > jl.horse_breed and jl.horse_breed > cs.horse_breed)
+	ca.horses = saved[0]
+	jl.horses = saved[1]
+	cs.horses = saved[2]
+	jl.food = saved[3]
+	cs.food = saved[4]
 	# 목장 한도 (2026-12-20): 인구 × HORSE_PASTURE_PER_PERSON 이상이면 더 늘지 않음
 	var c1 := ca.horses
 	ca.horses = int(ca.census.population * GameConfig.HORSE_PASTURE_PER_PERSON)
 	var full := ca.horses
 	Horses.monthly(world)
-	_expect("목장이 차면 새끼를 안 침", ca.horses == full, "한도 %d → %d" % [full, ca.horses])
+	_expect("목장이 차면 새끼를 안 침", ca.horses <= full, "한도 %d → %d" % [full, ca.horses])
 	ca.horses = c1
 	# 비축이 빠듯하면 새끼를 안 침 (말이 성 창고를 다 먹지 않게)
 	ca.food = ca.census.population * 30.0
 	Horses.monthly(world)
-	_expect("비축이 빠듯하면 새끼를 안 침", ca.horses == c1, "%d → %d (비축 %d일분)" % [c1, ca.horses, int(ca.food_reserve_days())])
+	_expect("비축이 빠듯하면 새끼를 안 침", ca.horses <= c1, "%d → %d (비축 %d일분)" % [c1, ca.horses, int(ca.food_reserve_days())])
 	ca.food = ca_food
 	var food := jl.food
 	jl.food = 0.0
 	Horses.monthly(world)
 	_expect("굶으면 말을 잃음", jl.horses < j0, "진류 %d → %d" % [j0, jl.horses])
 	jl.food = food
+
+
+func _city_id(world: World, name: String) -> int:
+	for c in world.cities:
+		if c.name == name:
+			return c.id
+	return -1
 
 
 ## 시장에서 금으로 사기: 산지가 쌈, 한 달 한도가 있음

@@ -9,7 +9,8 @@ extends RefCounted
 ##   - 관시(시장): 정착 인구 ÷ PEOPLE_PER_MARKET_TILE. 성마다 상업 한계(market_limit)까지만
 ##   - 나루터: 강가 도시만, 관시 수에 맞춰 (dock_limit 까지)
 ##   - 병영: 병사 ÷ SOLDIERS_PER_BARRACKS_TILE / 군창: 인구가 GRANARY_STORAGE_DAYS 일 먹을 식량을 쌓을 만큼
-## 성마다 땅(agri)과 장삿길(commerce)이 다르므로 한계가 다릅니다 (cities.json, 없으면 1.0).
+## 성마다 땅과 장삿길(commerce)이 다르므로 한계가 다릅니다. 농업 한계는 140년 호구에 묶음(farm_limit_for, 2026-12-21:
+## 후한 전성기 인구를 땅의 한계로 봄), 실제 인구가 없는 시험장 성만 cities.json 의 agri 를 씀.
 ## 인구 한계(pop_cap) = 농업 한계까지 농사지을 때 먹여 살릴 수 있는 인구 (상단이 사 오는 곡식 포함, 화면 표시·알림용).
 
 const S := CityMap.Structure
@@ -21,11 +22,36 @@ static func init_limits(world: World) -> void:
 		if city.map == null:
 			continue
 		var counts := city.map.count_structures()
-		city.farm_limit = int(maxi(int(counts.get(S.FARMLAND, 0)), 1) * city.agri * GameConfig.FARM_LIMIT_FACTOR)
+		city.farm_limit = farm_limit_for(city, maxi(int(counts.get(S.FARMLAND, 0)), 1))
 		city.market_limit = maxi(int(maxi(int(counts.get(S.MARKET, 0)), 1) * city.commerce * GameConfig.MARKET_LIMIT_FACTOR), 1)
 		city.dock_limit = int(GameConfig.DOCK_LIMIT_BASE * city.commerce) if int(counts.get(S.DOCK, 0)) > 0 else 0
 		update_pop_cap(city)
 		Walls.recount(city)
+
+
+## 농업 한계(농경지 최대 칸) = 처음 농경지 × agri × FARM_LIMIT_FACTOR. 실제 인구가 있는 성은 첫 인구 조사 뒤
+## anchor_to_history 가 140년 호구에 맞춰 다시 정함
+static func farm_limit_for(city: CityData, farm_tiles: int) -> int:
+	return int(farm_tiles * city.agri * GameConfig.FARM_LIMIT_FACTOR)
+
+
+## 게임 시작, 첫 인구 조사 뒤 (2026-12-21 사용자 결정: 땅의 생산력 이상으로 인구가 늘면 안 됨):
+## 실제 인구(140년 호구)가 있는 성은 땅 한계 인구 = 시작 인구 × LAND_CAP_HISTORY_FACTOR ÷ loss_190
+## (= 140년 인구 × scale × 배율)이 되도록 농업 한계 칸을 정함. 처음 농경지가 그보다 많으면 넘는 칸은 놀림(Facilities)
+static func anchor_to_history(world: World) -> void:
+	for city in world.cities:
+		if city.map == null or city.historical_population <= 0 or city.loss_190 <= 0.0:
+			continue
+		update_pop_cap(city)  # 땅 소출(farm_yield)을 처음 한 번 정함
+		if city.farm_yield <= 0.0:
+			continue
+		var cap_people: float = city.census.population * GameConfig.LAND_CAP_HISTORY_FACTOR / city.loss_190
+		# 난민이 몰려 140년보다 많은 성(장안)도 시작부터 굶지는 않게 시작 인구 × LAND_CAP_MIN_START 까지는 보장
+		cap_people = maxf(cap_people, city.census.population * GameConfig.LAND_CAP_MIN_START)
+		var per_tile := GameConfig.FARMERS_PER_FARM_TILE * city.farm_yield / GameConfig.FOOD_PER_PERSON_PER_DAY
+		city.farm_limit = maxi(ceili(cap_people / per_tile), 1)
+		update_pop_cap(city)
+		Facilities.refresh(city)
 
 
 ## 매달: 모자란 건물을 조금씩 생기게 함

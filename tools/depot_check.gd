@@ -176,7 +176,7 @@ func _check_forage() -> void:
 	var city_food0 := city.food
 	var sec0 := city.security
 	Depots.forage(world, army)
-	_expect("군대가 거두고 도시 식량·치안이 줄어듦", army.food > food0 and city.food < city_food0 and city.security < sec0,
+	_expect("군대가 거두고 도시 식량이 줄어듦 (성안 치안은 그대로)", army.food > food0 and city.food < city_food0 and city.security == sec0,
 			"거둔 양 %d" % int(army.food - food0))
 
 

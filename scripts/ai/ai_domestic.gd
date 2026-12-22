@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## [직업 비율] 도시마다 다음 달 인구 조사 때 맞춰질 목표만 정합니다 (city.role_targets).
 ##   병사 = 처음 비율 + 호전성 보너스 (+ 이웃 적이 더 강하면 위협 보너스) (- 식량이 모자라면 감축)
+##   국경 성은 지금 병사 비율 아래로 내리지 않음 (재배치로 옮겨 온 병사를 지킴, AI_FRONTIER_HOLD_MARGIN)
 ##   문관 = START_OFFICIAL_SHARE. 나머지 성인은 백성 (공사는 백성의 노역으로)
 ## [성벽] 금이 AI_WALL_GOLD_RESERVE 보다 많으면 성벽을 금으로도 관리
 ## [인구 정책] PopulationPolicy.plan_ai
@@ -18,6 +19,10 @@ static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
 		soldier += GameConfig.AI_SOLDIER_THREAT_BONUS
 	if city.food_reserve_days() < GameConfig.AI_FOOD_LOW_DAYS:
 		soldier -= GameConfig.AI_SOLDIER_FAMINE_CUT
+	# 국경 성은 AiDeploy 가 안쪽 성에서 옮겨 온 병사를 백성으로 돌려보내지 않음 (2026-12-21: 옮겨 온 병사가 목표 비율을 넘어
+	# 다음 인구 조사 때 백성이 되고 안쪽 성은 또 뽑아 보내, 큰 세력의 병력이 국경에 모이지 않던 문제)
+	if AiDeploy.is_frontier(world, city.id) and city.census.adults > 0:
+		soldier = maxf(soldier, float(city.census.soldiers) / city.census.adults * GameConfig.AI_FRONTIER_HOLD_MARGIN)
 	soldier = clampf(soldier, GameConfig.AI_SOLDIER_MIN, GameConfig.AI_SOLDIER_MAX)
 	city.role_targets["soldier"] = snappedf(soldier, 0.001)
 	city.role_targets["official"] = GameConfig.START_OFFICIAL_SHARE

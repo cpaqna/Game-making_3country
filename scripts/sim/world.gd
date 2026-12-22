@@ -52,6 +52,7 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 	NaturalGrowth.init_limits(w)
 	Horses.give_start(w)
 	EconomySystem.take_census(w)
+	NaturalGrowth.anchor_to_history(w)  # 땅 한계를 140년 호구에 맞춤 (2026-12-21)
 	Taxation.init_rates(w)  # 성마다 백성이 딱 먹고살 만큼의 세율로 시작 (사용자 결정 2026-12-13)
 	return w
 

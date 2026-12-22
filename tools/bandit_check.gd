@@ -77,7 +77,7 @@ func _check_stragglers() -> void:
 	_expect("모두 군대를 떠남", army_left == 0, "%d명 남음" % army_left)
 
 
-## 도적이 치안을 떨어뜨리고 식량을 빼앗음 (성에 병사가 없을 때)
+## 도적이 식량을 빼앗음 (성에 병사가 없을 때). 성안 치안은 그대로 (사용자 결정 2026-12-21)
 func _check_harm() -> void:
 	print("[도적 피해]")
 	var world := _world()
@@ -87,7 +87,7 @@ func _check_harm() -> void:
 	city.security = 60.0
 	var food := city.food
 	Bandits.monthly(world)
-	_expect("치안 하락", is_equal_approx(city.security, 60.0 - GameConfig.BANDIT_SECURITY_LOSS * 2.0), "60 → %.1f" % city.security)
+	_expect("성안 치안은 그대로", is_equal_approx(city.security, 60.0), "60 → %.1f" % city.security)
 	_expect("식량 노략", is_equal_approx(food - city.food, 200 * GameConfig.BANDIT_LOOT_FOOD), "%d 빼앗김" % int(food - city.food))
 	_expect("도적 수 집계", city.bandits >= 180 and city.bandits <= 200, "%d명" % city.bandits)
 
