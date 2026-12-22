@@ -905,7 +905,7 @@ const HORSE_AGING_PER_MONTH := 0.006
 ## AI 말 사기 (2026-12-22): 기병에 쓸 말 = 병사 × AI_HORSE_PER_SOLDIER ÷ 그 성 말 값 배율(비싼 남쪽은 적게),
 ## 비축이 AI_HORSE_BUY_RESERVE_DAYS 일분 넘을 때만 삼
 const AI_HORSE_PER_SOLDIER := 0.3
-const AI_HORSE_BUY_RESERVE_DAYS := 180.0
+const AI_HORSE_BUY_RESERVE_DAYS := 90.0
 ## 기병: 전장에서 움직이는 속도 배율, 교전을 시작한 뒤 CAVALRY_CHARGE_TICKS 틱 동안 돌격 배율
 const CAVALRY_SPEED_MULT := 2.0
 const CAVALRY_CHARGE_MULT := 1.6
