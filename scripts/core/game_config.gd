@@ -714,6 +714,8 @@ const AI_SIEGE_DEFENSE_FACTOR := 2.0
 ## 내다보는 세력(AiStrategy.foresight)은 포위전이면 성벽이 싸우지 않고 성안 병사가 오히려 빨리 굶는 것을 앎:
 ## 수비 배수가 지력에 따라 AI_SIEGE_DEFENSE_FACTOR → 이 값으로 내려감 (2026-12-21, 장기 판단)
 const AI_BLOCKADE_DEFENSE_FACTOR := 1.0
+## 지력이 아주 낮은 세력의 수비 배수 (2026-12-22, AiStrategy.defense_factor). 성벽을 조금 더 두려워함
+const AI_NAIVE_DEFENSE_FACTOR := 1.3
 ## 출정 조건: 보낼 병력 ÷ (수비 병사 × 위 배수) 가 (기준 - 호전성 × 감소폭) 이상
 const AI_ATTACK_RATIO_BASE := 1.3
 const AI_ATTACK_RATIO_AGGRESSION := 0.6

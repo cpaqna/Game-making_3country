@@ -75,8 +75,10 @@ static func foresight(realm: RealmData) -> float:
 
 
 ## 성 수비 병사를 몇 배로 볼지: 지력이 높을수록 포위(굶기기)로 떨어뜨릴 수 있음을 알아 덜 두려워함
+## 2026-12-22: 지력이 낮아도 AI_NAIVE_DEFENSE_FACTOR (전에는 강습 시절 값 AI_SIEGE_DEFENSE_FACTOR 2.0이라
+## 지력 낮은 큰 세력이 병사 1.3배로는 아무 성도 못 쳐 전쟁이 멈춤. 지금은 도착하면 포위가 기본)
 static func defense_factor(realm: RealmData) -> float:
-	return lerpf(GameConfig.AI_SIEGE_DEFENSE_FACTOR, GameConfig.AI_BLOCKADE_DEFENSE_FACTOR, foresight(realm))
+	return lerpf(GameConfig.AI_NAIVE_DEFENSE_FACTOR, GameConfig.AI_BLOCKADE_DEFENSE_FACTOR, foresight(realm))
 
 
 ## 출정 후보 하나의 장기 배율. plan = [[출발 성, 병사, 길 일수], ...], believed = 아는 수비 병력

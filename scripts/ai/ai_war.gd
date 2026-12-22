@@ -7,7 +7,7 @@ extends RefCounted
 ##   - 가까운 내 성부터 최대 AI_ATTACK_MAX_CITIES 곳의 병력을 모아 함께 보냄 (비슷한 때 닿는 성만, 2026-12-20)
 ##   - 보낼 병력 = 출발 도시 병사 × (1 - 남길 비율). 위협받는 도시는 더 많이 남김
 ##     단 치중대 수레·식량으로 꾸릴 수 있는 만큼만, 수송대가 닿지 못할 만큼 먼 곳은 후보에서 뺌 (Supply.reach_count)
-##   - 수비 힘 = 목표 도시 병사(아는 만큼: Intel.believed_soldiers) × AI_SIEGE_DEFENSE_FACTOR (성벽·해자; 지력이 높으면 포위전을 알아 AI_BLOCKADE_DEFENSE_FACTOR 쪽으로, AiStrategy.defense_factor)
+##   - 수비 힘 = 목표 도시 병사(아는 만큼: Intel.believed_soldiers) × AiStrategy.defense_factor (지력 낮으면 AI_NAIVE_DEFENSE_FACTOR, 높으면 포위전을 알아 AI_BLOCKADE_DEFENSE_FACTOR)
 ##   - 보낼 병력 ÷ 수비 힘 이 (기준 - 호전성 × 감소폭) 이상이어야 출정
 ##     기회가 있으면 기준을 낮춤: 강할 때 큰 성·굶주린 성·빈집. 커진 이웃에는 다른 적과 싸우는 틈이 아니면 안 나섬 (AiOpportunity)
 ##   - 그래도 모자라거나 보급선이 너무 먼 곳: 수비가 AI_RAID_MAX_DEFENDERS 이하면 치중대만으로 닿는 성 하나가
