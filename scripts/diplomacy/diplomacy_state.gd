@@ -1,7 +1,7 @@
 class_name DiplomacyState
 extends RefCounted
 ## 외교 상황 전체 (World.diplomacy, Phase 4-⑥). 그릇과 간단한 조회만 합니다.
-## 규칙은 Alliances(동맹·신의), Prisoners(포로), Trade(물자 교환), AiDiplomacy(상대의 판단)에 있습니다.
+## 규칙은 Alliances(동맹·신의), Prisoners(포로), AiDiplomacy(상대의 판단)에 있습니다.
 ## 세력의 신의는 RealmData.trust 에 있습니다.
 
 ## 동맹 목록. 사전: a, b (세력 ID, a < b), until (끝나는 날), since (맺은 날)

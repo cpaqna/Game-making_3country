@@ -1,5 +1,5 @@
 extends SceneTree
-## 외교(Phase 4-⑥ 2부) 점검 도구: 동맹 제안·예물·효과(위협·시야)·배신·파기·기한·신의, 포로(척후·몸값·교환·되찾기), 물자 교환
+## 외교(Phase 4-⑥ 2부) 점검 도구: 동맹 제안·예물·효과(위협·시야)·배신·파기·기한·신의, 포로(척후·몸값·교환·되찾기)
 ## 실행: godot --headless --path . --script res://tools/diplomacy_check.gd   (약 1분, 실패 시 종료코드 1)
 ## 플레이어 = 조조군(3, 진류·제남). 원소군(1)은 업(5)·남피(6)로 진류와 맞닿음, 유비군(9)은 평원(2)
 
@@ -22,7 +22,6 @@ func _init() -> void:
 	_check_refusals()
 	_check_prisoners()
 	_check_prisoner_fate()
-	_check_trade()
 	print("결과: %s" % ("모두 통과" if _failed == 0 else "%d개 실패" % _failed))
 	quit(1 if _failed > 0 else 0)
 
@@ -100,7 +99,6 @@ func _check_betrayal() -> void:
 		"%d → %d" % [int(trust0), int(world.realms[ME].trust)])
 	_expect("원소군은 다시는 동맹하지 않음", world.diplomacy.has_grudge(YUAN, ME) and not AiDiplomacy.ally_offer(world, ME, YUAN).ok,
 		str(AiDiplomacy.ally_offer(world, ME, YUAN).text))
-	_expect("원소군은 거래도 거절", not Trade.quote(world, ME, YUAN, "food", 1000, "horses").ok)
 	var logged := false
 	for line in world.war.log:
 		if line.find("배신") >= 0:
@@ -246,22 +244,3 @@ func _check_prisoner_fate() -> void:
 	_expect("AI 는 오래 잡은 포로를 편입", Prisoners.held(world, DONG, ME).is_empty() and store.role[mine[0]] == PopulationStore.Role.SOLDIER
 		and store.city_id[mine[0]] == LUOYANG)
 
-
-## 물자 교환: 값어치 비율대로, 이윤만큼 덜 받음 (동맹이면 이윤 없음), 상대 비축 한도
-func _check_trade() -> void:
-	print("[물자 교환]")
-	var pair := _new_world()
-	var world: World = pair[0]
-	var q := Trade.quote(world, ME, YUAN, "food", 9000, "horses")
-	var fair := floorf(9000.0 * GameConfig.TRADE_VALUE.food / GameConfig.TRADE_VALUE.horses)
-	_expect("이윤만큼 덜 받음", q.ok and float(q.amount) < fair, str(q.text))
-	var food0 := world.cities[JINLIU].food
-	var horses0 := world.cities[JINLIU].horses
-	var r := Trade.execute(world, ME, YUAN, JINLIU, "food", 9000, "horses")
-	_expect("진류 식량은 수송대로 나가고 말이 들어옴", food0 - world.cities[JINLIU].food >= 9000.0 - 1.0
-		and _cargo_to(world, YUAN) >= 9000.0 - 1.0 and world.cities[JINLIU].horses - horses0 == int(q.amount), r)
-	Alliances.make(world, ME, YUAN)
-	var q2 := Trade.quote(world, ME, YUAN, "food", 9000, "horses")
-	_expect("동맹이면 더 후하게 쳐 줌", float(q2.amount) > float(q.amount) and absf(float(q2.amount) - fair) < 1.0, str(q2.text))
-	var huge := Trade.quote(world, ME, YUAN, "horses", 100000000, "food")
-	_expect("상대 비축 한도를 넘으면 거절", not huge.ok, str(huge.text))

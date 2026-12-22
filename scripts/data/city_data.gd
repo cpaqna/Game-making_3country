@@ -49,7 +49,7 @@ var census := {"population": 0, "adults": 0, "farm_power": 0.0, "farmers": 0,
 ## 수레는 따로 세지 않음 (2026-12-22): 치중대·수송대는 성에서 데려가는 짐꾼(수송인) 수만큼 나름
 var boats := 0
 var boats_built := 0  # 이번 달 만든 배 (Boats, 한 달 한도)
-## 말 수 (기병용, 매우 비쌈). 말 산지(horse_land)는 처음 많고 값이 쌈. 새끼는 성마다 horse_breed 만큼 (2026-12-20 지역별)
+## 말 수 (기병용, 매우 비쌈). 말 산지(horse_land)는 처음 많음. 군주 말은 새끼를 치지 않고 사서 씀 (2026-12-22)
 var horses := 0
 ## 성벽·성문 내구도(0~100%), 모자란 관리를 군주 식량으로 메울지(품삯), 성벽·성문 칸 수(매달 셈) (Walls)
 var wall_condition := 100.0
@@ -69,9 +69,11 @@ var land_cap := 0
 ## 백성 한 사람이 하루 거두는 식량 (인구 한계 계산용, 천천히 따라가는 평균)
 var farm_yield := 0.0
 var horse_land := false
-var horse_breed := 0.0  # 한 달 번식률 (cities.json, 북방·서북 목장이 높고 강남은 0)
+var horse_breed := 0.0  # 목축 적합도 (cities.json, 북방·서북이 높고 강남은 0): 목축지 한계와 말 값에 씀 (2026-12-22)
+var horse_price_mult := 1.0  # 말 값 배율 (말 산지에서 멀수록 큼, Horses.init_prices)
 var horses_bought := 0
-var horses_sold := 0   # 이번 달 판 말 (HORSE_SELL_PER_MONTH 까지)
+## 목축지 한계 칸 (농업 한계 × horse_breed × PASTURE_LIMIT_PER_BREED, NaturalGrowth.set_pasture_limit; 0 이면 목축 안 함)
+var pasture_limit := 0
 
 ## 건물 효과 (Facilities.refresh 가 매달·완공 때 갱신). 농지·공방 가동률, 이방 수용 인원, 학당 교화도 목표 등
 var facilities: Dictionary = Facilities.empty()

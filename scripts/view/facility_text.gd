@@ -10,6 +10,7 @@ static func rows(city: CityData) -> Array:
 	var f := city.facilities
 	return [
 		["농지", "%d/%d" % [f.farm_tiles, city.farm_limit], "백성 %d%% 경작" % roundi(f.farm_cover * 100)],
+		["목축지", "%d/%d" % [f.get("pasture_tiles", 0), city.pasture_limit], "목자 %s명 (소출은 백성 곡식)" % _comma(int(f.get("herders", 0))) if city.pasture_limit > 0 else "목축하지 않는 땅"],
 		["이방", "%d" % f.housing_tiles, "%s명 살 집 · %d%% 참" % [_comma(f.housing_capacity), roundi(f.crowding * 100)]],
 		["학당", "%d/%d" % [f.school_tiles, Culture.school_limit(city)], "교화 목표 %d · 새 학당 한 해 %d%%" % [
 			int(maxf(f.education_target, 0.0)), roundi(Culture.yearly_chance(city) * 100.0)]],
@@ -23,8 +24,9 @@ static func rows(city: CityData) -> Array:
 static func warnings(city: CityData) -> PackedStringArray:
 	var f := city.facilities
 	var out := PackedStringArray()
-	if f.farm_cover < 0.99:
-		out.append("농지 부족: 땅 없는 백성 %d명 (거두지 못함)%s" % [roundi(city.census.farmers * (1.0 - f.farm_cover)), " · 농업 한계" if f.farm_tiles >= city.farm_limit else " · 개간 중"])
+	var idle := roundi(city.census.farmers * (1.0 - f.farm_cover)) - int(f.get("herders", 0))  # 목자는 빼고 (2026-12-22)
+	if f.farm_cover < 0.99 and idle > 0:
+		out.append("농지 부족: 땅 없는 백성 %d명 (거두지 못함)%s" % [idle, " · 농업 한계" if f.farm_tiles >= city.farm_limit else " · 개간 중"])
 	if f.barracks_cover < 0.99:
 		out.append("병영 부족 (훈련 느림)")
 	if city.daily.get("food_spoiled", 0.0) > 0.0:

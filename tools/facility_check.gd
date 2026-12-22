@@ -10,6 +10,7 @@ func _init() -> void:
 	_check_start()
 	_check_farmland()
 	_check_natural()
+	_check_pasture()
 	_check_school()
 	_check_housing()
 	_check_barracks()
@@ -84,6 +85,40 @@ func _check_natural() -> void:
 	city.pop_cap = int(city.census.population * 0.9)
 	_expect("인구 한계를 넘으면 땅 압박이 1 이상", NaturalGrowth.land_pressure(city) >= 1.0,
 		"땅 압박 %.2f" % NaturalGrowth.land_pressure(city))
+
+
+## 목축지 (2026-12-22): 목축 적합도가 있는 성에서 농지를 못 얻은 백성이 목축지 한계까지 가축을 치고,
+## 그 소출은 세금 없이 백성 곡식으로. 적합도가 없는 성에는 생기지 않음
+func _check_pasture() -> void:
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
+	var sim := _sim(world)
+	sim.step_day()
+	var north := world.cities[0]
+	var south := world.cities[1]
+	north.horse_breed = 0.02
+	south.horse_breed = 0.0
+	for c in [north, south]:
+		c.farm_limit = maxi(int(c.facilities.farm_tiles * 0.6), 1)  # 땅이 모자라 땅 없는 백성이 생기게
+		NaturalGrowth.set_pasture_limit(c)
+		Facilities.refresh(c)
+	_expect("목축지 한계: 적합도 있는 성만", north.pasture_limit > 0 and south.pasture_limit == 0,
+		"북 %d칸 · 남 %d칸" % [north.pasture_limit, south.pasture_limit])
+	for k in 36:
+		NaturalGrowth.monthly(world)
+	var f: Dictionary = north.facilities
+	_expect("땅 없는 백성이 있으면 목축지가 한계까지 생김", int(f.pasture_tiles) > 0 and int(f.pasture_tiles) <= north.pasture_limit,
+		"%d칸 (한계 %d)" % [f.pasture_tiles, north.pasture_limit])
+	_expect("적합도 없는 성엔 목축지가 안 생김", int(south.facilities.pasture_tiles) == 0, "%d칸" % south.facilities.pasture_tiles)
+	_expect("목자 = 목축지 칸 × 목자 수 (땅 없는 백성 안에서)", int(f.herders) > 0 and int(f.herders) <= int(f.pasture_tiles) * GameConfig.HERDERS_PER_PASTURE_TILE,
+		"목자 %d명" % f.herders)
+	sim.step_day()
+	var d: Dictionary = north.daily
+	_expect("목축 소출은 세금 없이 백성 몫", float(d.pasture) > 0.0 and is_equal_approx(float(d.food_in), float(d.harvest) * north.tax_rate),
+		"하루 목축 %.0f · 세금 %.0f" % [d.pasture, d.food_in])
+	var cap0 := north.pop_cap
+	north.pasture_limit = 0
+	NaturalGrowth.update_pop_cap(north)
+	_expect("목축지가 인구 한계를 늘림", cap0 > north.pop_cap, "%d → 목축지 없으면 %d" % [cap0, north.pop_cap])
 
 
 ## 평원(교화 20)에 학당 3칸을 더 지으면 교화도가 매달 오름

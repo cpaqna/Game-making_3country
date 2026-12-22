@@ -153,8 +153,8 @@ func _build_ui() -> void:
 	admin_panel = AdminPanel.new()
 	admin_panel.setup(game)
 	admin_window.body.add_child(admin_panel)
-	admin_window.add_text("\n말: 기병에 씁니다. 말 산지(장안·북평)는 한 필 식량 %d에 사고 매달 새끼를 치며, 다른 도시는 %.0f배 값입니다 (한 달 %d필까지). 말은 하루 식량 %.0f을 먹습니다.\n배: 강가 성(나루터)만 한 척에 식량 %d으로 만듭니다 (나루터 한 칸당 한 달 %d척). 물길 수송이 수레보다 훨씬 많이 빠르게 나릅니다." % [
-		int(GameConfig.HORSE_FOOD_COST), GameConfig.HORSE_PRICE_MULT_ELSEWHERE, GameConfig.HORSE_BUY_PER_MONTH, GameConfig.HORSE_FOOD_PER_DAY,
+	admin_window.add_text("\n말: 기병에 씁니다. 군주의 말은 새끼를 치지 않고 시장에서 사며, 산 말은 바로 그 성에 들어옵니다. 말 산지(장안·북평)는 한 필 식량 %d이고 산지에서 멀수록 비쌉니다 (최대 %.0f배, 한 달 %d필까지). 말은 하루 식량 %.0f을 먹고, 해마다 조금씩 늙어 빠집니다. 북쪽 성에서는 땅 없는 백성이 목축지에서 가축을 쳐 백성 곡식을 얻습니다.\n배: 강가 성(나루터)만 한 척에 식량 %d으로 만듭니다 (나루터 한 칸당 한 달 %d척). 물길 수송이 수레보다 훨씬 많이 빠르게 나릅니다." % [
+		int(GameConfig.HORSE_FOOD_COST), GameConfig.HORSE_PRICE_MAX_MULT, GameConfig.HORSE_BUY_PER_MONTH, GameConfig.HORSE_FOOD_PER_DAY,
 		int(GameConfig.BOAT_FOOD_COST), GameConfig.BOATS_PER_DOCK_PER_MONTH])
 	horse_panel = HorsePanel.new()
 	horse_panel.setup(game)

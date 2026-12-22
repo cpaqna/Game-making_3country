@@ -1,24 +1,20 @@
 class_name DiplomacyPanel
 extends VBoxContainer
-## 옆 패널의 "외교" 탭 (Phase 4-⑥ 2부): 동맹, 포로 교환·처분(풀어 주기·편입·처형), 물자 교환.
+## 옆 패널의 "외교" 탭 (Phase 4-⑥ 2부): 동맹, 포로 교환·처분(풀어 주기·편입·처형). 물자 교환은 없앰 (2026-12-22: 말은 세력끼리 사고팔지 않고, 식량은 동맹 예물·몸값으로만 오감)
 ##
 ## 위에서 상대 세력을 고르면(지도에서 그 세력 도시를 눌러도 됨) 관계·포로·예상 값이 보이고,
-## 버튼으로 제안합니다. 상대가 받아들일지는 AiDiplomacy 가 이해관계로 판단하고, 실행은 Alliances·Prisoners·Trade 가 합니다.
+## 버튼으로 제안합니다. 상대가 받아들일지는 AiDiplomacy 가 이해관계로 판단하고, 실행은 Alliances·Prisoners 가 합니다.
 ## 이 패널은 요청만 하고 값을 직접 바꾸지 않습니다.
 
 ## 상태창 글자 모양 (제목·표, 2026-12-16 가독성 정리)
 const _S := preload("res://scripts/view/report_style.gd")
 
 var game: GameLoop
-## 물자 교환에 쓸 내 도시 (옆 패널에서 고른 도시가 내 도시면 그 도시, 아니면 내 가장 큰 도시)
+## 옆 패널에서 고른 도시 (SidePanel 이 넣음)
 var city_id := 0
 var target_pick: OptionButton
 var info_label: RichTextLabel
 var result_label: Label
-var give_pick: OptionButton
-var give_amount: SpinBox
-var get_pick: OptionButton
-var quote_label: Label
 var table_label: RichTextLabel
 var _picked_realm := -1
 
@@ -55,28 +51,6 @@ func setup(p_game: GameLoop) -> void:
 	buttons.add_child(_button("우리 병사로 편입", func() -> void: _act(PrisonerFate.enlist(game.world, _me(), _picked_realm))))
 	buttons.add_child(_button("처형 (신의 -%d, 원한)" % int(GameConfig.PRISONER_EXECUTE_TRUST), func() -> void: _act(PrisonerFate.execute(game.world, _me(), _picked_realm))))
 
-	var trade := HFlowContainer.new()
-	add_child(trade)
-	var tl := Label.new()
-	tl.text = "물자 교환: 내줄 것"
-	trade.add_child(tl)
-	give_pick = _kind_pick(0)
-	trade.add_child(give_pick)
-	give_amount = SpinBox.new()
-	give_amount.min_value = 0
-	give_amount.max_value = 10000000
-	give_amount.step = 1  # 말은 한 필 단위로도 낼 수 있게
-	give_amount.value = 10000
-	give_amount.value_changed.connect(func(_v: float) -> void: _refresh_quote())
-	trade.add_child(give_amount)
-	var gl := Label.new()
-	gl.text = "받을 것"
-	trade.add_child(gl)
-	get_pick = _kind_pick(1)
-	trade.add_child(get_pick)
-	trade.add_child(_button("교환", _on_trade))
-	quote_label = Label.new()
-	add_child(quote_label)
 	result_label = Label.new()
 	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	result_label.add_theme_color_override("font_color", Color(1, 0.9, 0.6))
@@ -106,7 +80,6 @@ func refresh() -> void:
 			target_pick.add_item(r.name, r.id)
 	target_pick.select(target_pick.get_item_index(_picked_realm))
 	info_label.text = _info_text(world, me, _picked_realm)
-	_refresh_quote()
 	table_label.text = _table_text(world, me)
 
 
@@ -148,24 +121,6 @@ func _table_text(world: World, me: int) -> String:
 	return _S.section("세력별 관계", true) + _S.table(["세력", "관계", "신의", "포로 (우리가 / 그들이)"], rows)
 
 
-func _refresh_quote() -> void:
-	var world := game.world
-	if world == null:
-		return
-	var city := _trade_city()
-	if city < 0:
-		quote_label.text = "거래할 내 도시가 없습니다."
-		return
-	var q := Trade.quote(world, _me(), _picked_realm, _kind(give_pick), give_amount.value, _kind(get_pick))
-	quote_label.text = "%s에서 거래: %s" % [world.cities[city].name, str(q.text)]
-
-
-func _on_trade() -> void:
-	var city := _trade_city()
-	if city >= 0:
-		_act(Trade.execute(game.world, _me(), _picked_realm, city, _kind(give_pick), give_amount.value, _kind(get_pick)))
-
-
 func _on_break() -> void:
 	if not game.world.diplomacy.allied(_me(), _picked_realm):
 		_act("동맹이 아닙니다.")
@@ -181,27 +136,6 @@ func _act(text: String) -> void:
 
 func _me() -> int:
 	return game.world.player_realm
-
-
-func _trade_city() -> int:
-	var world := game.world
-	if city_id >= 0 and city_id < world.cities.size() and world.cities[city_id].realm == _me():
-		return city_id
-	return Treasury.capital(world, _me())
-
-
-func _kind(pick: OptionButton) -> String:
-	return Trade.KINDS[pick.selected]
-
-
-func _kind_pick(selected: int) -> OptionButton:
-	var p := OptionButton.new()
-	p.focus_mode = Control.FOCUS_NONE
-	for k in Trade.KINDS:
-		p.add_item(Trade.KIND_NAMES[k])
-	p.select(selected)
-	p.item_selected.connect(func(_i: int) -> void: _refresh_quote())
-	return p
 
 
 func _button(text: String, on_pressed: Callable) -> Button:

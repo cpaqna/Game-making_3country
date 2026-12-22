@@ -12,7 +12,7 @@ const S := CityMap.Structure
 
 ## 범례에 보여 줄 구조물 순서 (성안 → 성 밖 → 방어시설)
 const ORDER := [S.GOVERNOR, S.HOUSING, S.BARRACKS, S.GRANARY, S.SCHOOL,
-		S.FARMLAND, S.MARKET, S.DOCK, S.MANOR, S.WALL, S.GATE, S.MOAT, S.ROAD]
+		S.FARMLAND, S.PASTURE, S.MARKET, S.DOCK, S.MANOR, S.WALL, S.GATE, S.MOAT, S.ROAD]
 ## 색 네모 한 변 (픽셀)
 const SWATCH_PX := 12
 

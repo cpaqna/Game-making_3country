@@ -43,6 +43,7 @@ const STRUCTURE_COLORS := {
 	CityMap.Structure.DOCK: Color(0.22, 0.40, 0.60),
 	CityMap.Structure.MANOR: Color(0.56, 0.58, 0.38),
 	CityMap.Structure.ROAD: Color(0.70, 0.62, 0.48),
+	CityMap.Structure.PASTURE: Color(0.52, 0.66, 0.34),
 }
 ## 작게 볼 때(그림이 안 보일 때) 건물이 땅과 구별되도록 쓰는 색
 const STRUCTURE_FAR_COLORS := {
@@ -54,6 +55,7 @@ const STRUCTURE_FAR_COLORS := {
 	CityMap.Structure.MARKET: Color(0.90, 0.55, 0.20),
 	CityMap.Structure.DOCK: Color(0.55, 0.40, 0.25),
 	CityMap.Structure.MANOR: Color(0.60, 0.35, 0.55),
+	CityMap.Structure.PASTURE: Color(0.46, 0.62, 0.30),
 	CityMap.Structure.WALL: Color(0.48, 0.40, 0.30),
 	CityMap.Structure.GATE: Color(0.70, 0.30, 0.20),
 }
@@ -67,6 +69,7 @@ const STRUCTURE_LETTERS := {
 	CityMap.Structure.MARKET: "시",
 	CityMap.Structure.DOCK: "나",
 	CityMap.Structure.MANOR: "오",
+	CityMap.Structure.PASTURE: "목",
 }
 
 ## 가장자리 선을 그릴 때 "같은 무리"로 보는 칸 종류

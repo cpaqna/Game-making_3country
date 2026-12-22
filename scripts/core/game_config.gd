@@ -308,6 +308,15 @@ const ATTRACT_LAND_PENALTY := 40.0
 ## 농지가 없는 농민(농지 칸 × FARMERS_PER_FARM_TILE 을 넘는 농민)의 생산 효율
 ## (2026-12-22 사용자: 땅이 없으면 거두지 못함. 예전 0.3)
 const LANDLESS_FARMER_EFFICIENCY := 0.0
+## 목축지 (2026-12-22 사용자 결정: 북쪽 성은 농지 옆에 목축지도 운영. 백성이 운영하고 소출은 백성 곡식이 됨):
+##   - 목축 적합도(cities.json horse_breed)가 PASTURE_MIN_BREED 이상인 성만 (중원·북방·서북, 강남은 없음)
+##   - 목축지 한계 칸 = 농업 한계 × horse_breed × PASTURE_LIMIT_PER_BREED (장안·북평 약 30%, 업·남피 약 9%, 진류 약 3%)
+##   - 농지를 얻지 못한 백성이 칸마다 HERDERS_PER_PASTURE_TILE 명씩 가축을 침 (목자는 농사짓지 않음)
+##   - 목자 한 명의 소출 = 같은 솜씨 농민의 PASTURE_FOOD_EFFICIENCY 배. 세금을 매기지 않고 백성 곡식으로 바로 들어감
+const PASTURE_MIN_BREED := 0.002
+const PASTURE_LIMIT_PER_BREED := 15.0
+const HERDERS_PER_PASTURE_TILE := 50
+const PASTURE_FOOD_EFFICIENCY := 0.6
 
 ## 학당 1칸이 올려 주는 교화도 목표치는 EDUCATION_PER_SCHOOL_TILE (최대 100)
 ## 교화도는 목표치를 향해 한 달에 이만큼씩 천천히 움직임
@@ -872,13 +881,10 @@ const PRISONER_ENLIST_MORALE := 30.0
 ## AI 는 포로를 이 날수 넘게 데리고 있으면 편입함
 const PRISONER_AI_ENLIST_DAYS := 180
 
-## 물자 교환: 1단위의 값어치 (식량 기준). 상대는 이윤 TRADE_MARGIN 을 붙이고(동맹이면 없음), 신의가 낮으면 더 붙임
-const TRADE_VALUE := {"food": 1.0, "horses": 750.0}
 ## 다른 세력에게 식량을 보낼 수 있는지 볼 때: 세력 전체 식량이 보낼 양 × 이 값 이상이어야 함 (수송인 먹을 몫 여유)
 const SEND_FOOD_RESERVE_MULT := 1.5
-const TRADE_MARGIN := 0.25
-## 상대가 내줄 수 있는 양: 자기 비축의 이 비율까지만
-const TRADE_MAX_SHARE := 0.3
+## 몸값을 주고받을 때 상대가 붙이는 이윤 (동맹이면 없음, 신의가 낮으면 더, AiDiplomacy.margin)
+const DEAL_MARGIN := 0.25
 
 
 # ─────────────────────────────────────────────
@@ -892,20 +898,14 @@ const HORSE_FOOD_PER_DAY := 2.0
 ## 처음 말 수 = 병사 수 × 이 비율. 말 산지(cities.json 의 horse_land)는 HORSE_LAND_START_SHARE
 const HORSE_START_SHARE := 0.03
 const HORSE_LAND_START_SHARE := 0.3
-## 번식률은 성마다 cities.json 의 horse_breed (사용자 결정 2026-12-20: 북방·서북 목장 0.02, 중원 0.001~0.002, 강남 0)
+## 군주의 말은 새끼를 치지 않음 (2026-12-22 사용자 결정: 목축은 백성이 목축지에서. 말은 사서 씀)
 ## 말의 자연 감소 (사용자 결정 2026-12-20: 말도 나이가 있음): 매달 가진 말의 이 비율이 늙어 죽거나 부릴 수 없게 됨.
 ## 군마로 부리는 기간을 약 12년(4~16살)으로 보고 한 해 약 7%. 전장에서 죽는 말은 따로(HORSE_LOSS_ON_DEATH)
 const HORSE_AGING_PER_MONTH := 0.006
-## 목장 한도 (2026-12-20, 장안 문제: 말이 끝없이 불어나 성 비축을 다 먹고 군량이 끊겨 인구가 1/6로 줄었음):
-## 말 수가 인구 × HORSE_PASTURE_PER_PERSON 이상이거나 비축 식량이 HORSE_BREED_MIN_FOOD_DAYS 일분 아래면 새끼를 치지 않음
-const HORSE_PASTURE_PER_PERSON := 0.05
-const HORSE_BREED_MIN_FOOD_DAYS := 180.0
-## 말 팔기 (사용자 요청 2026-12-20: 곡식처럼 말도 팔 수 있게): 한 필 = 그 도시 사는 값 × HORSE_SELL_SHARE 금,
-## 한 도시에서 한 달 HORSE_SELL_PER_MONTH 필까지. AI 는 목장 한도를 넘거나 비축이 빠듯하면
-## 기병에 쓸 만큼(병사 × AI_HORSE_KEEP_PER_SOLDIER)만 남기고 팜
-const HORSE_SELL_SHARE := 0.6
-const HORSE_SELL_PER_MONTH := 100
-const AI_HORSE_KEEP_PER_SOLDIER := 0.3
+## AI 말 사기 (2026-12-22): 기병에 쓸 말 = 병사 × AI_HORSE_PER_SOLDIER ÷ 그 성 말 값 배율(비싼 남쪽은 적게),
+## 비축이 AI_HORSE_BUY_RESERVE_DAYS 일분 넘을 때만 삼
+const AI_HORSE_PER_SOLDIER := 0.3
+const AI_HORSE_BUY_RESERVE_DAYS := 180.0
 ## 기병: 전장에서 움직이는 속도 배율, 교전을 시작한 뒤 CAVALRY_CHARGE_TICKS 틱 동안 돌격 배율
 const CAVALRY_SPEED_MULT := 2.0
 const CAVALRY_CHARGE_MULT := 1.6
@@ -916,9 +916,16 @@ const CAVALRY_CHARGE_RUNUP := 4
 const HORSE_LOSS_ON_DEATH := 0.6
 ## 수레 없이 기병만으로 된 군대의 행군 속도 배율
 const CAVALRY_MARCH_FACTOR := 1.6
-## 말 시장: 한 도시에서 한 달에 살 수 있는 말 수. 말 산지가 아닌 도시는 값이 HORSE_PRICE_MULT_ELSEWHERE 배
+## 말 시장: 한 도시에서 한 달에 살 수 있는 말 수
 const HORSE_BUY_PER_MONTH := 50
-const HORSE_PRICE_MULT_ELSEWHERE := 2.0
+## 말 값 (2026-12-22 사용자 결정: 말 산지에서 멀수록 비쌈, Horses.init_prices):
+## 닿는 정도 = 산지의 목축 적합도(cities.json horse_breed) ÷ (1 + 거리km ÷ HORSE_PRICE_DISTANCE_KM), 가장 잘 닿는 산지 기준.
+## 배율 = HORSE_PRICE_BREED_REF ÷ 닿는 정도 (1 ~ HORSE_PRICE_MAX_MULT). 장안·북평 1배, 중원 약 2.3배, 강남 약 3배
+const HORSE_PRICE_DISTANCE_KM := 400.0
+const HORSE_PRICE_BREED_REF := 0.02
+const HORSE_PRICE_MAX_MULT := 4.0
+## 전국 지도 1칸의 길이 (km)
+const WORLD_TILE_KM := 1.4
 ## AI 군주: 출정 병력 중 이 비율까지 기병으로 (가진 말 한도 안에서)
 const AI_CAVALRY_SHARE := 0.3
 ## 식량이 바닥난 채 달이 바뀌면 굶어 죽거나 팔려 나가는 말의 비율

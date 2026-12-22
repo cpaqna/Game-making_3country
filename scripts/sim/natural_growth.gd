@@ -6,6 +6,7 @@ extends RefCounted
 ## NATURAL_GROWTH_SHARE (최소 1칸)씩 가까운 빈 칸에 생깁니다. 줄어들지는 않습니다.
 ##   - 농경지: 백성 수 ÷ FARMERS_PER_FARM_TILE. 단 성마다 농업 한계(farm_limit)까지만
 ##   - 이방(주거): 정착 인구 × NATURAL_HOUSING_HEADROOM ÷ PEOPLE_PER_HOUSING_TILE (성안이 차면 성 밖에)
+##   - 목축지: 목축 적합도가 있는 북쪽 성만, 농지를 못 얻은 백성 ÷ HERDERS_PER_PASTURE_TILE (pasture_limit 까지, 2026-12-22)
 ##   - 나루터: 강가 도시만, 정착 인구 ÷ PEOPLE_PER_DOCK_TILE (dock_limit 까지). 배를 만드는 곳 (Boats)
 ##   - 병영: 병사 ÷ SOLDIERS_PER_BARRACKS_TILE / 군창: 인구가 GRANARY_STORAGE_DAYS 일 먹을 식량을 쌓을 만큼
 ## 성마다 땅이 다르므로 한계가 다릅니다. 농업 한계는 140년 호구에 묶음(farm_limit_for, 2026-12-21:
@@ -23,6 +24,7 @@ static func init_limits(world: World) -> void:
 		var counts := city.map.count_structures()
 		city.farm_limit = farm_limit_for(city, maxi(int(counts.get(S.FARMLAND, 0)), 1))
 		city.dock_limit = GameConfig.DOCK_LIMIT_BASE if int(counts.get(S.DOCK, 0)) > 0 else 0
+		set_pasture_limit(city)
 		update_pop_cap(city)
 		Walls.recount(city)
 
@@ -48,8 +50,17 @@ static func anchor_to_history(world: World) -> void:
 		cap_people = maxf(cap_people, city.census.population * GameConfig.LAND_CAP_MIN_START)
 		var per_tile := GameConfig.FARMERS_PER_FARM_TILE * city.farm_yield / GameConfig.FOOD_PER_PERSON_PER_DAY
 		city.farm_limit = maxi(ceili(cap_people / per_tile), 1)
+		set_pasture_limit(city)
 		update_pop_cap(city)
 		Facilities.refresh(city)
+
+
+## 목축지 한계 칸 = 농업 한계 × 목축 적합도(horse_breed) × PASTURE_LIMIT_PER_BREED (적합도가 PASTURE_MIN_BREED 미만이면 0)
+static func set_pasture_limit(city: CityData) -> void:
+	if city.horse_breed < GameConfig.PASTURE_MIN_BREED:
+		city.pasture_limit = 0
+		return
+	city.pasture_limit = maxi(int(city.farm_limit * city.horse_breed * GameConfig.PASTURE_LIMIT_PER_BREED), 1)
 
 
 ## 매달: 모자란 건물을 조금씩 생기게 함
@@ -62,6 +73,12 @@ static func monthly(world: World) -> void:
 		var counts := city.map.count_structures()
 		var farms := mini(ceili(float(c.farmers) / GameConfig.FARMERS_PER_FARM_TILE), city.farm_limit)
 		_grow(city, S.FARMLAND, farms, counts, ["outside"])
+		# 목축지: 농지를 얻지 못한 백성이 가축을 침 (2026-12-22, 북쪽 성만)
+		if city.pasture_limit > 0:
+			var landless: int = int(c.farmers) - int(city.facilities.get("farm_capacity", 0))
+			if landless > 0:
+				_grow(city, S.PASTURE, mini(ceili(float(landless) / GameConfig.HERDERS_PER_PASTURE_TILE), city.pasture_limit),
+						counts, ["outside"])
 		_grow(city, S.HOUSING, ceili(settled * GameConfig.NATURAL_HOUSING_HEADROOM / GameConfig.PEOPLE_PER_HOUSING_TILE),
 				counts, ["inside", "outside"])
 		# 관시는 더 생기지 않음 (2026-12-22: 상업 없앰). 나루터는 강가 도시에 인구만큼 (배를 만드는 곳, Boats)
@@ -75,7 +92,7 @@ static func monthly(world: World) -> void:
 		update_pop_cap(city)
 
 
-## 인구 한계 = (농업 한계까지 땅이 있을 때 거둘 식량 + 상단이 사 오는 하루 곡식) ÷ 1인당 식량
+## 인구 한계 = (농업 한계까지 땅이 있을 때 거둘 식량 + 목축지 소출) ÷ 1인당 식량
 ## 백성 평균 농업력은 사람이 들고 나면 크게 흔들리므로, 땅 소출(farm_yield)은 천천히 따라감 (FARM_YIELD_FOLLOW)
 static func update_pop_cap(city: CityData) -> void:
 	var c := city.census
@@ -87,6 +104,8 @@ static func update_pop_cap(city: CityData) -> void:
 	else:
 		city.farm_yield = lerpf(city.farm_yield, per_farmer, GameConfig.FARM_YIELD_FOLLOW)
 	var fed_by_land := city.farm_limit * GameConfig.FARMERS_PER_FARM_TILE * city.farm_yield
+	# 목축지가 먹여 살리는 몫 (목자 소출 = 농민 × PASTURE_FOOD_EFFICIENCY, 2026-12-22)
+	fed_by_land += city.pasture_limit * GameConfig.HERDERS_PER_PASTURE_TILE * city.farm_yield * GameConfig.PASTURE_FOOD_EFFICIENCY
 	city.land_cap = int(fed_by_land / GameConfig.FOOD_PER_PERSON_PER_DAY)
 	city.pop_cap = city.land_cap  # 상단이 사 오는 곡식이 없으니 땅이 먹여 살리는 만큼 (2026-12-22)
 

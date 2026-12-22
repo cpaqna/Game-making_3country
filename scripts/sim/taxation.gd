@@ -2,7 +2,8 @@ class_name Taxation
 extends RefCounted
 ## 세금과 성 비축, 백성 살림 (사용자 결정 2026-12-13)
 ##
-## [하루] 백성이 거둔 식량에서 세율(CityData.tax_rate)만큼 세금을 걷어 군주 비축(food)에 넣음 (2026-12-22: 금·장사 없앰).
+## [하루] 목축지 소출(Facilities.pasture_efficiency)은 세금 없이 백성 몫 (2026-12-22).
+##   백성이 거둔 식량에서 세율(CityData.tax_rate)만큼 세금을 걷어 군주 비축(food)에 넣음 (2026-12-22: 금·장사 없앰).
 ##   비축에서 병사·문관(장교)이 먹고 봉록도 식량으로 받음. 말도 비축 식량을 먹음.
 ##   백성(아동·유민 포함)은 세금을 내고 남은 식량으로 먹고 삶. 남으면 집 곡식(civil_food, 성마다 한 값)으로 쌓고
 ##   모자라면 집 곡식을 꺼내 먹음. 군주 비축(food)이 바닥나도 백성은 굶지 않음 (2026-12-22).
@@ -30,10 +31,14 @@ static func daily(city: CityData) -> void:
 	var work := city.work_factor
 	# 백성이 거둔 것 (세금 전)
 	var harvest: float = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city) * work
+	# 목축지 소출 (2026-12-22): 목자가 친 가축은 세금 없이 백성 곡식으로
+	var pasture: float = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.pasture_efficiency(city) * work
 	if city.blockaded:
 		harvest *= GameConfig.BLOCKADE_HARVEST_SHARE  # 포위: 성 밖 들판은 적 차지, 성안 텃밭만 (Blockades)
+		pasture *= GameConfig.BLOCKADE_HARVEST_SHARE
 	# 세금 → 성 비축
 	d.harvest = harvest
+	d.pasture = pasture
 	d.food_in = harvest * t
 	# 비축에서 나가는 것: 병사·문관이 먹는 식량과 봉록(2026-12-22: 금을 없애고 식량으로 줌), 말 먹이
 	var served: int = c.soldiers + c.officials
@@ -41,7 +46,7 @@ static func daily(city: CityData) -> void:
 			+ c.soldiers * GameConfig.SOLDIER_PAY_FOOD_PER_DAY + c.officials * GameConfig.OFFICIAL_PAY_FOOD_PER_DAY
 	# 백성: 세후 식량. 남으면 집에 쌓고, 모자라면 집 곡식을 꺼내 먹음 (2026-12-22: 백성 식량은 군주 비축과 따로)
 	var need := maxf(c.population - served, 0) * GameConfig.FOOD_PER_PERSON_PER_DAY
-	var own := harvest * (1.0 - t)
+	var own := harvest * (1.0 - t) + pasture
 	if own >= need:
 		city.civil_food = minf(city.civil_food + own - need, f.home_food_capacity)
 	else:
@@ -96,10 +101,10 @@ static func tax_dev(city: CityData) -> float:
 	return city.subsistence_tax - city.tax_rate
 
 
-## 먹고살 세율 = 1 − 백성이 먹을 양 ÷ 거둔 식량 (거둔 게 없으면 가장 낮은 세율)
+## 먹고살 세율 = 1 − (백성이 먹을 양 − 목축 소출) ÷ 거둔 식량 (거둔 게 없으면 가장 낮은 세율)
 static func subsistence(city: CityData) -> float:
 	var harvest: float = city.daily.get("harvest", 0.0)
-	var need: float = city.daily.get("civil_need", 0.0)
+	var need: float = city.daily.get("civil_need", 0.0) - float(city.daily.get("pasture", 0.0))
 	if harvest <= 0.0:
 		var c := city.census
 		harvest = c.get("farm_power", 0.0) * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city)

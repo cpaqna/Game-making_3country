@@ -9,6 +9,7 @@ extends RefCounted
 ##   - 병영:   칸마다 병사 SOLDIERS_PER_BARRACKS_TILE 명이 훈련. 못 들어간 병사는 훈련 경험치 30%
 ##   - 군창:   식량 저장 한도를 늘림. 한도를 넘는 식량은 매일 조금씩 썩음
 ##   - 관시:   예전 지도에 남은 그림일 뿐 효과 없음 (2026-12-22: 상업 없앰)
+##   - 목축지: 농지를 못 얻은 백성이 칸마다 HERDERS_PER_PASTURE_TILE 명씩 가축을 침 (목축지 한계까지, 소출은 백성 곡식)
 ##   - 나루터: 배를 만드는 곳. 칸마다 한 달에 BOATS_PER_DOCK_PER_MONTH 척까지 (Boats)
 ##
 ## 언제 다시 세나: 매달 인구 조사 직후(EconomySystem.take_census 끝)와 공사가 끝났을 때.
@@ -20,8 +21,8 @@ const S := CityMap.Structure
 ## 빈 결과 (지도가 없는 도시 = 제한 없음)
 static func empty() -> Dictionary:
 	return {"farm_tiles": 0, "school_tiles": 0, "housing_tiles": 0,
-			"barracks_tiles": 0, "granary_tiles": 0, "market_tiles": 0, "dock_tiles": 0,
-			"farm_capacity": 0, "housing_capacity": 0,
+			"barracks_tiles": 0, "granary_tiles": 0, "market_tiles": 0, "dock_tiles": 0, "pasture_tiles": 0,
+			"farm_capacity": 0, "housing_capacity": 0, "herders": 0, "herder_share": 0.0,
 			"farm_cover": 1.0, "crowding": 0.0, "education_target": -1.0,
 			"barracks_cover": 1.0, "food_capacity": INF, "home_food_capacity": INF}
 
@@ -42,6 +43,11 @@ static func refresh(city: CityData) -> void:
 	f.farm_capacity = worked * GameConfig.FARMERS_PER_FARM_TILE
 	f.housing_capacity = f.housing_tiles * GameConfig.PEOPLE_PER_HOUSING_TILE
 	f.farm_cover = _cover(f.farm_capacity, int(c.get("farmers", 0)))
+	# 목축지: 농지를 못 얻은 백성이 목축지 한계 안의 칸에서 가축을 침 (2026-12-22)
+	f.pasture_tiles = int(counts.get(S.PASTURE, 0))
+	var landless := maxi(int(c.get("farmers", 0)) - f.farm_capacity, 0)
+	f.herders = mini(landless, mini(f.pasture_tiles, city.pasture_limit) * GameConfig.HERDERS_PER_PASTURE_TILE)
+	f.herder_share = float(f.herders) / int(c.get("farmers", 0)) if int(c.get("farmers", 0)) > 0 else 0.0
 	f.crowding = settled_people(city) / maxf(f.housing_capacity, 1.0)
 	f.education_target = minf(f.school_tiles * GameConfig.EDUCATION_PER_SCHOOL_TILE, 100.0)
 	f.barracks_tiles = int(counts.get(S.BARRACKS, 0))
@@ -75,6 +81,11 @@ static func settled_people(city: CityData) -> float:
 static func farm_efficiency(city: CityData) -> float:
 	var cover: float = city.facilities.farm_cover
 	return cover + (1.0 - cover) * GameConfig.LANDLESS_FARMER_EFFICIENCY
+
+
+## 목축 소출 배율 (농업력 합에 곱함): 목자 비율 × PASTURE_FOOD_EFFICIENCY. 세금 없이 백성 곡식으로 (Taxation)
+static func pasture_efficiency(city: CityData) -> float:
+	return float(city.facilities.get("herder_share", 0.0)) * GameConfig.PASTURE_FOOD_EFFICIENCY
 
 
 ## 병사 훈련 경험치 배율: 병영에 든 병사 100%, 못 든 병사 NO_BARRACKS_XP_EFFICIENCY

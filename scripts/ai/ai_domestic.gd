@@ -10,7 +10,7 @@ extends RefCounted
 ## [성벽] 비축이 AI_WALL_FOOD_RESERVE_DAYS 일분을 넘으면 성벽을 식량 품삯으로도 관리. [배] 강가 성은 배를 만듦 (Boats)
 ## [인구 정책] PopulationPolicy.plan_ai
 ## [백성 곡식] CivilGranary.ai_plan: 징발·풀기
-## [말] Horses.ai_sell: 목장이 넘치거나 비축이 빠듯하면 기병 몫만 남기고 팖
+## [말] Horses.ai_buy: 기병에 쓸 말이 모자라고 비축이 넉넉하면 삼 (말 값이 비싼 곳은 덜)
 
 
 static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
@@ -31,5 +31,5 @@ static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
 	city.wall_upkeep_food = city.food_reserve_days() > GameConfig.AI_WALL_FOOD_RESERVE_DAYS
 	PopulationPolicy.plan_ai(world, city)  # 인구 정책 (유민 받기·세율)
 	Boats.ai_plan(city)  # 강가 성은 군주 식량으로 배를 만듦 (2026-12-22)
-	Horses.ai_sell(city)  # 남거나 먹일 곡식이 빠듯하면 말을 팖 (2026-12-20)
+	Horses.ai_buy(city)  # 기병에 쓸 말이 모자라고 비축이 넉넉하면 삼 (2026-12-22: 말 팔기 없앰)
 	CivilGranary.ai_plan(city)  # 비축이 바닥나면 백성 곡식 징발, 백성이 굶어 가면 비축을 풂 (2026-12-22)
