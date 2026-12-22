@@ -4,7 +4,7 @@ extends RefCounted
 ## 용인술(Stat.JUDGMENT)이 높은 군주는 능력대로 사람을 쓰고, 낮은 군주는 아첨하는 무리를 가까이 해서
 ## 거의 운과 아첨(Stat.FLATTERY)으로 씀. 이름 없는 문관·무관의 양과 질이 중요하고 역사 인물은 그중 한 명일 뿐이라는 설정.
 ## 기용 점수 = 용인 × 능력 + (1 - 용인) × 눈에 든 정도, 눈에 든 정도 = 아첨 × PATRON_FLATTERY_SCALE + 무작위(±PATRON_NOISE).
-## (용인 = 군주 용인술 ÷ 100. 군주가 없으면 PATRON_DEFAULT_JUDGMENT)
+## (용인 = 군주 용인술 ÷ 100. 군주가 없거나 죽었으면 PATRON_DEFAULT_JUDGMENT)
 ## 쓰이는 곳: 과거 석차(Talent.exams, 아첨으로 붙는 사람도 생김) · 특채(아첨꾼이 천거됨) · 공적 승진 ·
 ##           세력 지력에 드는 참모 고르기(AiStrategy) · 빼앗은 성에서 남은 관리를 계속 쓸지(Loyalty.on_capture).
 ## 플레이어가 과거 급제자를 직접 고르는 것은 플레이어 본인의 판단이라 건드리지 않음 (후보 명단 추리기에는 들어감).
@@ -17,8 +17,8 @@ static func judgment(world: World, realm_id: int) -> float:
 	if realm_id < 0 or realm_id >= world.realms.size():
 		return GameConfig.PATRON_DEFAULT_JUDGMENT
 	var rid := world.realms[realm_id].ruler_id
-	if rid < 0:
-		return GameConfig.PATRON_DEFAULT_JUDGMENT
+	if rid < 0 or world.store.alive[rid] == 0:
+		return GameConfig.PATRON_DEFAULT_JUDGMENT  # 군주가 없거나 죽음 (아직 후계 규칙이 없음)
 	return world.store.judgment[rid] / 100.0
 
 

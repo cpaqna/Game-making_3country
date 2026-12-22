@@ -74,8 +74,8 @@ static func ruler_text(world: World, realm_id: int) -> String:
 	if id == PopulationStore.NO_ID or world.store.alive[id] == 0:
 		return "군주 없음"
 	var store := world.store
-	return "%s (%d세, 통솔 %d·무력 %d·모사 %d)" % [store.names[id], store.get_age(id, world.today),
-			int(store.leadership[id]), int(store.might[id]), int(store.politics[id])]
+	return "%s (%d세, 통솔 %d·무력 %d·모사 %d·용인 %d)" % [store.names[id], store.get_age(id, world.today),
+			int(store.leadership[id]), int(store.might[id]), int(store.politics[id]), int(store.judgment[id])]
 
 
 ## 두 도시가 길로 바로 이어져 있는지
