@@ -6,7 +6,7 @@ extends RefCounted
 ## 다만 잠재력(potential)이 매우 높아서, 실전 공적과 천거로 크게 성장할 수 있습니다.
 
 const ROLE_BY_KEY := {
-	"child": PopulationStore.Role.CHILD,  # 아직 14세가 안 된 인물 (2026-12-22): 능력치는 앞으로 자랄 방향만 작게 적음
+	"child": PopulationStore.Role.CHILD,  # 아직 14세가 안 된 인물 (2026-12-22): 능력치는 앞으로 자랄 방향만 작게 적음 (용인술은 경험으로 자라지 않으므로 어른 값)
 	"farmer": PopulationStore.Role.FARMER,
 	"official": PopulationStore.Role.OFFICIAL,
 	# 옛 직업 이름 (사용자 결정 2026-12-12: 역부·상인 직종 없음) → 백성. 단 계급이 문관이면 문관 (아래 add_all)
