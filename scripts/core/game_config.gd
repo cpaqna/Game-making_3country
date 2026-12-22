@@ -47,13 +47,11 @@ const AGE_FACTOR_PRIME := 1.0     # 36~45세
 const AGE_FACTOR_MIDDLE := 0.8    # 46~59세: 서서히 하락
 const AGE_FACTOR_OLD := 0.45      # 60세 이상: 급감 (전투·공병 투입 불가)
 
-## 성별 보정: 남성은 역부·전투, 여성은 농업·상업 쪽에 우위
+## 성별 보정: 남성은 역부·전투, 여성은 농업 쪽에 우위
 const MALE_PHYSICAL_FACTOR := 1.0
 const FEMALE_PHYSICAL_FACTOR := 0.8
 const MALE_FARMING_FACTOR := 1.0
 const FEMALE_FARMING_FACTOR := 1.1
-const MALE_COMMERCE_FACTOR := 1.0
-const FEMALE_COMMERCE_FACTOR := 1.1
 
 
 # ─────────────────────────────────────────────
@@ -164,24 +162,17 @@ const FOOD_PER_PERSON_PER_DAY := 1.0
 ## 농민의 실제 농업 능력 1점당 하루 식량 생산량
 ## (농민 1명이 농업 30이면 하루 약 2 → 자기 가족 몫과 아동·병사 몫을 겨우 넉넉히 대는 수준)
 const FOOD_PER_FARMING_POINT := 0.072
-## 상업 (사용자 결정 2026-12-12: 상인 직종 없음). 성인 백성은 농사 틈틈이 장사·수공업을 함:
-## 백성 1명의 상업력 = 성별 상업 배율 × COMMONER_COMMERCE_SHARE. 상업력 1점이 하루에 만드는 군수물자와 금
-const COMMONER_COMMERCE_SHARE := 0.1
-const GOODS_PER_COMMERCE_POINT := 0.2
-const GOLD_PER_COMMERCE_POINT := 0.1
 ## 노역(군역) (사용자 결정 2026-12-12: 공병 직종 없음). 백성 남자(CORVEE_MIN_AGE~CORVEE_MAX_AGE세)가
 ## 달마다 이 비율만큼 노역에 나감 (1~12월). 농번기(3~9월)는 적게, 휴농기(10~2월)는 많이
 const CORVEE_SHARE_BY_MONTH := [0.35, 0.35, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.35, 0.35, 0.35]
 const CORVEE_MIN_AGE := 14
 const CORVEE_MAX_AGE := 55
-## 문관 (장교): 성인 중 처음 문관 비율. 문관 행정력 합이 성인 1명당 OFFICIAL_ADMIN_FULL 이면 세금 +OFFICIAL_TAX_BONUS_MAX
+## 문관 (장교): 성인 중 처음 문관 비율
 const START_OFFICIAL_SHARE := 0.005
-const OFFICIAL_ADMIN_FULL := 0.3
-const OFFICIAL_TAX_BONUS_MAX := 0.3
-## 성인 1명이 하루에 내는 세금(금). 치안 100이면 그대로, 치안이 낮으면 덜 걷힘
-const TAX_PER_ADULT := 0.02
-## 병사 1명 하루 급여(금)
-const SOLDIER_PAY_PER_DAY := 0.1
+## 봉록 (2026-12-22: 금을 없애고 군주 식량으로 줌). 병사·문관 1명이 먹는 몫(FOOD_PER_PERSON_PER_DAY) 위에 하루 더 받는 식량
+## (한대 녹봉도 곡식 석수로 매겼음: 병졸은 먹는 것 + 조금, 관리는 가족을 먹일 만큼)
+const SOLDIER_PAY_FOOD_PER_DAY := 0.3
+const OFFICIAL_PAY_FOOD_PER_DAY := 1.5
 
 ## 직업을 바꾼 뒤 적응 기간(일). 이 기간에는 생산량이 ADAPTING_EFFICIENCY 배
 const ROLE_ADAPT_DAYS := 60
@@ -345,13 +336,14 @@ const AI_RELEASE_LORD_KEEP_DAYS := 180.0
 ## 저장 한도를 넘는 식량이 하루에 썩는 비율 (넘친 양 × 이 값. 한 달이면 넘친 양의 약 14%)
 const FOOD_SPOIL_RATE_PER_DAY := 0.005
 
-## 관시 1칸이 거래를 맡는 인구는 PEOPLE_PER_MARKET_TILE
-## 관시가 모자라면 세금(금) 중 이만큼만 걷힘 (관시가 넉넉하면 100%)
-const NO_MARKET_TAX_EFFICIENCY := 0.5
-
-## 나루터 1칸이 하루에 버는 강 교역 수입(금)과 군수물자
-const DOCK_GOLD_PER_DAY := 30.0
-const DOCK_GOODS_PER_DAY := 10.0
+## 나루터: 강가 도시에 정착 인구 이만큼마다 1칸 (최대 DOCK_LIMIT_BASE 칸). 배를 만드는 곳 (Boats, 2026-12-22)
+const PEOPLE_PER_DOCK_TILE := 10000
+## 배 (2026-12-22 사용자: 배와 말은 비싼 자원): 한 척 값(군주 식량), 나루터 한 칸이 한 달에 만드는 척수
+const BOAT_FOOD_COST := 5000.0
+const BOATS_PER_DOCK_PER_MONTH := 2
+## AI: 강가 성은 병사 수 × 이 값만큼 배를 가지려 함, 비축이 이 일수분을 넘을 때만 만듦
+const AI_BOATS_PER_SOLDIER := 0.01
+const AI_BOAT_FOOD_RESERVE_DAYS := 180.0
 
 
 # ─────────────────────────────────────────────
@@ -437,13 +429,10 @@ const EXPEDITION_STEP := 100
 # 공성전 (설계서 4-A, 4-C, Phase 3-③) - 임시값
 # ─────────────────────────────────────────────
 
-## 해자 한 칸을 메우는 데 드는 작업량과 군수물자(토낭·목재)
+## 해자 한 칸을 메우는 데 드는 작업량 (2026-12-22: 군수물자 없앰. 흙·나무를 사람이 퍼 나르므로 인원과 역부 능력으로만 정함)
 ## 작업량은 매립 부대원의 실제 역부 능력 합 × MOAT_FILL_PER_LABOR 만큼 매 틱 채워짐
 const MOAT_FILL_WORK := 2500.0
-const MOAT_FILL_GOODS := 300.0
 const MOAT_FILL_PER_LABOR := 0.01
-## 군수물자가 떨어지면 흙만 퍼 나르므로 매립 속도가 이 배율로 느려짐
-const MOAT_FILL_NO_GOODS := 0.3
 ## 4면 공격 (2026-12-18 사용자: "공성전은 4개 문을 다 두들겨야", 십 단위로 "보내고 죽으면 또 달라붙고")
 ## 성문 앞이 이만큼(칸) 이상 트였으면 공격할 수 있는 면. 한 면에 적어도 이만큼의 십이 있어야 그 면을 엶
 const SIEGE_FRONT_MIN_OPEN := 4
@@ -522,12 +511,15 @@ const FIRE_MORALE_LOSS := 1.0
 
 
 # ─────────────────────────────────────────────
-# 출정 비용 (사용자 결정 2026-12-12: 병장기·군수품 개념 없이, 출정할 때 금을 씀 = 병장기를 만들거나 사는 값) - 임시값
+# 출정 비용 (사용자 결정 2026-12-12: 병장기·군수품 개념 없이, 출정할 때 비용을 냄 = 병장기를 만들거나 사는 값) - 임시값
+# 2026-12-22: 금을 없애고 군주 식량으로 냄 (행군 군량과 따로)
 # ─────────────────────────────────────────────
 
-## 출정하는 병사 1명당 드는 금 (말 탄 기병은 CAVALRY_GOLD_EXTRA 만큼 더)
-const DISPATCH_GOLD_PER_SOLDIER := 2.0
-const CAVALRY_GOLD_EXTRA := 1.0
+## 출정하는 병사 1명당 드는 식량 (말 탄 기병은 CAVALRY_FOOD_EXTRA, 궁병은 화살값 ARCHER_FOOD_EXTRA 만큼 더)
+const DISPATCH_FOOD_PER_SOLDIER := 15.0
+const CAVALRY_FOOD_EXTRA := 10.0
+## AI 출정 병력 한도: 성 비축 식량의 이 몫으로 낼 수 있는 출정비만큼 (병사를 다 데려가도 굶지 않게)
+const AI_DISPATCH_FOOD_SHARE := 0.3
 
 
 # ─────────────────────────────────────────────
@@ -684,8 +676,6 @@ const AI_STRATEGY_MULT_MIN := 0.5
 const AI_STRATEGY_MULT_MAX := 3.0
 ## AI 재배치: 안쪽 성(적과 맞닿지 않은 성)은 병사의 이 비율만 남기고 나머지를 국경 성으로 보냄 (AiDeploy, 2026-12-20)
 const AI_INTERIOR_KEEP := 0.3
-## 출정 준비 성으로 옮길 때 보내는 성 수레 중 함께 보낼 몫 (군량 수송 흐름도 앞으로 옮김, 2026-12-21)
-const AI_STAGE_CART_SHARE := 0.5
 ## AI 출정: 병력을 모을 내 성 수 최대 / 가장 가까운 성보다 이 일수 넘게 먼 성은 빼서 비슷한 때 닿게 함 (2026-12-20)
 const AI_ATTACK_MAX_CITIES := 3
 const AI_ATTACK_JOIN_DAYS := 10
@@ -754,11 +744,9 @@ const SOLDIER_CARRY_DAYS := 10
 const TRAIN_DAYS := 20
 ## 수송인이 하루 먹는 양 (행군 병사의 MARCH_FOOD_MULTIPLIER 와 달리 평소만큼)
 const CREW_FOOD_MULTIPLIER := 1.0
-## 도시가 가질 수 있는 수레 수 = 인구 × 이 값 (처음에도 이만큼 가지고 시작)
-const CARTS_PER_PERSON := 0.025
-## 매달 1일, 모자란 수레를 최대 (한도 × 이 비율)만큼 새로 만듦. 한 대에 군수물자 CART_GOODS_COST
-const CART_BUILD_SHARE := 0.1
-const CART_GOODS_COST := 2.0
+## 짐꾼 한도 (2026-12-22: 수레 재고를 없앰): 한 성에서 치중대·수송대로 한꺼번에 내보낼 수 있는 짐꾼 = 백성 × 이 값.
+## 수레 한 대 = 짐꾼 CART_CREW 명 (Supply.porter_carts). 예전 수레 한도(인구 × 0.025대)와 비슷하게 맞춤
+const PORTER_MAX_SHARE := 0.1
 ## 군대의 군량이 이 일수보다 적게 남으면 고향(또는 가장 가까운 내 도시)에서 수송대를 보냄
 const SUPPLY_REORDER_DAYS := 7
 ## 수송대 한 번에 보내는 양 (군대 소비 일수)
@@ -811,12 +799,10 @@ const FORAGE_MAX_SHARE := 0.002
 # ─────────────────────────────────────────────
 
 ## 정보망: 누구 땅인지·대략 인구는 누구나 알지만, 병력·군량 같은 자세한 숫자는 정보망 안의 도시만 앎.
-## 도시 하나의 정보망 거리 = 기본 + (교화도 + 상업) × 점수당 거리. 교화도·상업은 0~100
-## (예: 교화도 50·상업 60 → 60 + 110 × 1.2 = 192 ≈ 길 두 번 거리, 교화도 20·상업 30 → 이웃 도시 정도)
+## 도시 하나의 정보망 거리 = 기본 + 교화도 × 점수당 거리. 교화도는 0~100 (2026-12-22: 상업을 없애 문화로만)
+## (예: 교화도 50 → 60 + 50 × 2.2 = 170 ≈ 길 두 번 거리, 교화도 20 → 이웃 도시 정도)
 const INTEL_RANGE_BASE := 60.0
-const INTEL_RANGE_PER_POINT := 1.2
-## 상업 점수: 성인 1명당 상업력이 이만큼이면 100
-const COMMERCE_FULL_SHARE := 0.16
+const INTEL_RANGE_PER_POINT := 2.2
 
 ## 척후: 내 도시의 병사 SCOUT_SIZE 명이 지도 위 한 자리로 가서 머물며 둘레를 봄 (샛길로 곧장 감)
 const SCOUT_SIZE := 5
@@ -862,8 +848,9 @@ const TRUST_BETRAYAL_LOSS := 40.0
 const TRUST_BREAK_LOSS := 10.0
 ## 동맹 기한 (일). 끝나면 다시 맺어야 함
 const ALLY_DAYS := 720
-## 동맹 예물(금): 기본값 × (1 + 신의가 TRUST_START 보다 낮은 만큼 / ALLY_PRICE_TRUST_STEP). 상대가 동맹이 몹시 필요하면 절반
-const ALLY_BASE_PRICE := 2000.0
+## 동맹 예물(군주 식량, 수송대로 보냄): 기본값 × (1 + 신의가 TRUST_START 보다 낮은 만큼 / ALLY_PRICE_TRUST_STEP). 상대가 동맹이 몹시 필요하면 절반
+## (2026-12-22: 금을 없앰. 옛 값 금 2000 × 25)
+const ALLY_BASE_PRICE := 50000.0
 const ALLY_PRICE_TRUST_STEP := 20.0
 ## 상대가 동맹을 원하는 까닭: 다른 세력의 위협이 자기 병력의 이 비율을 넘음 / 내가 이 배 이상 강함(두려움)
 ## 상대가 나보다 ALLY_GREED_RATIO 배 이상 강하고 호전성이 ALLY_GREED_AGGRESSION 이상이면 동맹 대신 치려 함
@@ -872,8 +859,8 @@ const ALLY_FEAR_RATIO := 1.5
 const ALLY_GREED_RATIO := 2.0
 const ALLY_GREED_AGGRESSION := 0.6
 
-## 포로 한 명의 값어치(금). 계급이 높을수록 몇 배 (평민·십인장·백부장·천인장·장군·문관)
-const PRISONER_VALUE := 20.0
+## 포로 한 명의 값어치(군주 식량, 옛 값 금 20 × 25). 계급이 높을수록 몇 배 (평민·십인장·백부장·천인장·장군·문관)
+const PRISONER_VALUE := 500.0
 const PRISONER_RANK_MULT := [1.0, 2.0, 5.0, 15.0, 50.0, 10.0]
 ## 몸값을 받고 풀어 줄 때 상대가 내는 비율 (값어치 × 이 비율)
 const RANSOM_SHARE := 0.8
@@ -886,7 +873,9 @@ const PRISONER_ENLIST_MORALE := 30.0
 const PRISONER_AI_ENLIST_DAYS := 180
 
 ## 물자 교환: 1단위의 값어치 (식량 기준). 상대는 이윤 TRADE_MARGIN 을 붙이고(동맹이면 없음), 신의가 낮으면 더 붙임
-const TRADE_VALUE := {"food": 1.0, "goods": 25.0, "gold": 25.0, "horses": 750.0}
+const TRADE_VALUE := {"food": 1.0, "horses": 750.0}
+## 다른 세력에게 식량을 보낼 수 있는지 볼 때: 세력 전체 식량이 보낼 양 × 이 값 이상이어야 함 (수송인 먹을 몫 여유)
+const SEND_FOOD_RESERVE_MULT := 1.5
 const TRADE_MARGIN := 0.25
 ## 상대가 내줄 수 있는 양: 자기 비축의 이 비율까지만
 const TRADE_MAX_SHARE := 0.3
@@ -896,8 +885,8 @@ const TRADE_MAX_SHARE := 0.3
 # 말과 기병 (사용자 결정 2026-12-12: 말은 매우 비싸고 기병에 씀. 수레는 소가 끔) - 임시값
 # ─────────────────────────────────────────────
 
-## 말 한 필 값: 금 (관시에서 살 때) / 물자 교환 값어치 (식량 기준)
-const HORSE_GOLD_COST := 30.0
+## 말 한 필 값: 군주 식량 (시장에서 살 때, 2026-12-22: 옛 값 금 30 × 25)
+const HORSE_FOOD_COST := 750.0
 ## 말 한 필이 하루 먹는 양 (사람의 2배, 도시에 있든 출정 중이든)
 const HORSE_FOOD_PER_DAY := 2.0
 ## 처음 말 수 = 병사 수 × 이 비율. 말 산지(cities.json 의 horse_land)는 HORSE_LAND_START_SHARE
@@ -951,10 +940,8 @@ const FARM_LIMIT_FACTOR := 1.2
 ## (이때는 agri 를 곱하지 않음: 땅의 넓이·비옥함은 이미 140년 인구에 들어 있음)
 const LAND_CAP_HISTORY_FACTOR := 1.1
 const LAND_CAP_MIN_START := 1.05
-## 성마다 상업 한계(관시 최대 칸) = 처음 관시 × cities.json 의 commerce(기본 1.0) × 이 배율
-const MARKET_LIMIT_FACTOR := 2.0
-## 나루터 최대 칸 (강가 도시) = 이 값 × commerce
-const DOCK_LIMIT_BASE := 4.0
+## 나루터 최대 칸 (강가 도시)
+const DOCK_LIMIT_BASE := 4
 ## 이방(주거): 정착 인구 × 이 배율만큼 받아 줄 칸을 유지 (성안이 차면 성 밖에)
 const NATURAL_HOUSING_HEADROOM := 1.1
 ## 군창: 인구가 이 일수만큼 먹을 식량을 쌓을 칸을 유지 (최소 GRANARY_TILES)
@@ -968,12 +955,12 @@ const FARM_YIELD_FOLLOW := 0.1
 # ─────────────────────────────────────────────
 # 평시 백성의 노역(군역)은 성벽 관리에 씀. 관리가 모자라면 성벽이 서서히 낡음.
 # 방어건물을 짓는 동안은 노역이 모두 공사판에 가므로 성벽이 낡음. 성문은 최우선 관리라 거의 안 낡음.
-# 노역 대신 금으로 관리할 수도 있음 (내정 창의 "금으로 관리").
+# 노역 대신 일꾼을 사서 군주 식량으로 관리할 수도 있음 (내정 창의 "식량으로 관리", 2026-12-22: 금 없앰).
 
 ## 성벽·성문 1칸을 하루 관리하는 데 드는 노역 작업량 (WORK_PER_LABOR_POINT 를 곱한 작업력 단위)
 const WALL_UPKEEP_WORK_PER_TILE := 0.6
-## 노역이 모자란 작업량 1을 금으로 메울 때 드는 금
-const WALL_UPKEEP_GOLD_PER_WORK := 0.5
+## 노역이 모자란 작업량 1을 일꾼 품삯으로 메울 때 드는 군주 식량
+const WALL_UPKEEP_FOOD_PER_WORK := 3.0
 ## 관리가 전혀 안 될 때 하루에 줄어드는 성벽 내구도(%). 성문은 GATE_DECAY_SHARE 배만 줄어듦
 const WALL_DECAY_PER_DAY := 0.15
 const GATE_DECAY_SHARE := 0.1
@@ -982,8 +969,8 @@ const WALL_REPAIR_PER_DAY := 0.3
 ## 공성전: 성문 내구도 = GATE_HP × 성문 내구도%. 성벽 위 사격 = WALL_SHOT_FACTOR × (WALL_SHOT_MIN_SHARE + 나머지 × 성벽 내구도%)
 const WALL_SHOT_MIN_SHARE := 0.5
 const GATE_HP_MIN_SHARE := 0.1
-## AI 군주: 금이 이만큼 넘게 있으면 성벽을 금으로도 관리함
-const AI_WALL_GOLD_RESERVE := 3000.0
+## AI 군주: 비축 식량이 이 일수분을 넘으면 성벽을 식량 품삯으로도 관리함
+const AI_WALL_FOOD_RESERVE_DAYS := 120.0
 
 
 # ─────────────────────────────────────────────
@@ -1001,16 +988,6 @@ const RELIEF_DONOR_DAYS := 180.0
 const RELIEF_MIN_NET_SHARE := 0.3
 ## 이보다 적은 양은 보내지 않음
 const RELIEF_MIN_AMOUNT := 1000.0
-## 금 자동 이송 (2026-12-22, GoldRelief): 성마다 갖고 있어야 할 금 = 병사 전원 출정비 + 봉록 이 일수분
-const GOLD_RELIEF_TARGET_DAYS := 120.0
-## 금이 필요한 금의 이 몫 아래면 같은 세력 성에서 받음
-const GOLD_RELIEF_LOW_SHARE := 0.5
-## 필요한 금의 이 배를 넘는 몫만 보냄
-const GOLD_RELIEF_DONOR_SHARE := 2.0
-## 가는 길에 줄어드는 몫 (금은 가벼워 곡식보다 적음)
-const GOLD_RELIEF_LOSS := 0.02
-## 이보다 적은 양은 보내지 않음
-const GOLD_RELIEF_MIN_AMOUNT := 100.0
 ## 성을 빼앗은 날 새 주인이 곡식을 보내 채우는 양: 온 성 사람이 이 일수만큼 먹을 만큼 (FoodRelief.after_capture)
 const CAPTURE_RELIEF_DAYS := 90.0
 ## 알림: 식량이 줄고 있고 남은 식량이 이 일수 아래면 "식량이 줄고 있음"
@@ -1022,75 +999,36 @@ const ALERT_COOLDOWN_DAYS := 90
 
 
 # ─────────────────────────────────────────────
-# 상인 행렬 (사용자 결정 2026-12-12) - 임시값
-# ─────────────────────────────────────────────
-# 곡식이 모자란 상업 도시가 상단을 보내 곡식을 사 옴. 전쟁 중인 세력과는 거래가 끊김 (규칙: Merchants)
-
-## 상단을 보내는 때: 인구 ÷ 땅 한계(land_cap)가 이 값 이상이거나, 남은 식량이 IMPORT_RESERVE_DAYS 일분 아래
-const IMPORT_PRESSURE := 0.85
-const IMPORT_RESERVE_DAYS := 120.0
-## 백성 살림(세후 식량 ÷ 먹을 양)이 이 값 아래면 상단을 보냄. 시장 곡식이 백성 몫 이 일수만큼 쌓였으면 안 보냄
-const IMPORT_CIVIL_RATIO := 1.0
-const MARKET_GRAIN_FULL_DAYS := 30.0
-## 상업력 이만큼마다 상단 하나를 동시에 보낼 수 있음 (진류 약 1,100 → 2개, 완 약 3,100 → 7개)
-const COMMERCE_PER_CARAVAN := 450.0
-## 상단 하나가 실어 오는 곡식 (사람 하루치 기준. 2만 = 2만 명 하루치 ≈ 2,000석, 소 수레 80대쯤)
-const CARAVAN_CARGO := 20000.0
-## 곡식 1 의 값 (금). TRADE_VALUE 의 금 1 = 곡식 25 와 맞춤. 동맹이 아니면 TRADE_MARGIN 만큼 비쌈
-const GRAIN_PRICE := 0.04
-## 상단을 보내고도 금고에 남겨 둘 금
-const IMPORT_GOLD_RESERVE := 1000.0
-## 파는 성은 이 일수만큼 남기고 넘는 곡식만 팖
-const SELL_RESERVE_DAYS := 150.0
-## 이 행군 일수보다 먼 곳까지는 사러 가지 않음
-const CARAVAN_MAX_DAYS := 40
-## 상단 걸음 (행군 1일 거리를 하루에 이만큼. 소 수레라 군대보다 느림)
-const CARAVAN_SPEED_FACTOR := 0.8
-## 이 일수 안에 싸운 세력과는 거래하지 않음 (동맹이면 늘 거래)
-const TRADE_WAR_MEMORY_DAYS := 180
-## 들여온 곡식의 하루 평균(import_rate)이 지난달 수입량을 따라가는 속도
-const IMPORT_RATE_FOLLOW := 0.3
-## 상단 약탈·길 막힘 알림은 같은 성에서 이 일수에 한 번
-const CARAVAN_ALERT_COOLDOWN_DAYS := 30
-## AI 외교: 최근 1년 교역액(금)이 이만큼 넘으면 동맹할 까닭이 됨 ("교역의 이익")
-const ALLY_TRADE_VOLUME := 3000.0
-
-
-# ─────────────────────────────────────────────
 # 성마다 인구 정책 (사용자 결정 2026-12-12) - 임시값
 # ─────────────────────────────────────────────
 
-## 유민 받기를 켜면 치안 회복 속도 배율 (낯선 사람이 드나들어 조금 느림)
 ## AI: 땅 압박이 이 값 이상이면(또는 백성이 굶으면) 유민을 막음
 const AI_POLICY_REFUSE_PRESSURE := 0.95
-## AI 세율: 치안이 이 값 미만이면(또는 백성이 굶으면) 내림 / 비축 식량이 이 일수 미만이거나 금이 이만큼 미만이면 올림
+## AI 세율: 치안이 이 값 미만이면(또는 백성이 굶으면) 내림 / 비축 식량이 이 일수 미만이면 올림
 ## / 평소엔 먹고살 세율 쪽으로 / 이 세율보다 높이지는 않음
 const AI_TAX_CUT_SECURITY := 30.0
 const AI_TAX_RAISE_FOOD_DAYS := 120.0
-const AI_TAX_RAISE_GOLD := 1000.0
 const AI_TAX_MAX := 0.35
 
 
 # ─────────────────────────────────────────────
 # 세금과 성 비축, 백성 살림 (사용자 결정 2026-12-13) - 임시값 (규칙: Taxation)
 # ─────────────────────────────────────────────
-# 세금은 식량·금 둘 다에서 걷어 성 비축으로. 병사·문관의 식량·봉록은 비축에서. 백성은 세후 몫으로 먹고 삶.
+# 세금은 백성이 거둔 식량에서 걷어 성 비축으로 (2026-12-22: 금 없앰). 병사·문관의 식량·봉록은 비축에서. 백성은 세후 몫으로 먹고 삶.
 # 한대에는 전조(땅세)가 소출의 1/30 로 낮았지만 산부·구부(인두세)와 경부(요역 대납)가 따로 있어
 # 실제 부담은 소출의 1~2할쯤으로 봄 → 보통 세율 20%
 
-## 세율: 시작 세율은 성마다 "백성이 딱 먹고살 만큼"(Taxation.init_rates). TAX_DEFAULT 는 금 세수의 기준 세율
-## (이 세율일 때 예전 금 수입과 같음) / 가장 낮게 / 가장 높게 / 내정 창에서 한 번에 바뀌는 폭
+## 세율: 시작 세율은 성마다 "백성이 딱 먹고살 만큼"(Taxation.init_rates). TAX_DEFAULT 는 그 전에 쓰는 기본값
+## / 가장 낮게 / 가장 높게 / 내정 창에서 한 번에 바뀌는 폭
 const TAX_DEFAULT := 0.2
 const TAX_MIN := 0.05
 const TAX_MAX := 0.6
 const TAX_STEP := 0.05
-## 문관(장교) 하루 봉록 (금)
-const OFFICIAL_PAY_PER_DAY := 0.3
 ## 백성 살림(세후 식량 ÷ 먹을 양)을 하루 평균에 넣을 때 이 값까지만 셈 (남는 건 남는 것)
 const CIVIL_RATIO_CAP := 1.5
 ## 세후 식량이 이만큼(50%) 모자라면 백성 굶주림 최대(1.0)
 const CIVIL_SHORTFALL_FULL := 0.5
-## 백성 굶주림 1.0 일 때 일손(농사·장사) 감소 비율
+## 백성 굶주림 1.0 일 때 일손(농사) 감소 비율
 const CIVIL_HUNGER_WORK_LOSS := 0.3
 ## 백성은 굶주림이 이 값을 넘을 때만 약한 사람이 죽기 시작함 (덜 먹는 정도로는 죽지 않음)
 const CIVIL_DEATH_START := 0.6
@@ -1100,11 +1038,6 @@ const MIL_LOW_WEIGHT := 0.6
 ## 병사의 어려움 1.0 일 때 한 달 사기 하락과 병사 가구의 한 달 탈영률
 const MIL_MORALE_LOSS := 15.0
 const DESERTION_MAX_MONTHLY_RATE := 0.1
-## 세율이 보통보다 낮은 만큼(예: 0.1) 상업 발달 목표 = 1 + 이 값 × 0.1. 한 달에 COMMERCE_DEV_DRIFT 씩 따라감
-const TAX_COMMERCE_SLOPE := 3.0
-const COMMERCE_DEV_MIN := 0.6
-const COMMERCE_DEV_MAX := 1.6
-const COMMERCE_DEV_DRIFT := 0.01
 ## 세율이 보통보다 낮은 만큼 유민 매력도 + (0.1 낮으면 +10), 떠날 압력 배율 = 1 − 이 값 × (보통 − 세율)
 const TAX_ATTRACT_SLOPE := 100.0
 const TAX_FLIGHT_SLOPE := 3.0
@@ -1199,15 +1132,15 @@ const MASTER_CALL_PER_MONTH := 0.1
 
 
 # ─────────────────────────────────────────────
-# 문화(교화) 발달 (사용자 결정 2026-12-12: 문화는 인구·상업으로 오르고 문화 건물은 저절로 생김)
+# 문화(교화) 발달 (사용자 결정 2026-12-12, 2026-12-22 고침: 문화는 인구와 백성 곡식(= 치안)으로 오르고 문화 건물은 저절로 생김)
 # ─────────────────────────────────────────────
 ## 학당 한계 = 인구 PEOPLE_PER_SCHOOL_LIMIT 명마다 1칸 (최소 1, 최대 SCHOOL_LIMIT_MAX = 교화도 100)
 const PEOPLE_PER_SCHOOL_LIMIT := 4000
 const SCHOOL_LIMIT_MAX := 5
-## 새 학당이 생길 한 달 확률 = 기본 × (상업 점수 / CULTURE_COMMERCE_REF) × 인구 배율(인구 / CULTURE_POP_REF, 0.5~2배)
-## 백성이 굶으면 생기지 않음. 세금을 낮추면 상업이 발달해 학당이 잘 생김 (세율 → 상업 → 문화 → 인재)
+## 새 학당이 생길 한 달 확률 = 기본 × (치안(백성 곡식 일수) / CULTURE_SECURITY_REF) × 인구 배율(인구 / CULTURE_POP_REF, 0.5~2배)
+## 백성이 굶으면 생기지 않음. 세금을 낮추면 백성 곡식이 쌓여 학당이 잘 생김 (세율 → 백성 곡식 → 문화 → 인재)
 const CULTURE_SCHOOL_CHANCE := 0.03
-const CULTURE_COMMERCE_REF := 50.0
+const CULTURE_SECURITY_REF := 50.0
 const CULTURE_POP_REF := 20000.0
 ## 백성 굶주림이 이 값 이상이거나 치안이 CULTURE_CLOSE_SECURITY 아래면 한 달에 이 확률로 학당 하나가 문을 닫음
 const CULTURE_CLOSE_HUNGER := 0.3
@@ -1274,8 +1207,8 @@ const ARCHER_DAMAGE := 80.0
 const ARCHER_INTO_MELEE := 1.0
 ## 궁병이 맞붙어 싸울 때 실력 배율 (치는 쪽·맞는 쪽 모두)
 const ARCHER_MELEE_MULT := 0.7
-## 궁병 출정에 더 드는 금 (화살값, 1명당)
-const ARCHER_GOLD_EXTRA := 0.5
+## 궁병 출정에 더 드는 식량 (화살값, 1명당)
+const ARCHER_FOOD_EXTRA := 5.0
 ## 창병이 기병을 칠 때 피해 배율 (창벽). 기병 돌격은 창병의 정면에는 먹히지 않음 (옆·뒤·궁병·기병에게만)
 const SPEAR_VS_CAVALRY := 1.3
 ## AI 군대의 궁병 비율 (백인단 단위로 반올림)

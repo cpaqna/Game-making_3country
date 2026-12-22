@@ -1,6 +1,6 @@
 class_name EconomySystem
 extends SimSystem
-## 식량·군수물자·금의 생산과 소비를 처리합니다. (설계서 3장 내정 및 자원)
+## 식량의 생산과 소비를 처리합니다 (2026-12-22: 금·군수물자·상업 없앰). (설계서 3장 내정 및 자원)
 ##
 ## [매달 1일] 인구 조사 + 한 달 결산
 ##   1. 지난달 굶주림 효과 적용 (체력·사기·치안 하락, 약한 사람 사망) 또는 배부른 달 회복
@@ -10,11 +10,10 @@ extends SimSystem
 ##   (9만 명을 훑는 무거운 작업이라 한 달에 한 번만 합니다)
 ##
 ## [매일] census 의 합계로 생산·세금·소비 계산 (가벼움, Taxation.daily)
-##   - 백성이 거둔 식량·금에서 세율만큼 성 비축으로. 비축에서 병사·문관이 먹고 봉록을 받음
+##   - 백성이 거둔 식량에서 세율만큼 성 비축으로. 비축에서 병사·문관이 먹고 봉록(식량)을 받음
 ##   - 백성은 세후 몫으로 먹고 삶 (사용자 결정 2026-12-13)
-## 직업은 백성·병사·문관뿐 (사용자 결정 2026-12-12). 백성 한 사람이 농사·장사·노역을 나눠 합니다:
+## 직업은 백성·병사·문관뿐 (사용자 결정 2026-12-12). 백성 한 사람이 농사·노역을 나눠 합니다 (2026-12-22: 장사 없앰):
 ##   - 노역: 남자 CORVEE_MIN_AGE~MAX 세가 그달 CORVEE_SHARE_BY_MONTH 만큼 노역 → labor_power (공사), 그만큼 농사는 덜 함
-##   - 장사: 성인 백성 모두 COMMONER_COMMERCE_SHARE 만큼 → commerce_power
 ##   (농지 효율은 Facilities 가 지도 위 건물 칸 수로 계산)
 ##   - 비축 식량이 바닥나면 그날을 "굶은 날"로 셈 (병사·문관이 굶음)
 
@@ -59,12 +58,6 @@ func _daily_city(city: CityData) -> void:
 	Taxation.daily(city)  # 세금 → 성 비축, 병사·문관 식량·봉록, 백성은 세후 몫으로 (사용자 결정 2026-12-13)
 
 
-## 문관(장교)이 세금을 더 잘 걷음: 문관 행정력 합 ÷ 성인 수 가 OFFICIAL_ADMIN_FULL 이면 +OFFICIAL_TAX_BONUS_MAX
-static func official_tax_factor(city: CityData) -> float:
-	var per_adult: float = city.census.get("official_admin", 0.0) / maxf(city.census.adults, 1.0)
-	return 1.0 + GameConfig.OFFICIAL_TAX_BONUS_MAX * minf(per_adult / GameConfig.OFFICIAL_ADMIN_FULL, 1.0)
-
-
 ## 이번 달 노역 비율 (1~12월)
 static func corvee_share(world: World) -> float:
 	var month := clampi(world.get_month(), 1, 12)
@@ -100,7 +93,7 @@ static func take_census(world: World) -> void:
 	var labor := store.labor
 	var birth := store.birth_day
 	var farm_power := PackedFloat64Array(); farm_power.resize(n_cities)
-	var commerce_power := PackedFloat64Array(); commerce_power.resize(n_cities)
+	var porters := PackedInt32Array(); porters.resize(n_cities)
 	var admin := store.admin
 
 	var alive := store.alive
@@ -111,9 +104,6 @@ static func take_census(world: World) -> void:
 	var farming := store.farming
 	var male_farm := GameConfig.MALE_FARMING_FACTOR
 	var female_farm := GameConfig.FEMALE_FARMING_FACTOR
-	var com_share := GameConfig.COMMONER_COMMERCE_SHARE
-	var male_com := GameConfig.MALE_COMMERCE_FACTOR * com_share
-	var female_com := GameConfig.FEMALE_COMMERCE_FACTOR * com_share
 	var adapt_days := GameConfig.ROLE_ADAPT_DAYS
 	var share := corvee_share(world)
 	# 노역 나이: 생일이 이 두 날짜 사이인 남자
@@ -123,8 +113,13 @@ static func take_census(world: World) -> void:
 
 	var army := store.army_id
 	for id in store.size():
-		if alive[id] == 0 or army[id] >= 0:
-			continue  # 죽은 사람, 출정 중인 군대(군량을 따로 먹음)는 도시 인구 조사에서 뺌
+		if alive[id] == 0:
+			continue
+		if army[id] >= 0:
+			# 출정 중인 군대(군량을 따로 먹음)는 도시 인구 조사에서 뺌. 백성이면 치중대·수송대 짐꾼 (Supply.porter_carts)
+			if roles[id] == Role.FARMER:
+				porters[city_of[id]] += 1
+			continue
 		var c := city_of[id]
 		population[c] += 1
 		var r := roles[id]
@@ -138,7 +133,6 @@ static func take_census(world: World) -> void:
 		var is_male := gender[id] == PopulationStore.Gender.MALE
 		if r == Role.FARMER:
 			farmers[c] += 1
-			commerce_power[c] += (male_com if is_male else female_com) * eff
 			var farm_part := 1.0
 			var b := birth[id]
 			if is_male and b <= corvee_young and b > corvee_old:
@@ -161,9 +155,9 @@ static func take_census(world: World) -> void:
 
 	for i in n_cities:
 		world.cities[i].census = {"population": population[i], "adults": adults[i],
-				"farm_power": farm_power[i], "commerce_power": commerce_power[i] * world.cities[i].commerce_dev, "farmers": farmers[i],
+				"farm_power": farm_power[i], "farmers": farmers[i],
 				"soldiers": soldiers[i], "officers": officers[i], "officials": officials[i], "official_admin": official_admin[i],
-				"refugees": refugees[i], "corvee": int(corvee[i]), "labor_power": labor_power[i],
+				"refugees": refugees[i], "porters_out": porters[i], "corvee": int(corvee[i]), "labor_power": labor_power[i],
 				"soldier_might": soldier_might[i] / maxi(soldiers[i], 1), "soldier_morale": soldier_morale[i] / maxi(soldiers[i], 1)}
 		# 인원이 바뀌었으니 농지 가동률과 주거 과밀도, 인구 한계도 다시 계산
 		Facilities.refresh(world.cities[i])

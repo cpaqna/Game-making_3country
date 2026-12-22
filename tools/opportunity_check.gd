@@ -47,7 +47,7 @@ func _clear(world: World) -> void:
 			world.store.set_army(pid, PopulationStore.NO_ID)
 	world.war.armies.clear()
 	for c in world.cities:
-		c.gold = 100000.0
+		c.food = maxf(c.food, 100000.0)
 
 
 func _fresh() -> World:
@@ -204,7 +204,6 @@ func _check_raid() -> void:
 	const CHANGAN := 4
 	var wc := world.cities[WAN]
 	wc.realm = world.cities[JINLIU].realm
-	wc.carts = 1000
 	wc.food = 2000000.0
 	var reach := Supply.reach_count(world, WAN, CHANGAN, 1000)
 	var plan := AiWar._raid(world, {WAN: 1000}, CHANGAN, 56.0)
@@ -213,11 +212,12 @@ func _check_raid() -> void:
 			str(plan))
 	plan = AiWar._raid(world, {WAN: 5000}, CHANGAN, GameConfig.AI_RAID_MAX_DEFENDERS + 100.0)
 	_expect("수비가 많으면 기습 강습 안 함", plan.is_empty(), str(plan))
-	wc.carts = 0
+	var farmers: int = wc.census.farmers
+	wc.census.farmers = 0  # 짐꾼으로 뽑을 백성이 없음 (2026-12-22: 수레 재고 대신 짐꾼 수)
 	plan = AiWar._raid(world, {WAN: 1000}, CHANGAN, 56.0)
-	_expect("치중대 수레가 없으면 못 감", plan.is_empty(), str(plan))
+	_expect("짐꾼이 없으면 못 감", plan.is_empty(), str(plan))
 	# 실제 출정: 닿자마자 강습하는 군대
-	wc.carts = 1000
+	wc.census.farmers = farmers
 	var army := Expedition.dispatch(world, WAN, 400, CHANGAN, true, -1, 0, 0, true)
 	_expect("기습 강습 군대는 도착 즉시 강습", army != null and army.assault_on_arrival)
 

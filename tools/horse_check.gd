@@ -87,25 +87,25 @@ func _city_id(world: World, name: String) -> int:
 	return -1
 
 
-## 시장에서 금으로 사기: 산지가 쌈, 한 달 한도가 있음
+## 시장에서 군주 식량으로 사기: 산지가 쌈, 한 달 한도가 있음
 func _check_buy(world: World) -> void:
 	var jl := world.cities[JINLIU]
 	var ca := world.cities[CHANGAN]
 	_expect("산지가 아니면 비쌈", Horses.price(jl) > Horses.price(ca), "진류 %d · 장안 %d" % [int(Horses.price(jl)), int(Horses.price(ca))])
-	jl.gold = 1000000.0
+	jl.food = 1000000.0
 	var h0 := jl.horses
 	var got := Horses.buy(jl, 30)
-	_expect("말을 삼", got == 30 and jl.horses == h0 + 30 and jl.gold < 1000000.0, "%d필, 금 %d" % [got, int(jl.gold)])
+	_expect("말을 삼", got == 30 and jl.horses == h0 + 30 and jl.food < 1000000.0, "%d필, 식량 %d" % [got, int(jl.food)])
 	got = Horses.buy(jl, 1000)
 	_expect("한 달 한도", jl.horses_bought == GameConfig.HORSE_BUY_PER_MONTH, "이번 달 %d필" % jl.horses_bought)
 	Horses.monthly(world)
 	_expect("다음 달엔 다시 살 수 있음", Horses.can_buy(jl) == GameConfig.HORSE_BUY_PER_MONTH)
 	# 말 팔기 (2026-12-20): 사는 값보다 싸게, 한 달 한도까지
-	var g0 := ca.gold
+	var g0 := ca.food
 	var c0 := ca.horses
 	var sold := Horses.sell(ca, 20)
-	_expect("말을 팖", sold == 20 and ca.horses == c0 - 20 and is_equal_approx(ca.gold, g0 + 20 * Horses.sell_price(ca)),
-			"%d필, 금 +%d" % [sold, int(ca.gold - g0)])
+	_expect("말을 팖", sold == 20 and ca.horses == c0 - 20 and is_equal_approx(ca.food, g0 + 20 * Horses.sell_price(ca)),
+			"%d필, 식량 +%d" % [sold, int(ca.food - g0)])
 	_expect("파는 값은 사는 값보다 쌈", Horses.sell_price(ca) < Horses.price(ca))
 	ca.horses = 5000
 	Horses.sell(ca, 5000)
@@ -133,17 +133,18 @@ func _check_buy(world: World) -> void:
 func _check_expedition(world: World) -> void:
 	var jl := world.cities[JINLIU]
 	jl.horses = 500
-	jl.gold = 10.0
-	_expect("금이 모자라면 출정 못 함", Expedition.dispatch(world, JINLIU, 300, 3, false, -1, 300) == null and jl.horses == 500,
+	jl.food = 10.0
+	_expect("식량이 모자라면 출정 못 함", Expedition.dispatch(world, JINLIU, 300, 3, false, -1, 300) == null and jl.horses == 500,
 		Expedition.problem(world, JINLIU, 300, 3, 300))
-	jl.gold = 10000.0
-	var expect_cost := 300 * (GameConfig.DISPATCH_GOLD_PER_SOLDIER + GameConfig.CAVALRY_GOLD_EXTRA)
+	jl.food = 100000.0
+	var expect_cost := 300 * (GameConfig.DISPATCH_FOOD_PER_SOLDIER + GameConfig.CAVALRY_FOOD_EXTRA)
 	var army := Expedition.dispatch(world, JINLIU, 300, 3, false, -1, 300)
 	_expect("기병 출정", army != null and army.cavalry_count() == 300 and army.horses() == 300 and jl.horses == 200,
 		"기병 %d · 말 %d · 남은 말 %d" % [army.cavalry_count() if army else 0, army.horses() if army else 0, jl.horses])
 	if army == null:
 		return
-	_expect("출정 비용 (기병은 더 비쌈)", is_equal_approx(jl.gold, 10000.0 - expect_cost), "금 %d 씀" % int(10000.0 - jl.gold))
+	var paid := 100000.0 - jl.food - army.food  # 군량은 따로 싣고 감
+	_expect("출정 비용 (기병은 더 비쌈)", is_equal_approx(paid, expect_cost), "식량 %d 씀" % int(paid))
 	_expect("모두 기병이면 빠름", is_equal_approx(army.speed_factor(), GameConfig.CAVALRY_MARCH_FACTOR), "%.1f배" % army.speed_factor())
 	_expect("말도 군량을 먹음", army.daily_food() > 300 * GameConfig.FOOD_PER_PERSON_PER_DAY * GameConfig.MARCH_FOOD_MULTIPLIER,
 		"하루 %.0f" % army.daily_food())
@@ -157,8 +158,8 @@ func _check_expedition(world: World) -> void:
 ## 물자 교환으로 말을 받음 (한 필 단위)
 func _check_trade(world: World) -> void:
 	var me := world.player_realm
-	var q := Trade.quote(world, me, 1, "gold", 200.0, "horses")
-	_expect("금 → 말 견적은 한 필 단위", q.ok and is_equal_approx(q.amount, floorf(q.amount)) and q.amount >= 1.0, str(q.text))
+	var q := Trade.quote(world, me, 1, "food", 5000.0, "horses")
+	_expect("식량 → 말 견적은 한 필 단위", q.ok and is_equal_approx(q.amount, floorf(q.amount)) and q.amount >= 1.0, str(q.text))
 	var little := Trade.quote(world, me, 1, "food", 10.0, "horses")
 	_expect("말 한 필도 안 되면 거절", not little.ok, str(little.text))
 

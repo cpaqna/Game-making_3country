@@ -43,7 +43,6 @@ func _register_systems() -> void:
 	simulation.add_system(DiplomacySystem.new())  # 외교: 동맹 기한·신의 회복·포로 명단 (매달)
 	simulation.add_system(AiLordSystem.new())     # AI 군주: 매달 내정·건설·출정 판단
 	simulation.add_system(WarSystem.new())        # 전투 틱·행군·마주침·공성·점령 (맨 끝)
-	simulation.add_system(MerchantSystem.new())  # 상인 행렬: 곡식이 필요한 성이 상단을 보내 사 옴 (전쟁 중인 세력과는 거래 끊김)
 
 
 ## 내 세력이 끼어 있는 전투가 벌어지는 중인지 (그동안 세상 전체가 전투 속도로 느려짐)

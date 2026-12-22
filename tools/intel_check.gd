@@ -47,7 +47,7 @@ func _check_intel_range() -> void:
 	var me := world.player_realm
 	var jinliu := world.cities[JINLIU]
 	var r := Intel.intel_range(jinliu)
-	_expect("진류 정보망 거리 계산", r > GameConfig.INTEL_RANGE_BASE, "%.0f (교화도 %d, 상업 %d)" % [r, int(jinliu.education), int(Intel.commerce(jinliu))])
+	_expect("진류 정보망 거리 계산", r > GameConfig.INTEL_RANGE_BASE, "%.0f (교화도 %d)" % [r, int(jinliu.education)])
 	_expect("내 도시는 언제나 앎", Intel.knows_city(world, me, JINLIU))
 	_expect("가까운 낙양은 앎", Intel.knows_city(world, me, LUOYANG))
 	_expect("먼 성도는 모름", not Intel.knows_city(world, me, CHENGDU))

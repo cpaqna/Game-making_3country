@@ -50,10 +50,10 @@ static func realm_color(world: World, realm_id: int) -> Color:
 	return world.realms[realm_id].color
 
 
-## 세력 하나의 합계. 키: cities(도시 수), population, soldiers, food, gold, goods
+## 세력 하나의 합계. 키: cities(도시 수), population, soldiers, food (2026-12-22: 금·군수물자 없앰)
 ## 인구·병사는 매달 1일 인구 조사(census) 값이라 가볍습니다.
 static func totals(world: World, realm_id: int) -> Dictionary:
-	var t := {"cities": 0, "population": 0, "soldiers": 0, "food": 0.0, "gold": 0.0, "goods": 0.0}
+	var t := {"cities": 0, "population": 0, "soldiers": 0, "food": 0.0}
 	for c in world.cities:
 		if c.realm != realm_id:
 			continue
@@ -61,8 +61,6 @@ static func totals(world: World, realm_id: int) -> Dictionary:
 		t.population += int(c.census.population)
 		t.soldiers += int(c.census.soldiers)
 		t.food += c.food
-		t.gold += c.gold
-		t.goods += c.goods
 	return t
 
 

@@ -113,12 +113,12 @@ func _check_dispatch() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	EconomySystem.take_census(world)
 	var city := world.cities[0]
-	city.gold = 100000.0
+	city.food = 1000000.0
 	city.realm = 0  # 시험장 도시는 주인이 없으므로 출정할 수 있게 임시 주인
 	world.cities[1].realm = 1
 	var plain := Expedition.cost(city, 1000, 0, 0)
 	var with_arc := Expedition.cost(city, 1000, 0, 300)
-	_expect("궁병은 화살값이 더 듦", is_equal_approx(with_arc - plain, 300 * GameConfig.ARCHER_GOLD_EXTRA), "금 %d → %d" % [int(plain), int(with_arc)])
+	_expect("궁병은 화살값이 더 듦", is_equal_approx(with_arc - plain, 300 * GameConfig.ARCHER_FOOD_EXTRA), "식량 %d → %d" % [int(plain), int(with_arc)])
 	var why := Expedition.problem(world, 0, 1000, 1, 0, 300)
 	var army := Expedition.dispatch(world, 0, 1000, 1, false, -1, 0, 300)
 	_expect("출정함", army != null, why)

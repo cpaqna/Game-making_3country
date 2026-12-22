@@ -120,8 +120,8 @@ func _info_text(world: World, me: int, other: int) -> String:
 		pairs.append(["동맹 제안", str(AiDiplomacy.ally_offer(world, me, other).text)])
 	var theirs := Prisoners.held(world, me, other)
 	var mine := Prisoners.held(world, other, me)
-	pairs.append(["우리가 잡은 포로", "%d명 %s" % [theirs.size(), _S.dim("(몸값 약 금 %d)" % int(Prisoners.value(theirs) * GameConfig.RANSOM_SHARE))]])
-	pairs.append(["잡혀 간 우리 사람", "%d명 %s" % [mine.size(), _S.dim("(데려오기 금 %d)" % int(Prisoners.ransom_in_price(world, me, other)))]])
+	pairs.append(["우리가 잡은 포로", "%d명 %s" % [theirs.size(), _S.dim("(몸값 약 식량 %d)" % int(Prisoners.value(theirs) * GameConfig.RANSOM_SHARE))]])
+	pairs.append(["잡혀 간 우리 사람", "%d명 %s" % [mine.size(), _S.dim("(데려오기 식량 %d)" % int(Prisoners.ransom_in_price(world, me, other)))]])
 	return _S.kv(pairs, 1) + _S.dim("신의: 배신하면 -%d, 동맹을 끝까지 지키면 +%d" % [
 		int(GameConfig.TRUST_BETRAYAL_LOSS), int(GameConfig.TRUST_KEPT_BONUS)])
 

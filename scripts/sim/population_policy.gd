@@ -40,7 +40,7 @@ static func plan_ai(world: World, city: CityData) -> void:
 	var t := city.tax_rate
 	if city.civil_hunger > 0.0 or city.security < GameConfig.AI_TAX_CUT_SECURITY:
 		t -= GameConfig.TAX_STEP
-	elif city.food_reserve_days() < GameConfig.AI_TAX_RAISE_FOOD_DAYS or city.gold < GameConfig.AI_TAX_RAISE_GOLD:
+	elif city.food_reserve_days() < GameConfig.AI_TAX_RAISE_FOOD_DAYS:
 		t += GameConfig.TAX_STEP
 	else:
 		t = move_toward(t, city.subsistence_tax, GameConfig.TAX_STEP)  # 평소엔 먹고살 세율 쪽으로

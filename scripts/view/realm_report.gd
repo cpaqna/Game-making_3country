@@ -27,13 +27,13 @@ static func realm_cities_text(world: World, selected_city: int) -> String:
 			rows.append([name, Intel.rough_count(c.census.population), "?", "?", "?"])
 			continue
 		rows.append([name, comma(c.census.population), comma(c.census.soldiers), "%d일" % int(c.food_reserve_days()),
-			comma(int(c.gold))])
+			str(int(c.security))])
 	var s := Realms.totals(world, city.realm)
 	if Intel.knows_realm(world, world.player_realm, city.realm):
 		rows.append([S.gold("합계 %d곳" % s.cities), S.gold(comma(s.population)), S.gold(comma(s.soldiers)), "", ""])
 	else:
 		rows.append([S.gold("합계 %d곳" % s.cities), S.gold(Intel.rough_count(s.population)), "?", "", ""])
-	t += S.table(["도시", "인구", "병사", "식량", "금"], rows)
+	t += S.table(["도시", "인구", "병사", "식량", "치안"], rows)
 	return t
 
 

@@ -10,8 +10,8 @@ extends RefCounted
 ##     단 목장 한도(인구 × HORSE_PASTURE_PER_PERSON)까지, 비축 식량이 HORSE_BREED_MIN_FOOD_DAYS 일분 넘을 때만 (2026-12-20)
 ##   - 말은 하루 HORSE_FOOD_PER_DAY 만큼 먹음 (도시에서는 EconomySystem, 출정 중에는 Army.daily_food)
 ##   - 식량이 바닥난 채 달이 바뀌면 HORSE_STARVE_LOSS 만큼 잃음
-##   - 시장에서 금으로 살 수 있음: 한 달 HORSE_BUY_PER_MONTH 마리까지, 말 산지가 아니면 값이 비쌈
-##   - 남는 말은 팔아 금으로 바꿀 수 있음: 사는 값 × HORSE_SELL_SHARE, 한 달 HORSE_SELL_PER_MONTH 마리까지 (2026-12-20)
+##   - 시장에서 군주 식량으로 살 수 있음: 한 달 HORSE_BUY_PER_MONTH 마리까지, 말 산지가 아니면 값이 비쌈
+##   - 남는 말은 팔아 식량으로 바꿀 수 있음: 사는 값 × HORSE_SELL_SHARE, 한 달 HORSE_SELL_PER_MONTH 마리까지 (2026-12-20)
 ##     AI 는 목장이 넘치거나 비축이 빠듯하면 기병 몫만 남기고 팜 (ai_sell, AiDomestic 이 부름)
 ##   - 다른 세력과 물자 교환(Trade)으로도 사고팔 수 있음
 ## 출정 때 기병 백인단이 말을 데리고 나가고(Expedition), 돌아오면 그 도시 마구간으로 들어옵니다.
@@ -64,15 +64,15 @@ static func can_breed(city: CityData) -> bool:
 	return city.horses < pasture and city.food_reserve_days() >= GameConfig.HORSE_BREED_MIN_FOOD_DAYS
 
 
-## 말 한 필 값 (금). 말 산지가 아니면 비쌈
+## 말 한 필 값 (군주 식량, 2026-12-22: 금 없앰). 말 산지가 아니면 비쌈
 static func price(city: CityData) -> float:
-	return GameConfig.HORSE_GOLD_COST * (1.0 if city.horse_land else GameConfig.HORSE_PRICE_MULT_ELSEWHERE)
+	return GameConfig.HORSE_FOOD_COST * (1.0 if city.horse_land else GameConfig.HORSE_PRICE_MULT_ELSEWHERE)
 
 
-## 이번 달 이 도시에서 더 살 수 있는 말 수 (시장 한도와 가진 금 중 적은 쪽)
+## 이번 달 이 도시에서 더 살 수 있는 말 수 (시장 한도와 가진 식량 중 적은 쪽)
 static func can_buy(city: CityData) -> int:
 	var left := GameConfig.HORSE_BUY_PER_MONTH - city.horses_bought
-	return maxi(mini(left, int(city.gold / price(city))), 0)
+	return maxi(mini(left, int(city.food / price(city))), 0)
 
 
 ## 말을 삼. 실제로 산 수를 돌려줌
@@ -80,13 +80,13 @@ static func buy(city: CityData, n: int) -> int:
 	n = mini(n, can_buy(city))
 	if n <= 0:
 		return 0
-	city.gold -= n * price(city)
+	city.food -= n * price(city)
 	city.horses += n
 	city.horses_bought += n
 	return n
 
 
-## 말 한 필을 팔 때 받는 금
+## 말 한 필을 팔 때 받는 식량
 static func sell_price(city: CityData) -> float:
 	return price(city) * GameConfig.HORSE_SELL_SHARE
 
@@ -103,7 +103,7 @@ static func sell(city: CityData, n: int) -> int:
 		return 0
 	city.horses -= n
 	city.horses_sold += n
-	city.gold += n * sell_price(city)
+	city.food += n * sell_price(city)
 	return n
 
 

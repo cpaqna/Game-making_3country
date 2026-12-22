@@ -6,7 +6,7 @@ extends RefCounted
 ## 매일 ConstructionSystem 이 백성의 노역 작업력을 먼저 방어건물 공사에 쓰고, 남은 것을 여기서 성벽 관리에 씁니다.
 ##   - 필요한 관리량 = 성벽·성문 칸 수 × WALL_UPKEEP_WORK_PER_TILE
 ##   - 방어건물을 짓는 중이면 노역이 모두 공사판에 가므로 관리할 손이 없음 → 성벽이 서서히 낡음
-##   - "금으로 관리"(city.wall_upkeep_gold)를 켜면 모자란 만큼 금을 씀 (WALL_UPKEEP_GOLD_PER_WORK)
+##   - "식량으로 관리"(city.wall_upkeep_food)를 켜면 모자란 만큼 일꾼을 사서 군주 식량으로 품삯을 줌 (WALL_UPKEEP_FOOD_PER_WORK, 2026-12-22: 금 없앰)
 ##   - 관리가 모자란 비율만큼 성벽이 WALL_DECAY_PER_DAY 씩 낡음. 성문은 최우선 관리라 GATE_DECAY_SHARE 배만
 ##   - 다 관리되면 WALL_REPAIR_PER_DAY 씩 회복
 ## 공성전에서 낡은 성문은 빨리 부서지고, 낡은 성벽 위에서는 사격이 약해집니다 (SiegeBattle).
@@ -33,15 +33,15 @@ static func daily(city: CityData, free_work: float) -> void:
 	if need <= 0.0:
 		return
 	var done := minf(free_work, need)
-	var gold_used := 0.0
-	if done < need and city.wall_upkeep_gold:
-		var gold_need := (need - done) * GameConfig.WALL_UPKEEP_GOLD_PER_WORK
-		gold_used = minf(gold_need, city.gold)
-		city.gold -= gold_used
-		done += gold_used / GameConfig.WALL_UPKEEP_GOLD_PER_WORK
+	var food_used := 0.0
+	if done < need and city.wall_upkeep_food:
+		var food_need := (need - done) * GameConfig.WALL_UPKEEP_FOOD_PER_WORK
+		food_used = minf(food_need, city.food)
+		city.food -= food_used
+		done += food_used / GameConfig.WALL_UPKEEP_FOOD_PER_WORK
 	var ratio := clampf(done / need, 0.0, 1.0)
 	city.daily["upkeep"] = ratio
-	city.daily["upkeep_gold"] = gold_used
+	city.daily["upkeep_food"] = food_used
 	if ratio >= 0.999:
 		city.wall_condition = minf(city.wall_condition + GameConfig.WALL_REPAIR_PER_DAY, 100.0)
 		city.gate_condition = minf(city.gate_condition + GameConfig.WALL_REPAIR_PER_DAY, 100.0)

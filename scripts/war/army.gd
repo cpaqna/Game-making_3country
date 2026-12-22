@@ -52,8 +52,6 @@ var target_city := 0
 var mission := Mission.ATTACK
 ## 도착하면 포위하지 않고 바로 강습할지 (기본은 포위, Blockades)
 var assault_on_arrival := false
-## 내 성으로 옮겨 가는 군대(AI 출정 준비)면 닿은 성에 치중대(수레·수송인)도 풀어 놓음 (2026-12-21). 아니면 고향으로 돌아감
-var settle_train := false
 ## 포위된 성에서 잠깐 나와 싸우는 출격대인지 (싸움이 끝나면 성으로 돌아감, BlockadeBattles)
 var sally := false
 var state := State.MARCH
@@ -80,6 +78,8 @@ var supply_for := 0
 var supply_depot := -1
 ## 식량 지원 수송대가 식량을 가져다줄 성 번호 (-1 = 성 지원 아님, ReliefConvoys, 2026-12-22)
 var supply_city := -1
+## 식량을 넘겨받을 세력 (-1 = 보낸 세력 자신. 외교로 다른 세력에게 보내는 식량이면 그 세력, Treasury.send_food)
+var deliver_realm := -1
 var guard_of := -1
 ## 수송대가 수레 대신 배를 쓰는지 (물길로만 가는 길일 때)
 var boats := 0

@@ -8,7 +8,6 @@ extends RefCounted
 ##   - 보내는 성의 수레(물길이면 배)와 수송인이 실제로 걸어가 닿아야 창고에 들어감 (ReliefConvoys, 2026-12-22).
 ##     수송인이 오가며 먹는 만큼 덜 닿고, 수레가 모자라면 덜 보냄. 포위된 성은 주지도 받지도 못함
 ##   - 주인 없는 성(공백지)은 보내 줄 곳이 없음
-##   - 금도 같은 방식으로 나눔 (GoldRelief, 2026-12-22)
 ##   - 성을 빼앗으면 그날 새 주인의 성들이 수송대를 떠나보냄 (닿을 때까지는 걸림) (after_capture, WarOutcome.capture 가 부름)
 ## [알림] 플레이어 성에 일이 생기기 전에 미리 알려 줍니다 (같은 알림은 ALERT_COOLDOWN_DAYS 일에 한 번):
 ##   - 식량이 줄고 있음: 날마다 먹는 양이 거두는 양보다 많고, 남은 식량이 FOOD_ALERT_DAYS 일분 아래
@@ -22,7 +21,6 @@ extends RefCounted
 ## 매달 1일 (경제 결산·자연 발생 뒤): 이송한 뒤 알림
 static func monthly(world: World) -> void:
 	var sent := _relieve(world)
-	GoldRelief.monthly(world)  # 금도 같은 세력 안에서 나눔 (2026-12-22)
 	_alerts(world, sent)
 
 
@@ -130,8 +128,8 @@ static func _alerts(world: World, sent: Array[Dictionary]) -> void:
 			alert(world, city, "land", "%s 땅이 빠듯합니다 (인구 %s / 한계 %s). 더 늘면 기근이 옵니다" % [
 					city.name, _num(city.census.population), _num(city.pop_cap)])
 		if city.military_hardship > 0.0:
-			alert(world, city, "military", "%s 비축이 모자라 병사 사기가 떨어지고 탈영이 늘어납니다 (비축 식량 %d일분, 금 %d)" % [
-					city.name, int(city.food_reserve_days()), int(city.gold)])
+			alert(world, city, "military", "%s 비축이 모자라 병사 사기가 떨어지고 탈영이 늘어납니다 (비축 식량 %d일분)" % [
+					city.name, int(city.food_reserve_days())])
 		var d := city.daily
 		if d.food_out > d.food_in and city.food_reserve_days() < GameConfig.FOOD_ALERT_DAYS:
 			alert(world, city, "food", "%s 식량이 줄고 있습니다 (남은 식량 %d일분)" % [city.name, int(city.food_reserve_days())])

@@ -17,7 +17,7 @@ var game: GameLoop
 ## _value_labels[도시ID][키] = 비율과 인원을 보여주는 Label (내 세력 도시만)
 var _value_labels: Dictionary = {}
 var _farmer_labels: Dictionary = {}
-## 성벽 칸: 내구도 글자와 "금으로 관리" 체크 (Walls)
+## 성벽 칸: 내구도 글자와 "식량으로 관리" 체크 (Walls)
 var _wall_labels: Dictionary = {}
 var _wall_checks: Dictionary = {}
 ## 인구 정책 칸: _policy_checks[도시ID] = {"tax": 세율 Label, "accept_refugees": CheckBox} (PopulationPolicy)
@@ -71,10 +71,10 @@ func rebuild() -> void:
 		wall_label.custom_minimum_size.x = 150
 		wall_cell.add_child(wall_label)
 		var check := CheckBox.new()
-		check.text = "금으로 관리"
-		check.tooltip_text = "노역이 모자라거나 방어건물을 짓는 동안, 모자란 관리를 금으로 메웁니다"
+		check.text = "식량으로 관리"
+		check.tooltip_text = "노역이 모자라거나 방어건물을 짓는 동안, 모자란 관리를 일꾼을 사서 군주 식량(품삯)으로 메웁니다"
 		check.focus_mode = Control.FOCUS_NONE
-		check.toggled.connect(func(on: bool) -> void: game.world.cities[city.id].wall_upkeep_gold = on)
+		check.toggled.connect(func(on: bool) -> void: game.world.cities[city.id].wall_upkeep_food = on)
 		wall_cell.add_child(check)
 		add_child(wall_cell)
 		_wall_labels[city.id] = wall_label
@@ -98,7 +98,7 @@ func refresh() -> void:
 		_farmer_labels[city.id].text = "%d명 (%d명)" % [s.roles[PopulationStore.Role.FARMER], int(city.census.get("corvee", 0))]
 		_wall_labels[city.id].text = "%d%% · %d%% (%d%%)" % [int(city.wall_condition), int(city.gate_condition),
 			int(float(city.daily.get("upkeep", 1.0)) * 100)]
-		_wall_checks[city.id].set_pressed_no_signal(city.wall_upkeep_gold)
+		_wall_checks[city.id].set_pressed_no_signal(city.wall_upkeep_food)
 		_policy_checks[city.id]["accept_refugees"].set_pressed_no_signal(PopulationPolicy.accepts_refugees(city))
 		_policy_checks[city.id]["tax"].text = "세율 %d%% (먹고살 %d%%) · 백성 곡식 %d일" % [roundi(city.tax_rate * 100),
 				roundi(city.subsistence_tax * 100), int(CivilGranary.days(city))]
@@ -118,7 +118,7 @@ func _policy_cell(city_id: int) -> HBoxContainer:
 	var tax := Label.new()
 	tax.custom_minimum_size.x = 290
 	tax.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tax.tooltip_text = "세율: 거둔 식량·금 중 성 비축으로 걷는 몫. 괄호 = 백성이 딱 먹고살 세율.\n낮추면 출산·유민 유입·상업 발달, 높이면 비축이 늘지만 백성이 굶고 떠남"
+	tax.tooltip_text = "세율: 거둔 식량 중 성 비축으로 걷는 몫. 괄호 = 백성이 딱 먹고살 세율.\n낮추면 출산·유민 유입·백성 곡식(학당), 높이면 비축이 늘지만 백성이 굶고 떠남"
 	tax.mouse_filter = Control.MOUSE_FILTER_PASS
 	cell.add_child(tax)
 	parts["tax"] = tax
@@ -132,7 +132,7 @@ func _policy_cell(city_id: int) -> HBoxContainer:
 	cell.add_child(give)
 	var check := CheckBox.new()
 	check.text = PopulationPolicy.NAMES["accept_refugees"]
-	check.tooltip_text = "끄면 유민이 이 성으로 오지도 정착하지도 않습니다. 켜 두면 치안 회복이 조금 느립니다"
+	check.tooltip_text = "끄면 유민이 이 성으로 오지도 정착하지도 않습니다. 켜 두면 유민이 백성 곡식을 나눠 먹습니다"
 	check.focus_mode = Control.FOCUS_NONE
 	check.toggled.connect(func(on: bool) -> void: game.world.cities[city_id].policy["accept_refugees"] = on)
 	cell.add_child(check)

@@ -7,7 +7,7 @@ extends RefCounted
 ##   병사 = 처음 비율 + 호전성 보너스 (+ 이웃 적이 더 강하면 위협 보너스) (- 식량이 모자라면 감축)
 ##   국경 성은 지금 병사 비율 아래로 내리지 않음 (재배치로 옮겨 온 병사를 지킴, AI_FRONTIER_HOLD_MARGIN)
 ##   문관 = START_OFFICIAL_SHARE. 나머지 성인은 백성 (공사는 백성의 노역으로)
-## [성벽] 금이 AI_WALL_GOLD_RESERVE 보다 많으면 성벽을 금으로도 관리
+## [성벽] 비축이 AI_WALL_FOOD_RESERVE_DAYS 일분을 넘으면 성벽을 식량 품삯으로도 관리. [배] 강가 성은 배를 만듦 (Boats)
 ## [인구 정책] PopulationPolicy.plan_ai
 ## [백성 곡식] CivilGranary.ai_plan: 징발·풀기
 ## [말] Horses.ai_sell: 목장이 넘치거나 비축이 빠듯하면 기병 몫만 남기고 팖
@@ -27,8 +27,9 @@ static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
 	soldier = clampf(soldier, GameConfig.AI_SOLDIER_MIN, GameConfig.AI_SOLDIER_MAX)
 	city.role_targets["soldier"] = snappedf(soldier, 0.001)
 	city.role_targets["official"] = GameConfig.START_OFFICIAL_SHARE
-	# 성벽: 금이 넉넉하면 모자란 관리를 금으로 메움 (Walls)
-	city.wall_upkeep_gold = city.gold > GameConfig.AI_WALL_GOLD_RESERVE
+	# 성벽: 비축 식량이 넉넉하면 모자란 관리를 식량 품삯으로 메움 (Walls)
+	city.wall_upkeep_food = city.food_reserve_days() > GameConfig.AI_WALL_FOOD_RESERVE_DAYS
 	PopulationPolicy.plan_ai(world, city)  # 인구 정책 (유민 받기·세율)
+	Boats.ai_plan(city)  # 강가 성은 군주 식량으로 배를 만듦 (2026-12-22)
 	Horses.ai_sell(city)  # 남거나 먹일 곡식이 빠듯하면 말을 팖 (2026-12-20)
 	CivilGranary.ai_plan(city)  # 비축이 바닥나면 백성 곡식 징발, 백성이 굶어 가면 비축을 풂 (2026-12-22)

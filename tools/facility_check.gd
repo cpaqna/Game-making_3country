@@ -59,8 +59,8 @@ func _check_natural() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	EconomySystem.take_census(world)
 	var city := world.cities[0]
-	_expect("농업·상업 한계와 인구 한계", city.farm_limit > city.facilities.farm_tiles and city.market_limit > 0 and city.pop_cap > city.census.population,
-		"농지 %d/%d칸, 관시 한계 %d, 인구 %d / 한계 %d" % [city.facilities.farm_tiles, city.farm_limit, city.market_limit, city.census.population, city.pop_cap])
+	_expect("농업 한계와 인구 한계", city.farm_limit > city.facilities.farm_tiles and city.pop_cap > city.census.population,
+		"농지 %d/%d칸, 인구 %d / 한계 %d" % [city.facilities.farm_tiles, city.farm_limit, city.census.population, city.pop_cap])
 	var removed := _remove(city.map, S.FARMLAND, 0.5)
 	Facilities.refresh(city)
 	var low: int = city.facilities.farm_tiles
@@ -176,21 +176,23 @@ func _check_granary() -> void:
 			"%d → %d" % [int(cap_before), int(city.facilities.food_capacity)])
 
 
-## 관시를 없애면 세금이 줄고, 나루터를 없애면 교역 수입이 사라짐
+## 나루터: 강가 도시는 나루터 칸만큼 한 달에 배를 만들 수 있고, 나루터를 없애면 못 만듦 (2026-12-22: 관시·나루터 금 수입 없앰)
 func _check_market_dock() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := _sim(world)
 	var city := world.cities[0]
 	sim.step_day()
-	var before: float = city.daily.gold_in
 	var docks: int = city.facilities.dock_tiles
-	_remove(city.map, S.MARKET, 1.0)
+	city.food = 1e6
+	var boats0 := city.boats
+	var built := Boats.build(city, 100)
+	_expect("나루터 칸만큼 한 달에 배를 만듦 (군주 식량)", docks > 0 and built == docks * GameConfig.BOATS_PER_DOCK_PER_MONTH
+			and city.boats == boats0 + built and is_equal_approx(city.food, 1e6 - built * GameConfig.BOAT_FOOD_COST),
+			"나루터 %d칸 → %d척" % [docks, built])
+	Boats.month_start(world)
 	_remove(city.map, S.DOCK, 1.0)
 	Facilities.refresh(city)
-	sim.step_day()
-	var after: float = city.daily.gold_in
-	_expect("관시·나루터 제거 → 금 수입 감소", after < before - docks * GameConfig.DOCK_GOLD_PER_DAY,
-			"하루 금 %.0f → %.0f (나루터 %d칸)" % [before, after, docks])
+	_expect("나루터가 없으면 배를 못 만듦", Boats.can_build(city) == 0, "")
 
 
 ## 철거: 농지는 허물 수 있고 성벽은 안 됨

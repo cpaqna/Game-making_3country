@@ -46,9 +46,10 @@ func _check_train() -> void:
 	var pair := _new_world()
 	var world: World = pair[0]
 	var jl := world.cities[JINLIU]
-	var carts0 := jl.carts
+	var limit0 := Supply.porter_carts(jl)
 	var army := Expedition.dispatch(world, JINLIU, 600, LUOYANG)
-	_expect("수레가 진류에서 빠짐", jl.carts == carts0 - army.carts, "%d → %d대" % [carts0, jl.carts])
+	_expect("짐꾼을 뽑은 만큼 진류에서 더 꾸릴 수 있는 수레가 줄어듦", army.carts > 0 and Supply.porter_carts(jl) == limit0 - army.carts,
+			"%d → %d대" % [limit0, Supply.porter_carts(jl)])
 	var ok := army.crew.size() == army.carts * GameConfig.CART_CREW
 	for pid in army.crew:
 		ok = ok and world.store.army_id[pid] == army.id and world.store.gender[pid] == PopulationStore.Gender.MALE
@@ -111,13 +112,15 @@ func _check_convoy() -> void:
 			break
 		food_before = army.food
 	_expect("수송대가 군대를 따라잡아 군량 전달", delivered, "%s" % world.war.log[0])
-	var carts0 := jl.carts
+	var crew := convoy.crew.duplicate()
 	for d in 40:
 		sim.step_day()
 		if convoy.state == Army.State.DONE:
 			break
-	_expect("빈 수레로 돌아와 수송인·수레가 도시로", convoy.state == Army.State.DONE and jl.carts >= carts0 + convoy.carts,
-			"진류 수레 %d대" % jl.carts)
+	var home := true
+	for pid in crew:
+		home = home and (world.store.alive[pid] == 0 or (world.store.army_id[pid] < 0 and world.store.city_id[pid] == JINLIU))
+	_expect("빈 수레로 돌아와 수송인이 도시로", convoy.state == Army.State.DONE and home, "수송인 %d명" % crew.size())
 
 
 ## 적군이 길에서 수송대를 만나면 덮침: 세 가지 방식 (수레째 / 일부만 / 모두 불태움)
@@ -159,7 +162,6 @@ func _raid_once(policy: int) -> void:
 	world.cities[YINGCHUAN].realm = 0
 	var raider := Expedition.dispatch(world, YINGCHUAN, 100, JINLIU, false, policy)
 	army.state = Army.State.DONE  # 지켜 줄 본대는 없는 것으로
-	var jl_carts := world.cities[JINLIU].carts
 	var food0 := raider.food
 	var carts := convoy.carts
 	var raided := false
@@ -180,16 +182,19 @@ func _raid_once(policy: int) -> void:
 					and raider.speed_factor() == 1.0, "얻은 군량 약 %d" % int(gain))
 		_:
 			_expect("[%s] 아무것도 갖지 않음" % name, raider.food <= food0 and raider.hauled_carts == 0)
-	_expect("[%s] 진류 수레는 돌아오지 않음" % name, world.cities[JINLIU].carts == jl_carts, "%d대" % world.cities[JINLIU].carts)
 
 
-## 매달 1일 모자란 수레를 군수물자로 만듦
+## 짐꾼 한도 (2026-12-22: 수레 재고 없음): 백성 × PORTER_MAX_SHARE 명까지, 다 나가면 더 못 꾸림
 func _check_carts_built() -> void:
-	print("[수레 만들기]")
+	print("[짐꾼 한도]")
 	var pair := _new_world()
 	var world: World = pair[0]
 	var jl := world.cities[JINLIU]
-	jl.carts = 0
-	var goods := jl.goods
-	Supply.build_carts(world)
-	_expect("수레를 만들고 군수물자를 씀", jl.carts > 0 and jl.goods < goods, "%d대, 군수 %d → %d" % [jl.carts, int(goods), int(jl.goods)])
+	var limit := Supply.porter_carts(jl)
+	_expect("수레 한도 = 백성 × 짐꾼 몫 ÷ 수레당 수송인", limit == int(jl.census.farmers * GameConfig.PORTER_MAX_SHARE) / GameConfig.CART_CREW,
+			"백성 %d → 수레 %d대" % [jl.census.farmers, limit])
+	var convoy := Army.new()
+	convoy.id = world.war.next_army_id
+	world.war.next_army_id += 1
+	var n := Supply.attach_train(world, convoy, JINLIU, limit * 2)
+	_expect("한도까지만 꾸림", n <= limit and n > 0 and Supply.porter_carts(jl) <= 1, "%d대 꾸림, 남은 한도 %d" % [n, Supply.porter_carts(jl)])

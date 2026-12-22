@@ -30,7 +30,7 @@ static func plan(world: World, realm: RealmData) -> void:
 			continue
 		var city := world.cities[src]
 		var keep := GameConfig.AI_GARRISON_KEEP_THREAT if threat_to(world, src) > city.census.soldiers else GameConfig.AI_GARRISON_KEEP
-		var count := mini(int(city.census.soldiers * (1.0 - keep)), int(city.gold / _gold_per_soldier()))
+		var count := mini(int(city.census.soldiers * (1.0 - keep)), int(city.food * GameConfig.AI_DISPATCH_FOOD_SHARE / _food_per_soldier()))
 		count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 		if count >= GameConfig.EXPEDITION_STEP:
 			spare[src] = count
@@ -194,10 +194,10 @@ static func _total(plan: Array) -> int:
 	return t
 
 
-## AI 출정 병사 1명당 드는 금 (기병·궁병 섞는 비율로 어림)
-static func _gold_per_soldier() -> float:
-	return GameConfig.DISPATCH_GOLD_PER_SOLDIER + GameConfig.CAVALRY_GOLD_EXTRA * GameConfig.AI_CAVALRY_SHARE \
-			+ GameConfig.ARCHER_GOLD_EXTRA * GameConfig.AI_ARCHER_SHARE
+## AI 출정 병사 1명당 드는 출정 비용 식량 (기병·궁병 섞는 비율로 어림)
+static func _food_per_soldier() -> float:
+	return GameConfig.DISPATCH_FOOD_PER_SOLDIER + GameConfig.CAVALRY_FOOD_EXTRA * GameConfig.AI_CAVALRY_SHARE \
+			+ GameConfig.ARCHER_FOOD_EXTRA * GameConfig.AI_ARCHER_SHARE
 
 
 ## 이 도시를 노릴 수 있는 적의 힘: 이웃 다른 세력 도시 병사 × AI_NEIGHBOR_THREAT_SHARE + 이 도시로 오는 적군

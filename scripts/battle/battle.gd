@@ -86,7 +86,7 @@ static func prepare_unit(u: BattleUnit, side: int) -> void:
 	u.engaged_ticks = 0
 	u.hits.resize(u.members.size())
 	u.hits.fill(0)
-	# 궁병은 전투마다 화살을 새로 채움 (화살값은 출정 비용 ARCHER_GOLD_EXTRA 에 들어 있음)
+	# 궁병은 전투마다 화살을 새로 채움 (화살값은 출정 비용 ARCHER_FOOD_EXTRA 에 들어 있음)
 	u.volleys = GameConfig.ARCHER_VOLLEYS if u.archer else 0
 	u.reload = 0
 	u.shot_target = null

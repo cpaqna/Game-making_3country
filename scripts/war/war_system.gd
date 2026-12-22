@@ -65,11 +65,6 @@ func on_day(world: World) -> void:
 	war.armies = war.armies.filter(func(a: Army) -> bool: return a.state != Army.State.DONE)
 
 
-## 매달 1일: 도시마다 모자란 수레를 조금씩 만듦
-func on_month_start(world: World) -> void:
-	Supply.build_carts(world)
-
-
 # ─────────────────────────────────────────────
 # 군량
 # ─────────────────────────────────────────────
@@ -133,7 +128,7 @@ static func _arrive_hostile(world: World, army: Army, city_id: int) -> void:
 		army.state = Army.State.WAIT
 		return
 	army.target_city = city_id
-	world.diplomacy.mark_war(army.realm, city.realm, world.today)  # 상단 교역이 끊김 (Merchants)
+	world.diplomacy.mark_war(army.realm, city.realm, world.today)  # 최근에 싸운 세력 (AiStrategy 주적)
 	if _garrison(world, city_id) <= 0:
 		var b := war.blockade_at(city_id)
 		if b != null:

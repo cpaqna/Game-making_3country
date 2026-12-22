@@ -2,7 +2,7 @@ class_name BuildingCatalog
 extends RefCounted
 ## data/buildings.json 의 "지을 수 있는 건물 목록"을 읽어 둡니다.
 ##
-## 건물마다: 이름, 공사량(work), 착공 비용(gold, goods), 지을 수 있는 곳(place)
+## 건물마다: 이름, 공사량(work), 착공 비용(food, 군주 식량), 지을 수 있는 곳(place)
 ## 숫자는 JSON 파일에서 바꾸면 됩니다.
 
 const PATH := "res://data/buildings.json"
@@ -27,8 +27,7 @@ static func _ensure_loaded() -> void:
 			"structure": s,
 			"name": str(b.get("name", key)),
 			"work": float(b.get("work", 100)),
-			"gold": float(b.get("gold", 0)),
-			"goods": float(b.get("goods", 0)),
+			"food": float(b.get("food", 0)),  # 착공 비용 (군주 식량, 2026-12-22)
 			"place": str(b.get("place", "any")),
 		}
 		_order.append(s)

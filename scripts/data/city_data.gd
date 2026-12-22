@@ -11,9 +11,7 @@ var name := ""
 var description := ""
 
 # 물자 3종 (설계서 3-B)
-var food := 0.0     # 식량: 1인당 하루 1단위 소비
-var goods := 0.0    # 군수물자: 수레·토낭 제작
-var gold := 0.0     # 재화(금): 급여·외교·첩보 비용
+var food := 0.0     # 군주의 식량(세금으로 걷은 비축): 1인당 하루 1단위. 봉록·출정·말·성벽·외교 값도 모두 이것으로 냄 (2026-12-22: 금·군수물자 없앰)
 
 # 도시 상태 지표 (0~100)
 var security := 50.0   # 치안: 결혼·출산·유민 발생에 영향. 2026-12-22부터 백성 곡식 일수로 매달 정함 (CivilGranary)
@@ -39,40 +37,35 @@ var map_settings: Dictionary = {}
 var role_targets := {"soldier": 0.0, "official": 0.0}
 
 ## 월간 인구 조사 결과 (EconomySystem 이 매달 1일 갱신). 매일 생산량 계산에 씀
-## population(인구), adults(성인), farm_power(백성 농업력 합), commerce_power(백성 상업력 합), farmers(백성 수),
+## population(인구), adults(성인), farm_power(백성 농업력 합), farmers(백성 수),
 ## soldiers(병사 수), officers(무관 = 백부장 이상 병사), officials(문관 수), official_admin(문관 행정력 합),
 ## refugees(유민 수), corvee(그달 노역에 나간 인원 어림), labor_power(노역 작업력 합, 공사에 씀),
 ## soldier_might(병사 평균 무력 = 훈련도), soldier_morale(병사 평균 사기, 100 = 보통)
-var census := {"population": 0, "adults": 0, "farm_power": 0.0, "commerce_power": 0.0, "farmers": 0,
+var census := {"population": 0, "adults": 0, "farm_power": 0.0, "farmers": 0,
 		"soldiers": 0, "officers": 0, "officials": 0, "official_admin": 0.0, "refugees": 0, "corvee": 0, "labor_power": 0.0,
 		"soldier_might": 0.0, "soldier_morale": 100.0}
 
-## 소 수레 수 (치중대·수송대용, Phase 4-⑤). 출정·수송 때 빠져나가고 돌아오면 다시 들어옴
-var carts := 0
-## 배 수 (강가 도시만, 물길 수송용)
+## 배 수 (강가 도시만, 물길 수송용). 군주 식량을 많이 들여 나루터에서 만듦 (Boats, 2026-12-22)
+## 수레는 따로 세지 않음 (2026-12-22): 치중대·수송대는 성에서 데려가는 짐꾼(수송인) 수만큼 나름
 var boats := 0
+var boats_built := 0  # 이번 달 만든 배 (Boats, 한 달 한도)
 ## 말 수 (기병용, 매우 비쌈). 말 산지(horse_land)는 처음 많고 값이 쌈. 새끼는 성마다 horse_breed 만큼 (2026-12-20 지역별)
 var horses := 0
-## 성벽·성문 내구도(0~100%), 모자란 관리를 금으로 메울지, 성벽·성문 칸 수(매달 셈) (Walls)
+## 성벽·성문 내구도(0~100%), 모자란 관리를 군주 식량으로 메울지(품삯), 성벽·성문 칸 수(매달 셈) (Walls)
 var wall_condition := 100.0
 var gate_condition := 100.0
-var wall_upkeep_gold := false
+var wall_upkeep_food := false
 var wall_tiles_cached := 0
-## 땅과 장삿길 (cities.json 의 agri·commerce, 기본 1.0). 농업·상업 한계(NaturalGrowth.init_limits)에 곱함
+## 땅 (cities.json 의 agri, 기본 1.0). 농업 한계(NaturalGrowth.init_limits)에 곱함
 var agri := 1.0
-var commerce := 1.0
-## 농경지·관시·나루터가 저절로 생길 수 있는 최대 칸, 농업 한계로 먹여 살릴 수 있는 인구 (NaturalGrowth)
+## 농경지·나루터가 저절로 생길 수 있는 최대 칸, 농업 한계로 먹여 살릴 수 있는 인구 (NaturalGrowth)
 var farm_limit := 0
-var market_limit := 0
 var dock_limit := 0
 var pop_cap := 0
 ## 인구 정책 (PopulationPolicy): 유민 받기·출산 장려·세금 경감
 var policy: Dictionary = PopulationPolicy.defaults()
-## 땅만으로 먹여 살릴 수 있는 인구 (pop_cap = 이것 + 상단이 사 오는 곡식으로 먹이는 인구)
+## 땅으로 먹여 살릴 수 있는 인구 (상단을 없앤 뒤로는 pop_cap 과 같음, 2026-12-22)
 var land_cap := 0
-## 상단이 사 오는 곡식: 이번 달 들여온 양, 최근 하루 평균 (Merchants, 사용자 결정 2026-12-12)
-var imported_month := 0.0
-var import_rate := 0.0
 ## 백성 한 사람이 하루 거두는 식량 (인구 한계 계산용, 천천히 따라가는 평균)
 var farm_yield := 0.0
 var horse_land := false
@@ -85,19 +78,16 @@ var facilities: Dictionary = Facilities.empty()
 
 ## 어제 하루의 수입·지출 (화면 표시용)
 ## food_spoiled = 저장 한도를 넘어 썩은 식량
-var daily := {"food_in": 0.0, "food_out": 0.0, "food_spoiled": 0.0, "goods_in": 0.0, "gold_in": 0.0, "gold_out": 0.0, "work": 0.0}
+var daily := {"food_in": 0.0, "food_out": 0.0, "food_spoiled": 0.0, "work": 0.0}
 ## ── 세금과 비축 (사용자 결정 2026-12-13, 규칙: Taxation) ──
-## food·gold = 성 비축 (세금으로 걷은 식량·금). 병사·문관(장교)의 식량과 봉록이 여기서 나감.
+## food = 성 비축 (세금으로 걷은 식량). 병사·문관(장교)의 식량과 봉록(식량)이 여기서 나감.
 ## 백성은 거둔 것에서 세금을 내고 남은 몫으로 먹고 삶.
-## 세율 (0~1, 식량·금 모두에 붙음). 성마다 정함 (내정 창, AI 는 AiDomestic)
+## 세율 (0~1, 백성이 거둔 식량에 붙음). 성마다 정함 (내정 창, AI 는 AiDomestic)
 var tax_rate := GameConfig.TAX_DEFAULT
 ## 먹고살 세율: 백성이 딱 먹고살 만큼 남기는 세율 (시작 세율, 세율 효과의 기준. Taxation)
 var subsistence_tax := GameConfig.TAX_DEFAULT
-## 상업 발달 (1.0 = 보통). 세금이 낮으면 천천히 오르고 높으면 내려감. 상업력에 곱함
-var commerce_dev := 1.0
-## 이번 달에 비축 식량이 바닥났던 날 수 (병사·문관이 굶음) / 봉록을 못 준 날 수
+## 이번 달에 비축 식량이 바닥났던 날 수 (병사·문관이 굶고 봉록도 못 받음)
 var starving_days := 0
-var unpaid_days := 0
 ## 지난달 비축 식량이 바닥난 날 비율 (0~1). 병사·문관이 굶음
 var last_month_hunger := 0.0
 ## 백성 살림: 세후 식량 ÷ 백성이 먹을 양 (이번 달 합계·날 수 → 지난달 평균)
@@ -106,9 +96,9 @@ var civil_ratio_days := 0
 var civil_food_ratio := 1.0
 ## 지난달 백성 굶주림 (0~1): 세후 식량이 모자란 정도. 덜 먹으니 치안·생산이 떨어지고 떠남
 var civil_hunger := 0.0
-## 백성 일손 (1.0 = 보통): 덜 먹으면 농사·장사를 덜 함
+## 백성 일손 (1.0 = 보통): 덜 먹으면 농사를 덜 함
 var work_factor := 1.0
-## 병사의 어려움 (0~1): 비축 식량이 바닥나거나 봉록이 밀리거나 비축이 줄어 듦. 사기 하락·탈영
+## 병사의 어려움 (0~1): 비축 식량이 바닥나거나(봉록도 밀림) 비축이 줄어 듦. 사기 하락·탈영
 var military_hardship := 0.0
 ## 적에게 둘러싸여 있는지 (포위·강습 중). Blockades 가 매일 적어 둠 → Taxation 이 성 밖 수확을 끊고 백성도 비축을 나눠 먹음
 var blockaded := false
@@ -117,8 +107,6 @@ var last_month_food := 0.0
 ## 백성 집집의 곡식 (성마다 한 값, 2026-12-22 사용자: 군주의 비축(food)과 백성의 식량을 나눔).
 ## 세후 식량이 남으면 쌓이고(집 저장 한도 home_food_capacity) 모자라면 먼저 꺼내 먹음. 군주 비축이 바닥나도 백성은 이것으로 먹음
 var civil_food := 0.0
-## 상단이 사 온 곡식 중 아직 시장에 남은 것 (백성의 세후 식량이 모자랄 때 풀림)
-var market_grain := 0.0
 ## 알림 종류별 마지막으로 알린 날 (FoodRelief, 같은 알림이 너무 자주 뜨지 않게)
 var alert_days := {}
 ## 지난 과거 결과 (Talent.exams): {"year", "civil": 합격자 ID 배열, "military": 합격자 ID 배열}
@@ -197,8 +185,6 @@ static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	else:
 		c.start_population = int(d.get("population", 0))
 	c.food = float(d.get("food", 0)) if not d.has("food_per_person") else c.start_population * float(d.food_per_person)
-	c.goods = float(d.get("goods", 0)) if not d.has("goods_per_person") else c.start_population * float(d.goods_per_person)
-	c.gold = float(d.get("gold", 0)) if not d.has("gold_per_person") else c.start_population * float(d.gold_per_person)
 	c.security = float(d.get("security", 50))  # 시작 백성 곡식을 이 값에 맞춤 (CivilGranary.init_start)
 	c.education = float(d.get("education", 0))
 	c.realm = int(d.get("realm", RealmData.NONE))
@@ -208,11 +194,10 @@ static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	c.start_role_ratio = d.get("role_ratio", {})
 	c.role_targets["soldier"] = float(c.start_role_ratio.get("soldier", 0.0))
 	c.role_targets["official"] = GameConfig.START_OFFICIAL_SHARE  # 문관은 모든 도시 같은 비율로 시작
-	c.carts = int(c.start_population * GameConfig.CARTS_PER_PERSON)
 	if str(c.map_settings.get("river", "none")) != "none":
 		c.boats = int(c.start_population * GameConfig.BOATS_PER_PERSON)
 	c.horse_land = bool(d.get("horse_land", false))
 	c.horse_breed = float(d.get("horse_breed", 0.0))
 	c.agri = float(d.get("agri", 1.0))
-	c.commerce = float(d.get("commerce", 1.0))  # 말 수는 병사가 정해진 뒤 Horses.give_start 가 채움
+	# 말 수는 병사가 정해진 뒤 Horses.give_start 가 채움
 	return c

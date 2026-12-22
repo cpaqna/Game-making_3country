@@ -24,8 +24,6 @@ var player_realm := 0
 var war := WarState.new()
 ## 외교: 동맹·원한·포로 (Phase 4-⑥)
 var diplomacy := DiplomacyState.new()
-## 교역: 길 위의 상단, 세력 사이 교역액 (사용자 결정 2026-12-12)
-var trade := TradeState.new()
 ## 역사 인물의 상성 (사용자 결정 2026-12-22): 사람 ID → {"master": 주군 이름, "likes": [군주 이름], "dislikes": [군주 이름]}
 var bonds := {}
 ## 등용을 거절하고 은거한 문관·장교: 사람 ID → {"civil": 문관이었는지, "refused": 거절한 세력}

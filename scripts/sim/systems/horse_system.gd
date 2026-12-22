@@ -9,3 +9,4 @@ func get_system_name() -> String:
 
 func on_month_start(world: World) -> void:
 	Horses.monthly(world)
+	Boats.month_start(world)  # 배: 이번 달 만든 수를 지움 (2026-12-22)

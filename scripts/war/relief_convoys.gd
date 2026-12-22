@@ -12,10 +12,12 @@ extends RefCounted
 
 
 ## from_id 성에서 to_id 성으로 식량 amount(닿는 양 기준)를 보냄. 돌려주는 값: {cargo: 실은 양, days: 가는 일수} (못 보내면 cargo 0)
-static func send(world: World, from_id: int, to_id: int, amount: float) -> Dictionary:
+## deliver_realm >= 0 이면 다른 세력에게 보내는 식량 (외교 예물·몸값·교환, Treasury.send_food): 남의 땅도 지나감
+static func send(world: World, from_id: int, to_id: int, amount: float, deliver_realm: int = -1) -> Dictionary:
 	var out := {"cargo": 0.0, "days": 0.0}
 	var city := world.cities[from_id]
-	var path := Realms.find_path(world, from_id, to_id, city.realm)
+	var through := city.realm if deliver_realm < 0 else Realms.ANY_REALM
+	var path := Realms.find_path(world, from_id, to_id, through)
 	if path.size() < 2 or amount <= 0.0:
 		return out
 	var by_boat := city.boats > 0 and Convoys._all_water(world, path)
@@ -44,6 +46,7 @@ static func send(world: World, from_id: int, to_id: int, amount: float) -> Dicti
 	convoy.mission = Army.Mission.SUPPLY
 	convoy.supply_for = -1
 	convoy.supply_city = to_id
+	convoy.deliver_realm = deliver_realm
 	convoy.path = path
 	convoy.prev_road_t = convoy.road_t()
 	convoy.food = crew_food * n
@@ -59,9 +62,10 @@ static func send(world: World, from_id: int, to_id: int, amount: float) -> Dicti
 ## 수송대가 길 끝(node)에 닿음: 받을 성이면 창고에 부리고 돌아섬, 아니면 싣고 돌아감
 static func arrive(world: World, convoy: Army, node: int) -> void:
 	var city := world.cities[node]
-	if node == convoy.supply_city and city.realm == convoy.realm and not world.war.besieged(node):
+	var owner := convoy.realm if convoy.deliver_realm < 0 else convoy.deliver_realm
+	if node == convoy.supply_city and city.realm == owner and not world.war.besieged(node):
 		city.food += convoy.cargo
-		if city.realm == world.player_realm:
+		if city.realm == world.player_realm or convoy.realm == world.player_realm:
 			world.war.add_log(world, "%s → %s 식량 %d 도착 (이제 %d일분)" % [convoy.label, city.name, int(convoy.cargo),
 					int(city.food_reserve_days())])
 		convoy.cargo = 0.0
