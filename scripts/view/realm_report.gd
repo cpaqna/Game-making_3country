@@ -115,10 +115,11 @@ static func _people_table(world: World, list: Array[Vector2i], military: bool) -
 		var age := "%d" % store.get_age(id, world.today)
 		if military:
 			rows.append([store.names[id], age, PopulationStore.RANK_NAMES[store.rank[id]], S.dim(origin),
-				int(store.leadership[id]), int(store.might[id]), store.merits[id]])
+				int(store.leadership[id]), int(store.might[id]), store.merits[id], int(store.loyalty[id])])
 		else:
-			rows.append([store.names[id], age, S.dim(origin), int(store.politics[id]), int(store.admin[id])])
-	var headers := ["이름", "나이", "계급", "출신", "통솔", "무력", "공적"] if military else ["이름", "나이", "출신", "모사", "행정"]
+			rows.append([store.names[id], age, S.dim(origin), int(store.politics[id]), int(store.admin[id]), int(store.loyalty[id])])
+	# 충성 (2026-12-22): LOYALTY_COUNCIL_MIN 미만 문관은 아직 계책을 내지 않음 (빼앗은 성에서 남은 사람 등)
+	var headers := ["이름", "나이", "계급", "출신", "통솔", "무력", "공적", "충성"] if military else ["이름", "나이", "출신", "모사", "행정", "충성"]
 	var t := S.table(headers, rows)
 	if list.size() > GameConfig.TALENT_SHOW_COUNT:
 		t += S.dim("… 외 %d명" % (list.size() - GameConfig.TALENT_SHOW_COUNT)) + "\n"
