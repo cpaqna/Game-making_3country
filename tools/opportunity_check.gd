@@ -184,6 +184,8 @@ func _check_deploy() -> void:
 	var realm := world.realms[world.cities[NANPI].realm]
 	world.cities[7].realm = realm.id  # 북평·평원도 원소 땅으로 → 남피는 안쪽 성
 	world.cities[PINGYUAN].realm = realm.id
+	for c in [15, 16, 17]:  # 청하·거록·중산도 (2026-12-22 하북 성: 남피와 길로 이어짐)
+		world.cities[c].realm = realm.id
 	_expect("남피는 안쪽 성, 업은 국경 성", not AiDeploy.is_frontier(world, NANPI) and AiDeploy.is_frontier(world, 5))
 	var before: float = world.cities[NANPI].census.soldiers
 	AiDeploy.plan(world, realm)
