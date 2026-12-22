@@ -11,6 +11,7 @@ extends RefCounted
 ##   주군이 다른 세력의 군주로 살아 있으면 가끔 주군에게 떠남. 은거한 사람은 가끔 다시 나옴.
 ## - 세력 지력(AiStrategy)은 충성이 LOYALTY_COUNCIL_MIN 이상인 문관만 셈 → 빼앗은 성의 모사가 몇 해 동안 계책을 내지 않음.
 ## - 역사 상성은 data/famous_people.json 의 master(주군)·likes(좋게 본 군주)·dislikes(꺼린 군주), 군주 이름으로 적음 → World.bonds.
+##   군주 집안(RealmData.lineage)으로 맞춰 보므로 아들이 이으면 상성도 그대로 이어짐 (Succession).
 
 const Role := PopulationStore.Role
 const Rank := PopulationStore.Rank
@@ -20,7 +21,7 @@ const Rank := PopulationStore.Rank
 static func init(world: World) -> void:
 	for id in world.bonds:
 		var r := _realm_of(world, id)
-		if r >= 0 and str(world.bonds[id].master) == world.realms[r].ruler_name:
+		if r >= 0 and in_line(world, r, str(world.bonds[id].master)):
 			world.store.set_loyalty(id, GameConfig.MASTER_LOYALTY)
 
 
@@ -43,8 +44,6 @@ static func on_capture(world: World, city_id: int, old_realm: int, new_realm: in
 		return result
 	var rulers := _ruler_ids(world)
 	var old_cities: Array[int] = Realms.cities_of(world, old_realm) if old_realm >= 0 else ([] as Array[int])
-	var new_lord := world.realms[new_realm].ruler_name
-	var old_lord := world.realms[old_realm].ruler_name if old_realm >= 0 else ""
 	var ids := PackedInt32Array()
 	for id in store.size():
 		if store.alive[id] == 1 and store.city_id[id] == city_id and store.army_id[id] < 0 \
@@ -56,16 +55,16 @@ static func on_capture(world: World, city_id: int, old_realm: int, new_realm: in
 		var likes: Array = bond.get("likes", [])
 		var dislikes: Array = bond.get("dislikes", [])
 		# 새 주인이 바로 주군이면 기꺼이 섬김
-		if master != "" and master == new_lord:
+		if in_line(world, new_realm, master):
 			store.set_loyalty(id, GameConfig.MASTER_LOYALTY)
 			result.stayed += 1
 			continue
 		# ① 옛 주인에게 감
 		if not old_cities.is_empty():
 			var follow := store.loyalty[id] / 100.0 * GameConfig.CAPTURE_FOLLOW_BASE
-			if master != "" and master == old_lord:
+			if in_line(world, old_realm, master):
 				follow = GameConfig.CAPTURE_FOLLOW_MASTER
-			elif dislikes.has(old_lord):
+			elif any_in_line(world, old_realm, dislikes):
 				follow = 0.0
 			if world.rng.randf() < follow:
 				store.set_city(id, _nearest(world, city_id, old_cities))
@@ -75,20 +74,20 @@ static func on_capture(world: World, city_id: int, old_realm: int, new_realm: in
 		var refuse := GameConfig.CAPTURE_REFUSE_BASE
 		if _master_realm(world, master) >= 0:
 			refuse = GameConfig.CAPTURE_REFUSE_MASTER  # 주군이 따로 살아 있음 (관우처럼)
-		elif dislikes.has(new_lord):
+		elif any_in_line(world, new_realm, dislikes):
 			refuse = GameConfig.CAPTURE_REFUSE_DISLIKE
-		elif likes.has(new_lord):
+		elif any_in_line(world, new_realm, likes):
 			refuse = GameConfig.CAPTURE_REFUSE_LIKE
 		if world.rng.randf() < refuse:
 			_retire(world, id, new_realm)
 			result.refused += 1
 			continue
 		# ③ 남겠다는 사람을 새 군주가 계속 쓰는지: 좋게 본 군주는 우선 기용, 나머지는 용인술대로 (Patronage, 2026-12-22)
-		if not likes.has(new_lord) and not Patronage.keeps(world, new_realm, id):
+		if not any_in_line(world, new_realm, likes) and not Patronage.keeps(world, new_realm, id):
 			_retire(world, id, RealmData.NONE)  # 내쳐짐: 백성이 됨 (어느 세력이든 나중에 다시 쓸 수 있음)
 			result.dismissed += 1
 			continue
-		store.set_loyalty(id, GameConfig.LIKED_LORD_LOYALTY if likes.has(new_lord) else GameConfig.CAPTURED_LOYALTY)
+		store.set_loyalty(id, GameConfig.LIKED_LORD_LOYALTY if any_in_line(world, new_realm, likes) else GameConfig.CAPTURED_LOYALTY)
 		result.stayed += 1
 	if result.followed + result.refused + result.stayed + result.dismissed > 0:
 		var city := world.cities[city_id]
@@ -119,16 +118,15 @@ static func monthly(world: World) -> void:
 			continue
 		var gain := GameConfig.LOYALTY_GAIN_PER_MONTH
 		if bonds.has(id):
-			var lord := world.realms[city.realm].ruler_name
 			var bond: Dictionary = bonds[id]
-			if str(bond.master) == lord:
+			if in_line(world, city.realm, str(bond.master)):
 				loyal[id] = GameConfig.MASTER_LOYALTY
 				continue
 			if _master_realm(world, str(bond.master)) >= 0:
 				leaving.append(id)
-			if Array(bond.likes).has(lord):
+			if any_in_line(world, city.realm, bond.likes):
 				gain *= GameConfig.LOYALTY_LIKE_MULT
-			elif Array(bond.dislikes).has(lord):
+			elif any_in_line(world, city.realm, bond.dislikes):
 				gain *= GameConfig.LOYALTY_DISLIKE_MULT
 		var value := loyal[id] + gain - city.military_hardship * GameConfig.LOYALTY_HARDSHIP_LOSS
 		loyal[id] = clampi(roundi(value), 0, 100)
@@ -144,7 +142,7 @@ static func _master_realm(world: World, master: String) -> int:
 	if master == "":
 		return -1
 	for r in world.realms:
-		if r.ruler_name == master and r.ruler_id >= 0 and world.store.alive[r.ruler_id] == 1 \
+		if r.lineage.has(master) and r.ruler_id >= 0 and world.store.alive[r.ruler_id] == 1 \
 				and not Realms.cities_of(world, r.id).is_empty():
 			return r.id
 	return -1
@@ -187,8 +185,7 @@ static func _recluses_return(world: World) -> void:
 		if r < 0 or r == int(info.refused):
 			continue
 		var bond: Dictionary = world.bonds.get(id, {})
-		var lord := world.realms[r].ruler_name
-		if Array(bond.get("dislikes", [])).has(lord) or _master_realm(world, str(bond.get("master", ""))) >= 0:
+		if any_in_line(world, r, bond.get("dislikes", [])) or _master_realm(world, str(bond.get("master", ""))) >= 0:
 			continue
 		if world.rng.randf() >= GameConfig.RECLUSE_RETURN_PER_MONTH:
 			continue
@@ -199,8 +196,23 @@ static func _recluses_return(world: World) -> void:
 		else:
 			store.set_role(id, Role.SOLDIER, world.today)
 			store.set_rank(id, Rank.CENTURION)
-		store.set_loyalty(id, GameConfig.LIKED_LORD_LOYALTY if Array(bond.get("likes", [])).has(lord) else GameConfig.CAPTURED_LOYALTY)
+		store.set_loyalty(id, GameConfig.LIKED_LORD_LOYALTY if any_in_line(world, r, bond.get("likes", [])) else GameConfig.CAPTURED_LOYALTY)
 		world.war.add_log(world, "은거하던 %s(이)가 %s에서 다시 벼슬에 나옴" % [store.names[id], world.cities[store.city_id[id]].name])
+
+
+## 이 이름이 그 세력의 군주 집안(지금과 앞선 군주들, RealmData.lineage)에 있는지. 상성이 아들에게 이어짐 (2026-12-22)
+static func in_line(world: World, realm_id: int, name: String) -> bool:
+	if name == "" or realm_id < 0:
+		return false
+	return world.realms[realm_id].lineage.has(name)
+
+
+## 이름 목록 중 하나라도 그 세력 군주 집안에 있는지
+static func any_in_line(world: World, realm_id: int, names: Array) -> bool:
+	for n in names:
+		if in_line(world, realm_id, str(n)):
+			return true
+	return false
 
 
 static func _realm_of(world: World, id: int) -> int:

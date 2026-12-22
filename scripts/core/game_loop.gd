@@ -31,6 +31,7 @@ func _register_systems() -> void:
 	simulation.add_system(WeatherSystem.new())    # 날씨: 성마다 맑음·비·큰비·눈 (전투·행군에 영향)
 	simulation.add_system(LifecycleSystem.new())  # 나이·성인 발현·사망 (새해 집계 정리도 먼저)
 	simulation.add_system(FamilySystem.new())     # 결혼·출산
+	simulation.add_system(SuccessionSystem.new())  # 군주가 죽으면 아들이 이음 (2026-12-22)
 	simulation.add_system(EconomySystem.new(world))  # 식량·물자·금, 직업 경험치, 월간 직업 인원 맞추기
 	simulation.add_system(HorseSystem.new())      # 말: 산지는 새끼를 치고, 굶으면 줄어듦
 	simulation.add_system(NaturalGrowthSystem.new())  # 농경지·이방·관시·나루터·병영·군창이 인구에 맞춰 저절로 생김

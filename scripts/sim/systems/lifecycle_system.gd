@@ -60,9 +60,12 @@ static func come_of_age(world: World, id: int) -> void:
 	var mother := store.mother_id[id]
 	var has_parents := father != NO_ID and mother != NO_ID
 	var edu_bonus := city.education / 100.0 * GameConfig.EDUCATION_STAT_BONUS
-	PopulationGenerator.roll_caps(world, id)  # 잠재력 총량을 능력치마다 나눔 (2026-12-22)
+	# 역사 인물 아이는 한계와 능력치가 자료로 이미 정해져 있음 (2026-12-22) → 그대로 두고 일만 시작
+	var preset := store.stat_caps[id * PopulationStore.STAT_COUNT] > 0
+	if not preset:
+		PopulationGenerator.roll_caps(world, id)  # 잠재력 총량을 능력치마다 나눔 (2026-12-22)
 
-	for stat in PopulationStore.Stat.values():
+	for stat in PopulationStore.Stat.values() if not preset else []:
 		var own := store.stat_cap(id, stat) * rng.randf_range(GameConfig.START_STAT_RATIO_MIN, GameConfig.START_STAT_RATIO_MAX)
 		var value := own
 		if has_parents:

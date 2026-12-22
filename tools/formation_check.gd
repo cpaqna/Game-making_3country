@@ -99,6 +99,7 @@ func _check_square_vs_cavalry() -> void:
 
 
 ## 창병 600 대 창병 600, 한쪽이 봉시진: 정면 돌파에 유리 (세 번 합계)
+## 진류는 역사 인물 장교가 많아(2026-12-22 인물 확대) 이미 크게 이기는 쪽이라, 밀리는 제남(1번 편)이 봉시진을 짬
 func _check_wedge() -> void:
 	print("[봉시진]")
 	var ratios := []
@@ -107,12 +108,12 @@ func _check_wedge() -> void:
 		for s in [1, 2, 3]:
 			var b := _battle(190 + s, "spear", "spear")
 			if wedge:
-				_set_formation(b, 0, F.WEDGE)
+				_set_formation(b, 1, F.WEDGE)
 			b.run_to_end()
 			dead[0] += b.killed[0] + b.captured[0]
 			dead[1] += b.killed[1] + b.captured[1]
-		ratios.append(float(dead[1]) / maxi(dead[0], 1))
-		print("   진류 %s 대 횡진: 잃음 %d 대 %d" % ["봉시진" if wedge else "횡진", dead[0], dead[1]])
+		ratios.append(float(dead[0]) / maxi(dead[1], 1))
+		print("   제남 %s 대 횡진: 잃음 %d 대 %d" % ["봉시진" if wedge else "횡진", dead[1], dead[0]])
 	_expect("봉시진이면 정면 싸움 교환비가 좋아짐", ratios[1] > ratios[0], "%.2f → %.2f" % ratios)
 
 

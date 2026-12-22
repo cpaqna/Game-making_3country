@@ -3,6 +3,7 @@ extends SceneTree
 ## 처음 충성(주군이면 가득)·함락 때 주군을 따라감·꺼린 군주는 등용 거절(은거)·좋게 본 군주는 남음·보통 문관은 낮은 충성으로 남음
 ## + 낮은 충성 문관은 세력 지력에 안 셈·매달 충성 오름(좋게 본 군주는 빨리)·녹봉이 밀리면 떨어짐
 ## + 주군이 따로 살아 있으면 떠남·은거한 사람이 몇 해 뒤 다시 나옴(거절한 세력에는 안 나옴)
+## + 후계(2026-12-22, Succession): 군주가 죽으면 맏아들이 잇고 상성이 이어짐·아들이 없으면 장수·문관·역사 인물 아이와 아버지
 ## 실행: godot --headless --path . --script res://tools/loyalty_check.gd   (약 30초, 실패 시 종료코드 1)
 ##
 ## 전국 지도(seed 190): 진류(0) 조조군, 평원(2) 유비군, 업(5)·남피(6) 원소군, 양양(11) 유표군, 영천(14) 공백지.
@@ -20,6 +21,7 @@ func _init() -> void:
 	_check_capture(world)
 	_check_council(world)
 	_check_monthly(world)
+	_check_succession(world)
 	print("결과: %s" % ("모두 통과" if _failed == 0 else "%d개 실패" % _failed))
 	quit(1 if _failed > 0 else 0)
 
@@ -79,7 +81,7 @@ func _check_start(world: World) -> void:
 	var store := world.store
 	var xhd := _find(world, "하후돈")
 	var kw := _find(world, "괴월")
-	_expect("상성 자료를 읽음 (역사 인물 40명 안팎)", world.bonds.size() >= 30, "%d명" % world.bonds.size())
+	_expect("상성 자료를 읽음 (역사 인물 대부분)", world.bonds.size() >= 150, "%d명" % world.bonds.size())
 	_expect("주군을 섬기는 역사 인물은 충성 가득 (하후돈)", store.loyalty[xhd] == GameConfig.MASTER_LOYALTY, str(store.loyalty[xhd]))
 	_expect("주군이 없는 사람은 보통 충성 (괴월)", store.loyalty[kw] == GameConfig.START_LOYALTY, str(store.loyalty[kw]))
 
@@ -197,3 +199,40 @@ func _check_monthly(world: World) -> void:
 		Loyalty.monthly(world)
 	_expect("성 창고가 바닥나 녹봉이 밀리면 충성이 떨어짐", store.loyalty[plain] < 80, str(store.loyalty[plain]))
 	world.cities[0].military_hardship = 0.0
+
+
+func _check_succession(world: World) -> void:
+	print("[후계와 역사 인물]")
+	var store := world.store
+	_expect("역사 인물이 200명 넘음", _count_famous(world) >= 200, "%d명" % _count_famous(world))
+	var cc := _find(world, "조조")
+	var cp := _find(world, "조비")
+	var zl := _find(world, "제갈량")
+	_expect("아버지가 이어짐 (조비 → 조조)", store.father_id[cp] == cc)
+	_expect("역사 인물 아이는 아동이고 자랄 방향이 정해짐 (제갈량 모사 한계 > 무력 한계)",
+		store.role[zl] == Role.CHILD and store.stat_cap(zl, PopulationStore.Stat.POLITICS) > store.stat_cap(zl, PopulationStore.Stat.MIGHT) + 20,
+		"모사 %d · 무력 %d" % [store.stat_cap(zl, PopulationStore.Stat.POLITICS), store.stat_cap(zl, PopulationStore.Stat.MIGHT)])
+	# 조조가 죽으면 맏아들(조앙)이 잇고, 조조를 주군으로 둔 하후돈은 그대로 충성 가득
+	var cao := world.realms[world.cities[0].realm]
+	var za := _find(world, "조앙")
+	store.set_city(za, 0)
+	store.set_city(cp, 0)
+	LifecycleSystem.die(world, cc)
+	Succession.daily(world)
+	_expect("군주가 죽으면 맏아들이 이음 (조앙)", cao.ruler_id == za and cao.ruler_name == "조앙", cao.ruler_name)
+	_expect("군주 집안에 쌓임", cao.lineage == ["조조", "조앙"], str(cao.lineage))
+	var xhd := _find(world, "하후돈")
+	store.set_loyalty(xhd, 50)
+	_seat(world, xhd, 0, false, 50)
+	Loyalty.monthly(world)
+	_expect("상성이 아들에게 이어짐 (하후돈 충성 가득)", store.loyalty[xhd] == GameConfig.MASTER_LOYALTY, str(store.loyalty[xhd]))
+	_expect("용인술도 새 군주 것", is_equal_approx(Patronage.judgment(world, cao.id), store.judgment[za] / 100.0))
+	# 유비는 아들이 없음 → 유비군의 장수·문관 중 하나
+	var liu := world.realms[world.cities[2].realm]
+	LifecycleSystem.die(world, liu.ruler_id)
+	Succession.daily(world)
+	_expect("아들이 없으면 장수·문관이 이음", liu.ruler_id >= 0 and store.alive[liu.ruler_id] == 1, liu.ruler_name)
+
+
+func _count_famous(world: World) -> int:
+	return DataLoader.load_famous_people().size()

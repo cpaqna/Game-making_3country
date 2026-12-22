@@ -156,6 +156,12 @@ func _check_edu_bonus() -> void:
 		"모사 +%.1f (교화 0) vs +%.1f (교화 100)" % [gains[0], gains[1]])
 
 
+## 그 세력 군주의 용인술을 100으로 (능력·공적대로만 뽑는 경우를 봄)
+func _wise_ruler(world: World, realm_id: int) -> void:
+	if realm_id >= 0 and world.realms[realm_id].ruler_id >= 0:
+		world.store.judgment[world.realms[realm_id].ruler_id] = 100.0
+
+
 ## 공적이 쌓인 백부장은 천인장 자리가 있으면 승진
 func _check_promotion() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
@@ -170,6 +176,7 @@ func _check_promotion() -> void:
 			elif s.rank[id] == Rank.CENTURION and centurion < 0:
 				centurion = id
 	s.merits[centurion] = GameConfig.PROMOTE_MERITS_CHILIARCH
+	_wise_ruler(world, city.realm)  # 용인술 100: 공이 있으면 반드시 올려 줌 (낮은 용인술은 patronage_check)
 	var lazy := -1
 	for id in s.size():
 		if s.alive[id] == 1 and s.city_id[id] == 0 and s.rank[id] == Rank.CENTURION and id != centurion:
@@ -196,6 +203,7 @@ func _check_recommend() -> void:
 	_expect("세력이 강하면 천거가 잦음", strong > weak, "%s %.2f배 vs %s %.2f배" % [
 		Realms.realm_name(world, city.realm), strong, Realms.realm_name(world, world.cities[13].realm), weak])
 	var s := world.store
+	_wise_ruler(world, city.realm)  # 아첨꾼 천거(Patronage)는 patronage_check 가 봄: 여기선 용인술 100
 	var picks := []
 	for k in 5:
 		var id := Talent.recommend_in(world, city)
