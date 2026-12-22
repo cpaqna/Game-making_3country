@@ -7,6 +7,7 @@ extends RefCounted
 ##   - 보내는 성: RELIEF_DONOR_DAYS 일분을 넘게 가진 성 (넘는 몫만 보냄). 많이 가진 성부터
 ##   - 가는 길에 RELIEF_LOSS 만큼 줄어듦 (수레꾼이 먹고, 흘리고). 포위된 성은 주지도 받지도 못함
 ##   - 주인 없는 성(공백지)은 보내 줄 곳이 없음
+##   - 금도 같은 방식으로 나눔 (GoldRelief, 2026-12-22)
 ##   - 성을 빼앗으면 그날 바로 새 주인이 빈 창고를 채워 줌 (after_capture, WarOutcome.capture 가 부름)
 ## [알림] 플레이어 성에 일이 생기기 전에 미리 알려 줍니다 (같은 알림은 ALERT_COOLDOWN_DAYS 일에 한 번):
 ##   - 식량이 줄고 있음: 날마다 먹는 양이 거두는 양보다 많고, 남은 식량이 FOOD_ALERT_DAYS 일분 아래
@@ -20,6 +21,7 @@ extends RefCounted
 ## 매달 1일 (경제 결산·자연 발생 뒤): 이송한 뒤 알림
 static func monthly(world: World) -> void:
 	var sent := _relieve(world)
+	GoldRelief.monthly(world)  # 금도 같은 세력 안에서 나눔 (2026-12-22)
 	_alerts(world, sent)
 
 

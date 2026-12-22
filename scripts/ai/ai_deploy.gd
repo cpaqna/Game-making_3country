@@ -10,7 +10,7 @@ extends RefCounted
 ##   - 받는 성: 포위되지 않은 국경 성 중 "위협(AiWar.threat_to) - 병사" 가 가장 큰 성 (모두 넉넉하면 병사가 가장 적은 성)
 ##   - 내 땅만 지나는 길로 실제로 걸어가 그 성에 들어감 (Expedition.dispatch, 출정 비용 금은 똑같이 듦)
 ##   - 출정 준비 (2026-12-21): 위협에 모자란 국경 성이 없으면 대신 AiWar 가 고른 "다음에 칠 성 앞의 내 성"
-##     (RealmData.ai_stage_city, 지력이 있는 세력만)으로 보내고, 보내는 성 수레의 AI_STAGE_CART_SHARE 도 함께 옮김
+##     (RealmData.ai_stage_city, 모든 세력; 2026-12-22 전에는 지력이 있는 세력만)으로 보내고, 보내는 성 수레의 AI_STAGE_CART_SHARE 도 함께 옮김
 ## 이렇게 모인 국경 병력이 다음 달부터 AiWar 의 출정 재료가 됨.
 
 

@@ -995,6 +995,16 @@ const RELIEF_DONOR_DAYS := 180.0
 const RELIEF_LOSS := 0.1
 ## 이보다 적은 양은 보내지 않음
 const RELIEF_MIN_AMOUNT := 1000.0
+## 금 자동 이송 (2026-12-22, GoldRelief): 성마다 갖고 있어야 할 금 = 병사 전원 출정비 + 봉록 이 일수분
+const GOLD_RELIEF_TARGET_DAYS := 120.0
+## 금이 필요한 금의 이 몫 아래면 같은 세력 성에서 받음
+const GOLD_RELIEF_LOW_SHARE := 0.5
+## 필요한 금의 이 배를 넘는 몫만 보냄
+const GOLD_RELIEF_DONOR_SHARE := 2.0
+## 가는 길에 줄어드는 몫 (금은 가벼워 곡식보다 적음)
+const GOLD_RELIEF_LOSS := 0.02
+## 이보다 적은 양은 보내지 않음
+const GOLD_RELIEF_MIN_AMOUNT := 100.0
 ## 성을 빼앗은 날 새 주인이 곡식을 보내 채우는 양: 온 성 사람이 이 일수만큼 먹을 만큼 (FoodRelief.after_capture)
 const CAPTURE_RELIEF_DAYS := 90.0
 ## 알림: 식량이 줄고 있고 남은 식량이 이 일수 아래면 "식량이 줄고 있음"

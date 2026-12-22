@@ -40,8 +40,10 @@ static func plan(world: World, realm: RealmData) -> void:
 	var best_plan: Array = []
 	var best_reasons := PackedStringArray()
 	var best_assault := false
-	# 출정 준비 (2026-12-21): 지력이 있는 세력은 아직 못 치는 성 중 가장 탐나는 곳 앞에 병력·수레를 모음 (AiDeploy)
-	var plans_ahead := AiStrategy.foresight(realm) > 0.0
+	# 출정 준비 (2026-12-21): 아직 못 치는 성 중 가장 탐나는 곳 앞에 병력·수레를 모음 (AiDeploy)
+	# 2026-12-22: 지력과 상관없이 모든 세력이 모음. 지력이 낮으면 장기 배율 없이 눈앞 이득으로 고를 뿐
+	# (지력 낮은 큰 세력이 병력을 12개 성에 흩어 둔 채 20년 넘게 아무도 못 치던 문제)
+	var plans_ahead := true
 	var wish_score := 0.0
 	var wish_dst := -1
 	for dst in _candidates(world, realm.id):
