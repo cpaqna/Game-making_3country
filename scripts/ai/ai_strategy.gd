@@ -26,6 +26,9 @@ static func update_wisdom(world: World) -> void:
 	var city := store.city_id
 	var army := store.army_id
 	var politics := store.politics
+	var judge := PackedFloat32Array()
+	for realm in world.realms:
+		judge.append(Patronage.judgment(world, realm.id))
 	for id in store.size():
 		if alive[id] == 0 or role[id] != PopulationStore.Role.OFFICIAL or army[id] >= 0:
 			continue
@@ -36,16 +39,24 @@ static func update_wisdom(world: World) -> void:
 			continue
 		if not by_realm.has(r):
 			by_realm[r] = []
-		by_realm[r].append(politics[id])
+		# 참모 고르기 (2026-12-22, Patronage): 용인술 높은 군주는 모사 순, 낮은 군주는 아첨·운 순으로 곁에 둠
+		var score := Patronage.blend(judge[r], politics[id], Patronage.steady_favor(store, id))
+		by_realm[r].append(Vector2(score, politics[id]))
 	for realm in world.realms:
 		var list: Array = by_realm.get(realm.id, [])
-		realm.ai_wisdom = wisdom_of(world, realm, list)
+		list.sort_custom(func(x: Vector2, y: Vector2) -> bool: return x.x > y.x)
+		var council := []
+		for v in list.slice(0, GameConfig.AI_COUNCIL_WEIGHTS.size()):
+			council.append(v.y)
+		realm.ai_wisdom = wisdom_of(world, realm, council, true)
 
 
 ## 군주와 문관 모사 목록으로 세력 지력 (가중 평균). 아무도 없으면 0
-static func wisdom_of(world: World, realm: RealmData, officials: Array) -> float:
-	officials.sort()
-	officials.reverse()
+## presorted 면 officials 를 이미 고른 순서(참모 자리 순)대로 씀
+static func wisdom_of(world: World, realm: RealmData, officials: Array, presorted: bool = false) -> float:
+	if not presorted:
+		officials.sort()
+		officials.reverse()
 	var sum := 0.0
 	var weight := 0.0
 	var rid := realm.ruler_id

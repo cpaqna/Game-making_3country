@@ -30,12 +30,14 @@ enum Gender { MALE, FEMALE }
 enum Role { CHILD, FARMER, OFFICIAL, SOLDIER, REFUGEE, BANDIT }  # BANDIT: 패잔병이 산적이 됨 (Bandits, 2026-12-15)
 enum Rank { COMMONER, SQUAD_LEADER, CENTURION, CHILIARCH, GENERAL, OFFICIAL }
 ## 6대 능력치 번호 (set_stat / get_stat 에서 사용)
-enum Stat { LEADERSHIP, MIGHT, POLITICS, ADMIN, FARMING, LABOR }
+## 용인술(JUDGMENT)·아첨(FLATTERY)은 2026-12-22 추가 (사용자 결정: 군주의 용인술이 낮으면 아첨꾼을 가까이 함, Patronage)
+enum Stat { LEADERSHIP, MIGHT, POLITICS, ADMIN, FARMING, LABOR, JUDGMENT, FLATTERY }
+const STAT_COUNT := 8
 
 const GENDER_NAMES := ["남", "여"]
 const ROLE_NAMES := ["아동", "백성", "문관", "병사", "유민", "도적"]
 const RANK_NAMES := ["평민", "십인장", "백부장", "천인장", "장군", "문관"]
-const STAT_NAMES := ["통솔", "무력", "모사", "행정", "농업", "역부"]
+const STAT_NAMES := ["통솔", "무력", "모사", "행정", "농업", "역부", "용인", "아첨"]
 ## 출신 (인재 시스템, 사용자 결정 2026-12-12): 과거 문과·무과 합격, 특채(천거)
 enum Origin { NONE, CIVIL_EXAM, MILITARY_EXAM, RECOMMENDED }
 const ORIGIN_NAMES := ["", "문과", "무과", "특채"]
@@ -73,6 +75,11 @@ var politics := PackedFloat32Array()    # 모사력
 var admin := PackedFloat32Array()       # 행정력
 var farming := PackedFloat32Array()     # 농업
 var labor := PackedFloat32Array()       # 역부
+var judgment := PackedFloat32Array()    # 용인술: 사람을 알아보고 능력대로 쓰는 힘 (군주일 때 뜻이 있음, Patronage)
+var flattery := PackedFloat32Array()    # 아첨: 높을수록 용인술 낮은 군주에게 잘 뽑힘 (화면에 보이지 않음)
+## 능력치마다의 성장 한계 (2026-12-22 사용자 결정: 잠재력이 총량을 정하고 능력치마다 무작위로 나뉨).
+## 한 줄에 STAT_COUNT 칸씩: stat_caps[id * STAT_COUNT + stat]. PopulationGenerator.roll_caps 가 채움 (0 = 아직 안 정함 → 잠재력이 한계)
+var stat_caps := PackedByteArray()
 
 var stamina := PackedByteArray()        # 체력 (0~100). 0이 되면 사망
 var morale := PackedByteArray()         # 사기 (0~150, 100 = 보통)
@@ -117,6 +124,9 @@ func add_person(p_name: String, p_gender: int, p_birth_day: int, p_city: int) ->
 	admin.append(0.0)
 	farming.append(0.0)
 	labor.append(0.0)
+	judgment.append(0.0)
+	flattery.append(0.0)
+	stat_caps.resize(stat_caps.size() + STAT_COUNT)
 	stamina.append(100)
 	morale.append(GameConfig.START_MORALE)
 	potential.append(0)
@@ -163,6 +173,8 @@ func get_stat(id: int, stat: int) -> float:
 		Stat.ADMIN: return admin[id]
 		Stat.FARMING: return farming[id]
 		Stat.LABOR: return labor[id]
+		Stat.JUDGMENT: return judgment[id]
+		Stat.FLATTERY: return flattery[id]
 	return 0.0
 
 
@@ -180,16 +192,28 @@ func set_stat(id: int, stat: int, value: float) -> void:
 		Stat.ADMIN: admin[id] = v
 		Stat.FARMING: farming[id] = v
 		Stat.LABOR: labor[id] = v
+		Stat.JUDGMENT: judgment[id] = v
+		Stat.FLATTERY: flattery[id] = v
+
+
+## 이 능력치가 자랄 수 있는 한계 (아직 안 나눴으면 잠재력)
+func stat_cap(id: int, stat: int) -> float:
+	var c := stat_caps[id * STAT_COUNT + stat]
+	return float(c) if c > 0 else float(potential[id])
+
+
+func set_stat_cap(id: int, stat: int, value: float) -> void:
+	stat_caps[id * STAT_COUNT + stat] = clampi(roundi(value), 1, 100)
 
 
 ## 능력치에 경험치를 더합니다. 단, 잠재력(potential)을 넘어서 자라지는 않습니다.
 ## 이미 잠재력보다 높은 값이면 그대로 둡니다. 잠재력이 높을수록 같은 경험에서 더 많이 자랍니다 (인재 시스템)
 func add_stat_experience(id: int, stat: int, amount: float) -> void:
 	var current := get_stat(id, stat)
-	var cap := float(potential[id])
+	var cap := stat_cap(id, stat)  # 능력치마다의 한계 (2026-12-22)
 	if current >= cap:
 		return
-	var g := GameConfig.TALENT_GROWTH_MIN + cap * GameConfig.TALENT_GROWTH_PER_POTENTIAL
+	var g := GameConfig.TALENT_GROWTH_MIN + float(potential[id]) * GameConfig.TALENT_GROWTH_PER_POTENTIAL  # 성장 속도는 잠재력
 	set_stat(id, stat, minf(current + amount * g, cap))
 
 

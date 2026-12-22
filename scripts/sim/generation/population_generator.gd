@@ -69,12 +69,33 @@ static func random_talent_potential(rng: RandomNumberGenerator) -> int:
 	return mini(GameConfig.TALENT_POTENTIAL_BASE + extra, GameConfig.TALENT_POTENTIAL_CAP)
 
 
-## 성인에게 6대 능력치의 기본값을 줍니다. (잠재력의 30~60% 수준)
+## 잠재력 총량을 능력치마다 무작위로 나눠 한계를 정합니다 (사용자 결정 2026-12-22).
+## 총량 = 잠재력 × 능력치 수. 몫은 감마 분포(모양 STAT_SHARE_SHAPE)라 대개 고르지만 한두 능력에 몰리기도 함.
+## 아첨도 한 몫을 가져가므로 아첨이 높은 사람은 다른 능력의 한계가 낮아짐. 한계는 100을 넘지 않음.
+static func roll_caps(world: World, id: int) -> void:
+	var store := world.store
+	var rng := world.rng
+	var n := PopulationStore.STAT_COUNT
+	var weights := PackedFloat32Array()
+	weights.resize(n)
+	var total := 0.0
+	for s in n:
+		var w := 0.0
+		for k in GameConfig.STAT_SHARE_SHAPE:
+			w -= log(1.0 - rng.randf())
+		weights[s] = w
+		total += w
+	var budget := float(store.potential[id]) * n
+	for s in n:
+		store.set_stat_cap(id, s, budget * weights[s] / total)
+
+
+## 성인에게 능력치의 기본값을 줍니다. (능력치마다 한계의 30~60% 수준)
 ## 직업 경력에 따른 추가 상승은 RoleAssigner 가 직업을 정한 뒤에 더합니다.
 static func give_base_stats(world: World, id: int) -> void:
 	var store := world.store
 	var rng := world.rng
-	var p := float(store.potential[id])
+	roll_caps(world, id)
 	for stat in PopulationStore.Stat.values():
 		var ratio := rng.randf_range(GameConfig.START_STAT_RATIO_MIN, GameConfig.START_STAT_RATIO_MAX)
-		store.set_stat(id, stat, p * ratio)
+		store.set_stat(id, stat, store.stat_cap(id, stat) * ratio)

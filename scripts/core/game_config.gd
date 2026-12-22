@@ -71,6 +71,10 @@ const HIDDEN_TALENT_CHANCE := 0.003
 ## 성인이 될 때 능력치가 잠재력의 몇 % 수준에서 시작하는지 (최소~최대)
 const START_STAT_RATIO_MIN := 0.3
 const START_STAT_RATIO_MAX := 0.6
+## 잠재력 총량(잠재력 × 능력치 수)을 능력치마다 나누는 몫의 고르기 (감마 분포 모양, 정수). 1 = 들쭉날쭉, 클수록 고름 (2026-12-22)
+const STAT_SHARE_SHAPE := 2
+## 역사 인물의 한계를 나눌 때 능력치마다 더하는 바닥 몫 (작을수록 지금 능력치 모양을 더 닮음)
+const FAMOUS_CAP_SHARE_FLOOR := 10.0
 ## 직업에 종사한 1년마다 해당 능력치가 오르는 양 (초기 생성 때만 사용)
 const YEARLY_ROLE_EXPERIENCE := 1.5
 
@@ -1165,8 +1169,16 @@ const CAPTURE_REFUSE_LIKE := 0.05
 const CAPTURE_REFUSE_MASTER := 0.95
 ## 은거한 사람이 한 달에 다시 나와 지금 성 주인을 섬길 확률 (꺼리는 군주·주군이 따로 살아 있으면 안 나옴). 1년 약 11%
 const RECLUSE_RETURN_PER_MONTH := 0.01
-## 주군이 다른 세력의 군주로 살아 있는데 남을 섬기고 있으면 한 달에 이 확률로 주군에게 떠남 (관우처럼)
-const MASTER_CALL_PER_MONTH := 0.03
+## 용인술과 아첨 (사용자 결정 2026-12-22, Patronage): 기용 점수 = 용인 × 능력 + (1 - 용인) × (아첨 × PATRON_FLATTERY_SCALE ± PATRON_NOISE)
+const PATRON_DEFAULT_JUDGMENT := 0.5     # 군주가 없을 때(공백지)의 용인
+const PATRON_FLATTERY_SCALE := 2.0       # 아첨 1이 능력 몇 점으로 보이는지 (아첨 30 → 60점)
+const PATRON_NOISE := 30.0               # 눈에 드는 데 섞이는 운 (±)
+const PATRON_KEEP_SCORE := 20.0          # 빼앗은 성의 남은 관리를 계속 쓰는 기용 점수 하한 (능력은 두 능력치 평균)
+const PATRON_PROMOTE_FLATTERY_REF := 40.0  # 용인술 낮은 군주가 공적 찬 사람을 올려 줄 때: 아첨 이만큼이면 반드시
+const PATRON_FLATTERER_RECOMMEND := 0.6  # 특채가 아첨꾼에게 갈 확률 = (1 - 용인) × 이 값
+const PATRON_FLATTERER_MIN := 30.0       # 특채로 뽑힐 만한 아첨꾼의 아첨 하한
+## 주군이 다른 세력의 군주로 살아 있는데 남을 섬기고 있으면 한 달에 이 확률로 주군에게 떠남 (관우처럼, 1년 안에 약 70%)
+const MASTER_CALL_PER_MONTH := 0.1
 
 
 # ─────────────────────────────────────────────

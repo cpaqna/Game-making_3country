@@ -177,9 +177,9 @@ func _check_monthly(world: World) -> void:
 		Loyalty.monthly(world)
 	_expect("남은 문관의 충성이 해마다 오름 (2년)", store.loyalty[plain] >= GameConfig.CAPTURED_LOYALTY + 20, str(store.loyalty[plain]))
 	_expect("좋게 본 군주면 더 빨리 오름", store.loyalty[kw] > store.loyalty[plain], "괴월 %d · 보통 %d" % [store.loyalty[kw], store.loyalty[plain]])
-	_expect("관우는 주군 유비에게 떠남", world.cities[store.city_id[gy]].realm == world.cities[2].realm, world.cities[store.city_id[gy]].name)
 	for m in 120:
 		Loyalty.monthly(world)
+	_expect("관우는 주군 유비에게 떠남", world.cities[store.city_id[gy]].realm == world.cities[2].realm, world.cities[store.city_id[gy]].name)
 	var back := 0
 	for id in hermits:
 		if store.role[id] == Role.OFFICIAL and not world.recluses.has(id):

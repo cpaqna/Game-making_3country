@@ -229,6 +229,8 @@ func _apply_month_end(world: World) -> void:
 	# 잠재력이 성장 속도도 정함 (사용자 결정 2026-12-12): 경험치 배율 = 최소 + 잠재력 × 기울기
 	var growth_min := GameConfig.TALENT_GROWTH_MIN
 	var growth_slope := GameConfig.TALENT_GROWTH_PER_POTENTIAL
+	var caps := store.stat_caps  # 읽기만 함 (돌려놓을 필요 없음)
+	var stat_count := PopulationStore.STAT_COUNT
 
 	for id in store.size():
 		if alive[id] == 0:
@@ -258,26 +260,33 @@ func _apply_month_end(world: World) -> void:
 			if morale[id] < start_morale:
 				morale[id] = mini(morale[id] + fed_morale, start_morale)
 
-		# 한 달 일한 경험을 능력치에 더함 (설계서 2-A). 잠재력을 넘어서는 오르지 않음
-		# [속도] 30만 명 반복이라 _grow 함수 호출 대신 같은 계산을 바로 씁니다 (min(값 + 경험치, 잠재력))
-		var cap := float(potential[id])
-		var g := growth_min + cap * growth_slope
+		# 한 달 일한 경험을 능력치에 더함 (설계서 2-A). 능력치마다의 한계(stat_caps, 2026-12-22)를 넘어서는 오르지 않음
+		# [속도] 30만 명 반복이라 _grow 함수 호출 대신 같은 계산을 바로 씁니다 (min(값 + 경험치, 한계)). 한계 0 = 아직 안 나눔 → 잠재력
+		var p := float(potential[id])
+		var g := growth_min + p * growth_slope
+		var base := id * stat_count
 		if r == Role.FARMER:
-			if farming[id] < cap:
-				farming[id] = minf(farming[id] + xp_farming * g, cap)
-			if labor[id] < cap and gender[id] == PopulationStore.Gender.MALE:
-				labor[id] = minf(labor[id] + xp_labor * g, cap)  # 노역에 나간 만큼 (xp_labor 에 노역 비율을 곱해 둠)
+			var c_farm := float(caps[base + Stat.FARMING]) if caps[base + Stat.FARMING] > 0 else p
+			if farming[id] < c_farm:
+				farming[id] = minf(farming[id] + xp_farming * g, c_farm)
+			var c_labor := float(caps[base + Stat.LABOR]) if caps[base + Stat.LABOR] > 0 else p
+			if labor[id] < c_labor and gender[id] == PopulationStore.Gender.MALE:
+				labor[id] = minf(labor[id] + xp_labor * g, c_labor)  # 노역에 나간 만큼 (xp_labor 에 노역 비율을 곱해 둠)
 		elif r == Role.SOLDIER:
 			var k := drill[city_of[id]] * g
-			if might[id] < cap:
-				might[id] = minf(might[id] + xp_might * k, cap)
-			if leadership[id] < cap:
-				leadership[id] = minf(leadership[id] + xp_leadership * k, cap)
+			var c_might := float(caps[base + Stat.MIGHT]) if caps[base + Stat.MIGHT] > 0 else p
+			if might[id] < c_might:
+				might[id] = minf(might[id] + xp_might * k, c_might)
+			var c_lead := float(caps[base + Stat.LEADERSHIP]) if caps[base + Stat.LEADERSHIP] > 0 else p
+			if leadership[id] < c_lead:
+				leadership[id] = minf(leadership[id] + xp_leadership * k, c_lead)
 		elif r == Role.OFFICIAL:
-			if admin[id] < cap:
-				admin[id] = minf(admin[id] + xp_admin * g, cap)
-			if politics[id] < cap:
-				politics[id] = minf(politics[id] + xp_politics * g, cap)
+			var c_admin := float(caps[base + Stat.ADMIN]) if caps[base + Stat.ADMIN] > 0 else p
+			if admin[id] < c_admin:
+				admin[id] = minf(admin[id] + xp_admin * g, c_admin)
+			var c_pol := float(caps[base + Stat.POLITICS]) if caps[base + Stat.POLITICS] > 0 else p
+			if politics[id] < c_pol:
+				politics[id] = minf(politics[id] + xp_politics * g, c_pol)
 
 	store.stamina = stamina
 	store.morale = morale

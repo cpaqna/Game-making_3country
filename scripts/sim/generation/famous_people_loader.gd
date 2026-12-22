@@ -32,7 +32,24 @@ const STAT_BY_KEY := {
 	"admin": PopulationStore.Stat.ADMIN,
 	"farming": PopulationStore.Stat.FARMING,
 	"labor": PopulationStore.Stat.LABOR,
+	"judgment": PopulationStore.Stat.JUDGMENT,
+	"flattery": PopulationStore.Stat.FLATTERY,
 }
+## 자료에 없을 때의 용인술·아첨 (2026-12-22)
+const DEFAULT_BY_KEY := {"judgment": 30, "flattery": 5}
+
+
+## 역사 인물의 능력치 한계: 잠재력 총량을 지금 능력치 모양대로 나눔 (관우는 무력·통솔 쪽, 순욱은 모사·행정 쪽).
+## 몫 = 지금 값 + FAMOUS_CAP_SHARE_FLOOR. 한계는 지금 값보다 낮지 않음 (2026-12-22)
+static func _set_caps(store: PopulationStore, id: int) -> void:
+	var n := PopulationStore.STAT_COUNT
+	var total := 0.0
+	for s in n:
+		total += store.get_stat(id, s) + GameConfig.FAMOUS_CAP_SHARE_FLOOR
+	var budget := float(store.potential[id]) * n
+	for s in n:
+		var v := store.get_stat(id, s)
+		store.set_stat_cap(id, s, maxf(v, budget * (v + GameConfig.FAMOUS_CAP_SHARE_FLOOR) / total))
 
 
 ## 모든 역사 인물을 추가하고, 추가된 ID 목록을 돌려줍니다.
@@ -53,7 +70,8 @@ static func _add_one(world: World, d: Dictionary) -> int:
 	var id := store.add_person(str(d.get("name", "무명")), g, birth, int(d.get("city", 0)))
 	store.set_potential(id, int(d.get("potential", 50)))
 	for key in STAT_BY_KEY:
-		store.set_stat(id, STAT_BY_KEY[key], float(d.get(key, 0)))
+		store.set_stat(id, STAT_BY_KEY[key], float(d.get(key, DEFAULT_BY_KEY.get(key, 0))))
+	_set_caps(store, id)
 	store.set_role(id, ROLE_BY_KEY.get(str(d.get("role", "farmer")), PopulationStore.Role.FARMER))
 	store.set_rank(id, RANK_BY_KEY.get(str(d.get("rank", "commoner")), PopulationStore.Rank.COMMONER))
 	if store.rank[id] == PopulationStore.Rank.OFFICIAL:

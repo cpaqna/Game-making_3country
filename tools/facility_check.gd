@@ -135,10 +135,23 @@ func _check_barracks() -> void:
 		if remove:
 			_remove(city.map, S.BARRACKS, 1.0)
 		Facilities.refresh(city)
-		var before := _soldier_might(world, 0)
+		# 무력 한계(능력치마다 다름, 2026-12-22)에 걸려 훈련 효과가 가려지지 않게 모두 100으로
+		for id in world.store.size():
+			world.store.set_stat_cap(id, PopulationStore.Stat.MIGHT, 100)
+		# 처음 병사였던 사람들만 따라감 (새로 뽑힌 병사의 무력이 평균을 흔들지 않게, 2026-12-22)
+		var start := {}
+		for id in world.store.size():
+			if world.store.alive[id] == 1 and world.store.city_id[id] == 0 and world.store.role[id] == PopulationStore.Role.SOLDIER:
+				start[id] = world.store.might[id]
 		for d in 180:
 			sim.step_day()
-		gains.append(_soldier_might(world, 0) - before)
+		var sum := 0.0
+		var n := 0
+		for id in start:
+			if world.store.alive[id] == 1 and world.store.role[id] == PopulationStore.Role.SOLDIER:
+				sum += world.store.might[id] - float(start[id])
+				n += 1
+		gains.append(sum / maxi(n, 1))
 	_expect("병영 제거 → 훈련 느려짐", gains[1] < gains[0] * 0.6, "병사 평균 무력 6개월 상승 %.2f → %.2f" % gains)
 
 

@@ -60,16 +60,17 @@ static func come_of_age(world: World, id: int) -> void:
 	var mother := store.mother_id[id]
 	var has_parents := father != NO_ID and mother != NO_ID
 	var edu_bonus := city.education / 100.0 * GameConfig.EDUCATION_STAT_BONUS
-	var p := float(store.potential[id])
+	PopulationGenerator.roll_caps(world, id)  # 잠재력 총량을 능력치마다 나눔 (2026-12-22)
 
 	for stat in PopulationStore.Stat.values():
-		var own := p * rng.randf_range(GameConfig.START_STAT_RATIO_MIN, GameConfig.START_STAT_RATIO_MAX)
+		var own := store.stat_cap(id, stat) * rng.randf_range(GameConfig.START_STAT_RATIO_MIN, GameConfig.START_STAT_RATIO_MAX)
 		var value := own
 		if has_parents:
 			# 부모의 현재 실력은 평생 쌓은 것이므로, 아이에게는 절반만 반영
 			var parent_avg := (store.get_stat(father, stat) + store.get_stat(mother, stat)) * 0.5 * 0.5
 			value = lerpf(own, parent_avg, GameConfig.STAT_INHERIT_WEIGHT)
-		store.set_stat(id, stat, value + edu_bonus)
+		var learned := edu_bonus if stat < PopulationStore.Stat.JUDGMENT else 0.0  # 용인술·아첨은 배워서 늘지 않음
+		store.set_stat(id, stat, minf(value + learned, store.stat_cap(id, stat)))
 
 	if store.role[id] == Role.CHILD:
 		store.set_role(id, Role.FARMER)

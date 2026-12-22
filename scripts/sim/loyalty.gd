@@ -38,7 +38,7 @@ static func counsels(store: PopulationStore, id: int) -> bool:
 ## 성이 함락된 순간 (WarOutcome.capture 가 군대를 들이기 전에 부름). 결과 {"followed", "refused", "stayed"}
 static func on_capture(world: World, city_id: int, old_realm: int, new_realm: int) -> Dictionary:
 	var store := world.store
-	var result := {"followed": 0, "refused": 0, "stayed": 0}
+	var result := {"followed": 0, "refused": 0, "stayed": 0, "dismissed": 0}
 	if new_realm < 0:
 		return result
 	var rulers := _ruler_ids(world)
@@ -83,13 +83,17 @@ static func on_capture(world: World, city_id: int, old_realm: int, new_realm: in
 			_retire(world, id, new_realm)
 			result.refused += 1
 			continue
-		# ③ 남아서 섬김
+		# ③ 남겠다는 사람을 새 군주가 계속 쓰는지: 좋게 본 군주는 우선 기용, 나머지는 용인술대로 (Patronage, 2026-12-22)
+		if not likes.has(new_lord) and not Patronage.keeps(world, new_realm, id):
+			_retire(world, id, RealmData.NONE)  # 내쳐짐: 백성이 됨 (어느 세력이든 나중에 다시 쓸 수 있음)
+			result.dismissed += 1
+			continue
 		store.set_loyalty(id, GameConfig.LIKED_LORD_LOYALTY if likes.has(new_lord) else GameConfig.CAPTURED_LOYALTY)
 		result.stayed += 1
-	if result.followed + result.refused + result.stayed > 0:
+	if result.followed + result.refused + result.stayed + result.dismissed > 0:
 		var city := world.cities[city_id]
-		world.war.add_log(world, "%s의 문관·장교: %d명은 옛 주인에게 가고 %d명은 등용을 거절, %d명이 남음" % [
-				city.name, result.followed, result.refused, result.stayed])
+		world.war.add_log(world, "%s의 문관·장교: %d명은 옛 주인에게 가고 %d명은 등용을 거절, %d명은 내쳐지고 %d명이 남음" % [
+				city.name, result.followed, result.refused, result.dismissed, result.stayed])
 	return result
 
 
