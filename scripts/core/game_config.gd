@@ -143,8 +143,8 @@ const BASE_YEARLY_MARRIAGE_RATE := 0.6
 ## 역사 기준: 전근대 여성은 평생 5~7명을 낳음 (16세에 결혼해 42세까지 26년 × 이 값 ≈ 평생 출산 수)
 ## 영아·유아 사망이 높아서, 평시에는 인구가 1년에 1% 안팎만 늘어남
 const BASE_YEARLY_BIRTH_RATE := 0.21
-## 치안이 출산율에 주는 영향: 배율 = 0.5 + 치안/100  (치안 50 → 1.0배, 치안 100 → 1.5배)
-const SECURITY_BIRTH_BASE := 0.5
+## 치안이 출산율에 주는 영향: 배율 = 이 값 + 치안/100. 2026-12-22: 치안이 백성 곡식 일수가 되어 평시엔 100 가까이 차므로 0.5 → 0.2 (치안 100 → 1.2배)
+const SECURITY_BIRTH_BASE := 0.2
 ## 아이 잠재력 중 부모 평균 잠재력을 물려받는 비중 (나머지는 무작위)
 const POTENTIAL_INHERIT_WEIGHT := 0.4
 ## 14세 성인 발현 때 능력치 중 부모 평균 능력치를 물려받는 비중
@@ -203,18 +203,10 @@ const FOOD_FACTOR_MAX := 1.2
 ## 굶주림 효과 (그 달에 식량이 바닥났던 날의 비율만큼 적용)
 const STARVE_STAMINA_LOSS := 30     # 한 달 내내 굶으면 체력 -30
 const STARVE_MORALE_LOSS := 40      # 한 달 내내 굶으면 사기 -40
-const STARVE_SECURITY_LOSS := 10.0  # 한 달 내내 굶으면 치안 -10
 const STARVE_DEATH_CHANCE := 0.03   # 한 달 내내 굶으면 아동·노인·체력 낮은 사람 사망 확률
 ## 배불리 먹은 달의 회복량
 const FED_STAMINA_RECOVERY := 10
 const FED_MORALE_RECOVERY := 5
-const FED_SECURITY_RECOVERY := 0.5
-## 치안이 평소보다 많이 떨어졌으면 그 차이의 이만큼을 달마다 더 회복 (2026-12-21: 빼앗긴 성의 치안이 0 근처에서
-## 10년 넘게 안 올라 백성이 계속 떠나고 유민이 정착 못 하던 문제. 0.04 → 차이가 한 해 반쯤에 절반으로)
-const SECURITY_RECOVERY_GAP_SHARE := 0.04
-## 굶주림으로 떨어진 치안은 따로 기억해 두었다가(CityData.hunger_security_loss) 배가 부른 달마다 그 남은 몫의 이만큼씩 되돌림
-## (사용자 결정 2026-12-21: 굶주림 치안 저하는 일시적, 해소되면 1년 안에 회복. 0.3 → 12달 뒤 1.4%만 남음)
-const HUNGER_SECURITY_RETURN_SHARE := 0.3
 ## 체력이 이 값 이하인 사람은 굶주림 사망 위험군
 const WEAK_STAMINA := 40
 
@@ -323,8 +315,8 @@ const ATTRACT_CROWDING_PENALTY := 30.0
 const ATTRACT_LAND_PENALTY := 40.0
 
 ## 농지가 없는 농민(농지 칸 × FARMERS_PER_FARM_TILE 을 넘는 농민)의 생산 효율
-## (남의 땅 소작·황무지 개간이라 30%만 거둠)
-const LANDLESS_FARMER_EFFICIENCY := 0.3
+## (2026-12-22 사용자: 땅이 없으면 거두지 못함. 예전 0.3)
+const LANDLESS_FARMER_EFFICIENCY := 0.0
 
 ## 학당 1칸이 올려 주는 교화도 목표치는 EDUCATION_PER_SCHOOL_TILE (최대 100)
 ## 교화도는 목표치를 향해 한 달에 이만큼씩 천천히 움직임
@@ -336,8 +328,20 @@ const NO_BARRACKS_XP_EFFICIENCY := 0.3
 
 ## 군창 1칸에 쌓을 수 있는 식량. 도시 전체 저장 한도 = 군창 칸 × 이 값 + 정착 인구 × HOME_FOOD_STORAGE_DAYS
 const FOOD_PER_GRANARY_TILE := 1500000.0
-## 집집마다 쌓아 둘 수 있는 식량 (1인당 며칠 치)
-const HOME_FOOD_STORAGE_DAYS := 60.0
+## 군창 없이도 관아에 쌓아 둘 수 있는 군주 비축 (2026-12-22: 집 저장 공간을 군주 비축 한도에서 뺀 대신)
+const LORD_FOOD_BASE_CAPACITY := 200000.0
+## 백성 집 곡식(CityData.civil_food) 저장 한도 (1인당 며칠 치). 군주 비축 한도와는 따로 (2026-12-22)
+const HOME_FOOD_STORAGE_DAYS := 180.0
+## 치안 = 백성 곡식이 이 일수 이상이면 100 (CivilGranary, 2026-12-22 사용자: 치안도 대신 인당 백성 식량)
+const SECURITY_FULL_DAYS := 120.0
+## 내정 창 [징발]·[풀기] 한 번에 옮기는 양: 백성이 이 일수 먹을 만큼
+const CIVIL_TRANSFER_DAYS := 30.0
+## AI 징발: 비축이 이 일수 아래이고 백성 곡식이 AI_LEVY_CIVIL_KEEP_DAYS 넘으면 그 넘는 몫에서 거둠
+const AI_LEVY_LORD_DAYS := 60.0
+const AI_LEVY_CIVIL_KEEP_DAYS := 60.0
+## AI 풀기: 백성 곡식이 이 일수 아래이고 비축이 AI_RELEASE_LORD_KEEP_DAYS 넘으면 그 넘는 몫을 풂
+const AI_RELEASE_CIVIL_DAYS := 20.0
+const AI_RELEASE_LORD_KEEP_DAYS := 180.0
 ## 저장 한도를 넘는 식량이 하루에 썩는 비율 (넘친 양 × 이 값. 한 달이면 넘친 양의 약 14%)
 const FOOD_SPOIL_RATE_PER_DAY := 0.005
 
@@ -495,7 +499,6 @@ const BRIDGEHEAD_SQUADS := 4
 const HOLD_REACH := 0.5
 ## 성이 함락되면 이긴 쪽이 빼앗는 금·군수물자·식량 비율과, 함락된 도시의 치안 하락
 const PLUNDER_RATIO := 0.3
-const FALL_SECURITY_LOSS := 25.0
 
 
 # ─────────────────────────────────────────────
@@ -993,8 +996,9 @@ const RELIEF_LOW_DAYS := 60.0
 const RELIEF_TARGET_DAYS := 120.0
 ## 이 일수를 넘게 가진 성만 넘는 몫을 보냄
 const RELIEF_DONOR_DAYS := 180.0
-## 가는 길에 줄어드는 몫 (수레꾼이 먹고, 흘리고)
-const RELIEF_LOSS := 0.1
+## 수송인이 오가며 먹고 남는 몫이 수레 한 대 짐의 이 몫보다 적으면 너무 멀어 보내지 않음 (ReliefConvoys, 2026-12-22;
+## 예전의 "길에서 10% 줄어듦" RELIEF_LOSS 대신 수송인이 실제로 먹음)
+const RELIEF_MIN_NET_SHARE := 0.3
 ## 이보다 적은 양은 보내지 않음
 const RELIEF_MIN_AMOUNT := 1000.0
 ## 금 자동 이송 (2026-12-22, GoldRelief): 성마다 갖고 있어야 할 금 = 병사 전원 출정비 + 봉록 이 일수분
@@ -1057,7 +1061,6 @@ const ALLY_TRADE_VOLUME := 3000.0
 # ─────────────────────────────────────────────
 
 ## 유민 받기를 켜면 치안 회복 속도 배율 (낯선 사람이 드나들어 조금 느림)
-const POLICY_REFUGEE_SECURITY_RECOVERY := 0.8
 ## AI: 땅 압박이 이 값 이상이면(또는 백성이 굶으면) 유민을 막음
 const AI_POLICY_REFUSE_PRESSURE := 0.95
 ## AI 세율: 치안이 이 값 미만이면(또는 백성이 굶으면) 내림 / 비축 식량이 이 일수 미만이거나 금이 이만큼 미만이면 올림
@@ -1077,8 +1080,6 @@ const AI_TAX_MAX := 0.35
 
 ## 세율: 시작 세율은 성마다 "백성이 딱 먹고살 만큼"(Taxation.init_rates). TAX_DEFAULT 는 금 세수의 기준 세율
 ## (이 세율일 때 예전 금 수입과 같음) / 가장 낮게 / 가장 높게 / 내정 창에서 한 번에 바뀌는 폭
-## 백성 살림(세후 식량 ÷ 먹을 양)은 집집이 쌓아 둔 곡식 때문에 한 달에 이만큼만 그달 형편을 따라감
-const CIVIL_RATIO_FOLLOW := 0.5
 const TAX_DEFAULT := 0.2
 const TAX_MIN := 0.05
 const TAX_MAX := 0.6

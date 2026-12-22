@@ -24,10 +24,11 @@ static func city_brief(world: World, city_id: int) -> String:
 		["병사", comma(city.census.soldiers)],
 		["식량", "%s일분" % comma(int(city.food_reserve_days()))],
 		["금", comma(int(city.gold))],
-		["치안", str(int(city.security))],
+		["치안 (백성 곡식)", str(int(city.security))],
 		["교화", str(int(city.education))],
 		["세율", "%d%% %s" % [roundi(city.tax_rate * 100), S.dim("(먹고살 %d%%)" % roundi(city.subsistence_tax * 100))]],
 		["살림", _pct_color(city.civil_food_ratio)],
+		["백성 곡식", "%s일분" % comma(int(city.civil_food / maxf(city.daily.get("civil_need", 0.0), 1.0)))],
 	])
 	t += _alerts(city)
 	return t

@@ -370,7 +370,11 @@ func finish() -> void:
 			loser.set(key, loser.get(key) - amount)
 			taker.set(key, taker.get(key) + amount)
 			plunder[key] = amount
-		loser.security = maxf(loser.security - GameConfig.FALL_SECURITY_LOSS, 0.0)
+		# 백성 집 곡식도 약탈당함 (2026-12-22: 함락 때 치안을 깎던 규칙 대신. 치안은 백성 곡식 일수로 정해짐)
+		var civil_loot := loser.civil_food * GameConfig.PLUNDER_RATIO
+		loser.civil_food -= civil_loot
+		taker.food += civil_loot
+		plunder["civil"] = civil_loot
 	Facilities.refresh(world.cities[side_city[1]])
 
 
@@ -391,5 +395,5 @@ func summary() -> String:
 	if burned:
 		t += " | 성 밖 방화로 건물 %d칸 불탐" % burned_tiles
 	if winner == 0:
-		t += " | 약탈: 금 %d, 군수 %d, 식량 %d" % [int(plunder.gold), int(plunder.goods), int(plunder.food)]
+		t += " | 약탈: 금 %d, 군수 %d, 식량 %d, 백성 곡식 %d" % [int(plunder.gold), int(plunder.goods), int(plunder.food), int(plunder.get("civil", 0.0))]
 	return t

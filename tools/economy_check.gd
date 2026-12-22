@@ -55,5 +55,6 @@ func _check_famine() -> void:
 	print("   진류 6개월: 인구 %d → %d, 굶어 죽음 %d명, 치안 %.0f → %.0f, 하루 식량 +%d / −%d" % [
 		pop_before, city.census.population, starved, security_before, city.security, int(city.daily.food_in), int(city.daily.food_out)])
 	_expect("기근 시 굶어 죽는 사람 발생", starved > 0, "%d명" % starved)
-	_expect("기근 시 치안 하락", city.security < security_before, "%.0f → %.0f" % [security_before, city.security])
+	# 2026-12-22 사용자: 군주 비축이 바닥나도 백성은 제 곡식으로 먹으므로 치안(백성 곡식)은 떨어지지 않음
+	_expect("군주 비축이 바닥나도 백성 치안은 안 떨어짐", city.security >= security_before - 1.0, "%.0f → %.0f" % [security_before, city.security])
 	_expect("다른 도시는 멀쩡", world.cities[1].this_year.starved == 0, "제남 굶어 죽음 %d명" % world.cities[1].this_year.starved)

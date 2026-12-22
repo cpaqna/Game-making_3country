@@ -161,13 +161,20 @@ func _check_gather_and_capture() -> void:
 		if c != PINGYUAN:
 			donor_before += world.cities[c].food
 	FoodRelief.after_capture(world, PINGYUAN)
+	_expect("빼앗은 날에는 수송대가 떠날 뿐 창고는 아직 빔 (2026-12-22)", pc.food == 0.0 and ReliefConvoys.incoming(world, PINGYUAN) > 0.0,
+			"%d, 길 위 %d" % [int(pc.food), int(ReliefConvoys.incoming(world, PINGYUAN))])
+	var on_road := ReliefConvoys.incoming(world, PINGYUAN)
+	for d in 120:
+		for a in world.war.armies:
+			if a.is_convoy() and a.state != Army.State.DONE and a.mission == Army.Mission.SUPPLY:
+				Convoys.march(world, a)
 	var donor_after := 0.0
 	for c in Realms.cities_of(world, me):
 		if c != PINGYUAN:
 			donor_after += world.cities[c].food
 	var want: float = pc.census.population * GameConfig.FOOD_PER_PERSON_PER_DAY * GameConfig.CAPTURE_RELIEF_DAYS
-	_expect("빼앗은 날 새 주인이 빈 창고를 채움", pc.food >= want * 0.9 and donor_after < donor_before,
-			"%d (목표 %d)" % [int(pc.food), int(want)])
+	_expect("수송대가 닿아 실은 곡식이 창고에 들어감 (수레가 실을 만큼)", pc.food >= on_road * 0.99 and pc.food > 0.0 and donor_after < donor_before,
+			"%d (목표 %d, 수레 한계로 일부)" % [int(pc.food), int(want)])
 
 
 ## 안쪽 성의 병사를 국경 성으로 옮김 (원소군: 남피는 안쪽, 업은 국경)

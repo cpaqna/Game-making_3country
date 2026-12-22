@@ -9,6 +9,7 @@ extends RefCounted
 ##   문관 = START_OFFICIAL_SHARE. 나머지 성인은 백성 (공사는 백성의 노역으로)
 ## [성벽] 금이 AI_WALL_GOLD_RESERVE 보다 많으면 성벽을 금으로도 관리
 ## [인구 정책] PopulationPolicy.plan_ai
+## [백성 곡식] CivilGranary.ai_plan: 징발·풀기
 ## [말] Horses.ai_sell: 목장이 넘치거나 비축이 빠듯하면 기병 몫만 남기고 팖
 
 
@@ -30,3 +31,4 @@ static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
 	city.wall_upkeep_gold = city.gold > GameConfig.AI_WALL_GOLD_RESERVE
 	PopulationPolicy.plan_ai(world, city)  # 인구 정책 (유민 받기·세율)
 	Horses.ai_sell(city)  # 남거나 먹일 곡식이 빠듯하면 말을 팖 (2026-12-20)
+	CivilGranary.ai_plan(city)  # 비축이 바닥나면 백성 곡식 징발, 백성이 굶어 가면 비축을 풂 (2026-12-22)

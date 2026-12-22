@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## 1. 유민 받기 (CityData.policy["accept_refugees"], 기본 켬)
 ##    끄면 유민이 이 성으로 옮겨 오지도 정착하지도 않음 (땅이 빠듯한 성이 굶주림을 막음).
-##    켜 두면 낯선 사람이 드나들어 치안 회복이 조금 느림 (POLICY_REFUGEE_SECURITY_RECOVERY 배).
+##    켜 두면 유민이 백성 곡식을 나눠 먹어 곡식 일수(= 치안)가 줄 수 있음 (2026-12-22).
 ## 2. 세율 (CityData.tax_rate) - 효과는 Taxation 에 있음:
 ##    낮추면 출산 증가, 유민 유입, 상업 발달 / 높이면 비축이 늘지만 백성 살림이 빠듯해짐
 ## (출산 장려는 사용자 결정 2026-12-13 으로 뺌)
@@ -24,11 +24,6 @@ static func is_on(city: CityData, key: String) -> bool:
 
 static func accepts_refugees(city: CityData) -> bool:
 	return is_on(city, "accept_refugees")
-
-
-## 치안 회복 속도 배율: 유민을 받으면 조금 느림
-static func security_recovery_factor(city: CityData) -> float:
-	return GameConfig.POLICY_REFUGEE_SECURITY_RECOVERY if accepts_refugees(city) else 1.0
 
 
 ## 세율을 바꿈 (TAX_MIN~TAX_MAX, 1% 단위)

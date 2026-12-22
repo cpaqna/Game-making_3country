@@ -69,7 +69,7 @@ func _check_monthly(world: World) -> void:
 	_expect("목장이 차면 새끼를 안 침", ca.horses <= full, "한도 %d → %d" % [full, ca.horses])
 	ca.horses = c1
 	# 비축이 빠듯하면 새끼를 안 침 (말이 성 창고를 다 먹지 않게)
-	ca.food = ca.census.population * 30.0
+	ca.food = FoodRelief.daily_need(ca) * 30.0  # 비축을 먹는 사람(병사·문관·말) 30일분 (2026-12-22)
 	Horses.monthly(world)
 	_expect("비축이 빠듯하면 새끼를 안 침", ca.horses <= c1, "%d → %d (비축 %d일분)" % [c1, ca.horses, int(ca.food_reserve_days())])
 	ca.food = ca_food

@@ -78,6 +78,8 @@ var cargo := 0.0
 var supply_for := 0
 ## 수송대가 군량을 가져다줄 영채 번호 (-1 = 영채 아님) / 수비대가 지키는 영채 번호
 var supply_depot := -1
+## 식량 지원 수송대가 식량을 가져다줄 성 번호 (-1 = 성 지원 아님, ReliefConvoys, 2026-12-22)
+var supply_city := -1
 var guard_of := -1
 ## 수송대가 수레 대신 배를 쓰는지 (물길로만 가는 길일 때)
 var boats := 0

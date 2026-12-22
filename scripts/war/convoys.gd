@@ -175,6 +175,9 @@ static func _arrived(world: World, convoy: Army, node: int) -> void:
 	if convoy.supply_depot != NO_TARGET:
 		_go_home(world, convoy, node)  # 길 끝까지 왔는데 영채를 못 만남 (사라짐)
 		return
+	if convoy.supply_city >= 0:
+		ReliefConvoys.arrive(world, convoy, node)  # 성 사이 식량 지원 (2026-12-22)
+		return
 	var target := world.war.find_army(convoy.supply_for)
 	if target == null or target.state == Army.State.DONE:
 		_go_home(world, convoy, node)

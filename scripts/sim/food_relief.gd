@@ -5,10 +5,11 @@ extends RefCounted
 ## [이송] 매달 1일, 같은 세력 안에서 식량이 바닥나 가는 성에 넉넉한 성이 식량을 보냅니다.
 ##   - 받는 성: 남은 식량이 RELIEF_LOW_DAYS 일분 아래로 떨어진 성 → RELIEF_TARGET_DAYS 일분까지 채움
 ##   - 보내는 성: RELIEF_DONOR_DAYS 일분을 넘게 가진 성 (넘는 몫만 보냄). 많이 가진 성부터
-##   - 가는 길에 RELIEF_LOSS 만큼 줄어듦 (수레꾼이 먹고, 흘리고). 포위된 성은 주지도 받지도 못함
+##   - 보내는 성의 수레(물길이면 배)와 수송인이 실제로 걸어가 닿아야 창고에 들어감 (ReliefConvoys, 2026-12-22).
+##     수송인이 오가며 먹는 만큼 덜 닿고, 수레가 모자라면 덜 보냄. 포위된 성은 주지도 받지도 못함
 ##   - 주인 없는 성(공백지)은 보내 줄 곳이 없음
 ##   - 금도 같은 방식으로 나눔 (GoldRelief, 2026-12-22)
-##   - 성을 빼앗으면 그날 바로 새 주인이 빈 창고를 채워 줌 (after_capture, WarOutcome.capture 가 부름)
+##   - 성을 빼앗으면 그날 새 주인의 성들이 수송대를 떠나보냄 (닿을 때까지는 걸림) (after_capture, WarOutcome.capture 가 부름)
 ## [알림] 플레이어 성에 일이 생기기 전에 미리 알려 줍니다 (같은 알림은 ALERT_COOLDOWN_DAYS 일에 한 번):
 ##   - 식량이 줄고 있음: 날마다 먹는 양이 거두는 양보다 많고, 남은 식량이 FOOD_ALERT_DAYS 일분 아래
 ##   - 땅이 빠듯함: 인구가 인구 한계의 LAND_ALERT_SHARE 이상 → 곧 기근이 올 수 있음
@@ -44,40 +45,43 @@ static func _relieve(world: World) -> Array[Dictionary]:
 	return sent
 
 
-## 같은 세력의 넉넉한 성들이 to_id 성에 need 만큼(길에서 줄기 전 기준으로 닿는 양) 보냄. 이송 기록을 돌려줌
+## 같은 세력의 넉넉한 성들이 to_id 성에 need 만큼(닿는 양 기준) 수레·배 수송대로 보냄 (2026-12-22: 예전엔 바로 옮김).
+## 이미 그 성으로 가는 수송대의 짐은 뺌. 이송 기록 [{from, to, amount, days}]을 돌려줌
 static func send_to(world: World, to_id: int, need: float) -> Array[Dictionary]:
 	var sent: Array[Dictionary] = []
 	var needy := world.cities[to_id]
 	if needy.realm == RealmData.NONE:
 		return sent
+	need -= ReliefConvoys.incoming(world, to_id)
 	for from_id in _donors(world, Realms.cities_of(world, needy.realm), to_id):
 		if need <= 0.0:
 			break
 		var donor := world.cities[from_id]
 		var spare := donor.food - daily_need(donor) * GameConfig.RELIEF_DONOR_DAYS
-		var give := minf(spare, need / (1.0 - GameConfig.RELIEF_LOSS))
+		var give := minf(spare, need)
 		if give < GameConfig.RELIEF_MIN_AMOUNT:
 			continue
-		donor.food -= give
-		var arrive := give * (1.0 - GameConfig.RELIEF_LOSS)
-		needy.food += arrive
-		need -= arrive
-		sent.append({"from": from_id, "to": to_id, "amount": arrive})
+		var r := ReliefConvoys.send(world, from_id, to_id, give)
+		if r.cargo <= 0.0:
+			continue
+		need -= r.cargo
+		sent.append({"from": from_id, "to": to_id, "amount": r.cargo, "days": r.days})
 	return sent
 
 
-## 갓 빼앗은 성: 포위로 창고가 비었으면 새 주인의 넉넉한 성들이 곧바로 곡식을 보냄 (2026-12-20,
-## 빈 창고 때문에 다음 포위에 며칠 만에 다시 항복하던 문제). 온 성 사람이 CAPTURE_RELIEF_DAYS 일 먹을 만큼까지
+## 갓 빼앗은 성: 포위로 창고가 비었으면 새 주인의 넉넉한 성들이 곧바로 곡식 수송대를 떠나보냄 (2026-12-20,
+## 빈 창고 때문에 다음 포위에 며칠 만에 다시 항복하던 문제). 비축을 먹는 병사·문관·말이 CAPTURE_RELIEF_DAYS 일 먹을 만큼까지
 static func after_capture(world: World, city_id: int) -> void:
 	var city := world.cities[city_id]
-	var need := maxf(city.census.population, 1) * GameConfig.FOOD_PER_PERSON_PER_DAY * GameConfig.CAPTURE_RELIEF_DAYS - city.food
+	# 군주 비축을 먹는 사람(병사·문관)과 말 기준 (2026-12-22: 예전엔 온 성 인구 기준. 백성은 제 집 곡식으로 먹음)
+	var need := daily_need(city) * GameConfig.CAPTURE_RELIEF_DAYS - city.food
 	if need <= 0.0:
 		return
 	var total := 0.0
 	for s in send_to(world, city_id, need):
 		total += s.amount
 	if total > 0.0:
-		world.war.add_log(world, "%s, 새로 얻은 %s에 곡식 %d을 보냄" % [Realms.realm_name(world, city.realm), city.name, int(total)])
+		world.war.add_log(world, "%s, 새로 얻은 %s(으)로 곡식 %d을 실은 수송대를 보냄" % [Realms.realm_name(world, city.realm), city.name, int(total)])
 
 
 ## 보낼 수 있는 성 목록: 넉넉한 성부터 (포위된 성과 받는 성 자신은 뺌)
@@ -96,7 +100,8 @@ static func _donors(world: World, ids: Array[int], to_id: int) -> Array[int]:
 static func daily_need(city: CityData) -> float:
 	var out: float = city.daily.food_out
 	if out <= 0.0:
-		out = maxf(city.census.population, 1) * GameConfig.FOOD_PER_PERSON_PER_DAY
+		var c := city.census
+		out = maxf(c.soldiers + c.officials, 1) * GameConfig.FOOD_PER_PERSON_PER_DAY + city.horses * GameConfig.HORSE_FOOD_PER_DAY
 	return out
 
 
@@ -112,8 +117,8 @@ static func _alerts(world: World, sent: Array[Dictionary]) -> void:
 	for t in sent:
 		var to := world.cities[int(t.to)]
 		if to.realm == world.player_realm:
-			alert(world, to, "relief", "%s에서 %s(으)로 식량을 %s 보냈습니다 (남은 식량 %d일분)" % [
-					world.cities[int(t.from)].name, to.name, _num(t.amount), int(to.food_reserve_days())], 0)
+			alert(world, to, "relief", "%s에서 %s(으)로 식량 %s을 실은 수송대가 떠났습니다 (약 %d일 뒤 도착, 지금 %d일분)" % [
+					world.cities[int(t.from)].name, to.name, _num(t.amount), int(t.get("days", 0.0)), int(to.food_reserve_days())], 0)
 	for city in world.cities:
 		if city.realm != world.player_realm or city.realm == RealmData.NONE:
 			continue

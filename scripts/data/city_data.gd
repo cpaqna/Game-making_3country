@@ -16,9 +16,7 @@ var goods := 0.0    # 군수물자: 수레·토낭 제작
 var gold := 0.0     # 재화(금): 급여·외교·첩보 비용
 
 # 도시 상태 지표 (0~100)
-var security := 50.0   # 치안: 결혼·출산·유민 발생에 영향
-var base_security := 50.0  # 평소 치안 수준. 굶주림으로 떨어진 치안은 여기까지만 회복
-var hunger_security_loss := 0.0  # 굶주림으로 떨어진 치안 중 아직 안 돌아온 몫 (배부르면 빨리 돌아옴, 2026-12-21)
+var security := 50.0   # 치안: 결혼·출산·유민 발생에 영향. 2026-12-22부터 백성 곡식 일수로 매달 정함 (CivilGranary)
 var education := 0.0   # 학당 교화도: 14세 성인 발현 시 능력치·인재 출현 보정
 var bandits := 0       # 성 둘레의 도적 수 (매달 Bandits 가 셈)
 var bandit_loot := 0.0  # 도적에게 빼앗긴 식량 누계
@@ -116,6 +114,9 @@ var military_hardship := 0.0
 var blockaded := false
 ## 지난달 1일의 비축 식량 (비축이 줄고 있는지 보려고)
 var last_month_food := 0.0
+## 백성 집집의 곡식 (성마다 한 값, 2026-12-22 사용자: 군주의 비축(food)과 백성의 식량을 나눔).
+## 세후 식량이 남으면 쌓이고(집 저장 한도 home_food_capacity) 모자라면 먼저 꺼내 먹음. 군주 비축이 바닥나도 백성은 이것으로 먹음
+var civil_food := 0.0
 ## 상단이 사 온 곡식 중 아직 시장에 남은 것 (백성의 세후 식량이 모자랄 때 풀림)
 var market_grain := 0.0
 ## 알림 종류별 마지막으로 알린 날 (FoodRelief, 같은 알림이 너무 자주 뜨지 않게)
@@ -142,8 +143,8 @@ var start_role_ratio: Dictionary = {}
 ## 지금 식량으로 며칠을 버틸 수 있는지 (어제 소비량 기준)
 func food_reserve_days() -> float:
 	var out: float = daily.food_out
-	if out <= 0.0:
-		out = maxf(census.population, 1) * GameConfig.FOOD_PER_PERSON_PER_DAY
+	if out <= 0.0:  # 비축을 먹는 사람은 병사·문관 (2026-12-22: 예전엔 온 성 인구로 어림)
+		out = maxf(census.get("soldiers", 0) + census.get("officials", 0), 1) * GameConfig.FOOD_PER_PERSON_PER_DAY
 	return food / out
 
 
@@ -198,8 +199,7 @@ static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	c.food = float(d.get("food", 0)) if not d.has("food_per_person") else c.start_population * float(d.food_per_person)
 	c.goods = float(d.get("goods", 0)) if not d.has("goods_per_person") else c.start_population * float(d.goods_per_person)
 	c.gold = float(d.get("gold", 0)) if not d.has("gold_per_person") else c.start_population * float(d.gold_per_person)
-	c.security = float(d.get("security", 50))
-	c.base_security = c.security
+	c.security = float(d.get("security", 50))  # 시작 백성 곡식을 이 값에 맞춤 (CivilGranary.init_start)
 	c.education = float(d.get("education", 0))
 	c.realm = int(d.get("realm", RealmData.NONE))
 	var pos: Array = d.get("pos", [0, 0])

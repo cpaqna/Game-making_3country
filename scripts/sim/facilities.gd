@@ -23,7 +23,7 @@ static func empty() -> Dictionary:
 			"barracks_tiles": 0, "granary_tiles": 0, "market_tiles": 0, "dock_tiles": 0,
 			"farm_capacity": 0, "housing_capacity": 0,
 			"farm_cover": 1.0, "crowding": 0.0, "education_target": -1.0,
-			"barracks_cover": 1.0, "market_cover": 1.0, "food_capacity": INF}
+			"barracks_cover": 1.0, "market_cover": 1.0, "food_capacity": INF, "home_food_capacity": INF}
 
 
 ## 건물 칸 수와 지금 인구 조사(census)로 효과를 다시 계산합니다.
@@ -50,8 +50,9 @@ static func refresh(city: CityData) -> void:
 	f.dock_tiles = int(counts.get(S.DOCK, 0))
 	f.barracks_cover = _cover(f.barracks_tiles * GameConfig.SOLDIERS_PER_BARRACKS_TILE, int(c.get("soldiers", 0)))
 	f.market_cover = _cover(f.market_tiles * GameConfig.PEOPLE_PER_MARKET_TILE, int(settled_people(city)))
-	f.food_capacity = f.granary_tiles * GameConfig.FOOD_PER_GRANARY_TILE \
-			+ settled_people(city) * GameConfig.HOME_FOOD_STORAGE_DAYS * GameConfig.FOOD_PER_PERSON_PER_DAY
+	# 군주 비축(군창)과 백성 집 저장은 따로 (2026-12-22: 예전엔 집 저장 공간이 군주 비축 한도에 들어감)
+	f.food_capacity = f.granary_tiles * GameConfig.FOOD_PER_GRANARY_TILE + GameConfig.LORD_FOOD_BASE_CAPACITY
+	f.home_food_capacity = settled_people(city) * GameConfig.HOME_FOOD_STORAGE_DAYS * GameConfig.FOOD_PER_PERSON_PER_DAY
 	city.facilities = f
 
 

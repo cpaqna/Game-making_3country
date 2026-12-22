@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## [하루] 백성이 거둔 식량(농사)과 번 돈(장사·인두세)에서 세율(CityData.tax_rate)만큼 세금을 걷어 성 비축(food·gold)에 넣음.
 ##   성 비축에서 병사·문관(장교)이 먹고(식량) 봉록(금)을 받음. 말도 비축 식량을 먹음.
-##   백성(아동·유민 포함)은 세금을 내고 남은 식량으로 먹고 삶. 모자라면 상단이 사 온 시장 곡식(market_grain)을 씀.
+##   백성(아동·유민 포함)은 세금을 내고 남은 식량으로 먹고 삶. 남으면 집 곡식(civil_food, 성마다 한 값)으로 쌓고
+##   모자라면 집 곡식 → 상단이 사 온 시장 곡식(market_grain) 순으로 씀. 군주 비축(food)이 바닥나도 백성은 굶지 않음 (2026-12-22).
 ##   비축 식량이 바닥나면 병사·문관이 굶고(starving_days), 금이 바닥나면 봉록이 밀림(unpaid_days).
 ## [한 달] month_end:
 ##   백성 살림(civil_food_ratio) = 세후 식량 ÷ 먹을 양의 한 달 평균.
@@ -16,7 +17,7 @@ extends RefCounted
 ##   성마다 땅·농사 솜씨가 달라 기본 세율이 다름. 이 "먹고살 세율"(subsistence_tax)은 해마다 1월에 다시 어림함
 ##   (1월은 노역철이라 소출이 가장 적은 달 → 이 세율이면 한 해 내내 먹고살 수 있음).
 ##   여력 있는 성은 세금을 그보다 낮춰 상업 발달 → 문화 → 인재·인구 증가 쪽으로 키울 수 있음.
-## [포위] 둘러싸인 성(CityData.blockaded)은 수확이 BLOCKADE_HARVEST_SHARE 로 줄고, 백성도 창고에서 배급을 받아 비축이 빨리 줄어듦.
+## [포위] 둘러싸인 성(CityData.blockaded)은 수확이 BLOCKADE_HARVEST_SHARE 로 줄고, 백성은 집 곡식을 먼저 먹고 그게 떨어지면 창고에서 배급을 받아 비축이 빨리 줄어듦.
 ## [세율 효과] 먹고살 세율보다 낮으면 백성 몫이 많아 출산이 늘고(FamilySystem.food_factor), 유민이 몰려오고 덜 떠나며, 상업이 발달.
 ##   높으면 비축이 빨리 쌓이지만 백성 살림이 빠듯해짐.
 
@@ -45,14 +46,20 @@ static func daily(city: CityData) -> void:
 	var served: int = c.soldiers + c.officials
 	d.food_out = served * GameConfig.FOOD_PER_PERSON_PER_DAY + city.horses * GameConfig.HORSE_FOOD_PER_DAY
 	d.gold_out = c.soldiers * GameConfig.SOLDIER_PAY_PER_DAY + c.officials * GameConfig.OFFICIAL_PAY_PER_DAY
-	# 백성: 세후 식량 (모자라면 시장 곡식)
+	# 백성: 세후 식량. 남으면 집에 쌓고, 모자라면 집 곡식 → 시장 곡식 순으로 꺼내 먹음 (2026-12-22: 백성 식량은 군주 비축과 따로)
 	var need := maxf(c.population - served, 0) * GameConfig.FOOD_PER_PERSON_PER_DAY
 	var own := harvest * (1.0 - t)
+	if own >= need:
+		city.civil_food = minf(city.civil_food + own - need, f.home_food_capacity)
+	else:
+		var from_home := minf(city.civil_food, need - own)
+		city.civil_food -= from_home
+		own += from_home
 	if own < need and city.market_grain > 0.0:
 		var take := minf(city.market_grain, need - own)
 		city.market_grain -= take
 		own += take
-	# 포위된 성: 백성도 성 창고를 나눠 먹음 (모자란 몫의 BLOCKADE_CIVIL_RATION 만큼 배급, 나머지는 굶음)
+	# 포위된 성: 집 곡식까지 떨어진 뒤에야 성 창고에서 배급 (모자란 몫의 BLOCKADE_CIVIL_RATION, 나머지는 굶음)
 	if city.blockaded and own < need:
 		var ration := minf((need - own) * GameConfig.BLOCKADE_CIVIL_RATION, maxf(city.food + d.food_in - d.food_out, 0.0))
 		own += ration
@@ -67,7 +74,7 @@ static func daily(city: CityData) -> void:
 		city.food = 0.0
 		city.starving_days += 1
 	d.food_spoiled = 0.0
-	if city.food > f.food_capacity:  # 군창·집 저장 한도를 넘는 식량은 조금씩 썩음
+	if city.food > f.food_capacity:  # 군창·관아 저장 한도를 넘는 군주 비축은 조금씩 썩음
 		d.food_spoiled = (city.food - f.food_capacity) * GameConfig.FOOD_SPOIL_RATE_PER_DAY
 		city.food -= d.food_spoiled
 	city.goods += d.goods_in
@@ -83,9 +90,8 @@ static func daily(city: CityData) -> void:
 static func month_end(city: CityData, is_new_year: bool) -> void:
 	var days := float(GameConfig.DAYS_PER_MONTH)
 	# 백성 살림
-	# 집집이 곡식을 조금 쌓아 두므로 한 달 형편이 그대로가 아니라 CIVIL_RATIO_FOLLOW 만큼만 반영됨
-	var month_ratio := city.civil_ratio_sum / city.civil_ratio_days if city.civil_ratio_days > 0 else 1.0
-	city.civil_food_ratio = lerpf(city.civil_food_ratio, month_ratio, GameConfig.CIVIL_RATIO_FOLLOW)
+	# 집 곡식(civil_food)을 꺼내 먹은 몫까지 들어 있으므로 그달 평균을 그대로 씀 (2026-12-22, 예전엔 CIVIL_RATIO_FOLLOW 로 어림)
+	city.civil_food_ratio = city.civil_ratio_sum / city.civil_ratio_days if city.civil_ratio_days > 0 else 1.0
 	city.civil_ratio_sum = 0.0
 	city.civil_ratio_days = 0
 	city.civil_hunger = clampf((1.0 - city.civil_food_ratio) / GameConfig.CIVIL_SHORTFALL_FULL, 0.0, 1.0)
@@ -130,6 +136,7 @@ static func init_rates(world: World) -> void:
 	for city in world.cities:
 		city.subsistence_tax = subsistence(city)
 		city.tax_rate = snappedf(city.subsistence_tax, 0.01)
+		CivilGranary.init_start(city)  # 집 곡식: cities.json 치안에 맞춰 시작 (2026-12-22)
 
 
 ## 유민 매력도 보너스 (세금이 낮을수록 +)

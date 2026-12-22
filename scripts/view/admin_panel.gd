@@ -100,7 +100,8 @@ func refresh() -> void:
 			int(float(city.daily.get("upkeep", 1.0)) * 100)]
 		_wall_checks[city.id].set_pressed_no_signal(city.wall_upkeep_gold)
 		_policy_checks[city.id]["accept_refugees"].set_pressed_no_signal(PopulationPolicy.accepts_refugees(city))
-		_policy_checks[city.id]["tax"].text = "세율 %d%% (먹고살 %d%%)" % [roundi(city.tax_rate * 100), roundi(city.subsistence_tax * 100)]
+		_policy_checks[city.id]["tax"].text = "세율 %d%% (먹고살 %d%%) · 백성 곡식 %d일" % [roundi(city.tax_rate * 100),
+				roundi(city.subsistence_tax * 100), int(CivilGranary.days(city))]
 
 
 func _on_change(city_id: int, key: String, step: float) -> void:
@@ -115,13 +116,20 @@ func _policy_cell(city_id: int) -> HBoxContainer:
 	var parts := {}
 	cell.add_child(_small_button("−", _on_tax.bind(city_id, -GameConfig.TAX_STEP)))
 	var tax := Label.new()
-	tax.custom_minimum_size.x = 190
+	tax.custom_minimum_size.x = 290
 	tax.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tax.tooltip_text = "세율: 거둔 식량·금 중 성 비축으로 걷는 몫. 괄호 = 백성이 딱 먹고살 세율.\n낮추면 출산·유민 유입·상업 발달, 높이면 비축이 늘지만 백성이 굶고 떠남"
 	tax.mouse_filter = Control.MOUSE_FILTER_PASS
 	cell.add_child(tax)
 	parts["tax"] = tax
 	cell.add_child(_small_button("+", _on_tax.bind(city_id, GameConfig.TAX_STEP)))
+	# 백성 곡식 징발·풀기 (2026-12-22): 백성이 CIVIL_TRANSFER_DAYS 일 먹을 만큼씩
+	var levy := _small_button("징발", _on_civil.bind(city_id, true))
+	levy.tooltip_text = "백성 곡식을 거둬 성 비축으로 옮김 (백성 %d일분). 백성 곡식이 줄면 치안이 떨어짐" % int(GameConfig.CIVIL_TRANSFER_DAYS)
+	cell.add_child(levy)
+	var give := _small_button("풀기", _on_civil.bind(city_id, false))
+	give.tooltip_text = "성 비축을 백성에게 풂 (백성 %d일분). 백성 곡식이 늘면 치안이 오름" % int(GameConfig.CIVIL_TRANSFER_DAYS)
+	cell.add_child(give)
 	var check := CheckBox.new()
 	check.text = PopulationPolicy.NAMES["accept_refugees"]
 	check.tooltip_text = "끄면 유민이 이 성으로 오지도 정착하지도 않습니다. 켜 두면 치안 회복이 조금 느립니다"
@@ -131,6 +139,18 @@ func _policy_cell(city_id: int) -> HBoxContainer:
 	parts["accept_refugees"] = check
 	_policy_checks[city_id] = parts
 	return cell
+
+
+## 백성 곡식 징발(levy = true) 또는 비축 풀기
+func _on_civil(city_id: int, levy: bool) -> void:
+	var city := game.world.cities[city_id]
+	var amount := CivilGranary.step_amount(city)
+	if levy:
+		CivilGranary.levy(city, amount)
+	else:
+		CivilGranary.release(city, amount)
+	CivilGranary.update_security(city)
+	refresh()
 
 
 func _on_tax(city_id: int, step: float) -> void:
