@@ -58,6 +58,9 @@ static func _add_one(world: World, d: Dictionary) -> int:
 	store.set_rank(id, RANK_BY_KEY.get(str(d.get("rank", "commoner")), PopulationStore.Rank.COMMONER))
 	if store.rank[id] == PopulationStore.Rank.OFFICIAL:
 		store.set_role(id, PopulationStore.Role.OFFICIAL)  # 문관 계급이면 직업도 문관
+	# 역사 상성 (2026-12-22): 주군·좋게 본 군주·꺼린 군주 (군주 이름)
+	if d.has("master") or d.has("likes") or d.has("dislikes"):
+		world.bonds[id] = {"master": str(d.get("master", "")), "likes": Array(d.get("likes", [])), "dislikes": Array(d.get("dislikes", []))}
 	return id
 
 

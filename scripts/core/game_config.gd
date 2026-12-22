@@ -1136,6 +1136,40 @@ const RECOMMEND_MAX_AGE := 60
 
 
 # ─────────────────────────────────────────────
+# 충성과 역사 상성 (사용자 결정 2026-12-22: 빼앗은 성의 문관이 곧바로 새 주인을 돕지 않음, 역사 상성 반영. Loyalty)
+# ─────────────────────────────────────────────
+## 처음 충성 (모든 사람). 역사 인물이 주군을 섬기고 있으면 MASTER_LOYALTY
+const START_LOYALTY := 80
+const MASTER_LOYALTY := 100
+## 과거·특채로 지금 군주에게 뽑힌 사람의 충성
+const APPOINTED_LOYALTY := 70
+## 성을 빼앗긴 뒤 남아서 새 주인을 섬기는 사람의 처음 충성 (좋게 본 군주면 LIKED_LORD_LOYALTY)
+const CAPTURED_LOYALTY := 20
+const LIKED_LORD_LOYALTY := 60
+## 한 달에 오르는 충성 (좋게 본 군주 × LOYALTY_LIKE_MULT, 꺼린 군주 × LOYALTY_DISLIKE_MULT). 20 → 50 약 2년 반
+const LOYALTY_GAIN_PER_MONTH := 1.0
+const LOYALTY_LIKE_MULT := 2.0
+const LOYALTY_DISLIKE_MULT := 0.25
+## 성 비축이 바닥나 녹봉·군량이 밀리면(military_hardship) 한 달에 이만큼 × 고생 정도 떨어짐
+const LOYALTY_HARDSHIP_LOSS := 3.0
+## 세력 지력(AiStrategy)에 넣는 문관의 충성 하한: 마음을 연 사람만 계책을 냄
+const LOYALTY_COUNCIL_MIN := 50
+## 성이 함락될 때 문관·장교의 선택: ① 옛 주인에게 감 = 옛 세력에 성이 남아 있으면 충성/100 × CAPTURE_FOLLOW_BASE
+## (주군이면 CAPTURE_FOLLOW_MASTER, 꺼리던 옛 주인이면 0) ② 남지 않으면 등용 거절(은거) 확률 = CAPTURE_REFUSE_BASE
+## (새 군주를 꺼리면 CAPTURE_REFUSE_DISLIKE, 좋게 보면 CAPTURE_REFUSE_LIKE, 주군이 따로 살아 있으면 CAPTURE_REFUSE_MASTER) ③ 나머지는 남아서 섬김
+const CAPTURE_FOLLOW_BASE := 0.5
+const CAPTURE_FOLLOW_MASTER := 0.9
+const CAPTURE_REFUSE_BASE := 0.3
+const CAPTURE_REFUSE_DISLIKE := 0.85
+const CAPTURE_REFUSE_LIKE := 0.05
+const CAPTURE_REFUSE_MASTER := 0.95
+## 은거한 사람이 한 달에 다시 나와 지금 성 주인을 섬길 확률 (꺼리는 군주·주군이 따로 살아 있으면 안 나옴). 1년 약 11%
+const RECLUSE_RETURN_PER_MONTH := 0.01
+## 주군이 다른 세력의 군주로 살아 있는데 남을 섬기고 있으면 한 달에 이 확률로 주군에게 떠남 (관우처럼)
+const MASTER_CALL_PER_MONTH := 0.03
+
+
+# ─────────────────────────────────────────────
 # 문화(교화) 발달 (사용자 결정 2026-12-12: 문화는 인구·상업으로 오르고 문화 건물은 저절로 생김)
 # ─────────────────────────────────────────────
 ## 학당 한계 = 인구 PEOPLE_PER_SCHOOL_LIMIT 명마다 1칸 (최소 1, 최대 SCHOOL_LIMIT_MAX = 교화도 100)

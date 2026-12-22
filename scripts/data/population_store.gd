@@ -80,6 +80,7 @@ var potential := PackedByteArray()      # 잠재력 (0~100). 능력치가 자랄
 var merits := PackedInt32Array()        # 공적
 var origin := PackedByteArray()         # 출신 (Origin): 과거 문과·무과, 특채로 뽑혔는지 (인재 시스템)
 var home_city := PackedByteArray()      # 출신지: 태어난(처음 명부에 오른) 도시 번호. 이사·유민이 돼도 그대로
+var loyalty := PackedByteArray()        # 지금 섬기는 군주(사는 성의 세력)에 대한 충성 0~100 (문관·장교에게 뜻이 있음, Loyalty, 2026-12-22)
 
 ## 현재 살아 있는 사람 수 (매번 세지 않도록 따로 기록)
 var alive_count := 0
@@ -122,6 +123,7 @@ func add_person(p_name: String, p_gender: int, p_birth_day: int, p_city: int) ->
 	merits.append(0)
 	origin.append(Origin.NONE)
 	home_city.append(p_city)
+	loyalty.append(GameConfig.START_LOYALTY)
 	alive_count += 1
 	return id
 
@@ -212,6 +214,10 @@ func set_army(id: int, army: int) -> void:
 
 func set_origin(id: int, value: int) -> void:
 	origin[id] = value
+
+
+func set_loyalty(id: int, value: float) -> void:
+	loyalty[id] = clampi(roundi(value), 0, 100)
 
 
 func set_potential(id: int, value: int) -> void:

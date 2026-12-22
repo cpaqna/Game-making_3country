@@ -208,6 +208,7 @@ static func appoint(world: World, id: int, origin: int, civil_track: bool = true
 			store.set_role(id, Role.SOLDIER, world.today)
 		store.set_rank(id, Rank.CENTURION)
 	store.set_origin(id, origin)
+	store.set_loyalty(id, GameConfig.APPOINTED_LOYALTY)  # 지금 군주에게 뽑힌 사람 (2026-12-22)
 
 
 ## 과거 결과 글자 (알림·인재 탭)

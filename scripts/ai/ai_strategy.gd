@@ -3,7 +3,7 @@ extends RefCounted
 ## AI 군주의 장기 판단 (사용자 결정 2026-12-21: 딱딱한 제한 대신, 지력에 따라 멀리 내다보는 판단).
 ##
 ## [세력 지력] 군주와 높은 문관(모사가 높은 순 AI_COUNCIL_SIZE 명)의 모사를 직위로 가중 평균 (군주 AI_WISDOM_RULER_WEIGHT,
-##   문관은 순서대로 AI_COUNCIL_WEIGHTS). 매달 AI 가 생각하기 전에 update_wisdom 이 RealmData.ai_wisdom 에 적음.
+##   문관은 순서대로 AI_COUNCIL_WEIGHTS, 충성 LOYALTY_COUNCIL_MIN 이상만 — 빼앗은 성의 모사는 마음을 열어야 셈). 매달 AI 가 생각하기 전에 update_wisdom 이 RealmData.ai_wisdom 에 적음.
 ##   지력 → 내다보는 힘 foresight (AI_WISDOM_MIN 이하 0 ~ AI_WISDOM_FULL 이상 1).
 ## [장기 점수] 출정 후보마다 AiWar 의 눈앞 판단(병력비 ≥ 기준 × 기회 배율)에 장기 배율을 한 번 더 곱함:
 ##   배율 = 1 + foresight × (방어선 + 두 번째 전선 - 주적 집중 + 회복 기간 + 빈집 위험 - 얻는 사람)
@@ -29,6 +29,8 @@ static func update_wisdom(world: World) -> void:
 	for id in store.size():
 		if alive[id] == 0 or role[id] != PopulationStore.Role.OFFICIAL or army[id] >= 0:
 			continue
+		if not Loyalty.counsels(store, id):
+			continue  # 아직 마음을 열지 않은 문관은 계책을 내지 않음 (2026-12-22)
 		var r: int = world.cities[city[id]].realm
 		if r < 0:
 			continue
