@@ -86,7 +86,7 @@ func _check_arrival() -> void:
 	var have: int = world.cities[YE].census.soldiers
 	var big := 400
 	army = Expedition.dispatch(world, YE, big, QINGHE, true, -1, 0, 0, false)
-	qh.census["farmers"] = 1000  # 출정 뒤 인구 조사를 다시 하니 그다음에 민병을 100명으로 줄여 4배를 채움
+	qh.census["farmers"] = 1000  # 출정 뒤 인구 조사를 다시 하니 그다음에 민병을 100명으로 줄여 항복 배수를 넘김
 	m = Militia.count(qh)
 	var rule_ok := Militia.surrenders(qh, big) and not Militia.surrenders(qh, big / 2)
 	WarSystem._arrive_hostile(world, army, QINGHE)
