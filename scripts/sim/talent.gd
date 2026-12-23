@@ -6,7 +6,7 @@ extends RefCounted
 ##   지금 능력치만 공개되므로, 과거는 "지금 능력치"로 뽑고, 특채는 숨은 잠재력을 알아보는 드문 행운.
 ##   역사 인물은 잠재력이 높은 평범한 사람으로 섞여 있음 (famous_people.json). 역사를 알면 어디를 노릴지 앎.
 ##
-## [과거] 해마다 EXAM_MONTH 1일, 모든 세력의 성마다 (AI 도 같은 규칙):
+## [과거] 해마다 EXAM_MONTH 의 성마다 결산일(SettleDays), 모든 세력의 성마다 (AI 도 같은 규칙):
 ##   문과: 20~50세 남성 백성 중 모사+행정 점수로 → 문관. 정원 = 문관 빈자리 + 성인 수에 따른 추가 자리.
 ##         문관 빈자리는 과거·특채로만 채움 (RoleAllocator 가 백성 중에서 저절로 데려오지 않음).
 ##         추가 합격자만큼 직업 배분이 가장 못한 문관을 물러나게 함 → 해마다 조금씩 세대교체.
@@ -23,14 +23,18 @@ const Origin := PopulationStore.Origin
 const Gender := PopulationStore.Gender
 
 
-## 매달 1일 (TalentSystem)
-static func monthly(world: World) -> void:
+## 성마다 매달 결산일 (TalentSystem)
+static func city_month(world: World, city_ids: PackedInt32Array) -> void:
 	# 플레이어가 기한 안에 급제자를 고르지 않았으면 시험관이 점수순으로 뽑음
-	for city in world.cities:
+	for city in world.pick_cities(city_ids):
 		if not city.exam_pending.is_empty() and world.today - int(city.exam_pending.day) >= GameConfig.EXAM_DECIDE_DAYS:
 			auto_confirm(world, city)
 	if world.get_month() == GameConfig.EXAM_MONTH:
-		exams(world)
+		exams(world, city_ids)
+
+
+## 매달 1일 (TalentSystem)
+static func monthly(world: World) -> void:
 	promote_by_merit(world)
 	recommend(world)
 
@@ -39,8 +43,8 @@ static func monthly(world: World) -> void:
 # 과거
 # ─────────────────────────────────────────────
 
-## 모든 성에서 문과·무과를 치름. 결과는 CityData.last_exam, 플레이어 성은 알림
-static func exams(world: World) -> void:
+## 성에서 문과·무과를 치름 (city_ids 를 비우면 모든 성). 결과는 CityData.last_exam, 플레이어 성은 알림
+static func exams(world: World, city_ids: PackedInt32Array = PackedInt32Array()) -> void:
 	var store := world.store
 	var n := world.cities.size()
 	# 성별 지원자 (Vector2i(점수×100, ID)), 지금 문관 수, 지금 백부장 이상 무관 수, 병사 수
@@ -77,7 +81,7 @@ static func exams(world: World) -> void:
 	var flat_scale := GameConfig.PATRON_FLATTERY_SCALE * 2.0  # 시험 점수는 능력치 두 개 합이라 두 배
 	var luck := GameConfig.PATRON_NOISE * 2.0
 	var pass_score := GameConfig.EXAM_PASS_SCORE
-	for id in store.living_ids():
+	for id in store.people_of(city_ids):
 		if alive[id] == 0:
 			continue
 		var c := city_of[id]
@@ -103,7 +107,7 @@ static func exams(world: World) -> void:
 			var f2 := flattery[id] * flat_scale + rng.randf_range(-luck, luck)
 			if s2 >= pass_score or f2 >= pass_score:
 				military[c].append(Vector2i(int(Patronage.blend(judge[c], s2, f2) * 100.0), id))
-	for city in world.cities:
+	for city in world.pick_cities(city_ids):
 		var ci := city.id
 		var adults: int = city.census.get("adults", 0)
 		var target := int(round(city.role_targets.get("official", 0.0) * adults))
@@ -292,20 +296,11 @@ static func promote_by_merit(world: World) -> void:
 # 특채 (천거)
 # ─────────────────────────────────────────────
 
-## 세력마다 인구 합 (세력 ID → 사람 수)
-static func realm_populations(world: World) -> Dictionary:
-	var pops := {}
-	for c in world.cities:
-		if c.realm != RealmData.NONE:
-			pops[c.realm] = int(pops.get(c.realm, 0)) + int(c.census.get("population", 0))
-	return pops
-
-
 ## 세력 강함: 세력 인구 ÷ 세력 평균 인구 (RECOMMEND_STRENGTH_MIN~MAX)
-## 여러 성을 이어서 볼 때는 realm_populations 를 한 번만 불러 pops 로 넘김
+## 여러 성을 이어서 볼 때는 Realms.populations 를 한 번만 불러 pops 로 넘김
 static func realm_strength(world: World, realm_id: int, pops: Dictionary = {}) -> float:
 	if pops.is_empty():
-		pops = realm_populations(world)
+		pops = Realms.populations(world)
 	if not pops.has(realm_id) or pops.is_empty():
 		return GameConfig.RECOMMEND_STRENGTH_MIN
 	var total := 0
@@ -324,7 +319,7 @@ static func recommend_chance(world: World, city: CityData, pops: Dictionary = {}
 
 ## 매달 성마다 확률로 숨은 인재 한 명을 발탁
 static func recommend(world: World) -> void:
-	var pops := realm_populations(world)
+	var pops := Realms.populations(world)
 	for city in world.cities:
 		if world.rng.randf() < recommend_chance(world, city, pops):
 			recommend_in(world, city)

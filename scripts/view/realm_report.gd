@@ -81,7 +81,7 @@ static func talent_text(world: World, selected_city: int) -> String:
 	if city.realm == world.player_realm:
 		t += S.kv([["천거 기회", "한 해 약 %d%% %s" % [roundi((1.0 - pow(1.0 - Talent.recommend_chance(world, city), 12.0)) * 100.0),
 			S.dim("(교화 %d, 세력 강함 %.1f배)" % [int(city.education), Talent.realm_strength(world, city.realm)])]]], 1)
-	t += S.dim("과거는 해마다 %d월 1일. 문관 빈자리는 과거·천거로만 채워집니다. 잠재력은 아무도 모릅니다." % GameConfig.EXAM_MONTH) + "\n"
+	t += S.dim("과거는 해마다 %d월, 성마다 결산일. 문관 빈자리는 과거·천거로만 채워집니다. 잠재력은 아무도 모릅니다." % GameConfig.EXAM_MONTH) + "\n"
 	# 문관·무관을 계급과 능력치 순으로
 	var civil: Array[Vector2i] = []
 	var military: Array[Vector2i] = []

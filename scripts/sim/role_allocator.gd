@@ -11,7 +11,7 @@ extends RefCounted
 ##   - 직업을 바꾼 사람은 적응 기간(GameConfig.ROLE_ADAPT_DAYS) 동안 효율이 떨어짐
 ##   - 능력치·가족은 그대로 유지 (설계서 영속성 원칙)
 ##
-## 내정 창에서 비율을 바꾸면 바로 실행되고, 매달 1일에도 실행되어 사망·성인 발현으로 생긴 빈자리를 채웁니다.
+## 내정 창에서 비율을 바꾸면 바로 실행되고, 매달 결산일에도 실행되어 사망·성인 발현으로 생긴 빈자리를 채웁니다.
 
 const Role := PopulationStore.Role
 const Gender := PopulationStore.Gender
@@ -44,7 +44,7 @@ static func set_target(world: World, city_id: int, key: String, ratio: float) ->
 			others += city.role_targets[k]
 	city.role_targets[key] = clampf(snappedf(ratio, 0.001), 0.0, maxf(MAX_TOTAL_RATIO - others, 0.0))
 	rebalance_city(world, city_id)
-	EconomySystem.take_census(world)  # 생산량 표시가 바로 바뀌도록
+	EconomySystem.take_census(world, [city_id])  # 생산량 표시가 바로 바뀌도록
 
 
 ## 지난 인구 조사 기준으로 어떤 직업이든 목표 인원과 2% 이상 차이 나면 true
@@ -69,6 +69,9 @@ static func rebalance_city(world: World, city_id: int) -> void:
 static func _group_workers(world: World, only_city: int) -> Array:
 	var groups := []
 	for c in world.cities:
+		if only_city >= 0 and c.id != only_city:
+			groups.append(null)  # 볼 필요 없는 성 (성이 천 곳이 넘어도 빠르게)
+			continue
 		var g := {"workers": 0}
 		for r in Role.values():
 			g[r] = []

@@ -10,7 +10,7 @@ extends SimSystem
 ##   - 공사량이 다 차면 완공: 구조물이 생기고 현장 표시가 지워짐
 ##   - 휴농기(10~2월)엔 노역에 나가는 백성이 많아 빨리 지어짐
 ##   - 공사가 없으면 노역은 성벽 관리에 (Walls). 공사 중엔 성벽이 서서히 낡음
-## [매달] 성벽·성문 칸 수를 다시 셈
+## [매달 결산일] 성벽·성문 칸 수를 다시 셈
 
 const S := CityMap.Structure
 
@@ -19,8 +19,8 @@ func get_system_name() -> String:
 	return "건설"
 
 
-func on_month_start(world: World) -> void:
-	for city in world.cities:
+func on_city_month(world: World, city_ids: PackedInt32Array) -> void:
+	for city in world.pick_cities(city_ids):
 		Walls.recount(city)
 
 

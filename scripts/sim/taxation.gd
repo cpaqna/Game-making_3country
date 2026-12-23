@@ -73,10 +73,15 @@ static func daily(city: CityData) -> void:
 		city.food -= d.food_spoiled
 
 
+## 지난 결산 뒤 지난 날 수 (보통 30일, 게임 첫 결산만 더 길 수 있음)
+static func settle_span(world: World, city: CityData) -> float:
+	return float(maxi(world.today - city.settled_on, 1))
+
+
 ## 한 달 결산 (EconomySystem._apply_month_end 가 사람별 효과 전에 부름)
-## is_new_year: 1월 1일이면 먹고살 세율을 다시 어림 (한겨울 노역철 소출 기준이라 넉넉하게 잡힘)
-static func month_end(city: CityData, is_new_year: bool) -> void:
-	var days := float(GameConfig.DAYS_PER_MONTH)
+## is_new_year: 1월 결산이면 먹고살 세율을 다시 어림 (한겨울 노역철 소출 기준이라 넉넉하게 잡힘)
+static func month_end(world: World, city: CityData, is_new_year: bool) -> void:
+	var days := settle_span(world, city)
 	# 백성 살림
 	# 집 곡식(civil_food)을 꺼내 먹은 몫까지 들어 있으므로 그달 평균을 그대로 씀 (2026-12-22, 예전엔 CIVIL_RATIO_FOLLOW 로 어림)
 	city.civil_food_ratio = city.civil_ratio_sum / city.civil_ratio_days if city.civil_ratio_days > 0 else 1.0

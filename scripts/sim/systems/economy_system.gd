@@ -2,12 +2,12 @@ class_name EconomySystem
 extends SimSystem
 ## 식량의 생산과 소비를 처리합니다 (2026-12-22: 금·군수물자·상업 없앰). (설계서 3장 내정 및 자원)
 ##
-## [매달 1일] 인구 조사 + 한 달 결산
+## [성마다 한 달에 한 번, 결산일(SettleDays)] 인구 조사 + 한 달 결산
 ##   1. 지난달 굶주림 효과 적용 (체력·사기·치안 하락, 약한 사람 사망) 또는 배부른 달 회복
 ##      굶주림 = 군창이 빈 날 비율. 백성은 여기에 기근(인구가 땅의 한계를 넘은 몫)도 겪음
 ##   2. 직업별 경험치 누적 (백성 → 농업·노역, 병사 → 무력·통솔, 문관 → 행정·모사)
 ##   3. 도시별 "직업별 실력 합계"를 다시 계산해서 census 에 저장
-##   (9만 명을 훑는 무거운 작업이라 한 달에 한 번만 합니다)
+##   (백성을 훑는 무거운 작업이라 한 달에 한 번만, 성마다 다른 날에 합니다. 2026-12-23)
 ##
 ## [매일] census 의 합계로 생산·세금·소비 계산 (가벼움, Taxation.daily)
 ##   - 백성이 거둔 식량에서 세율만큼 성 비축으로. 비축에서 병사·문관이 먹고 봉록(식량)을 받음
@@ -33,15 +33,23 @@ func _init(world: World = null) -> void:
 		take_census(world)
 
 
+## 매달 1일: 이달의 노역 비율을 모든 성에 적용 (사람을 훑지 않고 지난 인구 조사 값으로)
 func on_month_start(world: World) -> void:
-	_apply_month_end(world)
-	# 사망·성인 발현으로 직업 인원이 목표에서 꽤 벗어난 도시만 다시 맞춤 (매번 하면 느림)
+	var share := corvee_share(world)
 	for city in world.cities:
+		apply_corvee(city, share)
+
+
+func on_city_month(world: World, city_ids: PackedInt32Array) -> void:
+	_apply_month_end(world, city_ids)
+	var due := world.pick_cities(city_ids)
+	# 사망·성인 발현으로 직업 인원이 목표에서 꽤 벗어난 도시만 다시 맞춤 (매번 하면 느림)
+	for city in due:
 		if RoleAllocator.needs_rebalance(city):
 			RoleAllocator.rebalance_city(world, city.id)
-	take_census(world)
+	take_census(world, city_ids)
 	# 학당: 교화도가 목표치 쪽으로 한 달 치만큼 움직임
-	for city in world.cities:
+	for city in due:
 		Facilities.drift_education(city)
 
 
@@ -64,13 +72,22 @@ static func corvee_share(world: World) -> float:
 	return float(GameConfig.CORVEE_SHARE_BY_MONTH[month - 1])
 
 
+## 노역 비율에 따라 달라지는 census 값을 채움: 노역 나간 인원·공사 작업력·농사 일손
+static func apply_corvee(city: CityData, share: float) -> void:
+	var c := city.census
+	c.corvee = int(c.corvee_men * share)
+	c.labor_power = c.labor_full * share
+	c.farm_power = c.farm_full - c.farm_of_corvee * share  # 노역에 나간 만큼 농사는 덜 함
+
+
 # ─────────────────────────────────────────────
 # 월간 인구 조사
 # ─────────────────────────────────────────────
 
 ## 도시별 직업 인원과 실력 합계를 다시 셉니다. (적응 기간 중인 사람은 효율 절반)
-## [속도] 9만 명을 훑는 반복문이라, 배열을 지역 변수로 꺼내 쓰고 함수 호출을 줄였습니다.
-static func take_census(world: World) -> void:
+## city_ids 를 주면 그 성들만 셉니다 (결산일, 점령·포로 처리로 사람이 옮겨진 성). 비우면 모든 성.
+## [속도] 백성을 훑는 반복문이라, 배열을 지역 변수로 꺼내 쓰고 함수 호출을 줄였습니다.
+static func take_census(world: World, city_ids: PackedInt32Array = PackedInt32Array()) -> void:
 	var store := world.store
 	var today := world.today
 	var n_cities := world.cities.size()
@@ -82,8 +99,9 @@ static func take_census(world: World) -> void:
 	var official_admin := PackedFloat64Array(); official_admin.resize(n_cities)
 	var refugees := PackedInt32Array(); refugees.resize(n_cities)
 	var farmers := PackedInt32Array(); farmers.resize(n_cities)
-	var corvee := PackedFloat64Array(); corvee.resize(n_cities)
-	var labor_power := PackedFloat64Array(); labor_power.resize(n_cities)
+	var corvee := PackedInt32Array(); corvee.resize(n_cities)
+	var labor_full := PackedFloat64Array(); labor_full.resize(n_cities)    # 노역 나이 남자의 작업력 (노역 비율을 곱하기 전)
+	var farm_of_corvee := PackedFloat64Array(); farm_of_corvee.resize(n_cities)  # 노역 나이 남자의 농사 일손
 	# 병사 훈련도(평균 무력)·사기 합계 (화면 표시용)
 	var soldier_might := PackedFloat64Array(); soldier_might.resize(n_cities)
 	var soldier_morale := PackedFloat64Array(); soldier_morale.resize(n_cities)
@@ -105,14 +123,13 @@ static func take_census(world: World) -> void:
 	var male_farm := GameConfig.MALE_FARMING_FACTOR
 	var female_farm := GameConfig.FEMALE_FARMING_FACTOR
 	var adapt_days := GameConfig.ROLE_ADAPT_DAYS
-	var share := corvee_share(world)
 	# 노역 나이: 생일이 이 두 날짜 사이인 남자
 	var corvee_young := today - GameConfig.CORVEE_MIN_AGE * GameConfig.DAYS_PER_YEAR
 	var corvee_old := today - (GameConfig.CORVEE_MAX_AGE + 1) * GameConfig.DAYS_PER_YEAR
 	var officer_rank := PopulationStore.Rank.CENTURION
 
 	var army := store.army_id
-	for id in store.living_ids():
+	for id in store.people_of(city_ids):
 		if alive[id] == 0:
 			continue
 		if army[id] >= 0:
@@ -133,16 +150,16 @@ static func take_census(world: World) -> void:
 		var is_male := gender[id] == PopulationStore.Gender.MALE
 		if r == Role.FARMER:
 			farmers[c] += 1
-			var farm_part := 1.0
+			var farm := farming[id] * (male_farm if is_male else female_farm) * eff
+			farm_power[c] += farm
 			var b := birth[id]
 			if is_male and b <= corvee_young and b > corvee_old:
-				# 그달 노역 비율만큼 공사판에 나가고, 그만큼 농사는 덜 함
-				farm_part = 1.0 - share
-				corvee[c] += share
+				# 노역에 나갈 수 있는 사람. 그달 노역 비율은 apply_corvee 가 곱함
+				farm_of_corvee[c] += farm
+				corvee[c] += 1
 				var age := (today - b) / GameConfig.DAYS_PER_YEAR
-				labor_power[c] += labor[id] * StatModifiers.physical_age_factor(age) \
-						* StatModifiers.physical_gender_factor(gender[id]) * share
-			farm_power[c] += farming[id] * (male_farm if is_male else female_farm) * eff * farm_part
+				labor_full[c] += labor[id] * StatModifiers.physical_age_factor(age) \
+						* StatModifiers.physical_gender_factor(gender[id])
 		elif r == Role.SOLDIER:
 			soldiers[c] += 1
 			soldier_might[c] += might_arr[id]
@@ -153,43 +170,55 @@ static func take_census(world: World) -> void:
 			officials[c] += 1  # 문관
 			official_admin[c] += admin[id] * eff
 
-	for i in n_cities:
-		world.cities[i].census = {"population": population[i], "adults": adults[i],
-				"farm_power": farm_power[i], "farmers": farmers[i],
+	var share := corvee_share(world)
+	for city in world.pick_cities(city_ids):
+		var i := city.id
+		city.census = {"population": population[i], "adults": adults[i],
+				"farm_full": farm_power[i], "farm_of_corvee": farm_of_corvee[i], "farmers": farmers[i],
 				"soldiers": soldiers[i], "officers": officers[i], "officials": officials[i], "official_admin": official_admin[i],
-				"refugees": refugees[i], "porters_out": porters[i], "corvee": int(corvee[i]), "labor_power": labor_power[i],
+				"refugees": refugees[i], "porters_out": porters[i], "corvee_men": corvee[i], "labor_full": labor_full[i],
 				"soldier_might": soldier_might[i] / maxi(soldiers[i], 1), "soldier_morale": soldier_morale[i] / maxi(soldiers[i], 1)}
+		apply_corvee(city, share)
 		# 인원이 바뀌었으니 농지 가동률과 주거 과밀도, 인구 한계도 다시 계산
-		Facilities.refresh(world.cities[i])
-		NaturalGrowth.update_pop_cap(world.cities[i])
+		Facilities.refresh(city)
+		NaturalGrowth.update_pop_cap(city)
 
 
 # ─────────────────────────────────────────────
 # 한 달 결산: 굶주림/회복 + 경험치
 # ─────────────────────────────────────────────
 
-func _apply_month_end(world: World) -> void:
+func _apply_month_end(world: World, city_ids: PackedInt32Array) -> void:
 	var store := world.store
 	var rng := world.rng
 	var today := world.today
 	# 도시별 굶주림: 병사·문관 = 비축 식량이 바닥난 날 비율, 백성(아동·유민 포함) = 세후 식량이 모자란 정도 (Taxation)
-	var hunger := PackedFloat32Array()
-	var civil_hunger := PackedFloat32Array()
-	var civil_death := PackedFloat32Array()  # 백성 사망 위험: 심한 굶주림(CIVIL_DEATH_START 넘음)에서만
-	var mil_hardship := PackedFloat32Array()
-	for city in world.cities:
-		var h := clampf(float(city.starving_days) / GameConfig.DAYS_PER_MONTH, 0.0, 1.0)
-		hunger.append(h)
+	# (성 번호로 찾는 표. 오늘 결산하는 성 칸만 채움)
+	var n := world.cities.size()
+	var hunger := PackedFloat32Array(); hunger.resize(n)
+	var civil_hunger := PackedFloat32Array(); civil_hunger.resize(n)
+	var civil_death := PackedFloat32Array(); civil_death.resize(n)  # 백성 사망 위험: 심한 굶주림(CIVIL_DEATH_START 넘음)에서만
+	var mil_hardship := PackedFloat32Array(); mil_hardship.resize(n)
+	var drill := PackedFloat32Array(); drill.resize(n)  # 병영 가동률에 따른 병사 훈련 배율
+	for city in world.pick_cities(city_ids):
+		var ci := city.id
+		var h := clampf(float(city.starving_days) / Taxation.settle_span(world, city), 0.0, 1.0)
+		hunger[ci] = h
 		city.last_month_hunger = h
-		Taxation.month_end(city, world.get_month() == 1)
-		civil_hunger.append(city.civil_hunger)
-		civil_death.append(clampf((city.civil_hunger - GameConfig.CIVIL_DEATH_START) / (1.0 - GameConfig.CIVIL_DEATH_START), 0.0, 1.0))
-		mil_hardship.append(city.military_hardship)
+		Taxation.month_end(world, city, world.get_month() == 1)
+		civil_hunger[ci] = city.civil_hunger
+		civil_death[ci] = clampf((city.civil_hunger - GameConfig.CIVIL_DEATH_START) / (1.0 - GameConfig.CIVIL_DEATH_START), 0.0, 1.0)
+		mil_hardship[ci] = city.military_hardship
+		drill[ci] = Facilities.barracks_efficiency(city)
 		update_security(city)
 		city.starving_days = 0
+		city.settled_on = world.today
 
-	# [속도] 9만 명 반복문이므로 배열을 지역 변수로 꺼내 고친 뒤 마지막에 한 번에 돌려놓습니다.
+	# [속도] 백성 반복문이므로 배열을 지역 변수로 꺼내 고친 뒤 마지막에 한 번에 돌려놓습니다.
 	# (Packed 배열은 꺼낸 복사본에 쓰면 원본이 안 바뀌므로, 반드시 마지막에 store 에 다시 넣어야 함)
+	# 고치는 열은 store 쪽을 잠깐 비워 둠: 둘이 함께 들고 있으면 처음 고칠 때 전국 배열이 통째로 복사됨.
+	# 그래서 아래 반복문 안에서는 store 의 이 열들을 읽거나 store 함수를 부르면 안 됩니다.
+	var people := store.people_of(city_ids)
 	var alive := store.alive
 	var city_of := store.city_id
 	var roles := store.role
@@ -203,11 +232,15 @@ func _apply_month_end(world: World) -> void:
 	var leadership := store.leadership
 	var admin := store.admin
 	var politics := store.politics
+	store.stamina = PackedByteArray()
+	store.morale = PackedByteArray()
+	store.farming = PackedFloat32Array()
+	store.labor = PackedFloat32Array()
+	store.might = PackedFloat32Array()
+	store.leadership = PackedFloat32Array()
+	store.admin = PackedFloat32Array()
+	store.politics = PackedFloat32Array()
 	var to_kill := PackedInt32Array()
-	# 병영 가동률에 따른 도시별 병사 훈련 배율
-	var drill := PackedFloat32Array()
-	for city in world.cities:
-		drill.append(Facilities.barracks_efficiency(city))
 	var adult_days := GameConfig.ADULT_AGE * GameConfig.DAYS_PER_YEAR
 	var old_days := (GameConfig.MIDDLE_END_AGE + 1) * GameConfig.DAYS_PER_YEAR
 	var xp_farming := GameConfig.MONTHLY_XP_FARMING
@@ -226,7 +259,7 @@ func _apply_month_end(world: World) -> void:
 	var caps := store.stat_caps  # 읽기만 함 (돌려놓을 필요 없음)
 	var stat_count := PopulationStore.STAT_COUNT
 
-	for id in store.living_ids():
+	for id in people:
 		if alive[id] == 0:
 			continue
 		var r := roles[id]

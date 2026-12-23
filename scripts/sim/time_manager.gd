@@ -93,6 +93,11 @@ func advance(delta: float) -> int:
 
 ## 내 전투가 벌어지는 동안: 하루 대신 "전투 틱" 단위로 시간을 셉니다. (세상 전체가 함께 느려짐)
 ## 1배속에서 1초에 BATTLE_TICKS_PER_SECOND 틱. 멈춰 있으면 0
+## 오늘 하루가 얼마나 지났는지 (0~1). 남의 전투를 하루 동안 조금씩 나눠 계산할 때 씀 (GameLoop)
+func day_progress() -> float:
+	return clampf(_accumulated / GameConfig.SECONDS_PER_DAY_AT_1X, 0.0, 1.0)
+
+
 func advance_ticks(delta: float) -> int:
 	if is_paused():
 		return 0

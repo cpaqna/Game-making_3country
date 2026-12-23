@@ -109,3 +109,12 @@ static func path_days(world: World, path: Array[int]) -> int:
 	for i in path.size() - 1:
 		total += travel_days(world, path[i], path[i + 1])
 	return total
+
+
+## 세력마다 인구 합 (세력 ID → 사람 수, 성마다 지난 인구 조사 기준)
+static func populations(world: World) -> Dictionary:
+	var pops := {}
+	for c in world.cities:
+		if c.realm != RealmData.NONE:
+			pops[c.realm] = int(pops.get(c.realm, 0)) + int(c.census.get("population", 0))
+	return pops

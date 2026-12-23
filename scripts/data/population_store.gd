@@ -118,30 +118,41 @@ func resident_ids(city: int) -> PackedInt32Array:
 	return _city_list(city).ids()
 
 
+## 이 성들에 사는 산 사람 ID (성 순서대로, 성마다 작은 번호부터). city_ids 가 비어 있으면 산 사람 모두.
+## 꺼내는 김에 그 성 명단에서 죽은 사람·이사 간 사람을 지웁니다.
+func people_of(city_ids: PackedInt32Array) -> PackedInt32Array:
+	if city_ids.is_empty():
+		return living_ids()
+	var out := PackedInt32Array()
+	for c in city_ids:
+		var here := PackedInt32Array()
+		for id in resident_ids(c):
+			if alive[id] == 1 and city_id[id] == c:
+				here.append(id)
+		_city_list(c).replace(here)
+		out.append_array(here)
+	return out
+
+
 func _city_list(city: int) -> IdList:
 	while _by_city.size() <= city:
 		_by_city.append(IdList.new())
 	return _by_city[city]
 
 
-## 명단에 남은 죽은 사람·이사 간 사람·백성으로 돌아간 사람을 지웁니다. (해마다 1월 1일 LifecycleSystem)
+## 산 사람·특별 직업 명단에 남은 죽은 사람과 백성으로 돌아간 사람을 지웁니다. (해마다 1월 1일 LifecycleSystem)
+## 성별 명단은 달마다 people_of 가 지웁니다.
 func compact_lists() -> void:
 	var living := PackedInt32Array()
 	var special := PackedInt32Array()
-	var homes: Array[PackedInt32Array] = []
-	for c in _by_city.size():
-		homes.append(PackedInt32Array())
 	for id in _living.ids():
 		if alive[id] == 0:
 			continue
 		living.append(id)
-		homes[city_id[id]].append(id)
 		if role[id] >= Role.OFFICIAL:
 			special.append(id)
 	_living.replace(living)
 	_special.replace(special)
-	for c in _by_city.size():
-		_by_city[c].replace(homes[c])
 
 
 # ─────────────────────────────────────────────

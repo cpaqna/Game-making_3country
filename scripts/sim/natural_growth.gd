@@ -63,9 +63,9 @@ static func set_pasture_limit(city: CityData) -> void:
 	city.pasture_limit = maxi(int(city.farm_limit * city.horse_breed * GameConfig.PASTURE_LIMIT_PER_BREED), 1)
 
 
-## 매달: 모자란 건물을 조금씩 생기게 함
-static func monthly(world: World) -> void:
-	for city in world.cities:
+## 매달 결산일: 모자란 건물을 조금씩 생기게 함 (city_ids 를 비우면 모든 성)
+static func monthly(world: World, city_ids: PackedInt32Array = PackedInt32Array()) -> void:
+	for city in world.pick_cities(city_ids):
 		if city.map == null:
 			continue
 		var c := city.census

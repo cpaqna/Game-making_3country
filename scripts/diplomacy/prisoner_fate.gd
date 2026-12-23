@@ -39,14 +39,16 @@ static func enlist(world: World, me: int, other: int) -> String:
 static func enlist_list(world: World, list: Array[Dictionary]) -> int:
 	var store := world.store
 	var n := 0
+	var touched := {}  # 사람 수가 바뀐 성
 	for p in list:
 		var pid := int(p.pid)
 		store.set_role(pid, Role.SOLDIER, world.today)
+		touched[store.city_id[pid]] = true
 		store.set_rank(pid, PopulationStore.Rank.COMMONER)
 		store.set_morale(pid, int(GameConfig.PRISONER_ENLIST_MORALE))
 		world.diplomacy.prisoners.erase(p)
 		n += 1
-	EconomySystem.take_census(world)
+	EconomySystem.take_census(world, touched.keys())
 	return n
 
 
@@ -55,10 +57,12 @@ static func execute(world: World, me: int, other: int) -> String:
 	var list := Prisoners.held(world, me, other)
 	if list.is_empty():
 		return "처형할 포로가 없습니다."
+	var touched := {}  # 사람 수가 바뀐 성
 	for p in list:
+		touched[world.store.city_id[int(p.pid)]] = true
 		LifecycleSystem.die(world, int(p.pid))
 		world.diplomacy.prisoners.erase(p)
-	EconomySystem.take_census(world)
+	EconomySystem.take_census(world, touched.keys())
 	world.realms[me].trust = maxf(world.realms[me].trust - GameConfig.PRISONER_EXECUTE_TRUST, 0.0)
 	world.diplomacy.grudges["%d:%d" % [other, me]] = world.today  # 다시는 나와 동맹하지 않음
 	Alliances._remove(world, me, other)

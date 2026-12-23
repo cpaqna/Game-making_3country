@@ -58,6 +58,8 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 	Horses.give_start(w)
 	EconomySystem.take_census(w)
 	NaturalGrowth.anchor_to_history(w)  # 땅 한계를 140년 호구에 맞춤 (2026-12-21)
+	if city_limit <= 0:
+		SettleDays.assign(w)  # 성마다 월간 결산일을 나눔 (2026-12-23). 시험장은 모두 1일
 	Taxation.init_rates(w)  # 성마다 백성이 딱 먹고살 만큼의 세율로 시작 (사용자 결정 2026-12-13)
 	return w
 
@@ -68,6 +70,16 @@ func add_person(p_name: String, p_gender: int, p_birth_day: int, p_city: int) ->
 	var id := store.add_person(p_name, p_gender, p_birth_day, p_city)
 	birthdays.add(id, p_birth_day)
 	return id
+
+
+## 성 번호 목록 → 성 목록. 비어 있으면 모든 성
+func pick_cities(city_ids: PackedInt32Array) -> Array[CityData]:
+	if city_ids.is_empty():
+		return cities
+	var out: Array[CityData] = []
+	for id in city_ids:
+		out.append(cities[id])
+	return out
 
 
 func get_year() -> int:

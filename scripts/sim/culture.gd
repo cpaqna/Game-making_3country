@@ -13,9 +13,9 @@ extends RefCounted
 const S := CityMap.Structure
 
 
-## 매달 1일 (NaturalGrowthSystem 이 자연 발생 뒤에 부름)
-static func monthly(world: World) -> void:
-	for city in world.cities:
+## 매달 결산일 (NaturalGrowthSystem 이 자연 발생 뒤에 부름. city_ids 를 비우면 모든 성)
+static func monthly(world: World, city_ids: PackedInt32Array = PackedInt32Array()) -> void:
+	for city in world.pick_cities(city_ids):
 		if city.map == null:
 			continue
 		var schools: int = city.facilities.get("school_tiles", 0)

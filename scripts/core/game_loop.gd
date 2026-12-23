@@ -16,12 +16,15 @@ signal ticks_advanced
 var world: World
 var time := TimeManager.new()
 var simulation: Simulation
+## 시계로는 지났지만 아직 계산하지 못한 날 수 (계산이 무거우면 여러 프레임에 나눠 처리)
+var _owed_days := 0
 
 
 ## 새 게임 세계를 만듭니다. seed 가 같으면 같은 세계가 만들어집니다.
 func new_world(seed: int) -> void:
 	world = World.create_new(seed)
 	simulation = Simulation.new(world)
+	_owed_days = 0
 	_register_systems()
 	world_created.emit()
 
@@ -54,13 +57,44 @@ func _process(delta: float) -> void:
 	if simulation == null:
 		return
 	if in_battle_time():
+		_owed_days = 0
 		_process_battle_time(delta)
 		return
-	var days := time.advance(delta)
-	if days <= 0:
+	if time.is_paused():
 		return
-	simulation.step_days(days)
-	days_advanced.emit()
+	var started := Time.get_ticks_usec()
+	if _owed_days == 0:  # 밀린 날이 있으면 다 끝낼 때까지 시계가 기다림
+		_owed_days = time.advance(delta)
+	var day_passed := false
+	while _owed_days > 0 and not _over_budget(started):
+		if not _run_ticks(GameConfig.BATTLE_TICKS_PER_DAY, started):
+			break  # 오늘 전투가 무거움 → 나머지는 다음 프레임에
+		simulation.step_day()
+		_owed_days -= 1
+		day_passed = true
+		if in_battle_time():
+			_owed_days = 0  # 내 전투가 시작됨 → 전투 속도로
+			break
+	if not day_passed and _owed_days == 0:
+		# 남의 전투는 하루가 가는 동안 조금씩 미리 계산 (하루 끝에 60틱을 몰아서 하면 화면이 멈춤, 2026-12-23)
+		_run_ticks(int(time.day_progress() * GameConfig.BATTLE_TICKS_PER_DAY), started)
+	if day_passed:
+		days_advanced.emit()
+
+
+## 오늘 전투를 target 틱까지 진행. 이번 프레임에 쓸 시간을 넘기면 멈추고 false.
+## 언제 나눠 돌리든 "날짜가 바뀌기 전에, 하루치 틱"이 같은 순서로 돌아서 결과는 같습니다.
+func _run_ticks(target: int, started: int) -> bool:
+	while world.war.tick_in_day < target:
+		WarSystem.battle_tick(world)
+		if world.war.tick_in_day < target and _over_budget(started):
+			return false
+	return true
+
+
+## 이번 프레임에 계산에 쓸 시간을 다 썼는지
+func _over_budget(started: int) -> bool:
+	return Time.get_ticks_usec() - started > GameConfig.SIM_FRAME_BUDGET_MS * 1000.0
 
 
 ## 전투 시간: 프레임마다 전투를 몇 틱씩 진행하고, 하루치 틱이 차면 하루를 넘김.
@@ -69,6 +103,7 @@ func _process_battle_time(delta: float) -> void:
 	var ticks := time.advance_ticks(delta)
 	if ticks <= 0:
 		return
+	var started := Time.get_ticks_usec()
 	var day_passed := false
 	for i in ticks:
 		WarSystem.battle_tick(world)
@@ -77,6 +112,8 @@ func _process_battle_time(delta: float) -> void:
 			day_passed = true
 			if not in_battle_time():
 				break  # 전투가 끝나면 평소 속도로 돌아감
+		if _over_budget(started):
+			break  # 큰 전투라 계산이 밀림 → 화면을 먼저 그리고 다음 프레임에 이어 함
 	ticks_advanced.emit()
 	if day_passed:
 		days_advanced.emit()

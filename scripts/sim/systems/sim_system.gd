@@ -6,10 +6,12 @@ extends RefCounted
 ## 필요한 함수만 골라서 내용을 채우면 됩니다. 채우지 않은 함수는 아무 일도 하지 않습니다.
 ##
 ##   on_day(world)        : 매일 1번 (식량 소비, 경험치 누적 등)
-##   on_month_start(world): 매달 1일에 1번 (월급, 월간 통계 등)
+##   on_month_start(world): 매달 1일에 1번 (가벼운 월간 일: 식량 이송, 외교, 승진 등)
+##   on_city_month(world, city_ids): 성마다 한 달에 1번, 그 성의 "결산일"에 (사람을 훑는 무거운 월간 일: 인구 조사, 출산 등)
+##                          city_ids = 오늘이 결산일인 성들. 결산일은 SettleDays 가 성마다 다르게 정해 계산을 여러 날에 나눔
 ##   on_year_start(world) : 매년 1월 1일에 1번 (결혼 매칭 등)
 ##
-## 호출 순서: 날짜가 하루 넘어간 뒤 → (새해면) on_year_start → (새 달이면) on_month_start → on_day
+## 호출 순서: 날짜가 하루 넘어간 뒤 → (새해면) on_year_start → (새 달이면) on_month_start → (결산일인 성이 있으면) on_city_month → on_day
 
 ## 화면이나 기록에 쓰는 시스템 이름
 func get_system_name() -> String:
@@ -21,6 +23,10 @@ func on_day(_world: World) -> void:
 
 
 func on_month_start(_world: World) -> void:
+	pass
+
+
+func on_city_month(_world: World, _city_ids: PackedInt32Array) -> void:
 	pass
 
 
