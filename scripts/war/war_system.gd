@@ -191,7 +191,10 @@ static func _find_encounters(world: World) -> void:
 				continue
 			var now := a.road_t() - b.road_t()
 			var before := a.prev_road_t - b.prev_road_t
-			if absf(now) <= GameConfig.ENCOUNTER_RANGE or now * before < 0.0:
+			# 가까워지는 중이거나 서로 엇갈려 지나칠 때만 (2026-12-22: 무승부로 둘 다 물러난 군대가 같은 자리에서
+			# 등을 돌려 멀어지는데도 날마다 다시 맞붙던 문제 — 215년 한 해 야전 240번)
+			var closing := absf(now) < absf(before)
+			if (absf(now) <= GameConfig.ENCOUNTER_RANGE and closing) or now * before < 0.0:
 				start_field(world, a, b)
 
 

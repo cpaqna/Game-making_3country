@@ -140,6 +140,24 @@ func _check_field_encounter() -> void:
 		var loser := battle.armies[1 - w]
 		_expect("진 쪽은 고향 쪽으로 물러나거나 전멸",
 				loser.state == Army.State.DONE or loser.mission == Army.Mission.RETURN)
+	# 무승부로 둘 다 물러나 같은 자리에서 등을 돌린 군대는 다시 맞붙지 않음 (2026-12-22: 날마다 야전이 되풀이되던 문제)
+	var pair2 := _new_world()
+	var w2: World = pair2[0]
+	var a2 := Expedition.dispatch(w2, JINLIU, 600, LUOYANG)
+	var b2 := Expedition.dispatch(w2, LUOYANG, 600, JINLIU)
+	a2.progress = 0.5
+	b2.progress = 0.5
+	a2.prev_road_t = a2.road_t()
+	b2.prev_road_t = b2.road_t()
+	WarOutcome.retreat(w2, a2)
+	WarOutcome.retreat(w2, b2)
+	# 군량이 떨어지는 등으로 그 자리에 멈춰 있어도 (가까워지지 않으면) 다시 맞붙지 않음
+	WarSystem._find_encounters(w2)
+	var fights := w2.war.battles.size()
+	for d in 5:
+		pair2[1].step_day()
+		fights += w2.war.battles.size()
+	_expect("둘 다 물러난 군대는 멀어지며 다시 싸우지 않음", fights == 0, "야전 %d번" % fights)
 
 
 ## 시계 하나: 틱을 조금씩(내 전투를 볼 때) 돌려도, 하루에 몰아(평소) 돌려도 결과가 같음
