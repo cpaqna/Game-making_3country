@@ -185,7 +185,6 @@ var loss_190 := 1.0
 ## cities.json 의 도시 한 개 항목(Dictionary)으로부터 CityData 를 만듭니다.
 ## historical_population 이 있으면 인구 = 실제 인구 × 190년 피해 배율(loss_190) × scale (반올림),
 ## 없으면 population 값 그대로.
-## food_per_person 등이 있으면 물자 = 인구 × 1인당 값, 없으면 food 등 값 그대로.
 static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 	var c := CityData.new()
 	c.id = int(d.get("id", 0))
@@ -199,7 +198,7 @@ static func from_dict(d: Dictionary, scale: float = 1.0) -> CityData:
 		c.start_population = roundi(c.historical_population * c.loss_190 * scale)
 	else:
 		c.start_population = int(d.get("population", 0))
-	c.food = float(d.get("food", 0)) if not d.has("food_per_person") else c.start_population * float(d.food_per_person)
+	c.food = float(d.get("food", 0))  # 시험장만 적혀 있음. 전국 지도는 Taxation.init_lord_food 가 채움
 	c.security = float(d.get("security", 50))  # 시작 백성 곡식을 이 값에 맞춤 (CivilGranary.init_start)
 	c.education = float(d.get("education", 0))
 	c.realm = int(d.get("realm", RealmData.NONE))

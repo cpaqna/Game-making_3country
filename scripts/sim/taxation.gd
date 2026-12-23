@@ -47,8 +47,7 @@ static func daily(city: CityData) -> void:
 	d.tax_due = due
 	# 비축에서 나가는 것: 병사·문관이 먹는 식량과 봉록(2026-12-22: 금을 없애고 식량으로 줌), 말 먹이
 	var served: int = c.soldiers + c.officials
-	d.food_out = served * GameConfig.FOOD_PER_PERSON_PER_DAY + city.horses * GameConfig.HORSE_FOOD_PER_DAY \
-			+ c.soldiers * GameConfig.SOLDIER_PAY_FOOD_PER_DAY + c.officials * GameConfig.OFFICIAL_PAY_FOOD_PER_DAY
+	d.food_out = lord_spending(city)
 	# 백성: 세후 식량. 남으면 집에 쌓고, 모자라면 집 곡식을 꺼내 먹음 (2026-12-22: 백성 식량은 군주 비축과 따로)
 	var need := maxf(c.population - served, 0) * GameConfig.FOOD_PER_PERSON_PER_DAY
 	var own := harvest * (1.0 - t) + pasture + hidden * GameConfig.REGISTRY_HIDDEN_HOME_SHARE
@@ -130,6 +129,19 @@ static func init_rates(world: World) -> void:
 		city.subsistence_tax = subsistence(city)
 		city.tax_rate = snappedf(city.subsistence_tax, 0.01)
 		CivilGranary.init_start(city)  # 집 곡식: cities.json 치안에 맞춰 시작 (2026-12-22)
+
+
+## 하루에 군주 비축에서 나가는 식량: 병사·문관이 먹는 양과 봉록, 말 먹이
+static func lord_spending(city: CityData) -> float:
+	var c := city.census
+	return (c.soldiers + c.officials) * GameConfig.FOOD_PER_PERSON_PER_DAY + city.horses * GameConfig.HORSE_FOOD_PER_DAY \
+			+ c.soldiers * GameConfig.SOLDIER_PAY_FOOD_PER_DAY + c.officials * GameConfig.OFFICIAL_PAY_FOOD_PER_DAY
+
+
+## 새 게임(전국 지도): 군주 비축을 START_LORD_FOOD_DAYS 일분으로 (사용자 결정 2026-12-23)
+static func init_lord_food(world: World) -> void:
+	for city in world.cities:
+		city.food = lord_spending(city) * GameConfig.START_LORD_FOOD_DAYS
 
 
 ## 유민 매력도 보너스 (세금이 낮을수록 +)

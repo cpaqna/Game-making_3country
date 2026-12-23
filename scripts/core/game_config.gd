@@ -177,6 +177,9 @@ const START_OFFICIAL_SHARE := 0.005
 const SOLDIER_PAY_FOOD_PER_DAY := 0.3
 const OFFICIAL_PAY_FOOD_PER_DAY := 1.5
 
+## 새 게임의 군주 비축 (사용자 결정 2026-12-23: 7년치 넘던 것을 1~2년치로). 병사·문관·말이 하루 먹는 양과 봉록 × 이 날 수
+const START_LORD_FOOD_DAYS := 540.0
+
 ## 직업을 바꾼 뒤 적응 기간(일). 이 기간에는 생산량이 ADAPTING_EFFICIENCY 배
 const ROLE_ADAPT_DAYS := 60
 const ADAPTING_EFFICIENCY := 0.5
@@ -232,10 +235,12 @@ const ATTRACT_HUNGER_PENALTY := 50.0
 ## 지금 도시보다 매력도가 이만큼 이상 높아야 옮겨 감
 const MOVE_ATTRACT_MARGIN := 5.0
 
-## 정착 조건과 확률: 치안·식량이 이 이상인 도시에서 한 달에 SETTLE_MONTHLY_RATE 확률로 농민이 됨
+## 정착 조건과 확률: 치안(= 백성 곡식 일수)이 이 이상인 도시에서 한 달에 SETTLE_MONTHLY_RATE 확률로 농민이 됨
+## (군주 비축은 보지 않음, 2026-12-23: 백성은 군주 비축으로 먹지 않는데도 비축이 비면 유민이 영영 정착 못 하던 문제)
 const SETTLE_SECURITY_MIN := 45.0
-const SETTLE_FOOD_DAYS_MIN := 60.0
 const SETTLE_MONTHLY_RATE := 0.25
+## 치안이 SETTLE_SECURITY_MIN 아래이거나 백성이 굶는 성에서 정착 확률에 곱함 (빈 땅에 농사를 지어야 굶주림이 풀림)
+const SETTLE_UNREST_MULT := 0.5
 ## 교화도 100이면 정착 확률이 이만큼 배가 됨
 const SETTLE_EDUCATION_MULTIPLIER := 2.0
 
@@ -747,6 +752,11 @@ const AI_ATTACK_RATIO_BASE := 1.3
 const AI_ATTACK_RATIO_AGGRESSION := 0.6
 ## 이웃 적 도시 병사 중 이만큼을 "우리 도시를 노리는 위협"으로 봄
 const AI_NEIGHBOR_THREAT_SHARE := 0.5
+## 출정 살림 (2026-12-23: 시작 비축을 1~2년치로 줄이자 AI 가 창고를 다 쏟아 출정해 나라가 굶던 문제).
+## 비축에서 이 일수만큼은 성 살림으로 남기고(구원군은 급하니 덜 남김), 나머지로 AI_CAMPAIGN_DAYS 동안 먹일 수 있는 만큼만 보냄
+const AI_WAR_RESERVE_DAYS := 90.0
+const AI_RELIEF_RESERVE_DAYS := 45.0
+const AI_CAMPAIGN_DAYS := 60.0
 ## 병사 비율 = 처음 비율 + 호전성 × AI_SOLDIER_AGGRESSION_BONUS (+ 위협받으면 AI_SOLDIER_THREAT_BONUS, 식량이 모자라면 - AI_SOLDIER_FAMINE_CUT)
 const AI_SOLDIER_AGGRESSION_BONUS := 0.06
 const AI_SOLDIER_THREAT_BONUS := 0.04

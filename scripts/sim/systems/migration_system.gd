@@ -7,7 +7,7 @@ extends SimSystem
 ##      가구(가장 + 배우자 + 14세 미만 자녀)가 통째로 유민이 됨. 병사가 떠나면 탈영.
 ##   2. 이동: 유민 가구는 지금 도시보다 매력도(치안·식량·교화도)가 높은 인접 도시로 옮겨 감.
 ##      → 살기 좋은 도시로 사람이 몰리는 "유민 블랙홀"
-##   3. 정착: 치안·식량이 괜찮은 도시에 있는 유민은 일정 확률로 그 도시 농민이 됨.
+##   3. 정착: 땅이 남는 도시에 있는 유민은 일정 확률로 그 도시 농민이 됨. 치안(백성 곡식)이 낮거나 굶는 도시에서는 느리게.
 ##      학당 교화도가 높을수록 잘 정착함.
 ##
 ## 사람 데이터는 그대로이고 city_id 와 직업만 바뀝니다. (능력치·가족 관계 영구 유지)
@@ -237,13 +237,13 @@ func _settle(world: World, active: PackedInt32Array, households: Dictionary) -> 
 		if city.pop_cap > 0:  # 땅이 먹일 수 있는 수까지만 정착 (넘으면 기근)
 			free = mini(free, maxi(city.pop_cap - (city.census.population - int(arrived.get(city.id, 0))), 0))
 		room[city.id] = free
-		var ok := city.security >= GameConfig.SETTLE_SECURITY_MIN \
-				and city.food_reserve_days() >= GameConfig.SETTLE_FOOD_DAYS_MIN \
-				and city.hardship() <= 0.0 \
-				and NaturalGrowth.land_pressure(city) < 1.0 \
+		# 백성 곡식이 모자라거나 굶는 성에서도 빈 땅이 있으면 느리게나마 정착함.
+		# 막아 두면 유민은 농사를 못 짓고 → 성은 더 굶고 → 아무도 정착하지 못해 인구가 끝없이 무너졌음 (2026-12-23 시뮬)
+		var calm := city.security >= GameConfig.SETTLE_SECURITY_MIN and city.hardship() <= 0.0
+		var ok := NaturalGrowth.land_pressure(city) < 1.0 \
 				and PopulationPolicy.accepts_refugees(city)  # 땅이 남고, 유민을 받는 성이어야 정착
 		var edu_mult := 1.0 + city.education / 100.0 * (GameConfig.SETTLE_EDUCATION_MULTIPLIER - 1.0)
-		chances[city.id] = GameConfig.SETTLE_MONTHLY_RATE * edu_mult if ok else 0.0
+		chances[city.id] = GameConfig.SETTLE_MONTHLY_RATE * edu_mult * (1.0 if calm else GameConfig.SETTLE_UNREST_MULT) if ok else 0.0
 	var roles := store.role
 	var alive := store.alive
 	var candidates := PackedInt32Array()
