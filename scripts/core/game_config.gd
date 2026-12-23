@@ -627,6 +627,22 @@ const AI_LATE_ASSAULT_RATIO := 1.5
 ## AI 포위군: 평균 사기가 이보다 떨어지면 포위를 풀고 물러남 (군량이 끊겨 굶을 때)
 const AI_BLOCKADE_GIVEUP_MORALE := 25.0
 
+# 민병 (사용자 결정 2026-12-23, Militia): 주인 없는 성은 언제나, 주인 있는 성은 병사가 없을 때 백성이 성을 지킴
+## 민병 수 = 그 성 백성(농민, 남녀 모두) × 이 비율 (성인 남자의 약 4분의 1)
+const MILITIA_SHARE := 0.1
+## 인구가 이보다 적은 "거의 빈 성"에는 민병이 없음 (그냥 들어가지만 성벽·백성 곡식을 채워야 쓸모가 생김)
+const MILITIA_MIN_POPULATION := 3000
+## 민병으로 나서는 남자 나이
+const MILITIA_MIN_AGE := 16
+const MILITIA_MAX_AGE := 50
+## 민병 사기 (병사는 보통 70~100)
+const MILITIA_MORALE := 50.0
+## 포위 압력·AI 판단에서 민병 한 명 = 병사 이만큼
+const MILITIA_STRENGTH := 0.5
+## 병사 없이 민병만 있는 성: 공격군이 민병의 이 배수 이상이거나, 백성 굶주림이 이 이상이면 싸우지 않고 항복
+const MILITIA_SURRENDER_RATIO := 4.0
+const MILITIA_SURRENDER_HUNGER := 0.3
+
 # 구원군과 출격 (2026-12-19 포위전 2단계, BlockadeBattles·AiRelief)
 ## 출격할 때 성안 병사 중 나가는 비율 / 들고 나가는 식량 일수
 const SALLY_SHARE := 0.7

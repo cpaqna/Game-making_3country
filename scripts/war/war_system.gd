@@ -129,10 +129,14 @@ static func _arrive_hostile(world: World, army: Army, city_id: int) -> void:
 		return
 	army.target_city = city_id
 	world.diplomacy.mark_war(army.realm, city.realm, world.today)  # 최근에 싸운 세력 (AiStrategy 주적)
-	if _garrison(world, city_id) <= 0:
+	# 지키는 사람이 없는 성(병사도 민병도 없음)은 바로 점령. 민병만 있는 성은 압도적이거나 백성이 굶으면 항복 (Militia, 2026-12-23)
+	var surrender := Militia.surrenders(city, army.alive_count())
+	if Militia.defenders(city) <= 0 or surrender:
 		var b := war.blockade_at(city_id)
 		if b != null:
 			war.blockades.erase(b)  # 남의 포위가 있던 빈 성: 먼저 들어간 쪽이 차지
+		if surrender:
+			war.add_log(world, "%s 백성이 싸우지 않고 항복 (민병 %d명)" % [city.name, Militia.count(city)])
 		WarOutcome.capture(world, army, city_id)
 		return
 	if war.blockade_at(city_id) != null and not Blockades.joinable(world, army, city_id):
@@ -163,9 +167,9 @@ static func start_siege(world: World, army: Army, city_id: int) -> WarBattle:
 	return wb
 
 
-## 도시에 남아 지키는 병사 수 (출정 중인 군대 제외)
+## 도시에 남아 지키는 사람 수: 병사(출정 중인 군대 제외) + 민병 (Militia)
 static func _garrison(world: World, city_id: int) -> int:
-	return int(world.cities[city_id].census.soldiers)
+	return Militia.defenders(world.cities[city_id])
 
 
 # ─────────────────────────────────────────────
