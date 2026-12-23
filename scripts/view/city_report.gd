@@ -86,7 +86,7 @@ static func city_text(world: World, city: CityData, s: Dictionary) -> String:
 		["십인장", s.ranks[R.SQUAD_LEADER]], ["문관", s.ranks[R.OFFICIAL]]], 3)
 	t += S.section("성인 평균 능력치")
 	var stats := []
-	for i in PopulationStore.STAT_NAMES.size():
+	for i in s.avg_stats.size():  # 앞의 여섯 가지만 (용인술·아첨은 화면에 보이지 않음)
 		stats.append([PopulationStore.STAT_NAMES[i], "%.1f" % s.avg_stats[i]])
 	t += S.kv(stats, 3)
 	return t

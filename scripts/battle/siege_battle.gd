@@ -335,8 +335,7 @@ func _separate() -> void:
 	var m := siege.map
 	for i in units.size():
 		var u := units[i]
-		if u.pos == old[i]:
-			continue  # 밀리지 않았으면 볼 것 없음
+		if u.pos == old[i]: continue  # 밀리지 않았으면 볼 것 없음
 		var t := tile_of(u.pos)
 		var ok := not siege.is_solid(t)
 		if u.on_wall:
