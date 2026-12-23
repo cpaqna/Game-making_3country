@@ -83,7 +83,7 @@ func _check_start_and_starve() -> void:
 	sim.step_day()
 	_expect("백성도 성 창고를 나눠 먹어 비축이 줄어듦", yc.food < food0, "%d → %d" % [int(food0), int(yc.food)])
 	var fell_day := -1
-	for d in 120:
+	for d in 240:  # 민병(Militia)이 버틸 마음을 더해 조금 더 오래 걸림
 		sim.step_day()
 		if world.war.blockade_at(YINGCHUAN) == null:
 			fell_day = d
@@ -190,7 +190,7 @@ func _check_relief_and_ai() -> void:
 	army = _march_to_blockade(world, sim)
 	b = world.war.blockade_at(YINGCHUAN)
 	b.start_day = world.today - GameConfig.AI_BLOCKADE_PATIENCE_DAYS - 1
-	var ratio := float(b.soldiers()) / maxf(world.cities[YINGCHUAN].census.soldiers, 1.0)
+	var ratio := float(b.soldiers()) / maxf(Militia.defense_power(world.cities[YINGCHUAN]), 1.0)
 	Blockades._ai_decide(world, b)
 	var assaulted := world.war.siege_at(YINGCHUAN) != null
 	_expect("AI: 오래 포위했고 병력 비율이 넉넉하면 강습", assaulted == (ratio >= GameConfig.AI_LATE_ASSAULT_RATIO), "비율 %.1f" % ratio)

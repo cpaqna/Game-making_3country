@@ -211,3 +211,13 @@ static func shoot(b: SiegeBattle) -> void:
 			s.hits[si] += 1
 			if target.hp[di] <= 0.0:
 				b.kill_member(target, di)
+
+
+## 성벽 위의 십을 target 쪽으로 speed 만큼 옮기되, 다음 자리가 성벽·성문 칸일 때만 (2026-12-23: 성벽 위 공격측 십이
+## 모서리를 대각선으로 질러 성안 땅 위에 "성벽 위" 표시인 채로 서 있던 문제. 민병이 더해져 성벽 싸움이 길어지며 드러남)
+static func walk_on_wall(b: SiegeBattle, u: BattleUnit, target: Vector2, speed: float) -> void:
+	var next := u.pos.move_toward(target, speed)
+	var t := SiegeBattle.tile_of(next)
+	var st := b.siege.map.get_structure(t.x, t.y)
+	if st == CityMap.Structure.WALL or st == CityMap.Structure.GATE:
+		u.pos = next

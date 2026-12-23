@@ -50,8 +50,8 @@ static func settle_fled(battle: Battle) -> void:
 	var store := battle.world.store
 	for u in battle.units:
 		for i in u.fled.size():
-			if u.fled[i] == 0 or store.alive[u.members[i]] == 0:
-				continue
+			if u.fled[i] == 0 or store.alive[u.members[i]] == 0 or u.militia:
+				continue  # 흩어진 민병은 그대로 성의 백성 (Militia)
 			if battle.winner >= 0 and u.side == battle.winner:
 				if rng.randf() < GameConfig.REGROUP_CHANCE:
 					# 이긴 쪽: 다시 돌아와 대열에 섬 → 살아 돌아온 병사로 셈 (아래 finish 루프가 처리)
@@ -87,8 +87,8 @@ static func settle_fled(battle: Battle) -> void:
 
 ## 전장에 남은 진 쪽 패주병 한 명을 쫓음. 베이거나 붙잡혔으면 true
 static func chase(battle: Battle, u: BattleUnit, i: int, p: float) -> bool:
-	if battle.winner < 0 or u.side == battle.winner or u.state != BattleUnit.State.ROUT:
-		return false
+	if battle.winner < 0 or u.side == battle.winner or u.state != BattleUnit.State.ROUT or u.militia:
+		return false  # 민병은 성안 제집으로 흩어짐 (Militia)
 	var fate := roll(battle, u, p)
 	if fate == 1:
 		u.alive[i] = 0

@@ -56,6 +56,7 @@ static func plan(world: World, realm: RealmData) -> void:
 		var believed := Intel.believed_soldiers(world, realm.id, dst)
 		if opp.defense_cap >= 0.0:
 			believed = minf(believed, opp.defense_cap)  # 빈집: 지금 남은 병사만
+		believed += Militia.believed_extra(target, believed)  # 병사가 없는(또는 주인 없는) 성은 민병도 수비로 셈 (2026-12-23)
 		# 여러 성의 병력을 모음 (2026-12-20: 성 하나로만 치다 큰 세력도 멈추던 문제). 치중대·수송대로 먹일 수 있는 만큼만
 		var gathered := _gather(world, spare, dst)
 		var total := _total(gathered)

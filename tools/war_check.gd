@@ -99,12 +99,14 @@ func _check_empty_city() -> void:
 			world.store.set_role(id, PopulationStore.Role.FARMER)
 	world.cities[YINGCHUAN].role_targets.soldier = 0.0
 	EconomySystem.take_census(world)
+	# 병사가 없어도 주인 없는 성은 민병이 지킴(Militia, 2026-12-23) → 백성이 굶는 성이라 싸우지 않고 항복
+	world.cities[YINGCHUAN].civil_hunger = GameConfig.MILITIA_SURRENDER_HUNGER + 0.2
 	Expedition.dispatch(world, JINLIU, 300, YINGCHUAN, false)  # 치중대 없이 빠르게 (5일)
 	var fought := false
 	for d in 10:
 		sim.step_day()
 		fought = fought or not world.war.battles.is_empty()
-	_expect("싸움 없이 영천 점령", world.cities[YINGCHUAN].realm == 3 and not fought,
+	_expect("굶는 성은 민병이 싸우지 않고 항복 → 싸움 없이 영천 점령", world.cities[YINGCHUAN].realm == 3 and not fought,
 			Realms.realm_name(world, world.cities[YINGCHUAN].realm))
 
 

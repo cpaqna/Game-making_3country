@@ -63,6 +63,7 @@ static func create_siege_from_units(p_world: World, attacker_home: int, a_units:
 	for u in d_units:
 		n_soldiers += u.alive_count
 	Expedition.arm_archers(d_units, roundi(n_soldiers * GameConfig.GARRISON_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE)
+	d_units.append_array(Militia.build(p_world, defender, Militia.count(p_world.cities[defender]), 1))  # 민병 (2026-12-23)
 	var a_sq := b._split(a_units)
 	var d_sq := b._split(d_units)
 	b.fronts = SiegeFront.choose(b, a_sq.size())
@@ -280,7 +281,7 @@ func _wall_attacker(u: BattleUnit, f: SiegeFront, speed: float) -> void:
 			u.state = State.ENGAGED
 			u.opponent = e
 		else:
-			u.pos = u.pos.move_toward(e.pos, speed)
+			SiegeWallPosts.walk_on_wall(self, u, e.pos, speed)  # 성벽 칸 위로만 (모서리를 질러 성안 땅으로 가지 않게)
 		return
 	# 둘레가 비었음: 안쪽 계단으로 내려감
 	u.on_wall = false
