@@ -71,6 +71,7 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	war.next_army_id += 1
 	army.realm = city.realm
 	army.home_city = from_city
+	army.left_on = world.today
 	army.target_city = target
 	army.assault_on_arrival = assault  # 도착하면 포위 대신 바로 강습 (2026-12-19 포위전)
 	army.units = units

@@ -7,7 +7,8 @@ extends SceneTree
 ##   3. 몇 성만 센 인구 조사 = 모든 성을 센 인구 조사
 ##   4. 노역 비율은 달이 바뀌면 모든 성에 바로 적용
 ##   5. 성별 명단(people_of)에 산 사람이 빠짐없이 들어 있음
-##   6. 화면 프레임에 나눠 돌린 결과 = 하루씩 바로 돌린 결과
+##   6. 유민 가구는 한 달에 한 번만 다른 성으로 옮기고, 막 떠난 군대의 자리는 한 달 동안 메우지 않음
+##   7. 화면 프레임에 나눠 돌린 결과 = 하루씩 바로 돌린 결과
 
 var _failed := 0
 
@@ -29,6 +30,8 @@ func _init() -> void:
 	_check_census(world)
 	_check_corvee(world)
 	_check_lists(world)
+	_check_moves(world, game.simulation)
+	_check_just_left(world)
 	game.free()
 	_check_frames()
 	print("── 결산일 점검: ", "모두 통과" if _failed == 0 else "%d개 실패" % _failed)
@@ -110,6 +113,40 @@ func _check_lists(world: World) -> void:
 		if store.people_of(PackedInt32Array([c.id])).size() != expect[c.id]:
 			ok = false
 	_expect("성별 명단에 산 사람이 빠짐없이 들어 있음", ok)
+
+
+## 넉 달 동안 날마다 유민이 옮긴 날을 적어, 한 달 안에 두 번 옮긴 가구가 없는지
+func _check_moves(world: World, sim: Simulation) -> void:
+	var last := {}
+	var moves := 0
+	var too_soon := 0
+	for d in GameConfig.DAYS_PER_MONTH * 4:
+		sim.step_day()
+		for head in world.moved_on:
+			var day := int(world.moved_on[head])
+			if day != world.today:
+				continue
+			moves += 1
+			if last.has(head) and day - int(last[head]) < GameConfig.DAYS_PER_MONTH:
+				too_soon += 1
+			last[head] = day
+	_expect("유민 가구는 한 달에 한 번만 옮김", moves > 0 and too_soon == 0, "옮긴 가구 %d" % moves)
+
+
+func _check_just_left(world: World) -> void:
+	var army := Army.new()
+	army.home_city = 0
+	var unit := BattleUnit.new()
+	unit.alive_count = 70
+	army.units = [unit]
+	army.left_on = world.today - 5
+	var before := RoleAllocator.just_left(world, 0)
+	world.war.armies.append(army)
+	var fresh := RoleAllocator.just_left(world, 0) - before
+	army.left_on = world.today - GameConfig.DAYS_PER_MONTH
+	var old := RoleAllocator.just_left(world, 0) - before
+	world.war.armies.erase(army)
+	_expect("막 떠난 군대 자리는 한 달 동안 메우지 않음", fresh == 70 and old == 0, "%d → %d" % [fresh, old])
 
 
 ## 한쪽은 하루씩 바로, 한쪽은 화면 프레임(1/60초)에 나눠서. 전투가 벌어지는 날까지 같은 결과인지

@@ -30,6 +30,9 @@ var diplomacy := DiplomacyState.new()
 var bonds := {}
 ## 등용을 거절하고 은거한 문관·장교: 사람 ID → {"civil": 문관이었는지, "refused": 거절한 세력}
 var recluses := {}
+## 유민 가구가 마지막으로 다른 성으로 옮긴 날: 가장 ID → 날짜 (MigrationSystem). 성마다 결산일이 달라서,
+## 이 기록이 없으면 한 가구가 하루에 한 성씩 연달아 떠돌게 됨. 한 달에 한 번만 옮김 (2026-12-23)
+var moved_on := {}
 var today := 0
 ## 성마다 오늘 날씨 (Weather.Kind, 매일 WeatherSystem. 비어 있으면 모두 맑음)
 var weather := PackedByteArray()

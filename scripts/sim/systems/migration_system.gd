@@ -21,6 +21,13 @@ func get_system_name() -> String:
 	return "유민"
 
 
+## 매달 1일: 한 달이 지난 이동 기록을 지움
+func on_month_start(world: World) -> void:
+	for head in world.moved_on.keys():
+		if world.today - int(world.moved_on[head]) >= GameConfig.DAYS_PER_MONTH:
+			world.moved_on.erase(head)
+
+
 func on_city_month(world: World, city_ids: PackedInt32Array) -> void:
 	# 떠날 압력이 있거나 떠도는 유민이 있는 성만 봅니다. 없으면 할 일이 없음 (가구 묶기는 무거운 일)
 	var active := PackedInt32Array()
@@ -31,8 +38,11 @@ func on_city_month(world: World, city_ids: PackedInt32Array) -> void:
 	if active.is_empty():
 		return
 	var households := _flee(world, active)
-	_move(world, households, active)
-	_settle(world, active)
+	var left := _move(world, households, active)
+	_settle(world, active, households)
+	if not left.is_empty():
+		# 떠난 사람을 이 성 인구에서 바로 뺌: 도착한 성의 결산이 며칠 뒤라, 그냥 두면 두 성이 함께 먹이게 됨
+		EconomySystem.take_census(world, left)
 
 
 # ─────────────────────────────────────────────
@@ -160,9 +170,11 @@ static func _become_refugee(world: World, id: int) -> void:
 # 2. 이동
 # ─────────────────────────────────────────────
 
-## 유민 가구마다, 인접 도시 중 가장 매력적인 곳이 지금 도시보다 충분히 좋으면 이주
-func _move(world: World, households: Dictionary, active: PackedInt32Array) -> void:
+## 유민 가구마다, 인접 도시 중 가장 매력적인 곳이 지금 도시보다 충분히 좋으면 이주 (한 가구는 한 달에 한 번만).
+## 돌려주는 값: 사람이 떠난 성 번호들
+func _move(world: World, households: Dictionary, active: PackedInt32Array) -> PackedInt32Array:
 	var store := world.store
+	var left := PackedInt32Array()
 	# 도시별로 "옮겨 갈 곳"을 미리 정함 (없으면 -1)
 	var destination := {}
 	for city in world.pick_cities(active):
@@ -182,11 +194,19 @@ func _move(world: World, households: Dictionary, active: PackedInt32Array) -> vo
 			continue
 		var from := store.city_id[head]
 		var to: int = destination[from]
-		if to < 0:
+		if to < 0 or world.today - int(world.moved_on.get(head, -GameConfig.DAYS_PER_MONTH)) < GameConfig.DAYS_PER_MONTH:
 			continue
+		world.moved_on[head] = world.today
+		if not left.has(from):
+			left.append(from)
+		var census := world.cities[to].census  # 도착한 성은 다음 결산 때까지 유민으로 어림해 더함
 		for id in households[head]:
 			store.set_city(id, to)
+			census.population += 1
+			if store.role[id] == Role.REFUGEE:
+				census.refugees += 1
 		world.cities[to].count("arrived", households[head].size())
+	return left
 
 
 # ─────────────────────────────────────────────
@@ -194,16 +214,28 @@ func _move(world: World, households: Dictionary, active: PackedInt32Array) -> vo
 # ─────────────────────────────────────────────
 
 ## 살 만한 도시에 있는 유민은 일정 확률로 그 도시 농민이 됨. 단 빈집(이방 수용 인원 − 정착 인구) 수까지만
-func _settle(world: World, active: PackedInt32Array) -> void:
+## 오늘 결산하는 성의 유민과, 오늘 막 다른 성에 닿은 유민(그 성 형편으로 판단)이 대상. 나머지는 사는 성의 결산일에
+func _settle(world: World, active: PackedInt32Array, households: Dictionary) -> void:
 	var store := world.store
 	var chances := PackedFloat32Array()
 	var room := PackedInt32Array()
-	chances.resize(world.cities.size())  # 오늘 결산하는 성이 아니면 0 → 정착하지 않음
+	chances.resize(world.cities.size())  # 오늘 볼 성이 아니면 0 → 정착하지 않음
 	room.resize(world.cities.size())
-	for city in world.pick_cities(active):
+	# 오늘 닿은 사람 (성마다 몇 명인지, 누구인지)
+	var newcomers := PackedInt32Array()
+	var arrived := {}
+	for head in households:
+		var to := store.city_id[head]
+		if world.moved_on.get(head, -1) == world.today and not active.has(to):
+			for id in households[head]:
+				newcomers.append(id)
+				arrived[to] = int(arrived.get(to, 0)) + 1
+	var places := active.duplicate()
+	places.append_array(PackedInt32Array(arrived.keys()))
+	for city in world.pick_cities(places):
 		var free: int = Facilities.free_housing(city)
 		if city.pop_cap > 0:  # 땅이 먹일 수 있는 수까지만 정착 (넘으면 기근)
-			free = mini(free, maxi(city.pop_cap - city.census.population, 0))
+			free = mini(free, maxi(city.pop_cap - (city.census.population - int(arrived.get(city.id, 0))), 0))
 		room[city.id] = free
 		var ok := city.security >= GameConfig.SETTLE_SECURITY_MIN \
 				and city.food_reserve_days() >= GameConfig.SETTLE_FOOD_DAYS_MIN \
@@ -214,7 +246,12 @@ func _settle(world: World, active: PackedInt32Array) -> void:
 		chances[city.id] = GameConfig.SETTLE_MONTHLY_RATE * edu_mult if ok else 0.0
 	var roles := store.role
 	var alive := store.alive
+	var candidates := PackedInt32Array()
 	for id in store.special_ids():
+		if roles[id] == Role.REFUGEE and active.has(store.city_id[id]):
+			candidates.append(id)
+	candidates.append_array(newcomers)
+	for id in candidates:
 		if alive[id] == 0 or roles[id] != Role.REFUGEE:
 			continue
 		var c := store.city_id[id]

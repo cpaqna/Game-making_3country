@@ -52,6 +52,7 @@ static func sally(world: World, b: Blockade, share: float = GameConfig.SALLY_SHA
 	war.next_army_id += 1
 	army.realm = city.realm
 	army.home_city = b.city
+	army.left_on = world.today
 	army.target_city = b.city
 	army.sally = true
 	army.units = units

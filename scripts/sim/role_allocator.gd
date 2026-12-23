@@ -118,6 +118,8 @@ static func _rebalance(world: World, city: CityData, by_role: Dictionary) -> voi
 			continue  # 문관 빈자리는 과거·특채로만 채움 (Talent)
 		var target := int(round(city.role_targets.get(key, 0.0) * workers))
 		var lack: int = target - by_role[rule.role].size()
+		if rule.role == Role.SOLDIER:
+			lack -= just_left(world, city.id)
 		if lack <= 0:
 			continue
 		# [속도] 백성이 수만 명이라 함수 호출 없이 배열을 직접 읽어 후보를 거릅니다.
@@ -139,6 +141,16 @@ static func _rebalance(world: World, city: CityData, by_role: Dictionary) -> voi
 		var ranked := _rank_by_fit(world, candidates, key)
 		for i in mini(lack, ranked.size()):
 			_change_role(world, ranked[i], rule.role)
+
+
+## 이 성에서 떠난 지 한 달이 안 된 군대의 병사 수. 곧 돌아올 수 있으니 그 자리는 아직 비었다고 보지 않음
+## (성마다 결산일이 달라서, 이 규칙이 없으면 출정한 며칠 뒤에 백성을 또 병사로 뽑게 됨. 2026-12-23)
+static func just_left(world: World, city_id: int) -> int:
+	var n := 0
+	for a in world.war.armies:
+		if a.home_city == city_id and not a.is_convoy() and world.today - a.left_on < GameConfig.DAYS_PER_MONTH:
+			n += a.alive_count()
+	return n
 
 
 ## 직업에 잘 맞는 순서로 정렬한 ID 목록을 돌려줍니다.
