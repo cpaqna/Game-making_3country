@@ -10,22 +10,41 @@ const CELL := 2.0
 const OFFSET := 1024  # 음수 좌표(전장 밖으로 나간 부대)도 담기 위한 밀어 두기
 const ROW := 65536
 
-var cells := {}
+var cells := {}  # 칸 번호 → 그 칸의 모든 부대
+## 편마다 따로 담은 칸 묶음과, 그 편 부대가 있는 칸 범위 (2026-12-23 속도: 적만 보고, 적이 없는 곳은 건너뜀)
+var side_cells: Array[Dictionary] = [{}, {}]
+var side_min: Array[Vector2i] = [Vector2i.ZERO, Vector2i.ZERO]
+var side_max: Array[Vector2i] = [Vector2i.ZERO, Vector2i.ZERO]
 
 
 ## 전장에 있는 부대를 다시 담음. units 의 순번을 BattleUnit.slot 에 적어 둠 (쌍을 한 번만 보려고)
 func rebuild(units: Array[BattleUnit]) -> void:
 	cells.clear()
-	for i in units.size():
-		var u := units[i]
+	for side in 2:
+		side_cells[side].clear()
+		side_min[side] = Vector2i(1 << 30, 1 << 30)
+		side_max[side] = Vector2i(-1, -1)
+	var i := 0
+	for u in units:
 		u.slot = i
-		if not u.is_on_field():
+		i += 1
+		if u.state == BattleUnit.State.GONE:
 			continue
-		var k := key(u.pos)
+		var p := u.pos
+		var cell := Vector2i(floori(p.x / CELL) + OFFSET, floori(p.y / CELL) + OFFSET)
+		var k := cell.x + cell.y * ROW
 		if cells.has(k):
 			cells[k].append(u)
 		else:
 			cells[k] = [u]
+		var side := u.side
+		var mine := side_cells[side]
+		if mine.has(k):
+			mine[k].append(u)
+		else:
+			mine[k] = [u]
+			side_min[side] = side_min[side].min(cell)
+			side_max[side] = side_max[side].max(cell)
 
 
 static func key(p: Vector2) -> int:
@@ -49,19 +68,31 @@ func query(p: Vector2, r: float) -> Array:
 
 ## p 에서 가장 가까운, side 가 아닌 편의 부대 (max_r 칸 안. filter 가 있으면 그것도 맞아야 함). 없으면 null
 func nearest(p: Vector2, side: int, max_r: float, filter: Callable = Callable()) -> BattleUnit:
+	var foe := 1 - side
+	var foes := side_cells[foe]
+	if foes.is_empty():
+		return null
+	var lo := side_min[foe]
+	var hi := side_max[foe]
+	var check := filter.is_valid()
 	var r := minf(CELL, max_r)
 	while true:
 		var best: BattleUnit = null
 		var best_d := INF
-		for e: BattleUnit in query(p, r):
-			if e.side == side or not e.is_on_field():
-				continue
-			if filter.is_valid() and not filter.call(e):
-				continue
-			var d := p.distance_squared_to(e.pos)
-			if d < best_d:
-				best_d = d
-				best = e
+		# 적이 있는 칸 범위와 겹치는 곳만 봄
+		var x0 := maxi(floori((p.x - r) / CELL) + OFFSET, lo.x)
+		var x1 := mini(floori((p.x + r) / CELL) + OFFSET, hi.x)
+		var y0 := maxi(floori((p.y - r) / CELL) + OFFSET, lo.y)
+		var y1 := mini(floori((p.y + r) / CELL) + OFFSET, hi.y)
+		for cy in range(y0, y1 + 1):
+			for k in range(x0 + cy * ROW, x1 + cy * ROW + 1):
+				if not foes.has(k):
+					continue
+				for e: BattleUnit in foes[k]:
+					var d := p.distance_squared_to(e.pos)
+					if d < best_d and e.state != BattleUnit.State.GONE and (not check or filter.call(e)):
+						best_d = d
+						best = e
 		# 네모 안에서 찾은 가장 가까운 부대가 반경 r 안이면 그 밖에 더 가까운 부대는 없음
 		if best != null and best_d <= r * r:
 			return best

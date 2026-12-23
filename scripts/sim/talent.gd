@@ -292,12 +292,20 @@ static func promote_by_merit(world: World) -> void:
 # 특채 (천거)
 # ─────────────────────────────────────────────
 
-## 세력 강함: 세력 인구 ÷ 세력 평균 인구 (RECOMMEND_STRENGTH_MIN~MAX)
-static func realm_strength(world: World, realm_id: int) -> float:
+## 세력마다 인구 합 (세력 ID → 사람 수)
+static func realm_populations(world: World) -> Dictionary:
 	var pops := {}
 	for c in world.cities:
 		if c.realm != RealmData.NONE:
 			pops[c.realm] = int(pops.get(c.realm, 0)) + int(c.census.get("population", 0))
+	return pops
+
+
+## 세력 강함: 세력 인구 ÷ 세력 평균 인구 (RECOMMEND_STRENGTH_MIN~MAX)
+## 여러 성을 이어서 볼 때는 realm_populations 를 한 번만 불러 pops 로 넘김
+static func realm_strength(world: World, realm_id: int, pops: Dictionary = {}) -> float:
+	if pops.is_empty():
+		pops = realm_populations(world)
 	if not pops.has(realm_id) or pops.is_empty():
 		return GameConfig.RECOMMEND_STRENGTH_MIN
 	var total := 0
@@ -308,16 +316,17 @@ static func realm_strength(world: World, realm_id: int) -> float:
 
 
 ## 한 달 특채 확률
-static func recommend_chance(world: World, city: CityData) -> float:
+static func recommend_chance(world: World, city: CityData, pops: Dictionary = {}) -> float:
 	if city.realm == RealmData.NONE:
 		return 0.0
-	return GameConfig.RECOMMEND_BASE_CHANCE * city.education / GameConfig.RECOMMEND_EDU_REF * realm_strength(world, city.realm)
+	return GameConfig.RECOMMEND_BASE_CHANCE * city.education / GameConfig.RECOMMEND_EDU_REF * realm_strength(world, city.realm, pops)
 
 
 ## 매달 성마다 확률로 숨은 인재 한 명을 발탁
 static func recommend(world: World) -> void:
+	var pops := realm_populations(world)
 	for city in world.cities:
-		if world.rng.randf() < recommend_chance(world, city):
+		if world.rng.randf() < recommend_chance(world, city, pops):
 			recommend_in(world, city)
 
 

@@ -13,10 +13,16 @@ extends RefCounted
 static func sees(world: World, realm: int, pos: Vector2) -> bool:
 	var f := WorldTerrain.hide_factor(pos)  # 숲·산 속이면 더 가까이 가야 보임
 	var r := GameConfig.VISION_CITY * f
-	for c in world.cities:
-		if friend(world, realm, c.realm) and c.world_pos.distance_to(pos) <= r:
+	for c in world.cities:  # 거리를 먼저 봄 (세력 관계를 따지는 것보다 빠름)
+		if c.world_pos.distance_to(pos) <= r and friend(world, realm, c.realm):
 			return true
-	r = GameConfig.VISION_ARMY * f
+	return sees_afield(world, realm, pos)
+
+
+## 성 밖에 나가 있는 우리 편(군대·영채·척후)이 pos 를 볼 수 있는지
+static func sees_afield(world: World, realm: int, pos: Vector2) -> bool:
+	var f := WorldTerrain.hide_factor(pos)
+	var r := GameConfig.VISION_ARMY * f
 	for a in world.war.armies:
 		if friend(world, realm, a.realm) and a.state != Army.State.DONE and a.world_pos(world).distance_to(pos) <= r:
 			return true
