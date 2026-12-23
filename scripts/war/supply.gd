@@ -141,7 +141,7 @@ static func pick_crew(world: World, city_id: int, n: int) -> PackedInt32Array:
 	var oldest := world.today - 55 * GameConfig.DAYS_PER_YEAR
 	var youngest := world.today - 15 * GameConfig.DAYS_PER_YEAR
 	var out := PackedInt32Array()
-	for id in store.size():
+	for id in store.resident_ids(city_id):
 		if out.size() >= n:
 			return out
 		if alive[id] == 1 and city_arr[id] == city_id and army_arr[id] < 0 and role_arr[id] == Role.FARMER \

@@ -85,7 +85,7 @@ static func talent_text(world: World, selected_city: int) -> String:
 	# 문관·무관을 계급과 능력치 순으로
 	var civil: Array[Vector2i] = []
 	var military: Array[Vector2i] = []
-	for id in store.size():
+	for id in store.resident_ids(selected_city):
 		if store.alive[id] == 0 or store.city_id[id] != selected_city:
 			continue
 		if store.role[id] == PopulationStore.Role.OFFICIAL:

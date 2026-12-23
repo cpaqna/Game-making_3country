@@ -34,8 +34,7 @@ func on_month_start(world: World) -> void:
 	var active := PackedByteArray()
 	for city in world.cities:
 		active.append(1 if flight_pressure(city) > 0.0 or city.military_hardship > 0.0 or city.census.get("refugees", 0) > 0 else 0)
-	var households := _build_households(world, active)
-	_flee(world, households)
+	var households := _flee(world, active)
 	_move(world, households)
 	_settle(world)
 
@@ -76,42 +75,56 @@ static func attractiveness(city: CityData) -> float:
 # ─────────────────────────────────────────────
 
 ## 가구 = 가장(기혼 남성 또는 미혼 성인) + 배우자 + 14세 미만 자녀.
-## 돌려주는 값: {가장 ID: [가구원 ID, ...]}  (가장 자신 포함)
-## 기혼 여성은 남편 가구에, 아이는 아버지(없으면 어머니) 가구에 들어갑니다.
-func _build_households(world: World, active: PackedByteArray) -> Dictionary:
+## 기혼 여성은 남편 가구에, 아이는 아버지(없으면 어머니) 가구에 들어갑니다. 출정 중인 군대는 도시에 없으므로 가구에서 뺌.
+##
+## [속도, 2026-12-23] 예전에는 모든 가구를 사전으로 묶었지만, 실제로 움직이는 가구는 얼마 안 됩니다.
+## 그래서 먼저 "이번 달 떠나는 가장"과 "이미 떠도는 유민 가장"만 고르고, 그 가구의 식구만 모읍니다.
+## 돌려주는 값: {가장 ID: [가구원 ID, ...]} (가장 자신 포함, 가장 ID 순)
+func _pick_households(world: World, active: PackedByteArray, rates: PackedFloat32Array, desert: PackedFloat32Array, fleeing: Dictionary) -> Dictionary:
 	var store := world.store
+	var rng := world.rng
 	var alive := store.alive
 	var city_of := store.city_id
 	var army := store.army_id
 	var roles := store.role
 	var spouse := store.spouse_id
 	var gender := store.gender
-	var father := store.father_id
-	var mother := store.mother_id
+	var female := PopulationStore.Gender.FEMALE
 	var households := {}
-	var children := []
-	for id in store.size():
-		if alive[id] == 0 or active[city_of[id]] == 0 or army[id] >= 0:
-			continue  # 출정 중인 군대는 도시에 없으므로 가구에서 뺌
-		if roles[id] == Role.CHILD:
+	var children := PackedInt32Array()
+	for id in store.living_ids():
+		var c := city_of[id]
+		if active[c] == 0 or alive[id] == 0 or army[id] >= 0:
+			continue
+		var r := roles[id]
+		if r == Role.CHILD:
 			children.append(id)
 			continue
 		var s := spouse[id]
-		if s != NO_ID and gender[id] == PopulationStore.Gender.FEMALE:
+		if s != NO_ID and gender[id] == female:
 			continue  # 기혼 여성은 남편 가구에 들어감
-		var members := [id]
-		if s != NO_ID:
-			members.append(s)
-		households[id] = members
+		if r == Role.BANDIT:
+			continue  # 도적은 Bandits 가 따로
+		if r != Role.REFUGEE:
+			var rate := maxf(rates[c], desert[c]) if r == Role.SOLDIER else rates[c]
+			if rate <= 0.0 or rng.randf() >= rate:
+				continue
+			fleeing[id] = true
+		households[id] = [id, s] if s != NO_ID else [id]
+	if households.is_empty():
+		return households
+	# 아이를 움직이는 가구에만 붙임. "가장이 될 수 있는 사람"인지는 위와 같은 조건으로 봄
+	var father := store.father_id
+	var mother := store.mother_id
 	for child in children:
-		var head := NO_ID
 		var f := father[child]
 		var m := mother[child]
-		if f != NO_ID and alive[f] == 1 and households.has(f):
+		var head := NO_ID
+		if f != NO_ID and alive[f] == 1 and army[f] < 0 and active[city_of[f]] == 1 and roles[f] != Role.CHILD:
 			head = f
 		elif m != NO_ID and alive[m] == 1:
-			head = m if households.has(m) else spouse[m]
-		if head != NO_ID and households.has(head) and store.city_id[head] == store.city_id[child]:
+			head = m if spouse[m] == NO_ID else spouse[m]
+		if head != NO_ID and households.has(head) and city_of[head] == city_of[child]:
 			households[head].append(child)
 	return households
 
@@ -120,25 +133,22 @@ func _build_households(world: World, active: PackedByteArray) -> Dictionary:
 # 1. 발생
 # ─────────────────────────────────────────────
 
-func _flee(world: World, households: Dictionary) -> void:
+## 떠날 가구를 골라 유민으로 만들고, 떠도는 가구 모두(새 유민 + 예전 유민)를 돌려줍니다.
+func _flee(world: World, active: PackedByteArray) -> Dictionary:
 	var store := world.store
 	var rates := PackedFloat32Array()
 	var desert := PackedFloat32Array()  # 병사 가구의 탈영률: 비축이 모자라 군량·봉록이 불안하면 (사용자 결정 2026-12-13)
 	for city in world.cities:
 		rates.append(flight_pressure(city) * GameConfig.FLIGHT_MAX_MONTHLY_RATE)
 		desert.append(city.military_hardship * GameConfig.DESERTION_MAX_MONTHLY_RATE)
-	for head in households:
-		var role := store.role[head]
-		if role == Role.REFUGEE or role == Role.BANDIT:
-			continue  # 이미 떠도는 사람 (도적은 Bandits 가 따로)
-		var c := store.city_id[head]
-		var rate := maxf(rates[c], desert[c]) if role == Role.SOLDIER else rates[c]
-		if rate <= 0.0 or world.rng.randf() >= rate:
-			continue
+	var fleeing := {}
+	var households := _pick_households(world, active, rates, desert, fleeing)
+	for head in fleeing:
 		for id in households[head]:
 			if store.role[id] != Role.CHILD:
 				_become_refugee(world, id)
-		world.cities[c].count("fled", households[head].size())
+		world.cities[store.city_id[head]].count("fled", households[head].size())
+	return households
 
 
 static func _become_refugee(world: World, id: int) -> void:
@@ -206,7 +216,7 @@ func _settle(world: World) -> void:
 		chances.append(GameConfig.SETTLE_MONTHLY_RATE * edu_mult if ok else 0.0)
 	var roles := store.role
 	var alive := store.alive
-	for id in store.size():
+	for id in store.special_ids():
 		if alive[id] == 0 or roles[id] != Role.REFUGEE:
 			continue
 		var c := store.city_id[id]

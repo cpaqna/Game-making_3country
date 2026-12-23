@@ -77,7 +77,7 @@ static func exams(world: World) -> void:
 	var flat_scale := GameConfig.PATRON_FLATTERY_SCALE * 2.0  # 시험 점수는 능력치 두 개 합이라 두 배
 	var luck := GameConfig.PATRON_NOISE * 2.0
 	var pass_score := GameConfig.EXAM_PASS_SCORE
-	for id in store.size():
+	for id in store.living_ids():
 		if alive[id] == 0:
 			continue
 		var c := city_of[id]
@@ -258,7 +258,7 @@ static func promote_by_merit(world: World) -> void:
 	var ranks := store.rank
 	var merits := store.merits
 	var city_of := store.city_id
-	for id in store.size():
+	for id in store.special_ids():
 		if alive[id] == 0 or roles[id] != Role.SOLDIER:
 			continue
 		soldiers[city_of[id]] += 1
@@ -337,24 +337,35 @@ static func recommend_in(world: World, city: CityData) -> int:
 	# 용인술이 낮은 군주에게는 숨은 인재 대신 아첨꾼이 천거됨 (2026-12-22, Patronage)
 	var j := Patronage.judgment(world, city.realm)
 	var flatterers := rng_pick_flatterer(world, j)
-	for id in store.size():
-		if store.alive[id] == 0 or store.city_id[id] != city.id or store.army_id[id] >= 0:
+	# [속도] 성마다 부르므로 배열을 지역 변수로
+	var alive := store.alive
+	var army_id := store.army_id
+	var origin := store.origin
+	var gender := store.gender
+	var flattery := store.flattery
+	var potential := store.potential
+	var roles := store.role
+	var rank := store.rank
+	var birth_day := store.birth_day
+	var city_id := store.city_id
+	for id in store.resident_ids(city.id):
+		if alive[id] == 0 or city_id[id] != city.id or army_id[id] >= 0:
 			continue
-		if store.origin[id] != Origin.NONE or store.gender[id] != Gender.MALE:
+		if origin[id] != Origin.NONE or gender[id] != Gender.MALE:
 			continue  # 관직은 남성만 (RoleAllocator 규칙과 같음)
 		var w := 0.0
 		if flatterers:
-			if store.flattery[id] < GameConfig.PATRON_FLATTERER_MIN:
+			if flattery[id] < GameConfig.PATRON_FLATTERER_MIN:
 				continue
-			w = pow(store.flattery[id] - GameConfig.PATRON_FLATTERER_MIN + 1.0, 2.0)
+			w = pow(flattery[id] - GameConfig.PATRON_FLATTERER_MIN + 1.0, 2.0)
 		else:
-			if store.potential[id] < GameConfig.RECOMMEND_MIN_POTENTIAL:
+			if potential[id] < GameConfig.RECOMMEND_MIN_POTENTIAL:
 				continue
-			w = pow(store.potential[id] - GameConfig.RECOMMEND_MIN_POTENTIAL + 1.0, 2.0)
-		var r := store.role[id]
-		if not (r == Role.FARMER or (r == Role.SOLDIER and store.rank[id] <= Rank.SQUAD_LEADER)):
+			w = pow(potential[id] - GameConfig.RECOMMEND_MIN_POTENTIAL + 1.0, 2.0)
+		var r := roles[id]
+		if not (r == Role.FARMER or (r == Role.SOLDIER and rank[id] <= Rank.SQUAD_LEADER)):
 			continue
-		if store.birth_day[id] > young or store.birth_day[id] <= old:
+		if birth_day[id] > young or birth_day[id] <= old:
 			continue
 		ids.append(id)
 		weights.append(w)

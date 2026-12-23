@@ -23,7 +23,7 @@ static func give_start(world: World) -> void:
 	soldiers.resize(world.cities.size())
 	soldiers.fill(0)
 	var store := world.store
-	for id in store.size():
+	for id in store.special_ids():
 		if store.alive[id] == 1 and store.role[id] == PopulationStore.Role.SOLDIER:
 			soldiers[store.city_id[id]] += 1
 	for city in world.cities:

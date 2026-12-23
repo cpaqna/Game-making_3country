@@ -42,7 +42,7 @@ static func by_city(world: World) -> Array:
 	var alive := store.alive
 	var roles := store.role
 	var city_of := store.city_id
-	for id in store.size():
+	for id in store.special_ids():
 		if alive[id] == 1 and roles[id] == PopulationStore.Role.BANDIT:
 			out[city_of[id]].append(id)
 	return out

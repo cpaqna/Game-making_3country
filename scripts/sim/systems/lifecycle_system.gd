@@ -21,6 +21,7 @@ func get_system_name() -> String:
 func on_year_start(world: World) -> void:
 	for city in world.cities:
 		city.roll_yearly_counts()
+	world.store.compact_lists()  # 한 해 동안 죽거나 이사 간 사람을 명단에서 지움
 
 
 func on_day(world: World) -> void:

@@ -58,7 +58,7 @@ var birth_day := PackedInt32Array()     # 태어난 날 (게임 시작일 = 0, �
 var spouse_id := PackedInt32Array()     # 배우자 ID (없으면 -1)
 var father_id := PackedInt32Array()     # 아버지 ID (모르면 -1)
 var mother_id := PackedInt32Array()     # 어머니 ID (모르면 -1)
-var city_id := PackedByteArray()        # 사는 도시 번호
+var city_id := PackedInt32Array()       # 사는 도시 번호 (한 바이트면 성을 256곳까지만 넣을 수 있어 4바이트로, 2026-12-23)
 var role := PackedByteArray()           # 직업 (Role)
 var rank := PackedByteArray()           # 계급 (Rank)
 var role_since := PackedInt32Array()    # 지금 직업을 시작한 날 (전환 적응 기간 계산용)
@@ -86,11 +86,62 @@ var morale := PackedByteArray()         # 사기 (0~150, 100 = 보통)
 var potential := PackedByteArray()      # 잠재력 (0~100). 능력치가 자랄 수 있는 한계
 var merits := PackedInt32Array()        # 공적
 var origin := PackedByteArray()         # 출신 (Origin): 과거 문과·무과, 특채로 뽑혔는지 (인재 시스템)
-var home_city := PackedByteArray()      # 출신지: 태어난(처음 명부에 오른) 도시 번호. 이사·유민이 돼도 그대로
+var home_city := PackedInt32Array()     # 출신지: 태어난(처음 명부에 오른) 도시 번호. 이사·유민이 돼도 그대로
 var loyalty := PackedByteArray()        # 지금 섬기는 군주(사는 성의 세력)에 대한 충성 0~100 (문관·장교에게 뜻이 있음, Loyalty, 2026-12-22)
 
 ## 현재 살아 있는 사람 수 (매번 세지 않도록 따로 기록)
 var alive_count := 0
+
+# ─────────────────────────────────────────────
+# 명단 (2026-12-23 속도 개선, IdList). 전체 줄(죽은 사람 포함)을 훑는 대신 이 명단만 훑습니다.
+# 죽거나 이사 간 사람이 잠시 남아 있을 수 있으니 alive·city_id·role 은 꼭 다시 확인하세요.
+# 직업·도시를 set_role / set_city 가 아닌 배열로 직접 바꾸면 명단에서 빠지므로 안 됩니다.
+# ─────────────────────────────────────────────
+
+var _living := IdList.new()             # 산 사람 모두
+var _special := IdList.new()            # 문관·병사·유민·도적 (아동·백성이 아닌 사람)
+var _by_city: Array[IdList] = []        # 성마다 사는 사람 (출정 중인 사람도 고향 성에 있음)
+
+
+## 산 사람 ID (작은 번호부터)
+func living_ids() -> PackedInt32Array:
+	return _living.ids()
+
+
+## 문관·병사·유민·도적 ID (작은 번호부터). 아동·백성은 없음
+func special_ids() -> PackedInt32Array:
+	return _special.ids()
+
+
+## 이 성에 사는 사람 ID (작은 번호부터)
+func resident_ids(city: int) -> PackedInt32Array:
+	return _city_list(city).ids()
+
+
+func _city_list(city: int) -> IdList:
+	while _by_city.size() <= city:
+		_by_city.append(IdList.new())
+	return _by_city[city]
+
+
+## 명단에 남은 죽은 사람·이사 간 사람·백성으로 돌아간 사람을 지웁니다. (해마다 1월 1일 LifecycleSystem)
+func compact_lists() -> void:
+	var living := PackedInt32Array()
+	var special := PackedInt32Array()
+	var homes: Array[PackedInt32Array] = []
+	for c in _by_city.size():
+		homes.append(PackedInt32Array())
+	for id in _living.ids():
+		if alive[id] == 0:
+			continue
+		living.append(id)
+		homes[city_id[id]].append(id)
+		if role[id] >= Role.OFFICIAL:
+			special.append(id)
+	_living.replace(living)
+	_special.replace(special)
+	for c in _by_city.size():
+		_by_city[c].replace(homes[c])
 
 
 # ─────────────────────────────────────────────
@@ -135,6 +186,8 @@ func add_person(p_name: String, p_gender: int, p_birth_day: int, p_city: int) ->
 	home_city.append(p_city)
 	loyalty.append(GameConfig.START_LOYALTY)
 	alive_count += 1
+	_living.add(id)
+	_city_list(p_city).add(id)
 	return id
 
 
@@ -220,6 +273,8 @@ func add_stat_experience(id: int, stat: int, amount: float) -> void:
 ## 직업을 바꿉니다. since_day 는 새 직업을 시작한 날 (생략하면 '오래전' = 적응 완료로 봄)
 func set_role(id: int, new_role: int, since_day: int = LONG_AGO) -> void:
 	role[id] = new_role
+	if new_role >= Role.OFFICIAL:  # 문관·병사·유민·도적
+		_special.add(id)
 	role_since[id] = since_day
 
 
@@ -229,6 +284,7 @@ func set_rank(id: int, new_rank: int) -> void:
 
 func set_city(id: int, new_city: int) -> void:
 	city_id[id] = new_city
+	_city_list(new_city).add(id)
 
 
 ## 군대에 넣거나(군대 번호) 빼기(-1)

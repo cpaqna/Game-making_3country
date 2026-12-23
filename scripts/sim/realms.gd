@@ -96,48 +96,11 @@ static func set_player_realm(world: World, realm_id: int) -> void:
 		world.player_realm = realm_id
 
 
-## 길을 따라 a → b 로 가는 가장 짧은(행군 일수 합이 가장 적은) 도시 순서. 갈 수 없으면 빈 배열
-## (다익스트라 방식: 가까운 도시부터 하나씩 확정해 나감. 도시가 15곳뿐이라 단순하게 씀)
+## 길을 따라 a → b 로 가는 가장 짧은(행군 일수 합이 가장 적은) 도시 순서. 갈 수 없으면 빈 배열 (계산은 RouteFinder)
 ## through_realm 을 주면 중간에 지나는 도시는 그 세력 도시만 씀 (수송대가 적 도시를 지나지 않게)
-## avoid 에 도시 ID 를 키로 넣으면 그 도시는 지나가지 않음 (상단이 전쟁 중인 세력 도시를 피함)
 const ANY_REALM := -99
-static func find_path(world: World, a: int, b: int, through_realm: int = ANY_REALM, avoid: Dictionary = {}) -> Array[int]:
-	var n := world.cities.size()
-	var dist: Array[int] = []
-	var prev: Array[int] = []
-	var done: Array[bool] = []
-	for i in n:
-		dist.append(1 << 30)
-		prev.append(-1)
-		done.append(false)
-	dist[a] = 0
-	for _step in n:
-		var best := -1
-		for i in n:
-			if not done[i] and (best < 0 or dist[i] < dist[best]):
-				best = i
-		if best < 0 or dist[best] >= 1 << 30:
-			break
-		done[best] = true
-		if best == b:
-			break
-		for nb in world.cities[best].neighbors:
-			if through_realm != ANY_REALM and nb != b and world.cities[nb].realm != through_realm:
-				continue
-			if nb != b and avoid.has(nb):
-				continue
-			var d := dist[best] + travel_days(world, best, nb)
-			if d < dist[nb]:
-				dist[nb] = d
-				prev[nb] = best
-	var path: Array[int] = []
-	if dist[b] >= 1 << 30:
-		return path
-	var c := b
-	while c != -1:
-		path.push_front(c)
-		c = prev[c]
-	return path
+static func find_path(world: World, a: int, b: int, through_realm: int = ANY_REALM) -> Array[int]:
+	return world.routes.find(world, a, b, through_realm)
 
 
 ## 길 순서대로 갈 때 걸리는 행군 일수 합

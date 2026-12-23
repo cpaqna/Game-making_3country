@@ -38,7 +38,7 @@ static func find_heir(world: World, realm: RealmData) -> int:
 	var brother := -1
 	var best := -1
 	var best_score := -1.0
-	for id in store.size():
+	for id in store.living_ids():
 		if store.alive[id] == 0 or rulers.has(id):
 			continue
 		if world.cities[store.city_id[id]].realm != realm.id:

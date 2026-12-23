@@ -39,7 +39,7 @@ static func summarize(world: World, only_city: int = -1) -> Array[Dictionary]:
 	var rank_counts := PackedInt32Array(); rank_counts.resize(n * 6)
 	var adult_list := PackedInt32Array()  # 성인 ID (능력치 평균은 아래에서 따로 한 열씩 계산)
 
-	for id in store.size():
+	for id in store.resident_ids(only_city) if only_city >= 0 else store.living_ids():
 		if alive[id] == 0:
 			continue
 		var c := city_of[id]

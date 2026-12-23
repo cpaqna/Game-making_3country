@@ -144,9 +144,8 @@ static func find_tile(m: CityMap, place: String) -> Vector2i:
 	var last := maxi(m.width, m.height) / 2
 	for r in range(first, last + 1):
 		for dy in range(-r, r + 1):
-			for dx in range(-r, r + 1):
-				if maxi(absi(dx), absi(dy)) != r:
-					continue  # 고리 테두리만
+			# 고리 테두리만: 맨 위·아래 줄은 모든 칸, 나머지 줄은 왼쪽·오른쪽 끝 두 칸
+			for dx in range(-r, r + 1, 1 if absi(dy) == r else maxi(2 * r, 1)):
 				var x := m.center.x + dx
 				var y := m.center.y + dy
 				if ConstructionSystem.placement_problem(m, x, y, place) == "":

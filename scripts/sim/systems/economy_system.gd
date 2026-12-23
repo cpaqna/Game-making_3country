@@ -112,7 +112,7 @@ static func take_census(world: World) -> void:
 	var officer_rank := PopulationStore.Rank.CENTURION
 
 	var army := store.army_id
-	for id in store.size():
+	for id in store.living_ids():
 		if alive[id] == 0:
 			continue
 		if army[id] >= 0:
@@ -226,7 +226,7 @@ func _apply_month_end(world: World) -> void:
 	var caps := store.stat_caps  # 읽기만 함 (돌려놓을 필요 없음)
 	var stat_count := PopulationStore.STAT_COUNT
 
-	for id in store.size():
+	for id in store.living_ids():
 		if alive[id] == 0:
 			continue
 		var r := roles[id]

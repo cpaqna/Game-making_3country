@@ -18,6 +18,8 @@ var realms: Array[RealmData] = []
 var roads: Array[Vector2i] = []
 ## 배로 갈 수 있는 물길: Vector2i(작은 도시 ID, 큰 도시 ID) → 물길 이름 (data/waterways.json, Phase 4-⑤)
 var waterways := {}
+## 길 찾기 (한 번 찾은 길을 기억함, 2026-12-23)
+var routes := RouteFinder.new()
 ## 플레이어가 맡은 세력 ID (내정·출정 창에는 이 세력 도시만 나옴)
 var player_realm := 0
 ## 움직이는 군대와 벌어지는 전투 (Phase 4-③)
