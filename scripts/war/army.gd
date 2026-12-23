@@ -48,6 +48,8 @@ enum Kind {
 var id := 0
 var realm := RealmData.NONE
 var home_city := 0
+## 고향을 떠난 날 (RoleAllocator: 막 떠난 군대의 자리는 바로 메우지 않음)
+var left_on := 0
 var target_city := 0
 var mission := Mission.ATTACK
 ## 도착하면 포위하지 않고 바로 강습할지 (기본은 포위, Blockades)

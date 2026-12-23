@@ -114,14 +114,17 @@ static func monthly(world: World) -> void:
 
 ## 포로들을 원래 세력의 가장 가까운 도시로 돌려보냄
 static func _release_all(world: World, list: Array[Dictionary]) -> void:
+	var touched := {}  # 사람 수가 바뀐 성
 	for p in list:
 		var pid := int(p.pid)
+		touched[world.store.city_id[pid]] = true
 		var home := _nearest_city(world, int(p.origin), world.cities[world.store.city_id[pid]].world_pos)
 		if home >= 0:
 			world.store.set_city(pid, home)
+			touched[home] = true
 			_restore(world, p)
 		world.diplomacy.prisoners.erase(p)
-	EconomySystem.take_census(world)
+	EconomySystem.take_census(world, touched.keys())
 
 
 ## 다시 병사(원래 계급)로

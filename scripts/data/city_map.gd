@@ -113,7 +113,10 @@ func is_riverside(x: int, y: int) -> bool:
 
 ## 구조물 종류별 칸 수를 셉니다. 결과: {구조물 번호: 칸 수}
 func count_structures() -> Dictionary:
+	# [속도] 칸을 하나씩 세지 않고, 종류마다 배열의 빠른 세기(count)를 씀 (2026-12-23)
 	var result := {}
-	for s in structure:
-		result[s] = result.get(s, 0) + 1
+	for s in STRUCTURE_NAMES.size():
+		var n := structure.count(s)
+		if n > 0:
+			result[s] = n
 	return result

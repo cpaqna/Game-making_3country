@@ -36,13 +36,15 @@ var map_settings: Dictionary = {}
 ## 내정 창에서 바꾸며, RoleAllocator 가 실제 인원을 맞춰 줍니다.
 var role_targets := {"soldier": 0.0, "official": 0.0}
 
-## 월간 인구 조사 결과 (EconomySystem 이 매달 1일 갱신). 매일 생산량 계산에 씀
+## 월간 인구 조사 결과 (EconomySystem 이 결산일마다 갱신). 매일 생산량 계산에 씀
 ## population(인구), adults(성인), farm_power(백성 농업력 합), farmers(백성 수),
 ## soldiers(병사 수), officers(무관 = 백부장 이상 병사), officials(문관 수), official_admin(문관 행정력 합),
 ## refugees(유민 수), corvee(그달 노역에 나간 인원 어림), labor_power(노역 작업력 합, 공사에 씀),
 ## soldier_might(병사 평균 무력 = 훈련도), soldier_morale(병사 평균 사기, 100 = 보통)
+## corvee_men·labor_full·farm_of_corvee·farm_full: 노역 비율을 곱하기 전 값 (매달 1일 EconomySystem.apply_corvee 가 그달 비율을 곱함)
 var census := {"population": 0, "adults": 0, "farm_power": 0.0, "farmers": 0,
 		"soldiers": 0, "officers": 0, "officials": 0, "official_admin": 0.0, "refugees": 0, "corvee": 0, "labor_power": 0.0,
+		"farm_full": 0.0, "farm_of_corvee": 0.0, "corvee_men": 0, "labor_full": 0.0,
 		"soldier_might": 0.0, "soldier_morale": 100.0}
 
 ## 배 수 (강가 도시만, 물길 수송용). 군주 식량을 많이 들여 나루터에서 만듦 (Boats, 2026-12-22)
@@ -88,7 +90,11 @@ var daily := {"food_in": 0.0, "food_out": 0.0, "food_spoiled": 0.0, "work": 0.0}
 var tax_rate := GameConfig.TAX_DEFAULT
 ## 먹고살 세율: 백성이 딱 먹고살 만큼 남기는 세율 (시작 세율, 세율 효과의 기준. Taxation)
 var subsistence_tax := GameConfig.TAX_DEFAULT
-## 이번 달에 비축 식량이 바닥났던 날 수 (병사·문관이 굶고 봉록도 못 받음)
+## 월간 결산일 (1~30): 이 성의 인구 조사·경험치·출산·유민 등을 하는 날 (SettleDays 가 정함)
+var settle_day := 1
+## 지난 결산을 한 날짜 (굶은 날 비율을 셀 때 며칠 만의 결산인지 알려고)
+var settled_on := 0
+## 이번 달(지난 결산 뒤)에 비축 식량이 바닥났던 날 수 (병사·문관이 굶고 봉록도 못 받음)
 var starving_days := 0
 ## 지난달 비축 식량이 바닥난 날 비율 (0~1). 병사·문관이 굶음
 var last_month_hunger := 0.0
@@ -104,7 +110,7 @@ var work_factor := 1.0
 var military_hardship := 0.0
 ## 적에게 둘러싸여 있는지 (포위·강습 중). Blockades 가 매일 적어 둠 → Taxation 이 성 밖 수확을 끊고 백성도 비축을 나눠 먹음
 var blockaded := false
-## 지난달 1일의 비축 식량 (비축이 줄고 있는지 보려고)
+## 지난 결산일의 비축 식량 (비축이 줄고 있는지 보려고)
 var last_month_food := 0.0
 ## 백성 집집의 곡식 (성마다 한 값, 2026-12-22 사용자: 군주의 비축(food)과 백성의 식량을 나눔).
 ## 세후 식량이 남으면 쌓이고(집 저장 한도 home_food_capacity) 모자라면 먼저 꺼내 먹음. 군주 비축이 바닥나도 백성은 이것으로 먹음

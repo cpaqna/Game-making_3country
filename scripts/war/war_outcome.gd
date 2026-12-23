@@ -112,8 +112,8 @@ static func enter_city(world: World, army: Army, city_id: int) -> void:
 	city.food += army.food
 	army.food = 0.0
 	army.state = Army.State.DONE
-	# 사람이 옮겨졌으니 인구 조사를 다시 함 (모든 도시. 가끔 있는 일이라 괜찮음)
-	EconomySystem.take_census(world)
+	# 사람이 옮겨졌으니 이 성과 짐꾼이 돌아간 성의 인구 조사를 다시 함 (다른 성은 제 결산일에)
+	EconomySystem.take_census(world, [city_id] if home == city_id else [city_id, home])
 
 
 ## 진 군대가 물러날 도시: 고향이 아직 내 것이면 고향, 아니면 길로 갈 수 있는 가장 가까운 내 도시 (없으면 -1)

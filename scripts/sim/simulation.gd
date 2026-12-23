@@ -36,11 +36,14 @@ func step_day() -> void:
 	world.today += 1
 	var new_month := world.get_day_of_month() == 1
 	var new_year := new_month and world.get_month() == 1
+	var due := SettleDays.due_today(world)  # 오늘 월간 결산을 하는 성들 (성마다 날이 다름)
 	for system in _systems:
 		if new_year:
 			system.on_year_start(world)
 		if new_month:
 			system.on_month_start(world)
+		if not due.is_empty():
+			system.on_city_month(world, due)
 		system.on_day(world)
 	day_passed.emit(world.today)
 

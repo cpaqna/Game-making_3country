@@ -2,9 +2,9 @@ class_name FamilySystem
 extends SimSystem
 ## 결혼과 출산을 처리합니다. (설계서 2-B 결혼과 출산 - 세대 교체와 인구 절벽)
 ##
-## - 매년 1월 1일: 도시마다 16~40세 미혼 남녀를 짝지어 줌.
+## - 매년 1월, 성마다 결산일(SettleDays)에: 16~40세 미혼 남녀를 짝지어 줌.
 ##   결혼 시장에 나오는 비율은 치안에 비례 (치안이 낮으면 혼인율 하락)
-## - 매달 1일: 16~42세 기혼 여성이 일정 확률로 아이를 낳음.
+## - 매달 결산일: 16~42세 기혼 여성이 일정 확률로 아이를 낳음.
 ##   확률은 치안에 비례. 아이는 아버지 성을 물려받고, 부모 잠재력 일부를 이어받음.
 ##
 ## 전쟁으로 청장년 남성이 많이 죽으면 → 짝이 부족해 혼인이 줄고 → 출산이 줄어서
@@ -19,12 +19,10 @@ func get_system_name() -> String:
 	return "결혼·출산"
 
 
-func on_year_start(world: World) -> void:
-	_match_marriages(world)
-
-
-func on_month_start(world: World) -> void:
-	_births(world)
+func on_city_month(world: World, city_ids: PackedInt32Array) -> void:
+	if world.get_month() == 1:
+		_match_marriages(world, city_ids)
+	_births(world, city_ids)
 
 
 ## 치안이 혼인·출산에 주는 배율. 치안 50 → 1.0배, 100 → 1.5배, 0 → 0.5배
@@ -43,10 +41,9 @@ static func food_factor(city: CityData) -> float:
 # ─────────────────────────────────────────────
 
 ## 도시별로 결혼 후보를 모아 나이순으로 줄 세우고, 같은 순번끼리 짝짓습니다.
-func _match_marriages(world: World) -> void:
+func _match_marriages(world: World, city_ids: PackedInt32Array) -> void:
 	var store := world.store
 	var rng := world.rng
-	var n_cities := world.cities.size()
 	var men: Array = []    # men[도시] = [Vector2i(생일, ID), ...]
 	var women: Array = []
 	var rates := PackedFloat32Array()
@@ -56,25 +53,33 @@ func _match_marriages(world: World) -> void:
 		rates.append(clampf(GameConfig.BASE_YEARLY_MARRIAGE_RATE * c.security / 100.0 * food_factor(c)
 				* Facilities.crowding_factor(c), 0.0, 1.0))
 
-	for id in store.size():
-		if store.alive[id] == 0 or store.spouse_id[id] != NO_ID:
+	var alive := store.alive
+	var gender := store.gender
+	var spouse_id := store.spouse_id
+	var city_id := store.city_id
+	var role := store.role
+	var birth_day := store.birth_day
+	var youngest := world.today - GameConfig.MARRIAGE_MIN_AGE * GameConfig.DAYS_PER_YEAR
+	var oldest := world.today - (GameConfig.MARRIAGE_MAX_AGE + 1) * GameConfig.DAYS_PER_YEAR
+	for id in store.people_of(city_ids):
+		if alive[id] == 0 or spouse_id[id] != NO_ID:
 			continue
-		var role := store.role[id]
-		if role == PopulationStore.Role.REFUGEE or role == PopulationStore.Role.BANDIT:
+		var r := role[id]
+		if r == PopulationStore.Role.REFUGEE or r == PopulationStore.Role.BANDIT:
 			continue  # 떠도는 유민은 정착하기 전까지 결혼하지 않음
-		var age := store.get_age(id, world.today)
-		if age < GameConfig.MARRIAGE_MIN_AGE or age > GameConfig.MARRIAGE_MAX_AGE:
+		var b := birth_day[id]
+		if b > youngest or b <= oldest:
 			continue
-		var c := store.city_id[id]
+		var c := city_id[id]
 		if rng.randf() >= rates[c]:
 			continue
-		var entry := Vector2i(store.birth_day[id], id)
-		if store.gender[id] == Gender.MALE:
+		var entry := Vector2i(birth_day[id], id)
+		if gender[id] == Gender.MALE:
 			men[c].append(entry)
 		else:
 			women[c].append(entry)
 
-	for c in n_cities:
+	for c in city_ids:
 		men[c].sort()
 		women[c].sort()
 		var pairs := mini(men[c].size(), women[c].size())
@@ -87,7 +92,7 @@ func _match_marriages(world: World) -> void:
 # 출산
 # ─────────────────────────────────────────────
 
-func _births(world: World) -> void:
+func _births(world: World, city_ids: PackedInt32Array) -> void:
 	var store := world.store
 	var rng := world.rng
 	# 도시별 이번 달 출산 확률을 미리 계산
@@ -98,17 +103,25 @@ func _births(world: World) -> void:
 
 	# 이번 달에 태어날 아이를 먼저 모은 뒤 한꺼번에 추가합니다.
 	# (돌고 있는 목록에 바로 추가하면 방금 태어난 아이까지 검사하게 됨)
+	# [속도] 백만 명을 훑으므로 배열을 지역 변수로 꺼내 씀. 나이는 생일 범위로 바로 비교
+	var alive := store.alive
+	var gender := store.gender
+	var spouse_id := store.spouse_id
+	var city_id := store.city_id
+	var birth := store.birth_day
+	var youngest := world.today - GameConfig.BIRTH_MIN_AGE * GameConfig.DAYS_PER_YEAR
+	var oldest := world.today - (GameConfig.BIRTH_MAX_AGE + 1) * GameConfig.DAYS_PER_YEAR
 	var mothers := PackedInt32Array()
-	for id in store.size():
-		if store.alive[id] == 0 or store.gender[id] != Gender.FEMALE:
+	for id in store.people_of(city_ids):
+		if alive[id] == 0 or gender[id] != Gender.FEMALE:
 			continue
-		var husband := store.spouse_id[id]
+		var husband := spouse_id[id]
 		if husband == NO_ID:
 			continue
-		var age := store.get_age(id, world.today)
-		if age < GameConfig.BIRTH_MIN_AGE or age > GameConfig.BIRTH_MAX_AGE:
+		var b := birth[id]
+		if b > youngest or b <= oldest:
 			continue
-		if rng.randf() < chances[store.city_id[id]]:
+		if rng.randf() < chances[city_id[id]]:
 			mothers.append(id)
 
 	for mother in mothers:

@@ -54,7 +54,7 @@ func rebuild() -> void:
 		_add_city(city)
 	if not any:
 		var l := Label.new()
-		l.text = "기다리는 과거가 없습니다. 과거는 해마다 %d월 1일에 치릅니다." % GameConfig.EXAM_MONTH
+		l.text = "기다리는 과거가 없습니다. 과거는 해마다 %d월, 성마다 결산일에 치릅니다." % GameConfig.EXAM_MONTH
 		add_child(l)
 
 

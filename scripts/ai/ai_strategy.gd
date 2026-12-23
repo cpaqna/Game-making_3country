@@ -29,7 +29,7 @@ static func update_wisdom(world: World) -> void:
 	var judge := PackedFloat32Array()
 	for realm in world.realms:
 		judge.append(Patronage.judgment(world, realm.id))
-	for id in store.size():
+	for id in store.special_ids():
 		if alive[id] == 0 or role[id] != PopulationStore.Role.OFFICIAL or army[id] >= 0:
 			continue
 		if not Loyalty.counsels(store, id):

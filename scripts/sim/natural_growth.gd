@@ -63,9 +63,9 @@ static func set_pasture_limit(city: CityData) -> void:
 	city.pasture_limit = maxi(int(city.farm_limit * city.horse_breed * GameConfig.PASTURE_LIMIT_PER_BREED), 1)
 
 
-## 매달: 모자란 건물을 조금씩 생기게 함
-static func monthly(world: World) -> void:
-	for city in world.cities:
+## 매달 결산일: 모자란 건물을 조금씩 생기게 함 (city_ids 를 비우면 모든 성)
+static func monthly(world: World, city_ids: PackedInt32Array = PackedInt32Array()) -> void:
+	for city in world.pick_cities(city_ids):
 		if city.map == null:
 			continue
 		var c := city.census
@@ -124,31 +124,45 @@ static func _grow(city: CityData, structure: int, target: int, counts: Dictionar
 	if lack <= 0:
 		return
 	var n := maxi(ceili(lack * GameConfig.NATURAL_GROWTH_SHARE), 1)
-	for i in n:
-		var tile := Vector2i(-1, -1)
-		for place in places:
-			tile = find_tile(city.map, place)
-			if tile.x >= 0:
-				break
-		if tile.x < 0:
-			return  # 빈 땅이 없음
-		city.map.set_structure(tile.x, tile.y, structure)
-	counts[structure] = have + n
+	var built := 0
+	for place in places:
+		for tile in find_tiles(city.map, place, n - built):
+			city.map.set_structure(tile.x, tile.y, structure)
+			built += 1
+		if built >= n:
+			counts[structure] = have + n
+			return
+	# 빈 땅이 모자람 (counts 는 고치지 않음: 이번 달에는 이 구조물을 다시 보지 않음)
 
 
-## 놓을 수 있는 가장 가까운 빈 칸 (없으면 (-1, -1)). 성 중심에서 네모 고리 모양으로 넓혀 가며 찾음
+## 놓을 수 있는 가장 가까운 빈 칸 (없으면 (-1, -1))
 static func find_tile(m: CityMap, place: String) -> Vector2i:
+	var found := find_tiles(m, place, 1)
+	return found[0] if not found.is_empty() else Vector2i(-1, -1)
+
+
+## 놓을 수 있는 가까운 빈 칸 n 개까지. 성 중심에서 네모 고리 모양으로 넓혀 가며 찾음
+## (한 칸 찾을 때마다 처음부터 다시 돌지 않도록 한 번에 모음, 2026-12-23)
+static func find_tiles(m: CityMap, place: String, n: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if n <= 0:
+		return out
 	var first := 0
 	if place == "outside" or place == "riverside":
 		first = m.wall_radius + GameConfig.MOAT_GAP + 2  # 해자 바깥부터
 	var last := maxi(m.width, m.height) / 2
 	for r in range(first, last + 1):
 		for dy in range(-r, r + 1):
-			for dx in range(-r, r + 1):
-				if maxi(absi(dx), absi(dy)) != r:
-					continue  # 고리 테두리만
+			var y := m.center.y + dy
+			if y < 0 or y >= m.height:
+				continue
+			# 고리 테두리만: 맨 위·아래 줄은 모든 칸, 나머지 줄은 왼쪽·오른쪽 끝 두 칸
+			for dx in range(-r, r + 1, 1 if absi(dy) == r else maxi(2 * r, 1)):
 				var x := m.center.x + dx
-				var y := m.center.y + dy
+				if x < 0 or x >= m.width or m.structure[y * m.width + x] != S.NONE:
+					continue  # 대부분은 이미 찬 칸이라 먼저 거름
 				if ConstructionSystem.placement_problem(m, x, y, place) == "":
-					return Vector2i(x, y)
-	return Vector2i(-1, -1)
+					out.append(Vector2i(x, y))
+					if out.size() >= n:
+						return out
+	return out

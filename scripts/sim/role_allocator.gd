@@ -11,7 +11,7 @@ extends RefCounted
 ##   - 직업을 바꾼 사람은 적응 기간(GameConfig.ROLE_ADAPT_DAYS) 동안 효율이 떨어짐
 ##   - 능력치·가족은 그대로 유지 (설계서 영속성 원칙)
 ##
-## 내정 창에서 비율을 바꾸면 바로 실행되고, 매달 1일에도 실행되어 사망·성인 발현으로 생긴 빈자리를 채웁니다.
+## 내정 창에서 비율을 바꾸면 바로 실행되고, 매달 결산일에도 실행되어 사망·성인 발현으로 생긴 빈자리를 채웁니다.
 
 const Role := PopulationStore.Role
 const Gender := PopulationStore.Gender
@@ -44,7 +44,7 @@ static func set_target(world: World, city_id: int, key: String, ratio: float) ->
 			others += city.role_targets[k]
 	city.role_targets[key] = clampf(snappedf(ratio, 0.001), 0.0, maxf(MAX_TOTAL_RATIO - others, 0.0))
 	rebalance_city(world, city_id)
-	EconomySystem.take_census(world)  # 생산량 표시가 바로 바뀌도록
+	EconomySystem.take_census(world, [city_id])  # 생산량 표시가 바로 바뀌도록
 
 
 ## 지난 인구 조사 기준으로 어떤 직업이든 목표 인원과 2% 이상 차이 나면 true
@@ -69,6 +69,9 @@ static func rebalance_city(world: World, city_id: int) -> void:
 static func _group_workers(world: World, only_city: int) -> Array:
 	var groups := []
 	for c in world.cities:
+		if only_city >= 0 and c.id != only_city:
+			groups.append(null)  # 볼 필요 없는 성 (성이 천 곳이 넘어도 빠르게)
+			continue
 		var g := {"workers": 0}
 		for r in Role.values():
 			g[r] = []
@@ -78,7 +81,7 @@ static func _group_workers(world: World, only_city: int) -> Array:
 	var city_of := store.city_id
 	var roles := store.role
 	var army := store.army_id
-	for id in store.size():
+	for id in (store.resident_ids(only_city) if only_city >= 0 else store.living_ids()):
 		if alive[id] == 0 or army[id] >= 0:
 			continue  # 출정 중인 군대의 병사는 직업을 바꾸지 않음
 		var c := city_of[id]
@@ -115,6 +118,8 @@ static func _rebalance(world: World, city: CityData, by_role: Dictionary) -> voi
 			continue  # 문관 빈자리는 과거·특채로만 채움 (Talent)
 		var target := int(round(city.role_targets.get(key, 0.0) * workers))
 		var lack: int = target - by_role[rule.role].size()
+		if rule.role == Role.SOLDIER:
+			lack -= just_left(world, city.id)
 		if lack <= 0:
 			continue
 		# [속도] 백성이 수만 명이라 함수 호출 없이 배열을 직접 읽어 후보를 거릅니다.
@@ -136,6 +141,16 @@ static func _rebalance(world: World, city: CityData, by_role: Dictionary) -> voi
 		var ranked := _rank_by_fit(world, candidates, key)
 		for i in mini(lack, ranked.size()):
 			_change_role(world, ranked[i], rule.role)
+
+
+## 이 성에서 떠난 지 한 달이 안 된 군대의 병사 수. 곧 돌아올 수 있으니 그 자리는 아직 비었다고 보지 않음
+## (성마다 결산일이 달라서, 이 규칙이 없으면 출정한 며칠 뒤에 백성을 또 병사로 뽑게 됨. 2026-12-23)
+static func just_left(world: World, city_id: int) -> int:
+	var n := 0
+	for a in world.war.armies:
+		if a.home_city == city_id and not a.is_convoy() and world.today - a.left_on < GameConfig.DAYS_PER_MONTH:
+			n += a.alive_count()
+	return n
 
 
 ## 직업에 잘 맞는 순서로 정렬한 ID 목록을 돌려줍니다.

@@ -45,14 +45,18 @@ static func pick_target(battle: Battle, u: BattleUnit) -> BattleUnit:
 	var allowed := battle.reach_filter(u)
 	var best: BattleUnit = near
 	var best_score := d0 - smart * _advantage(u, near)
+	var max_gain := smart * (GameConfig.TACTIC_FLANK_BONUS + GameConfig.TACTIC_WEAK_BONUS \
+			+ GameConfig.TACTIC_ARCHER_BONUS * (2.0 if u.cavalry else 1.0))
 	for e: BattleUnit in battle.grid.query(u.pos, reach):
 		if e.side == u.side or not e.is_on_field() or e == near:
 			continue
+		var d := u.pos.distance_to(e.pos)
+		if d - max_gain >= best_score:
+			continue  # 이점을 모두 얻어도 지금 고른 적보다 못함 (계산을 건너뜀, 2026-12-23)
 		if not (e.is_fighting() or e.state == State.RETREAT):
 			continue
 		if allowed.is_valid() and not allowed.call(e):
 			continue
-		var d := u.pos.distance_to(e.pos)
 		var score := d - smart * _advantage(u, e)
 		if score < best_score:
 			best_score = score

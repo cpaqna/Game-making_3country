@@ -65,7 +65,7 @@ static func build(world: World, city_id: int, n: int, side: int) -> Array[Battle
 	var young := world.today - GameConfig.MILITIA_MIN_AGE * GameConfig.DAYS_PER_YEAR
 	var old := world.today - (GameConfig.MILITIA_MAX_AGE + 1) * GameConfig.DAYS_PER_YEAR
 	var ids: Array[int] = []
-	for id in store.size():
+	for id in store.resident_ids(city_id):  # 그 성 명단만 훑음 (2026-12-23 속도)
 		if store.alive[id] == 1 and store.city_id[id] == city_id and store.role[id] == Role.FARMER \
 				and store.army_id[id] < 0 and store.gender[id] == PopulationStore.Gender.MALE \
 				and store.birth_day[id] <= young and store.birth_day[id] > old:

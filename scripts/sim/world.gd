@@ -18,6 +18,8 @@ var realms: Array[RealmData] = []
 var roads: Array[Vector2i] = []
 ## 배로 갈 수 있는 물길: Vector2i(작은 도시 ID, 큰 도시 ID) → 물길 이름 (data/waterways.json, Phase 4-⑤)
 var waterways := {}
+## 길 찾기 (한 번 찾은 길을 기억함, 2026-12-23)
+var routes := RouteFinder.new()
 ## 플레이어가 맡은 세력 ID (내정·출정 창에는 이 세력 도시만 나옴)
 var player_realm := 0
 ## 움직이는 군대와 벌어지는 전투 (Phase 4-③)
@@ -28,6 +30,9 @@ var diplomacy := DiplomacyState.new()
 var bonds := {}
 ## 등용을 거절하고 은거한 문관·장교: 사람 ID → {"civil": 문관이었는지, "refused": 거절한 세력}
 var recluses := {}
+## 유민 가구가 마지막으로 다른 성으로 옮긴 날: 가장 ID → 날짜 (MigrationSystem). 성마다 결산일이 달라서,
+## 이 기록이 없으면 한 가구가 하루에 한 성씩 연달아 떠돌게 됨. 한 달에 한 번만 옮김 (2026-12-23)
+var moved_on := {}
 var today := 0
 ## 성마다 오늘 날씨 (Weather.Kind, 매일 WeatherSystem. 비어 있으면 모두 맑음)
 var weather := PackedByteArray()
@@ -56,6 +61,8 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 	Horses.give_start(w)
 	EconomySystem.take_census(w)
 	NaturalGrowth.anchor_to_history(w)  # 땅 한계를 140년 호구에 맞춤 (2026-12-21)
+	if city_limit <= 0:
+		SettleDays.assign(w)  # 성마다 월간 결산일을 나눔 (2026-12-23). 시험장은 모두 1일
 	Taxation.init_rates(w)  # 성마다 백성이 딱 먹고살 만큼의 세율로 시작 (사용자 결정 2026-12-13)
 	return w
 
@@ -66,6 +73,16 @@ func add_person(p_name: String, p_gender: int, p_birth_day: int, p_city: int) ->
 	var id := store.add_person(p_name, p_gender, p_birth_day, p_city)
 	birthdays.add(id, p_birth_day)
 	return id
+
+
+## 성 번호 목록 → 성 목록. 비어 있으면 모든 성
+func pick_cities(city_ids: PackedInt32Array) -> Array[CityData]:
+	if city_ids.is_empty():
+		return cities
+	var out: Array[CityData] = []
+	for id in city_ids:
+		out.append(cities[id])
+	return out
 
 
 func get_year() -> int:

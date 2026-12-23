@@ -45,7 +45,7 @@ static func on_capture(world: World, city_id: int, old_realm: int, new_realm: in
 	var rulers := _ruler_ids(world)
 	var old_cities: Array[int] = Realms.cities_of(world, old_realm) if old_realm >= 0 else ([] as Array[int])
 	var ids := PackedInt32Array()
-	for id in store.size():
+	for id in store.resident_ids(city_id):
 		if store.alive[id] == 1 and store.city_id[id] == city_id and store.army_id[id] < 0 \
 				and is_officer(store, id) and not rulers.has(id):
 			ids.append(id)
@@ -107,7 +107,7 @@ static func monthly(world: World) -> void:
 	var loyal := store.loyalty
 	var bonds := world.bonds
 	var leaving := PackedInt32Array()  # 주군에게 떠날 사람 (반복문 뒤에 옮김)
-	for id in store.size():
+	for id in store.special_ids():
 		if alive[id] == 0 or army[id] >= 0:
 			continue
 		var r := role[id]

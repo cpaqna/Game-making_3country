@@ -27,6 +27,7 @@ static func city_brief(world: World, city_id: int) -> String:
 		["교화", str(int(city.education))],
 		["세율", "%d%% %s" % [roundi(city.tax_rate * 100), S.dim("(먹고살 %d%%)" % roundi(city.subsistence_tax * 100))]],
 		["살림", _pct_color(city.civil_food_ratio)],
+		["결산일", "매달 %d일" % city.settle_day],
 		["백성 곡식", "%s일분" % comma(int(city.civil_food / maxf(city.daily.get("civil_need", 0.0), 1.0)))],
 	])
 	t += _alerts(city)
@@ -85,7 +86,7 @@ static func city_text(world: World, city: CityData, s: Dictionary) -> String:
 		["십인장", s.ranks[R.SQUAD_LEADER]], ["문관", s.ranks[R.OFFICIAL]]], 3)
 	t += S.section("성인 평균 능력치")
 	var stats := []
-	for i in PopulationStore.STAT_NAMES.size():
+	for i in s.avg_stats.size():  # 앞의 여섯 가지만 (용인술·아첨은 화면에 보이지 않음)
 		stats.append([PopulationStore.STAT_NAMES[i], "%.1f" % s.avg_stats[i]])
 	t += S.kv(stats, 3)
 	return t

@@ -1,0 +1,77 @@
+class_name RouteFinder
+extends RefCounted
+## 도시 사이의 가장 짧은 길(행군 일수 합이 가장 적은 길)을 찾습니다. (2026-12-23 속도 개선, Realms.find_path 가 부름)
+##
+## 다익스트라 방식: 출발 도시에서 가까운 도시부터 하나씩 확정해 나갑니다.
+##   - 아무 세력 땅이나 지나는 길: 길과 도시는 움직이지 않으므로, 출발 도시마다 모든 도시까지의 길을
+##     한 번에 계산해 기억해 둡니다. 두 번째부터는 바로 꺼내 씁니다.
+##   - 한 세력 땅만 지나는 길: 땅 주인이 바뀌므로 그때그때 계산합니다. 목적지를 찾으면 바로 멈춥니다.
+## 일수가 같으면 번호가 작은 도시를 먼저 확정하므로 결과가 늘 같습니다.
+
+const FAR := 1 << 30
+const CITY_BITS := 20  # 대기 줄 값 = 일수 × 2^20 + 도시 번호 (정렬하면 일수 → 번호 순)
+const CITY_MASK := (1 << CITY_BITS) - 1
+
+var _trees := {}  # 출발 도시 → 도시마다 바로 앞 도시 (PackedInt32Array, 닿지 못하면 -1)
+var _days := {}   # 도시 → 이웃마다 행군 일수 (neighbors 와 같은 순서)
+
+
+func find(world: World, a: int, b: int, through_realm: int) -> Array[int]:
+	var prev: PackedInt32Array
+	if through_realm == Realms.ANY_REALM:
+		if not _trees.has(a):
+			_trees[a] = _search(world, a, -1, through_realm)
+		prev = _trees[a]
+	else:
+		prev = _search(world, a, b, through_realm)
+	var path: Array[int] = []
+	if a != b and prev[b] < 0:
+		return path  # 갈 수 없음
+	var c := b
+	while c != -1:
+		path.append(c)
+		c = prev[c]
+	path.reverse()
+	return path
+
+
+## a 에서 시작해 도시마다 "바로 앞 도시"를 구함. b >= 0 이면 b 를 확정하는 순간 멈춤
+func _search(world: World, a: int, b: int, through_realm: int) -> PackedInt32Array:
+	var n := world.cities.size()
+	var dist := PackedInt32Array(); dist.resize(n); dist.fill(FAR)
+	var prev := PackedInt32Array(); prev.resize(n); prev.fill(-1)
+	dist[a] = 0
+	var queue := PackedInt64Array([a])  # 줄 세운 대기 줄. 앞에서부터 꺼내고(at), 새 값은 제자리에 끼워 넣음
+	var at := 0
+	while at < queue.size():
+		var item := queue[at]
+		at += 1
+		var best := int(item & CITY_MASK)
+		var d0 := int(item >> CITY_BITS)
+		if d0 > dist[best]:
+			continue  # 더 짧은 길을 이미 찾은 옛 값
+		if best == b:
+			break
+		var city := world.cities[best]
+		var days := _neighbor_days(world, best)
+		for i in city.neighbors.size():
+			var nb := city.neighbors[i]
+			if through_realm != Realms.ANY_REALM and nb != b and world.cities[nb].realm != through_realm:
+				continue
+			var d := d0 + days[i]
+			if d < dist[nb]:
+				dist[nb] = d
+				prev[nb] = best
+				var key := (d << CITY_BITS) | nb
+				queue.insert(queue.bsearch(key), key)
+	return prev
+
+
+## 이 도시에서 이웃 도시마다의 행군 일수 (한 번 계산해 기억)
+func _neighbor_days(world: World, c: int) -> PackedInt32Array:
+	if not _days.has(c):
+		var out := PackedInt32Array()
+		for nb in world.cities[c].neighbors:
+			out.append(Realms.travel_days(world, c, nb))
+		_days[c] = out
+	return _days[c]

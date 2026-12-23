@@ -45,27 +45,52 @@ static func find_enemy(b: Battle, u: BattleUnit, filter: Callable) -> BattleUnit
 ## 모든 쌍의 밀림을 지금 자리로 한꺼번에 계산한 뒤 더함 (차례로 밀면 먼저 계산되는 편이 유리해짐)
 static func separate(b: Battle) -> void:
 	b.grid.rebuild(b.units)
+	var n := b.units.size()
 	var shift := PackedVector2Array()
-	shift.resize(b.units.size())
-	var reach := maxf(GameConfig.UNIT_SPACING, GameConfig.ENEMY_SPACING)
+	shift.resize(n)
+	# [속도] 자리·편·성벽 위 여부를 배열로 꺼내 두고, 가까운 칸 묶음을 바로 훑음 (2026-12-23)
+	var pos := PackedVector2Array(); pos.resize(n)
+	for i in n:
+		pos[i] = b.units[i].pos
+	var friend_gap := GameConfig.UNIT_SPACING
+	var enemy_gap := GameConfig.ENEMY_SPACING
+	var reach := maxf(friend_gap, enemy_gap)
+	var reach_sq := reach * reach
+	var cells := b.grid.cells
 	for a in b.units:
-		if not a.is_on_field():
+		if a.state == BattleUnit.State.GONE:
 			continue
-		for o: BattleUnit in b.grid.query(a.pos, reach):
-			if o.slot <= a.slot or not o.is_on_field():
-				continue
-			if o.side != a.side and o.on_wall != a.on_wall:
-				continue
-			var gap := GameConfig.UNIT_SPACING if o.side == a.side else GameConfig.ENEMY_SPACING
-			var d := o.pos - a.pos
-			var dist := d.length()
-			if dist >= gap:
-				continue
-			# 완전히 겹치면 순번으로 위아래를 정함
-			var dir := d / dist if dist > 0.001 else Vector2.DOWN
-			var push := dir * (gap - dist) * 0.5
-			shift[a.slot] -= push
-			shift[o.slot] += push
+		var slot := a.slot
+		var p := pos[slot]
+		var side := a.side
+		var x0 := floori((p.x - reach) / BattleGrid.CELL) + BattleGrid.OFFSET
+		var x1 := floori((p.x + reach) / BattleGrid.CELL) + BattleGrid.OFFSET
+		var y0 := floori((p.y - reach) / BattleGrid.CELL) + BattleGrid.OFFSET
+		var y1 := floori((p.y + reach) / BattleGrid.CELL) + BattleGrid.OFFSET
+		for cy in range(y0, y1 + 1):
+			for k in range(x0 + cy * BattleGrid.ROW, x1 + cy * BattleGrid.ROW + 1):
+				if not cells.has(k):
+					continue
+				for o: BattleUnit in cells[k]:
+					var other := o.slot
+					if other <= slot:
+						continue
+					var d := pos[other] - p
+					if d.length_squared() > reach_sq:
+						continue
+					if o.side != side and o.on_wall != a.on_wall:
+						continue
+					var gap := friend_gap if o.side == side else enemy_gap
+					var dist := d.length()
+					if dist >= gap:
+						continue
+					# 완전히 겹치면 순번으로 위아래를 정함
+					var dir := d / dist if dist > 0.001 else Vector2.DOWN
+					var push := dir * (gap - dist) * 0.5
+					shift[slot] -= push
+					shift[other] += push
+	var bottom := b.height - 0.5
 	for u in b.units:
-		u.pos += shift[u.slot]
-		u.pos.y = clampf(u.pos.y, 0.5, b.height - 0.5)
+		var q := u.pos + shift[u.slot]
+		q.y = clampf(q.y, 0.5, bottom)
+		u.pos = q

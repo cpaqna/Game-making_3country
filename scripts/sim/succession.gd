@@ -38,21 +38,26 @@ static func find_heir(world: World, realm: RealmData) -> int:
 	var brother := -1
 	var best := -1
 	var best_score := -1.0
-	for id in store.size():
-		if store.alive[id] == 0 or rulers.has(id):
-			continue
-		if world.cities[store.city_id[id]].realm != realm.id:
-			continue
-		var f := store.father_id[id]
+	# [속도] 이 세력 성에 사는 사람만, 배열을 지역 변수로 (2026-12-23). 대부분은 아버지와 직업만 보고 넘어감
+	var fathers := store.father_id
+	var birth := store.birth_day
+	var roles := store.role
+	var ranks := store.rank
+	for id in store.people_of(PackedInt32Array(Realms.cities_of(world, realm.id))):
+		var f := fathers[id]
 		if f == dead and dead >= 0:
-			if son < 0 or store.birth_day[id] < store.birth_day[son]:
+			if (son < 0 or birth[id] < birth[son]) and not rulers.has(id):
 				son = id  # 맏아들 (생일이 가장 이름)
-		elif grand >= 0 and f == grand:
-			if brother < 0 or store.birth_day[id] < store.birth_day[brother]:
+			continue
+		if grand >= 0 and f == grand:
+			if (brother < 0 or birth[id] < birth[brother]) and not rulers.has(id):
 				brother = id
-		elif son < 0 and brother < 0 and store.gender[id] == PopulationStore.Gender.MALE \
-				and (store.role[id] == Role.OFFICIAL or (store.role[id] == Role.SOLDIER and store.rank[id] >= Rank.CENTURION)):
-			var score := float(store.rank[id] if store.role[id] == Role.SOLDIER else Rank.CHILIARCH) * GameConfig.HEIR_RANK_WEIGHT \
+			continue
+		var r := roles[id]
+		if r != Role.OFFICIAL and (r != Role.SOLDIER or ranks[id] < Rank.CENTURION):
+			continue
+		if son < 0 and brother < 0 and store.gender[id] == PopulationStore.Gender.MALE and not rulers.has(id):
+			var score := float(ranks[id] if r == Role.SOLDIER else Rank.CHILIARCH) * GameConfig.HEIR_RANK_WEIGHT \
 					+ store.loyalty[id] + store.leadership[id] + store.politics[id]
 			if score > best_score:
 				best_score = score

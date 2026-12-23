@@ -87,8 +87,8 @@ static func daily(world: World) -> void:
 static func _check_caught(world: World, s: Scout) -> void:
 	var captor := RealmData.NONE
 	for c in world.cities:
-		if not world.diplomacy.friendly(c.realm, s.realm) and c.realm != RealmData.NONE \
-				and c.world_pos.distance_to(s.pos) <= GameConfig.SCOUT_CATCH_RANGE:
+		if c.world_pos.distance_to(s.pos) <= GameConfig.SCOUT_CATCH_RANGE \
+				and c.realm != RealmData.NONE and not world.diplomacy.friendly(c.realm, s.realm):  # 거리를 먼저 봄 (빠름)
 			captor = c.realm
 			break
 	if captor == RealmData.NONE:
@@ -176,7 +176,7 @@ static func _pick_soldiers(world: World, city_id: int, n: int) -> PackedInt32Arr
 	var rank_arr := store.rank
 	var out := PackedInt32Array()
 	for want_plain in [true, false]:
-		for id in store.size():
+		for id in store.resident_ids(city_id):
 			if out.size() >= n:
 				return out
 			if alive[id] == 1 and city_arr[id] == city_id and army_arr[id] < 0 \
