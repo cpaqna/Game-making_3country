@@ -35,6 +35,8 @@ var net_known := PackedByteArray()
 var trust := GameConfig.TRUST_START
 ## 과거 급제자를 시험관에게 맡김 (석차순 자동 선발). 플레이어가 과거 창에서 켬 (사용자 결정 2026-12-13). AI 는 늘 자동
 var auto_exam := false
+## 빈 태수 자리를 저절로 채움 (플레이어가 태수 창에서 켬, 처음엔 꺼짐). AI 는 늘 저절로 (Governors, 2026-12-23)
+var auto_governor := false
 
 
 ## realms.json 의 항목(Dictionary) 하나로 RealmData 를 만듭니다.

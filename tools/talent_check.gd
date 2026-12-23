@@ -70,6 +70,7 @@ func _check_exam() -> void:
 	var city := world.cities[0]
 	var before := _count(world, 0, Role.OFFICIAL)
 	RoleAllocator.set_target(world, 0, "official", city.role_targets.official * 2.0)
+	city.registered = 1.0  # 호구 장부가 완전할 때 (병사가 목표만큼 뽑힘)
 	RoleAllocator.set_target(world, 0, "soldier", city.role_targets.soldier * 1.5)
 	_expect("문관 목표를 올려도 백성에서 저절로 뽑지 않음", _count(world, 0, Role.OFFICIAL) == before,
 		"문관 %d → %d명" % [before, _count(world, 0, Role.OFFICIAL)])

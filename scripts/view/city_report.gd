@@ -92,7 +92,7 @@ static func city_text(world: World, city: CityData, s: Dictionary) -> String:
 	return t
 
 
-## 개요: 성 크기·성벽·날씨·정보망·실제 인구·길 (누구나 아는 것 + 내 도시면 정보망)
+## 개요: 성 크기·태수·호구 장부·성벽·날씨·정보망·실제 인구·길 (누구나 아는 것 + 내 도시면 정보망)
 static func _overview(world: World, city: CityData, first := false) -> String:
 	var t := S.section("개요", first)
 	var pairs := []
@@ -102,6 +102,9 @@ static func _overview(world: World, city: CityData, first := false) -> String:
 		pairs.append(["성 크기", "한 변 약 %.1fkm %s" % [side_km, S.dim("(%s)" % {"고증": "실제 성벽 고증", "인구": "인구로 어림",
 			"지정": "시험장 지정"}[WallSize.source(city)])]])
 	if Intel.knows_city(world, world.player_realm, city.id):
+		pairs.append(["태수", GovernorWindow.governor_text(world, city)])
+		pairs.append(["호구 장부", "백성의 %d%% %s" % [roundi(city.registered * 100), S.dim("(문관 자리 %d/%d · 걷힌 세금 %d%%)" % [
+			int(city.registry.filled), int(city.registry.posts), roundi(Registry.collected_share(city) * 100)])]])
 		pairs.append(["성벽·성문", "%d%% · %d%%" % [int(city.wall_condition), int(city.gate_condition)]])
 		pairs.append(["병사", "훈련(평균 무력) %d · 사기 %d" % [int(city.census.get("soldier_might", 0.0)),
 			int(city.census.get("soldier_morale", 100.0))]])

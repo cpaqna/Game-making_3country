@@ -64,6 +64,7 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 	if city_limit <= 0:
 		SettleDays.assign(w)  # 성마다 월간 결산일을 나눔 (2026-12-23). 시험장은 모두 1일
 	Taxation.init_rates(w)  # 성마다 백성이 딱 먹고살 만큼의 세율로 시작 (사용자 결정 2026-12-13)
+	Governors.init(w)  # 성마다 지금 있는 사람 중에서 태수를 세우고 장부율을 맞춤 (2026-12-23)
 	return w
 
 

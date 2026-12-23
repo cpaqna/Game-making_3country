@@ -7,6 +7,7 @@ extends RefCounted
 ## (용인 = 군주 용인술 ÷ 100. 군주가 없거나 죽었으면 PATRON_DEFAULT_JUDGMENT)
 ## 쓰이는 곳: 과거 석차(Talent.exams, 아첨으로 붙는 사람도 생김) · 특채(아첨꾼이 천거됨) · 공적 승진 ·
 ##           세력 지력에 드는 참모 고르기(AiStrategy) · 빼앗은 성에서 남은 관리를 계속 쓸지(Loyalty.on_capture).
+## (2026-12-23) 과거 석차·특채·성 안 요직 배치(Registry)는 군주가 아니라 그 성 태수의 용인술로 함 (city_judgment). 승진·참모·빼앗은 성 관리는 군주.
 ## 플레이어가 과거 급제자를 직접 고르는 것은 플레이어 본인의 판단이라 건드리지 않음 (후보 명단 추리기에는 들어감).
 
 const Stat := PopulationStore.Stat
@@ -22,11 +23,22 @@ static func judgment(world: World, realm_id: int) -> float:
 	return world.store.judgment[rid] / 100.0
 
 
-## 도시마다 그 성 주인의 용인 (한 번에 여러 사람을 볼 때)
+## 그 성에서 사람을 고르는 이의 용인: 태수 → (태수가 없고 군주가 그 성에 살면) 군주 → 둘 다 없으면 멀리 있는 군주의 용인 × GOVERNOR_VACANT_JUDGMENT.
+## 주인 없는 성은 예전처럼 능력대로 (사용자 결정 2026-12-23: 태수의 용인술이 중요)
+static func city_judgment(world: World, city: CityData) -> float:
+	if city.realm < 0:
+		return GameConfig.PATRON_DEFAULT_JUDGMENT
+	var head := Governors.head(world, city)
+	if head >= 0:
+		return world.store.judgment[head] / 100.0
+	return judgment(world, city.realm) * GameConfig.GOVERNOR_VACANT_JUDGMENT
+
+
+## 도시마다 그 성에서 사람을 고르는 이의 용인 (한 번에 여러 사람을 볼 때)
 static func judgment_by_city(world: World) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for c in world.cities:
-		out.append(judgment(world, c.realm))
+		out.append(city_judgment(world, c))
 	return out
 
 

@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ##   - 인원이 넘치면: 그 직업에 가장 안 맞는 사람부터 백성으로 돌려보냄
 ##   - 인원이 모자라면: 백성 중 그 직업에 가장 잘 맞는 사람부터 데려옴
-##       병사: 16~45세 남성 (무력·통솔) / 문관: 빈자리는 과거·특채로만 채움 (Talent, 사용자 결정 2026-12-12)
+##       병사: 16~45세 남성 (무력·통솔), 호구 장부에 오른 만큼만 (draft_target) / 문관: 빈자리는 과거·특채로만 채움 (Talent, 사용자 결정 2026-12-12)
 ##   - 직업을 바꾼 사람은 적응 기간(GameConfig.ROLE_ADAPT_DAYS) 동안 효율이 떨어짐
 ##   - 능력치·가족은 그대로 유지 (설계서 영속성 원칙)
 ##
@@ -53,9 +53,16 @@ static func needs_rebalance(city: CityData) -> bool:
 	for key in RULES:
 		var target: float = city.role_targets.get(key, 0.0) * adults
 		var current: int = city.census.get(CENSUS_KEYS[key], 0)
-		if absf(current - target) > maxf(target * REBALANCE_TOLERANCE, 3.0):
+		var margin := maxf(target * REBALANCE_TOLERANCE, 3.0)
+		if current - target > margin or (current < draft_target(city, key, target) - margin):
 			return true
 	return false
+
+
+## 새로 채울 수 있는 인원: 병사는 호구 장부에 오른 백성에게서만 뽑으므로 목표 × 장부율까지 (Registry, 2026-12-23).
+## 이미 있는 병사는 장부율이 낮아도 돌려보내지 않음. 문관은 과거로만 채우므로 목표 그대로
+static func draft_target(city: CityData, key: String, target: float) -> float:
+	return target * city.registered if key == "soldier" else target
 
 
 ## 도시 하나의 직업 인원을 목표에 맞춥니다.
@@ -116,7 +123,7 @@ static func _rebalance(world: World, city: CityData, by_role: Dictionary) -> voi
 		var rule: Dictionary = RULES[key]
 		if rule.get("exam_only", false):
 			continue  # 문관 빈자리는 과거·특채로만 채움 (Talent)
-		var target := int(round(city.role_targets.get(key, 0.0) * workers))
+		var target := int(round(draft_target(city, key, city.role_targets.get(key, 0.0) * workers)))
 		var lack: int = target - by_role[rule.role].size()
 		if rule.role == Role.SOLDIER:
 			lack -= just_left(world, city.id)
@@ -170,6 +177,7 @@ static func _rank_by_fit(world: World, ids: Array, key: String) -> Array:
 			b = store.politics
 	var ranks := store.rank
 	var origins := store.origin
+	var governors := Governors.all_ids(world) if key == "official" else {}
 	var scored: Array[Vector2i] = []
 	for id in ids:
 		var score: float = a[id] + ranks[id] * rank_weight
@@ -177,6 +185,8 @@ static func _rank_by_fit(world: World, ids: Array, key: String) -> Array:
 			score += GameConfig.RECOMMENDED_KEEP_WEIGHT  # 특채는 물러나지 않음
 		elif origins[id] != PopulationStore.Origin.NONE:
 			score += GameConfig.EXAM_KEEP_WEIGHT  # 과거 출신은 조금 우대
+		if governors.has(id):
+			score += rank_weight  # 태수는 물러나지 않음 (2026-12-23)
 		if not b.is_empty():
 			score += b[id]
 		scored.append(Vector2i(int(score * 100.0), id))

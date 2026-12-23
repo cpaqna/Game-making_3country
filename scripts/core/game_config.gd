@@ -1156,6 +1156,22 @@ const PATRON_KEEP_SCORE := 20.0          # 빼앗은 성의 남은 관리를 계
 const PATRON_PROMOTE_FLATTERY_REF := 40.0  # 용인술 낮은 군주가 공적 찬 사람을 올려 줄 때: 아첨 이만큼이면 반드시
 const PATRON_FLATTERER_RECOMMEND := 0.6  # 특채가 아첨꾼에게 갈 확률 = (1 - 용인) × 이 값
 const PATRON_FLATTERER_MIN := 30.0       # 특채로 뽑힐 만한 아첨꾼의 아첨 하한
+## 태수 (사용자 결정 2026-12-23: 성마다 태수만 직접 임명하고 나머지 문관은 저절로 일함, 태수의 용인술이 중요. Governors)
+const GOVERNOR_VACANT_JUDGMENT := 0.5     # 태수가 없는 성의 용인 = 멀리 있는 군주의 용인 × 이 값 (군주가 그 성에 있으면 직접 다스려 그대로)
+const GOVERNOR_REVIEW_MARGIN := 15.0      # AI(와 태수 맡기기): 해마다 1월, 기용 점수가 지금 태수보다 이만큼 높은 사람이 그 성에 있으면 바꿈
+const GOVERNOR_FAR_PENALTY := 0.5         # AI 가 다른 성에서 태수를 데려올 때 행군 하루마다 깎는 점수
+const GOVERNOR_LIST_COUNT := 40           # 태수 창에 보이는 후보 수 (행정·용인 합이 높은 순)
+## 문관의 일 = 호구 조사와 세금 (Registry). 장부에 오른 백성에게서만 세금을 걷고 병사를 뽑음
+const REGISTRY_PEOPLE_PER_POST := 400     # 백성 이만큼마다 문관 자리(직무) 하나. 문관이 모자라면 빈자리는 일이 안 됨
+const REGISTRY_KEY_POST_SHARE := 0.2      # 자리 중 요직의 비율 (태수가 고른 순서대로 요직부터 앉음)
+const REGISTRY_KEY_WORK_SHARE := 0.5      # 문관이 하는 일 중 요직이 맡는 몫 → 태수가 요직에 누굴 앉히느냐가 중요
+const REGISTRY_GOVERNOR_SHARE := 0.25     # 성 전체 일 중 태수(또는 직접 다스리는 군주) 본인의 행정이 맡는 몫
+const REGISTRY_FULL_WORK := 50.0          # 평균 행정이 이만큼이면 장부율 100%
+const REGISTRY_MIN := 0.3                 # 문관이 하나도 없어도 남는 장부율 (성 안과 큰 마을)
+const REGISTRY_UP_PER_MONTH := 0.015      # 장부율이 한 달에 오르는 폭 (호구 조사는 오래 걸림)
+const REGISTRY_DOWN_PER_MONTH := 0.03     # 내리는 폭 (도망·누락은 금방 늘어남)
+const REGISTRY_HIDDEN_HOME_SHARE := 0.5   # 장부에서 빠진 백성이 안 낸 세금 중 백성 집에 남는 몫 (나머지는 숨겨 준 호족의 몫)
+const REGISTRY_GRAFT_PER_FLATTERY := 0.5  # 빼돌리는 세금 비율 = 맡은 일의 몫으로 평균한 아첨 ÷ 100 × 이 값
 ## 후계 (2026-12-22): 아들·형제가 없을 때 장수·문관 중 고르는 점수 = 계급 × 이 값 + 충성 + 통솔 + 모사
 const HEIR_RANK_WEIGHT := 40.0
 ## 주군이 다른 세력의 군주로 살아 있는데 남을 섬기고 있으면 한 달에 이 확률로 주군에게 떠남 (관우처럼, 1년 안에 약 70%)
