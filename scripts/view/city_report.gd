@@ -96,13 +96,21 @@ static func city_text(world: World, city: CityData, s: Dictionary) -> String:
 static func _overview(world: World, city: CityData, first := false) -> String:
 	var t := S.section("개요", first)
 	var pairs := []
+	if city.seat >= 0:
+		# 군과 치소, 함께 병사를 모으는 현들 (Commandery, 2026-12-23)
+		var at := "치소" if city.seat == city.id else "치소 [url=%d]%s[/url]" % [city.seat, world.cities[city.seat].name]
+		pairs.append(["소속", "%s %s" % [city.commandery, S.dim("(%s%s)" % [at, " · " + city.hanja if city.hanja != "" else ""])]])
+		if city.realm == world.player_realm and city.realm != RealmData.NONE:
+			var b := Commandery.base(world, city.id)
+			pairs.append(["출정 묶음", "현 %d곳 · 병사 %s명 %s" % [Commandery.group(world, city.id).size(),
+				comma(Commandery.soldiers(world, city.id)), S.dim("(집결지 %s)" % world.cities[b].name)]])
 	if city.map != null:
 		# 성 크기는 누구나 앎. 고증 = 실제 성벽 크기, 인구 = 인구로 어림 (WallSize)
 		var side_km := (city.map.wall_radius * 2 + 1) * GameConfig.CITY_TILE_METERS / 1000.0
 		pairs.append(["성 크기", "한 변 약 %.1fkm %s" % [side_km, S.dim("(%s)" % {"고증": "실제 성벽 고증", "인구": "인구로 어림",
 			"지정": "시험장 지정"}[WallSize.source(city)])]])
 	if Intel.knows_city(world, world.player_realm, city.id):
-		pairs.append(["태수", GovernorWindow.governor_text(world, city)])
+		pairs.append([Governors.title(city), GovernorWindow.governor_text(world, city)])
 		pairs.append(["호구 장부", "백성의 %d%% %s" % [roundi(city.registered * 100), S.dim("(문관 자리 %d/%d · 걷힌 세금 %d%%)" % [
 			int(city.registry.filled), int(city.registry.posts), roundi(Registry.collected_share(city) * 100)])]])
 		pairs.append(["성벽·성문", "%d%% · %d%%" % [int(city.wall_condition), int(city.gate_condition)]])
@@ -115,7 +123,8 @@ static func _overview(world: World, city: CityData, first := false) -> String:
 	if city.historical_population > 0:
 		# 140년 조사는 군 전체(현 여러 개) 인구. 190년 값은 난리 피해를 어림한 것.
 		pairs.append(["실제 인구", "%s명 → %s명 %s" % [comma(city.historical_population),
-			comma(roundi(city.historical_population * city.loss_190)), S.dim("(%s 140년→190년)" % city.commandery)]])
+			comma(roundi(city.historical_population * city.loss_190)), S.dim("(%s 140년→190년%s)" % [city.commandery,
+				", 군 인구를 현에 나눈 어림" if city.seat >= 0 else ""])]])
 	var roads := PackedStringArray()
 	for n in city.neighbors:
 		roads.append("[url=%d]%s[/url] %s" % [n, world.cities[n].name, S.dim("%d일" % Realms.travel_days(world, city.id, n))])

@@ -7,7 +7,7 @@ var _failed := 0
 
 func _init() -> void:
 	var started := Time.get_ticks_msec()
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	var gen_ms := Time.get_ticks_msec() - started
 	print("생성: %d명, 도시 %d곳, 세력 %d개, 길 %d개, %d ms" % [world.store.alive_count, world.cities.size(),
 			world.realms.size(), world.roads.size(), gen_ms])

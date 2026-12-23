@@ -10,13 +10,17 @@ extends RefCounted
 const Rank := PopulationStore.Rank
 
 
-static func build(world: World, city_id: int, count: int, side: int) -> Array[BattleUnit]:
+## takes: 여러 현에서 뽑을 때 성 번호 → 인원 (Muster.shares). 비우면 city_id 에서만 count 명
+static func build(world: World, city_id: int, count: int, side: int, takes: Dictionary = {}) -> Array[BattleUnit]:
 	var store := world.store
 	var ids: Array[int] = []
-	for id in store.resident_ids(city_id):
-		if store.alive[id] == 1 and store.city_id[id] == city_id and store.role[id] == PopulationStore.Role.SOLDIER \
-				and store.army_id[id] < 0:  # 이미 출정한 군대의 병사는 빼고
-			ids.append(id)
+	if takes.is_empty():
+		ids = _soldiers_of(store, city_id)
+	else:
+		for c in takes:
+			var here := _soldiers_of(store, c)
+			here.sort_custom(func(a: int, b: int) -> bool: return _key(store, a) > _key(store, b))
+			ids.append_array(here.slice(0, takes[c]))
 	# 계급 높은 사람(지휘관)이 각 백인단에 고루 들어가도록, 백부장을 먼저 골라 각 부대에 하나씩 배정
 	ids.sort_custom(func(a: int, b: int) -> bool: return _key(store, a) > _key(store, b))
 	ids = ids.slice(0, mini(count, ids.size()))
@@ -31,6 +35,16 @@ static func build(world: World, city_id: int, count: int, side: int) -> Array[Ba
 	for u in n_units:
 		units.append(_make_unit(world, groups[u], city_id, side, u))
 	return units
+
+
+## 그 성에 있는 (출정하지 않은) 병사
+static func _soldiers_of(store: PopulationStore, city_id: int) -> Array[int]:
+	var ids: Array[int] = []
+	for id in store.resident_ids(city_id):
+		if store.alive[id] == 1 and store.city_id[id] == city_id and store.role[id] == PopulationStore.Role.SOLDIER \
+				and store.army_id[id] < 0:  # 이미 출정한 군대의 병사는 빼고
+			ids.append(id)
+	return ids
 
 
 ## 정렬 기준: 계급 → 통솔 + 무력

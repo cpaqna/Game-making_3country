@@ -28,7 +28,10 @@ func rebuild() -> void:
 		add_child(_label(h, 16))
 	for city_id in Realms.cities_of(game.world, game.world.player_realm):
 		var city := game.world.cities[city_id]
-		add_child(_label(city.name, 16))
+		# 딸린 현은 집결지 줄에 합침. 나루터가 있는 강가 현만 배를 만들 수 있게 따로 보임 (2026-12-23)
+		if Commandery.base(game.world, city_id) != city_id and Boats.monthly_limit(city) <= 0:
+			continue
+		add_child(_label(Commandery.label(game.world, city_id) if Commandery.base(game.world, city_id) == city_id else "  " + city.name, 16))
 		var labels := []
 		for i in 3:
 			var l := _label("", 14)
@@ -59,7 +62,12 @@ func refresh() -> void:
 	for city_id in _rows:
 		var city := world.cities[city_id]
 		var row: Array = _rows[city.id]
-		row[0].text = "%d필%s" % [city.horses, " (산지)" if city.horse_land else ""]
+		var horses := city.horses
+		if Commandery.base(world, city_id) == city_id:
+			horses = 0
+			for c in Commandery.group(world, city_id):
+				horses += world.cities[c].horses
+		row[0].text = "%d필%s" % [horses, " (산지)" if city.horse_land else ""]
 		row[1].text = "%d" % int(city.horses * GameConfig.HORSE_FOOD_PER_DAY)
 		row[2].text = "%d필 (한 필 식량 %d, 산지의 %.1f배)" % [maxi(GameConfig.HORSE_BUY_PER_MONTH - city.horses_bought, 0), int(Horses.price(city)), city.horse_price_mult]
 		var buy: Button = row[3]

@@ -33,6 +33,11 @@ const PLAYER_RING_COLOR := Color(1.0, 0.82, 0.2)
 ## 멀리서 볼 때 도시 동그라미 반지름(픽셀): 기본 + sqrt(인구) × 배율
 const CITY_RADIUS_BASE := 6.0
 const CITY_RADIUS_PER_SQRT_POP := 0.07
+## 딸린 현의 반지름(픽셀)과, 현 이름·현 사이 길 일수를 보이기 시작하는 확대 정도 (전국을 볼 때 글자가 겹치지 않게)
+const COUNTY_RADIUS_PER_ZOOM := 1.6
+const COUNTY_RADIUS_MIN := 2.5
+const COUNTY_RADIUS_MAX := 9.0
+const COUNTY_LABEL_ZOOM := 2.4
 
 var world: World
 var selected_city := 0
@@ -155,6 +160,9 @@ func fly_to_point(center: Vector2) -> void:
 # ─────────────────────────────────────────────
 
 func city_radius(city: CityData) -> float:
+	# 딸린 현은 작게 (2026-12-23). 멀리서는 점, 조금 확대하면 작은 성곽
+	if Governors.is_county(city):
+		return clampf(zoom * COUNTY_RADIUS_PER_ZOOM, COUNTY_RADIUS_MIN, COUNTY_RADIUS_MAX)
 	return CITY_RADIUS_BASE + sqrt(maxf(city.census.population, 0)) * CITY_RADIUS_PER_SQRT_POP
 
 
@@ -245,7 +253,7 @@ func _draw() -> void:
 		if detailed:
 			_draw_city_detail(city)
 		else:
-			_draw_city_dot(city)
+			CityIconPainter.draw_far(self, world, city, city.id == selected_city, city.id == _hover_city)
 	# 군대·영채·전투: 내 편이거나 내 시야 안에 있는 것만 (Vision, 전장의 안개)
 	var me := world.player_realm
 	for depot in world.war.depots:
@@ -256,7 +264,7 @@ func _draw() -> void:
 			_draw_battle(wb, detailed)
 	for army in world.war.armies:
 		if (army.state == Army.State.MARCH or army.state == Army.State.WAIT or army.state == Army.State.CAMP
-				or army.state == Army.State.BLOCKADE) \
+				or army.state == Army.State.BLOCKADE or army.state == Army.State.MUSTER) \
 				and Vision.sees_army(world, me, army):
 			ArmyPainter.draw_army(self, world, army)
 	# 척후(내 것만)와 백성이 알려 온 적의 자리 (Phase 4-⑥)
@@ -272,29 +280,16 @@ func _draw() -> void:
 func _draw_roads() -> void:
 	var font := get_theme_default_font()
 	var show_days := not is_detailed()
+	var show_county := zoom >= COUNTY_LABEL_ZOOM
 	var width := clampf(zoom * 0.05, 2.0, 12.0)
 	for road in world.roads:
 		var a := to_screen(world.cities[road.x].world_pos)
 		var b := to_screen(world.cities[road.y].world_pos)
-		draw_line(a, b, ROAD_COLOR, width, true)
-		if show_days:
+		var small := world.cities[road.x].seat >= 0 and world.cities[road.y].seat >= 0  # 현과 현을 잇는 길
+		draw_line(a, b, ROAD_COLOR, width * (1.0 if show_county or not small else 0.5), true)
+		if show_days and (show_county or not small):
 			draw_string(font, (a + b) / 2.0 + Vector2(-8, 4), "%d일" % Realms.travel_days(world, road.x, road.y),
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LABEL_COLOR)
-
-
-## 멀리서: 세력 색 성곽 모양 (CityIconPainter) + 이름·인구
-func _draw_city_dot(city: CityData) -> void:
-	var p := to_screen(city.world_pos)
-	var r := city_radius(city)
-	CityIconPainter.draw(self, p, r, Realms.realm_color(world, city.realm), city.realm == world.player_realm)
-	if city.id == selected_city:
-		draw_arc(p, r * 1.3 + 4.0, 0, TAU, 32, Color.WHITE, 2.0, true)
-	elif city.id == _hover_city:
-		draw_arc(p, r * 1.3 + 3.0, 0, TAU, 32, Color(1, 1, 1, 0.5), 1.5, true)
-	_label(p + Vector2(r + 4.0, -2), city.name, 16, Color.WHITE)
-	_label(p + Vector2(r + 4.0, 14), "%.1f만" % (city.census.population / 10000.0), 12, Color(0.9, 0.9, 0.9))
-	if city.realm != world.player_realm and not Intel.knows_city(world, world.player_realm, city.id):
-		_label(p + Vector2(-4, 5), "?", 14, Color(1, 1, 1, 0.8))  # 정보망 밖 (Phase 4-⑥)
 
 
 ## 가까이서: 도시 격자 지도 + 세력 색 테두리 + 위쪽에 이름

@@ -110,10 +110,11 @@ static func exams(world: World, city_ids: PackedInt32Array = PackedInt32Array())
 	for city in world.pick_cities(city_ids):
 		var ci := city.id
 		var adults: int = city.census.get("adults", 0)
-		var target := int(round(city.role_targets.get("official", 0.0) * adults))
-		var civil_seats := maxi(target - officials[ci], 0) + maxi(adults / GameConfig.EXAM_EXTRA_PER_ADULTS, 1)
-		var military_seats := maxi(soldiers[ci] / GameConfig.SOLDIERS_PER_CENTURION - officers[ci], 0)
-		if city.realm == world.player_realm and city.realm != RealmData.NONE and not world.realms[city.realm].auto_exam:
+		var civil_seats := ExamSeats.civil(city, adults, officials[ci])
+		var is_base := Commandery.base(world, ci) == ci
+		var military_seats := ExamSeats.military(world, ci, soldiers, officers) if is_base else 0
+		# 플레이어가 직접 고르는 것은 군치소(와 나누지 않은 성)만. 딸린 현은 정원이 한두 자리라 시험관이 석차순으로 (2026-12-23)
+		if city.realm == world.player_realm and city.realm != RealmData.NONE and not world.realms[city.realm].auto_exam and is_base:
 			# 내 성: 정원의 EXAM_SHORTLIST_FACTOR 배수를 후보로 올리고, 최종 급제자는 플레이어가 고름 (사용자 결정 2026-12-13)
 			if not city.exam_pending.is_empty():
 				auto_confirm(world, city)  # 작년 것이 남아 있으면 먼저 정리
@@ -127,8 +128,8 @@ static func exams(world: World, city_ids: PackedInt32Array = PackedInt32Array())
 		var passed_civil := _pick(world, city, _shortlist(civil[ci], civil_seats), civil_seats, Origin.CIVIL_EXAM)
 		var passed_military := _pick(world, city, _shortlist(military[ci], military_seats), military_seats, Origin.MILITARY_EXAM)
 		city.last_exam = {"year": world.get_year(), "civil": passed_civil, "military": passed_military}
-		if city.realm == world.player_realm and city.realm != RealmData.NONE:
-			FoodRelief.alert(world, city, "exam", exam_text(world, city) + " (시험관이 석차순으로 뽑음)", 0)
+		if city.realm == world.player_realm and city.realm != RealmData.NONE and is_base:
+			FoodRelief.alert(world, city, "exam", ExamSeats.exam_text(world, city) + " (시험관이 석차순으로 뽑음)", 0)
 
 
 ## 점수 높은 순으로 count 명의 ID (후보 명단)
@@ -184,7 +185,7 @@ static func auto_confirm(world: World, city: CityData) -> void:
 	var civil_list: PackedInt32Array = e.civil
 	var military_list: PackedInt32Array = e.military
 	confirm_exam(world, city, Array(civil_list), Array(military_list))
-	FoodRelief.alert(world, city, "exam", exam_text(world, city) + " (시험관이 석차순으로 뽑음)", 0)
+	FoodRelief.alert(world, city, "exam", ExamSeats.exam_text(world, city) + " (시험관이 석차순으로 뽑음)", 0)
 
 
 ## 후보 명단(점수순) 위에서부터 seats 명을 임명 (AI 성). 이번 문과에 이미 붙은 사람은 건너뜀
@@ -224,26 +225,6 @@ static func appoint(world: World, id: int, origin: int, civil_track: bool = true
 	store.set_loyalty(id, GameConfig.APPOINTED_LOYALTY)  # 지금 군주에게 뽑힌 사람 (2026-12-22)
 
 
-## 과거 결과 글자 (알림·인재 탭)
-static func exam_text(world: World, city: CityData) -> String:
-	var p := city.exam_pending
-	if not p.is_empty():
-		return "%s %d년 과거: 급제자를 고르는 중 (문과 후보 %d명·정원 %d, 무과 후보 %d명·정원 %d)" % [
-			city.name, int(p.year), p.civil.size(), int(p.civil_seats), p.military.size(), int(p.military_seats)]
-	var e := city.last_exam
-	if e.is_empty():
-		return "%s: 아직 과거를 치르지 않았습니다 (해마다 %d월)" % [city.name, GameConfig.EXAM_MONTH]
-	var store := world.store
-	var civil: PackedInt32Array = e.civil
-	var military: PackedInt32Array = e.military
-	var t := "%s %d년 과거: 문과 %d명, 무과 %d명 급제" % [city.name, int(e.year), civil.size(), military.size()]
-	if not civil.is_empty():
-		t += " · 문과 장원 %s(모사 %d·행정 %d)" % [store.names[civil[0]], int(store.politics[civil[0]]), int(store.admin[civil[0]])]
-	if not military.is_empty():
-		t += " · 무과 장원 %s(무력 %d·통솔 %d)" % [store.names[military[0]], int(store.might[military[0]]), int(store.leadership[military[0]])]
-	return t
-
-
 # ─────────────────────────────────────────────
 # 공적 승진
 # ─────────────────────────────────────────────
@@ -265,10 +246,11 @@ static func promote_by_merit(world: World) -> void:
 	for id in store.special_ids():
 		if alive[id] == 0 or roles[id] != Role.SOLDIER:
 			continue
-		soldiers[city_of[id]] += 1
+		var b := Commandery.base(world, city_of[id])  # 천인장 자리는 함께 병사를 모으는 현들을 합쳐 셈 (2026-12-23)
+		soldiers[b] += 1
 		var rk := ranks[id]
 		if rk == Rank.CHILIARCH:
-			chiliarchs[city_of[id]] += 1
+			chiliarchs[b] += 1
 		if (rk == Rank.CENTURION and merits[id] >= GameConfig.PROMOTE_MERITS_CHILIARCH) \
 				or (rk == Rank.CHILIARCH and merits[id] >= GameConfig.PROMOTE_MERITS_GENERAL):
 			ready.append(id)
@@ -279,10 +261,11 @@ static func promote_by_merit(world: World) -> void:
 			continue  # 용인술 낮은 군주는 공이 있어도 아첨하지 않는 사람을 잘 안 올려 줌 (2026-12-22)
 		var new_rank := Rank.GENERAL
 		if ranks[id] == Rank.CENTURION:
-			if chiliarchs[c] >= maxi(soldiers[c] / GameConfig.SOLDIERS_PER_CHILIARCH, 1):
+			var b := Commandery.base(world, c)
+			if chiliarchs[b] >= maxi(soldiers[b] / GameConfig.SOLDIERS_PER_CHILIARCH, 1):
 				continue  # 천인장 자리가 없음
 			new_rank = Rank.CHILIARCH
-			chiliarchs[c] += 1
+			chiliarchs[b] += 1
 		store.set_rank(id, new_rank)
 		store.merits[id] = 0
 		city.count("promoted")
@@ -314,7 +297,9 @@ static func realm_strength(world: World, realm_id: int, pops: Dictionary = {}) -
 static func recommend_chance(world: World, city: CityData, pops: Dictionary = {}) -> float:
 	if city.realm == RealmData.NONE:
 		return 0.0
-	return GameConfig.RECOMMEND_BASE_CHANCE * city.education / GameConfig.RECOMMEND_EDU_REF * realm_strength(world, city.realm, pops)
+	# 현은 사람이 적은 만큼 드묾 (군을 여러 현으로 나눠도 인재 수가 몇 배로 늘지 않게, 2026-12-23)
+	var size := 1.0 if city.seat < 0 else minf(float(city.census.population) / GameConfig.RECOMMEND_COUNTY_POP_REF, 1.0)
+	return GameConfig.RECOMMEND_BASE_CHANCE * city.education / GameConfig.RECOMMEND_EDU_REF * realm_strength(world, city.realm, pops) * size
 
 
 ## 매달 성마다 확률로 숨은 인재 한 명을 발탁

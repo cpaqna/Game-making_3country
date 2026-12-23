@@ -14,18 +14,8 @@ extends RefCounted
 
 
 static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
-	var start := city.start_role_ratio
-	var soldier := float(start.get("soldier", 0.07)) + realm.aggression * GameConfig.AI_SOLDIER_AGGRESSION_BONUS
-	if AiWar.threat_to(world, city.id) > city.census.soldiers:
-		soldier += GameConfig.AI_SOLDIER_THREAT_BONUS
-	if city.food_reserve_days() < GameConfig.AI_FOOD_LOW_DAYS:
-		soldier -= GameConfig.AI_SOLDIER_FAMINE_CUT
-	# 국경 성은 AiDeploy 가 안쪽 성에서 옮겨 온 병사를 백성으로 돌려보내지 않음 (2026-12-21: 옮겨 온 병사가 목표 비율을 넘어
-	# 다음 인구 조사 때 백성이 되고 안쪽 성은 또 뽑아 보내, 큰 세력의 병력이 국경에 모이지 않던 문제)
-	if AiDeploy.is_frontier(world, city.id) and city.census.adults > 0:
-		soldier = maxf(soldier, float(city.census.soldiers) / city.census.adults * GameConfig.AI_FRONTIER_HOLD_MARGIN)
-	soldier = clampf(soldier, GameConfig.AI_SOLDIER_MIN, GameConfig.AI_SOLDIER_MAX)
-	city.role_targets["soldier"] = snappedf(soldier, 0.001)
+	if Commandery.base(world, city.id) == city.id:
+		_plan_soldiers(world, realm, city)  # 병사 비율은 함께 병사를 모으는 현들이 같이 씀 (집결지에서 한 번)
 	city.role_targets["official"] = GameConfig.START_OFFICIAL_SHARE
 	# 성벽: 비축 식량이 넉넉하면 모자란 관리를 식량 품삯으로 메움 (Walls)
 	city.wall_upkeep_food = city.food_reserve_days() > GameConfig.AI_WALL_FOOD_RESERVE_DAYS
@@ -33,3 +23,21 @@ static func plan_roles(world: World, realm: RealmData, city: CityData) -> void:
 	Boats.ai_plan(city)  # 강가 성은 군주 식량으로 배를 만듦 (2026-12-22)
 	Horses.ai_buy(city)  # 기병에 쓸 말이 모자라고 비축이 넉넉하면 삼 (2026-12-22: 말 팔기 없앰)
 	CivilGranary.ai_plan(city)  # 비축이 바닥나면 백성 곡식 징발, 백성이 굶어 가면 비축을 풂 (2026-12-22)
+
+
+## 병사 비율을 정해 묶음의 모든 현에 적음 (city = 집결지)
+static func _plan_soldiers(world: World, realm: RealmData, city: CityData) -> void:
+	var start := city.start_role_ratio
+	var have := Commandery.soldiers(world, city.id)
+	var adults := Commandery.adults(world, city.id)
+	var soldier := float(start.get("soldier", 0.07)) + realm.aggression * GameConfig.AI_SOLDIER_AGGRESSION_BONUS
+	if AiWar.threat_to(world, city.id) > have:
+		soldier += GameConfig.AI_SOLDIER_THREAT_BONUS
+	if city.food_reserve_days() < GameConfig.AI_FOOD_LOW_DAYS:
+		soldier -= GameConfig.AI_SOLDIER_FAMINE_CUT
+	# 국경 성은 AiDeploy 가 안쪽 성에서 옮겨 온 병사를 백성으로 돌려보내지 않음 (2026-12-21: 옮겨 온 병사가 목표 비율을 넘어
+	# 다음 인구 조사 때 백성이 되고 안쪽 성은 또 뽑아 보내, 큰 세력의 병력이 국경에 모이지 않던 문제)
+	if AiDeploy.is_frontier(world, city.id) and adults > 0:
+		soldier = maxf(soldier, float(have) / adults * GameConfig.AI_FRONTIER_HOLD_MARGIN)
+	soldier = clampf(soldier, GameConfig.AI_SOLDIER_MIN, GameConfig.AI_SOLDIER_MAX)
+	Commandery.set_soldier_target(world, city.id, snappedf(soldier, 0.001))

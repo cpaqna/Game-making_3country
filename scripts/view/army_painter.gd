@@ -25,6 +25,8 @@ static func draw_army(v: WorldView, world: World, army: Army) -> void:
 	v.draw_rect(flag, color)
 	v.draw_rect(flag, Color.WHITE if army.realm == world.player_realm else Color(0, 0, 0, 0.7), false, 1.5)
 	var text := "%d" % army.alive_count()
+	if army.state == Army.State.MUSTER:
+		text = _draw_muster(v, world, army, color)
 	if army.carts > 0:
 		text += "+수레"
 	if army.hauled_carts > 0:
@@ -38,6 +40,25 @@ static func draw_army(v: WorldView, world: World, army: Army) -> void:
 	elif army.state == Army.State.BLOCKADE:
 		text += " (포위)"
 	v.draw_label(p + Vector2(21, -14), text, 13, Color.WHITE)
+
+
+## 집결 중 (Muster): 현마다 집결지로 걸어오는 병사를 작은 깃발로. 돌려주는 값 = 집결지 깃발 글자 "모인 수/전체 (집결 n일 남음)"
+static func _draw_muster(v: WorldView, world: World, army: Army, color: Color) -> String:
+	var coming := 0
+	for part in army.contingents:
+		if int(part.arrive) <= world.today:
+			continue
+		coming += int(part.count)
+		var from := world.cities[int(part.city)].world_pos
+		var to := world.cities[army.path[0]].world_pos
+		var share := clampf(float(world.today - int(part.from)) / maxf(int(part.arrive) - int(part.from), 1.0), 0.0, 1.0)
+		var q := v.to_screen(from.lerp(to, share))
+		v.draw_line(q, q + Vector2(0, -12), Color(0.2, 0.15, 0.1), 1.5)
+		v.draw_rect(Rect2(q + Vector2(0, -12), Vector2(9, 6)), color)
+		if v.zoom >= WorldView.COUNTY_LABEL_ZOOM:
+			v.draw_label(q + Vector2(11, -6), str(int(part.count)), 11, Color.WHITE)
+	var all := army.alive_count()
+	return "%d/%d (집결 %d일 남음)" % [maxi(all - coming, 0), all, maxi(army.muster_until - world.today, 0)]
 
 
 ## 영채: 나무 울타리 네모 + 세력 색 테두리 + 창고 군량 (수비대가 없으면 회색)

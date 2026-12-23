@@ -23,7 +23,7 @@ var _city_id := -1
 func build(p_game: GameLoop) -> void:
 	game = p_game
 	setup(game.time, "태수")
-	add_text("태수의 용인술은 성 안 요직에 앉히는 사람, 과거 석차, 천거를 정합니다. 높으면 유능한 사람을, 낮으면 아첨꾼을 씁니다. 문관이 모자라거나 서툴면 백성이 호구 장부에서 빠져 세금과 징병이 줄어듭니다. 태수가 없는 성에 군주가 살면 군주가 직접 다스립니다.")
+	add_text("태수의 용인술은 성 안 요직에 앉히는 사람, 과거 석차, 천거를 정합니다. 높으면 유능한 사람을, 낮으면 아첨꾼을 씁니다. 문관이 모자라거나 서툴면 백성이 호구 장부에서 빠져 세금과 징병이 줄어듭니다. 태수가 없는 성에 군주가 살면 군주가 직접 다스립니다. 군에 딸린 현의 현령은 저절로 임명됩니다.")
 	_auto = CheckBox.new()
 	_auto.text = "빈 태수 자리를 저절로 채우기 (매달 1일, 군주의 용인술대로 고름)"
 	_auto.focus_mode = Control.FOCUS_NONE
@@ -47,7 +47,8 @@ func refresh() -> void:
 	if world.player_realm < 0 or world.player_realm >= world.realms.size():
 		return
 	_auto.set_pressed_no_signal(world.realms[world.player_realm].auto_governor)
-	var mine := Realms.cities_of(world, world.player_realm)
+	# 딸린 현의 현령은 저절로 채워지므로 군치소(와 나누지 않은 성)만 보임 (Governors.is_auto_city, 2026-12-23)
+	var mine := Realms.cities_of(world, world.player_realm).filter(func(c: int) -> bool: return not Governors.is_county(world.cities[c]))
 	if not mine.has(_city_id):
 		_city_id = mine[0] if not mine.is_empty() else -1
 	_fill(_city_grid, ["성", "태수", "행정", "용인", "장부율", "문관 자리", "걷힌 세금", ""])
@@ -118,7 +119,7 @@ func _add_person(city: CityData, id: int, governors: Dictionary) -> void:
 	var world := game.world
 	var store := world.store
 	var where := world.cities[store.city_id[id]]
-	var job := "%s 태수" % where.name if governors.has(id) else "%s %s" % [where.name, PopulationStore.RANK_NAMES[store.rank[id]]]
+	var job := "%s %s" % [where.name, Governors.title(where)] if governors.has(id) else "%s %s" % [where.name, PopulationStore.RANK_NAMES[store.rank[id]]]
 	_cell(_people_grid, store.names[id])
 	_cell(_people_grid, str(store.get_age(id, world.today)))
 	_cell(_people_grid, job)

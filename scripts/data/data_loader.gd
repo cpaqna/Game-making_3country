@@ -26,6 +26,7 @@ static func load_json(path: String) -> Dictionary:
 
 ## 도시 목록을 읽어 CityData 배열로 돌려줍니다. 배열 순서 = 도시 ID 순서.
 ## city_limit > 0 이면 점검 도구용 3개 성 시험장(testbed_cities.json)에서 ID가 그보다 작은 도시만 읽습니다.
+## 0 이면 진짜 게임 지도(옛 18개 성 + 하북·중원의 현, CountyLoader), GameConfig.NO_COUNTIES 면 현을 뺀 18개 성만 (점검 도구용)
 ## 각 도시의 neighbors(인접 도시)는 roads(길) 목록으로 채웁니다.
 static func load_cities(city_limit: int = 0) -> Array[CityData]:
 	var result: Array[CityData] = []
@@ -37,7 +38,11 @@ static func load_cities(city_limit: int = 0) -> Array[CityData]:
 		if city_limit <= 0 or c.id < city_limit:
 			result.append(c)
 	result.sort_custom(func(a: CityData, b: CityData) -> bool: return a.id < b.id)
-	for road in load_roads(result.size(), city_limit):
+	var roads := load_roads(result.size(), city_limit)
+	if city_limit == 0:
+		CountyLoader.add_counties(result, scale)
+		roads = CountyLoader.merge_roads(roads, result)
+	for road in roads:
 		result[road.x].neighbors.append(road.y)
 		result[road.y].neighbors.append(road.x)
 	return result

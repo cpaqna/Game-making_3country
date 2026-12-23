@@ -24,7 +24,7 @@ func _expect(title: String, ok: bool, detail: String = "") -> void:
 
 
 func _new_world() -> World:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	EconomySystem.take_census(world)
 	return world
 

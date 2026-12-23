@@ -35,7 +35,11 @@ static func assign_roles(world: World, city: CityData, ids: PackedInt32Array) ->
 
 	var n := adults.size()
 	var ratio := city.start_role_ratio
-	_fill_role(world, adults, Role.SOLDIER, int(n * float(ratio.get("soldier", 0))), true, 16, 45)
+	# 주인 없는 현은 상비병이 없음 (민병이 지킴, 2026-12-23). 주인 없는 군의 치소만 한 줌 지킴
+	var soldier_share := float(ratio.get("soldier", 0))
+	if city.seat >= 0 and city.realm == RealmData.NONE:
+		soldier_share = minf(soldier_share, GameConfig.OWNERLESS_SEAT_SOLDIERS) if city.seat == city.id else 0.0
+	_fill_role(world, adults, Role.SOLDIER, int(n * soldier_share), true, 16, 45)
 	_fill_role(world, adults, Role.OFFICIAL, int(n * GameConfig.START_OFFICIAL_SHARE), true, 20, 65)
 	_fill_role(world, adults, Role.REFUGEE, int(n * float(ratio.get("refugee", 0))), false, 14, 999)
 	# 아직 직업이 없는(= 아동 상태로 남은) 성인은 모두 백성. 문관은 계급도 문관

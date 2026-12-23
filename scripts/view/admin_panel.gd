@@ -5,6 +5,7 @@ extends GridContainer
 ## 줄 = 내 세력(플레이어) 도시, 칸 = 병사 / 문관 목표 비율과 [−] [+] 버튼, 나머지 백성(이번 달 노역 인원),
 ## 성벽 관리, 인구 정책(세율 [−][+], 유민 받기 체크).
 ## (사용자 결정 2026-12-12: 직업은 백성·병사·장교(문관·무관)뿐. 무관 = 백부장 이상 병사)
+## 군을 현으로 나눈 곳은 함께 병사를 모으는 현들을 한 줄로 묶고(Commandery), 버튼은 그 현 모두에 적용 (2026-12-23)
 ## 버튼을 누르면 RoleAllocator 에게 "목표 비율을 바꿔 달라"고 요청만 하고,
 ## 실제로 누구를 바꿀지는 sim 쪽 코드가 정합니다. (화면은 데이터를 직접 고치지 않음)
 
@@ -48,9 +49,9 @@ func rebuild() -> void:
 	add_child(_header("성벽·성문 (관리)"))
 	add_child(_header("세금·유민"))
 
-	for city_id in Realms.cities_of(game.world, game.world.player_realm):
+	for city_id in Commandery.bases_of(game.world, game.world.player_realm):
 		var city := game.world.cities[city_id]
-		add_child(_header(city.name))
+		add_child(_header(Commandery.label(game.world, city_id)))
 		var labels := {}
 		for key in KEYS:
 			var cell := HBoxContainer.new()
@@ -77,7 +78,9 @@ func rebuild() -> void:
 		check.text = "식량으로 관리"
 		check.tooltip_text = "노역이 모자라거나 방어건물을 짓는 동안, 모자란 관리를 일꾼을 사서 군주 식량(품삯)으로 메웁니다"
 		check.focus_mode = Control.FOCUS_NONE
-		check.toggled.connect(func(on: bool) -> void: game.world.cities[city.id].wall_upkeep_food = on)
+		check.toggled.connect(func(on: bool) -> void:
+			for c in _group(city.id):
+				c.wall_upkeep_food = on)
 		wall_cell.add_child(check)
 		add_child(wall_cell)
 		_wall_labels[city.id] = wall_label
@@ -94,11 +97,16 @@ func refresh() -> void:
 	var summaries := PopulationStats.summarize(world)
 	for city_id in _value_labels:
 		var city := world.cities[city_id]
-		var s: Dictionary = summaries[city.id]
+		var counts := {"corvee": 0}
+		for role in PopulationStore.Role.values():
+			counts[role] = 0
+		for c in _group(city.id):
+			for role in PopulationStore.Role.values():
+				counts[role] += int(summaries[c.id].roles[role])
+			counts["corvee"] += int(c.census.get("corvee", 0))
 		for key in KEYS:
-			var role: int = RoleAllocator.RULES[key].role
-			_value_labels[city.id][key].text = "%.1f%%  (%d명)" % [city.role_targets[key] * 100.0, s.roles[role]]
-		_farmer_labels[city.id].text = "%d명 (%d명)" % [s.roles[PopulationStore.Role.FARMER], int(city.census.get("corvee", 0))]
+			_value_labels[city.id][key].text = "%.1f%%  (%d명)" % [city.role_targets[key] * 100.0, counts[RoleAllocator.RULES[key].role]]
+		_farmer_labels[city.id].text = "%d명 (%d명)" % [counts[PopulationStore.Role.FARMER], counts["corvee"]]
 		_wall_labels[city.id].text = "%d%% · %d%% (%d%%)" % [int(city.wall_condition), int(city.gate_condition),
 			int(float(city.daily.get("upkeep", 1.0)) * 100)]
 		_wall_checks[city.id].set_pressed_no_signal(city.wall_upkeep_food)
@@ -137,7 +145,9 @@ func _policy_cell(city_id: int) -> HBoxContainer:
 	check.text = PopulationPolicy.NAMES["accept_refugees"]
 	check.tooltip_text = "끄면 유민이 이 성으로 오지도 정착하지도 않습니다. 켜 두면 유민이 백성 곡식을 나눠 먹습니다"
 	check.focus_mode = Control.FOCUS_NONE
-	check.toggled.connect(func(on: bool) -> void: game.world.cities[city_id].policy["accept_refugees"] = on)
+	check.toggled.connect(func(on: bool) -> void:
+		for c in _group(city_id):
+			c.policy["accept_refugees"] = on)
 	cell.add_child(check)
 	parts["accept_refugees"] = check
 	_policy_checks[city_id] = parts
@@ -146,19 +156,24 @@ func _policy_cell(city_id: int) -> HBoxContainer:
 
 ## 백성 곡식 징발(levy = true) 또는 비축 풀기
 func _on_civil(city_id: int, levy: bool) -> void:
-	var city := game.world.cities[city_id]
-	var amount := CivilGranary.step_amount(city)
-	if levy:
-		CivilGranary.levy(city, amount)
-	else:
-		CivilGranary.release(city, amount)
-	CivilGranary.update_security(city)
+	for city in _group(city_id):
+		var amount := CivilGranary.step_amount(city)
+		if levy:
+			CivilGranary.levy(city, amount)
+		else:
+			CivilGranary.release(city, amount)
+		CivilGranary.update_security(city)
 	refresh()
 
 
+## 이 줄이 맡는 성들 (함께 병사를 모으는 현들, 나누지 않은 성은 그 성 하나)
+func _group(city_id: int) -> Array[CityData]:
+	return game.world.pick_cities(Commandery.group(game.world, city_id))
+
+
 func _on_tax(city_id: int, step: float) -> void:
-	var city := game.world.cities[city_id]
-	PopulationPolicy.set_tax(city, city.tax_rate + step)
+	for city in _group(city_id):
+		PopulationPolicy.set_tax(city, city.tax_rate + step)
 	refresh()
 
 

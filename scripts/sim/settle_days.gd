@@ -19,17 +19,22 @@ static func assign(world: World) -> void:
 		if d != GameConfig.AI_THINK_DAY:
 			days.append(d)
 			load_of.append(0)
-	# 사람 많은 성부터 (같으면 번호가 작은 성부터)
-	var order: Array[Vector2i] = []
+	# 사람 많은 성부터 (같으면 번호가 작은 성부터). 한 군의 현들은 병사를 함께 나누므로 한 덩어리로 같은 날에 넣음 (Commandery)
+	var people := {}
 	for city in world.cities:
-		order.append(Vector2i(-int(city.census.population), city.id))
+		var key := city.seat if city.seat >= 0 else city.id
+		people[key] = int(people.get(key, 0)) + int(city.census.population)
+	var order: Array[Vector2i] = []
+	for key in people:
+		order.append(Vector2i(-int(people[key]), key))
 	order.sort()
 	for v in order:
 		var best := 0
 		for i in days.size():
 			if load_of[i] < load_of[best]:
 				best = i
-		world.cities[v.y].settle_day = days[best]
+		for c in world.commanderies.get(v.y, [v.y]):
+			world.cities[c].settle_day = days[best]
 		load_of[best] += maxi(-v.x, 1)
 
 

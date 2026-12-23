@@ -70,7 +70,7 @@ func _check_once_a_month(world: World) -> void:
 	_expect("첫 달에는 결산하지 않음", counter.times.is_empty())
 	sim.step_days(GameConfig.DAYS_PER_MONTH * 3)
 	_expect("석 달 동안 성마다 꼭 세 번", counter.times.size() == world.cities.size() \
-			and counter.times.values().all(func(n: int) -> bool: return n == 3), str(counter.times.values()))
+			and counter.times.values().all(func(n: int) -> bool: return n == 3), "%d곳" % counter.times.size())
 	world.today = start
 	world.war.tick_in_day = 0
 
@@ -143,13 +143,19 @@ func _check_just_left(world: World) -> void:
 	unit.alive_count = 70
 	army.units = [unit]
 	army.left_on = world.today - 5
-	var before := RoleAllocator.just_left(world, 0)
+	# 군대는 현들에서 모인 것이므로 함께 모이는 현의 몫을 모두 더해 봄 (2026-12-23)
+	var left := func() -> int:
+		var n := 0
+		for c in Commandery.group(world, 0):
+			n += RoleAllocator.just_left(world, c)
+		return n
+	var before: int = left.call()
 	world.war.armies.append(army)
-	var fresh := RoleAllocator.just_left(world, 0) - before
+	var fresh: int = left.call() - before
 	army.left_on = world.today - GameConfig.DAYS_PER_MONTH
-	var old := RoleAllocator.just_left(world, 0) - before
+	var old: int = left.call() - before
 	world.war.armies.erase(army)
-	_expect("막 떠난 군대 자리는 한 달 동안 메우지 않음", fresh == 70 and old == 0, "%d → %d" % [fresh, old])
+	_expect("막 떠난 군대 자리는 한 달 동안 메우지 않음", absi(fresh - 70) <= Commandery.group(world, 0).size() and old == 0, "%d → %d" % [fresh, old])
 
 
 ## 한쪽은 하루씩 바로, 한쪽은 화면 프레임(1/60초)에 나눠서. 전투가 벌어지는 날까지 같은 결과인지

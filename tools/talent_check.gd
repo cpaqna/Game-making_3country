@@ -84,7 +84,7 @@ func _check_exam() -> void:
 		"문과 후보 %d명/정원 %d, 무과 후보 %d명/정원 %d" % [p.get("civil", []).size(), p.get("civil_seats", 0),
 		p.get("military", []).size(), p.get("military_seats", 0)])
 	_expect("AI 성은 바로 점수순으로 뽑음", ai_city.exam_pending.is_empty() and not ai_city.last_exam.is_empty(),
-		Talent.exam_text(world, ai_city))
+		ExamSeats.exam_text(world, ai_city))
 	if p.is_empty():
 		return
 	# 플레이어가 고름: 문과는 후보 명단 아래쪽(점수 낮은 쪽)에서, 정원보다 1명 더 골라 봄 (정원까지만 급제)
@@ -106,7 +106,7 @@ func _check_exam() -> void:
 	var s := world.store
 	var after := _count(world, 0, Role.OFFICIAL)
 	_expect("문과 급제자가 문관 빈자리를 채움", civil.size() >= before / 2 and after > before,
-		"급제 %d명, 문관 %d → %d명 · %s" % [civil.size(), before, after, Talent.exam_text(world, city)])
+		"급제 %d명, 문관 %d → %d명 · %s" % [civil.size(), before, after, ExamSeats.exam_text(world, city)])
 	var ok := true
 	for id in civil:
 		ok = ok and s.role[id] == Role.OFFICIAL and s.origin[id] == Origin.CIVIL_EXAM
@@ -131,12 +131,12 @@ func _check_exam() -> void:
 	# 자동 선발 켜기 전 191년: 안 고르면 기한 뒤 시험관이 석차순으로 뽑음, 안 고르면 기한 뒤 시험관이 점수순으로 뽑음
 	sim.step_days(GameConfig.DAYS_PER_YEAR + GameConfig.EXAM_DECIDE_DAYS)
 	_expect("해마다 과거, 안 고르면 기한 뒤 석차순", int(city.last_exam.year) == 191 and city.exam_pending.is_empty()
-		and _has_report(world, "시험관"), Talent.exam_text(world, city))
+		and _has_report(world, "시험관"), ExamSeats.exam_text(world, city))
 	# 자동 선발을 켜면 192년 과거는 후보 명단 없이 바로 뽑음
 	world.realms[world.player_realm].auto_exam = true
 	sim.step_days(GameConfig.DAYS_PER_YEAR - GameConfig.EXAM_DECIDE_DAYS + 1)
 	_expect("자동 선발: 기다리지 않고 바로 석차순", int(city.last_exam.year) == 192 and city.exam_pending.is_empty(),
-		Talent.exam_text(world, city))
+		ExamSeats.exam_text(world, city))
 
 
 ## 교화도(학당) 높은 성의 합격자는 시험 능력치를 조금 더 받음
@@ -192,7 +192,7 @@ func _check_promotion() -> void:
 
 ## 특채: 교화도·세력 강함에 비례, 숨은 고잠재력이 뽑힘
 func _check_recommend() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	EconomySystem.take_census(world)
 	var city := world.cities[0]
 	var base := Talent.recommend_chance(world, city)
@@ -228,7 +228,7 @@ func _check_recommend() -> void:
 
 ## 역사 인물은 숨은 고잠재력으로 섞여 있어 천거될 수 있음 (영천: 곽가·희지재·서서)
 func _check_famous() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	EconomySystem.take_census(world)
 	var s := world.store
 	var famous := ["곽가", "희지재", "서서"]

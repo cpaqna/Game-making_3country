@@ -19,22 +19,29 @@ const S := CityMap.Structure
 
 static func generate_all(world: World) -> void:
 	var summaries := PopulationStats.summarize(world)
+	var templates := MapTemplates.new()  # 현은 틀에서 베낌 (빠름, 2026-12-23)
 	for city in world.cities:
-		city.map = generate(world.rng, city, summaries[city.id])
+		city.map = templates.make(world.rng, city, summaries[city.id]) if MapTemplates.fits(city) \
+				else generate(world.rng, city, summaries[city.id])
 
 
 static func generate(rng: RandomNumberGenerator, city: CityData, summary: Dictionary) -> CityMap:
 	# 성 크기: 지정 값 → 고증(실제 성벽 크기) → 인구 어림 순 (WallSize)
 	var r := WallSize.radius(city, int(summary.total))
-	var size := WallSize.map_size(r)
+	var m := draw_land(rng, WallSize.map_size(r), r, str(city.map_settings.get("river", "none")))
+	place_inner_buildings(rng, m, city, summary, near_free_tiles(m, true))
+	place_outer_land(rng, m, city, summary, near_free_tiles(m, false))
+	return m
+
+
+## 건물 없이 지형·성벽·해자·길만 그린 지도 (MapTemplates 의 틀도 이것으로 만듦)
+static func draw_land(rng: RandomNumberGenerator, size: int, r: int, river: String) -> CityMap:
 	var m := CityMap.new(size, size)
 	m.center = Vector2i(size / 2, size / 2)
 	m.wall_radius = r
-	_make_terrain(rng, m, str(city.map_settings.get("river", "none")))
+	_make_terrain(rng, m, river)
 	_make_walls(m)
 	_make_roads(m)
-	_place_inner_buildings(rng, m, city, summary)
-	_place_outer_land(rng, m, city, summary)
 	return m
 
 
@@ -134,15 +141,15 @@ static func _road(m: CityMap, x: int, y: int) -> void:
 # 4. 성안 건물
 # ─────────────────────────────────────────────
 
-static func _place_inner_buildings(rng: RandomNumberGenerator, m: CityMap, city: CityData, summary: Dictionary) -> void:
+## near = 성안 빈 칸을 중심에서 가까운 순으로 정렬한 목록 (near_free_tiles)
+static func place_inner_buildings(rng: RandomNumberGenerator, m: CityMap, city: CityData, summary: Dictionary, near: Array[Vector2i]) -> void:
 	# 태수부: 중심 바로 옆 2×2
 	for dy in [-2, -1]:
 		for dx in [-2, -1]:
 			m.set_structure(m.center.x + dx, m.center.y + dy, S.GOVERNOR)
 
-	# 남은 성안 빈칸을 중심에서 가까운 순으로 모아서 차례로 배정
-	var free := _free_tiles(m, true)
-	free.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _dist2(m, a) < _dist2(m, b))
+	# 남은 성안 빈칸을 중심에서 가까운 순으로 차례로 배정
+	var free := near.filter(func(p: Vector2i) -> bool: return m.is_buildable(p.x, p.y))
 	var roles: Array = summary.roles
 	var plan := [
 		[S.BARRACKS, maxi(1, ceili(float(roles[PopulationStore.Role.SOLDIER]) / GameConfig.SOLDIERS_PER_BARRACKS_TILE))],
@@ -173,7 +180,8 @@ static func _place_inner_buildings(rng: RandomNumberGenerator, m: CityMap, city:
 # 5. 성 밖 (곽외)
 # ─────────────────────────────────────────────
 
-static func _place_outer_land(rng: RandomNumberGenerator, m: CityMap, city: CityData, summary: Dictionary) -> void:
+## near = 성 밖 빈 평지를 중심에서 가까운 순으로 정렬한 목록 (near_free_tiles)
+static func place_outer_land(rng: RandomNumberGenerator, m: CityMap, city: CityData, summary: Dictionary, near: Array[Vector2i]) -> void:
 	var moat_r := m.wall_radius + GameConfig.MOAT_GAP + 1
 	# 관시: 남문 다리 바로 앞 길 양옆
 	var markets := maxi(2, ceili(float(summary.total) / GameConfig.PEOPLE_PER_MARKET_TILE))
@@ -188,24 +196,29 @@ static func _place_outer_land(rng: RandomNumberGenerator, m: CityMap, city: City
 
 	# 농경지: 해자 바깥 빈 평지를 성에서 가까운 순으로 (해자 바로 옆 1칸은 비워 둠)
 	var farms := ceili(summary.roles[PopulationStore.Role.FARMER] * GameConfig.START_FARM_HEADROOM / GameConfig.FARMERS_PER_FARM_TILE)
-	var free := _free_tiles(m, false)
-	free = free.filter(func(p: Vector2i) -> bool: return _dist(m, p.x, p.y) > moat_r + 1)
-	free.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _dist2(m, a) < _dist2(m, b))
-	for i in mini(farms, free.size()):
-		m.set_structure(free[i].x, free[i].y, S.FARMLAND)
+	var left := farms
+	for p in near:
+		if left <= 0:
+			break
+		if _dist(m, p.x, p.y) > moat_r + 1 and m.is_buildable(p.x, p.y):
+			m.set_structure(p.x, p.y, S.FARMLAND)
+			left -= 1
 
 	# 나루터: 성에서 가장 가까운 강가 평지 2칸
-	var shore: Array[Vector2i] = []
-	for p in _free_tiles(m, false):
-		if m.is_riverside(p.x, p.y):
-			shore.append(p)
-	shore.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _dist2(m, a) < _dist2(m, b))
-	for i in mini(2, shore.size()):
-		m.set_structure(shore[i].x, shore[i].y, S.DOCK)
+	var docks := 2 if str(city.map_settings.get("river", "none")) != "none" else 0
+	for p in near:
+		if docks <= 0:
+			break
+		if m.is_buildable(p.x, p.y) and m.is_riverside(p.x, p.y):
+			m.set_structure(p.x, p.y, S.DOCK)
+			docks -= 1
 
 	# 오벽(호족 장원): 성에서 멀리 떨어진 빈 평지에 무작위로
-	var far := _free_tiles(m, false).filter(func(p: Vector2i) -> bool: return _dist(m, p.x, p.y) > moat_r + 8)
-	for i in int(city.map_settings.get("manors", 0)):
+	var manors := int(city.map_settings.get("manors", 0))
+	if manors <= 0:
+		return
+	var far := near.filter(func(p: Vector2i) -> bool: return m.is_buildable(p.x, p.y) and _dist(m, p.x, p.y) > moat_r + 8)
+	for i in manors:
 		if far.is_empty():
 			break
 		var p: Vector2i = far.pop_at(rng.randi() % far.size())
@@ -224,6 +237,13 @@ static func _dist(m: CityMap, x: int, y: int) -> int:
 ## 중심에서의 직선 거리 제곱 (가까운 순 정렬용. 둥글게 퍼지도록)
 static func _dist2(m: CityMap, p: Vector2i) -> int:
 	return (p - m.center).length_squared()
+
+
+## 빈 평지 칸을 중심에서 가까운 순으로 정렬한 목록
+static func near_free_tiles(m: CityMap, inside: bool) -> Array[Vector2i]:
+	var free := _free_tiles(m, inside)
+	free.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _dist2(m, a) < _dist2(m, b))
+	return free
 
 
 ## 성안(inside=true) 또는 성 밖(false)의 빈 평지 칸 목록

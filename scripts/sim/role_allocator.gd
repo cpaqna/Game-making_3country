@@ -42,21 +42,32 @@ static func set_target(world: World, city_id: int, key: String, ratio: float) ->
 	for k in city.role_targets:
 		if k != key:
 			others += city.role_targets[k]
-	city.role_targets[key] = clampf(snappedf(ratio, 0.001), 0.0, maxf(MAX_TOTAL_RATIO - others, 0.0))
-	rebalance_city(world, city_id)
-	EconomySystem.take_census(world, [city_id])  # 생산량 표시가 바로 바뀌도록
+	var value := clampf(snappedf(ratio, 0.001), 0.0, maxf(MAX_TOTAL_RATIO - others, 0.0))
+	# 군을 현으로 나눈 곳은 함께 병사를 모으는 현들이 같은 비율을 씀 (Commandery, 2026-12-23)
+	var ids := Commandery.group(world, city_id)
+	for c in ids:
+		world.cities[c].role_targets[key] = value
+		var groups := _group_workers(world, c)
+		_rebalance(world, world.cities[c], groups[c], true)
+	EconomySystem.take_census(world, ids)  # 생산량 표시가 바로 바뀌도록
 
 
 ## 지난 인구 조사 기준으로 어떤 직업이든 목표 인원과 2% 이상 차이 나면 true
-static func needs_rebalance(city: CityData) -> bool:
+static func needs_rebalance(world: World, city: CityData) -> bool:
 	var adults: int = city.census.adults
 	for key in RULES:
 		var target: float = city.role_targets.get(key, 0.0) * adults
 		var current: int = city.census.get(CENSUS_KEYS[key], 0)
 		var margin := maxf(target * REBALANCE_TOLERANCE, 3.0)
-		if current - target > margin or (current < draft_target(city, key, target) - margin):
+		if (current - target > margin and not _keeps_soldiers(world, city, key)) or (current < draft_target(city, key, target) - margin):
 			return true
 	return false
+
+
+## 플레이어의 현에서는 병사가 목표보다 많아도 저절로 백성으로 돌려보내지 않음 (2026-12-23): 현은 작아서, 점령하고 들어간 군대가
+## 다음 달에 모두 백성이 되어 버리기 때문. 내정 창에서 비율을 바꾸면 그때 맞춤. (AI 는 AiDomestic 이 목표 비율로 정함)
+static func _keeps_soldiers(world: World, city: CityData, key: String) -> bool:
+	return key == "soldier" and city.seat >= 0 and city.realm == world.player_realm
 
 
 ## 새로 채울 수 있는 인원: 병사는 호구 장부에 오른 백성에게서만 뽑으므로 목표 × 장부율까지 (Registry, 2026-12-23).
@@ -102,12 +113,15 @@ static func _group_workers(world: World, only_city: int) -> Array:
 	return groups
 
 
-static func _rebalance(world: World, city: CityData, by_role: Dictionary) -> void:
+## by_command: 내정 창에서 비율을 바꾼 것이면 true (플레이어 현의 넘치는 병사도 돌려보냄)
+static func _rebalance(world: World, city: CityData, by_role: Dictionary, by_command: bool = false) -> void:
 	var store := world.store
 	var workers: int = by_role.workers
 
 	# 1단계: 넘치는 직업은 백성으로 돌려보냄
 	for key in RULES:
+		if not by_command and _keeps_soldiers(world, city, key):
+			continue
 		var role: int = RULES[key].role
 		var target := int(round(city.role_targets.get(key, 0.0) * workers))
 		var excess: int = by_role[role].size() - target
@@ -152,12 +166,15 @@ static func _rebalance(world: World, city: CityData, by_role: Dictionary) -> voi
 
 ## 이 성에서 떠난 지 한 달이 안 된 군대의 병사 수. 곧 돌아올 수 있으니 그 자리는 아직 비었다고 보지 않음
 ## (성마다 결산일이 달라서, 이 규칙이 없으면 출정한 며칠 뒤에 백성을 또 병사로 뽑게 됨. 2026-12-23)
+## 여러 현에서 모인 군대는 그 현 몫을 성인 수 비율로 어림
 static func just_left(world: World, city_id: int) -> int:
 	var n := 0
 	for a in world.war.armies:
-		if a.home_city == city_id and not a.is_convoy() and world.today - a.left_on < GameConfig.DAYS_PER_MONTH:
+		if not a.is_convoy() and world.today - a.left_on < GameConfig.DAYS_PER_MONTH and Commandery.same_group(world, a.home_city, city_id):
 			n += a.alive_count()
-	return n
+	if n == 0 or world.cities[city_id].seat < 0:
+		return n
+	return roundi(float(n) * int(world.cities[city_id].census.adults) / maxi(Commandery.adults(world, city_id), 1))
 
 
 ## 직업에 잘 맞는 순서로 정렬한 ID 목록을 돌려줍니다.

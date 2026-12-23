@@ -82,3 +82,6 @@
 - `scripts/ai/` AI 군주의 내정·전쟁 판단 (Phase 4-④)
 - `scripts/view/` 화면
 - `tools/` 개발용 점검 도구
+
+## 자료 출처
+- 현 자리(`data/counties.json`): [GeoNames](https://www.geonames.org/) (CC BY 4.0) 지명과 옛 지리서로 어림. 군·현 이름과 인구: 『후한서』 군국지(140년)

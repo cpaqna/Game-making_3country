@@ -27,7 +27,7 @@ static func _send(world: World, realm: RealmData, b: Blockade) -> bool:
 		return false  # 성안 병사만으로 충분: 출격에 맡김 (BlockadeBattles.ai_sally)
 	# 가까운 내 도시부터
 	var sources: Array = []
-	for c in Realms.cities_of(world, realm.id):
+	for c in Commandery.bases_of(world, realm.id):  # 집결지마다 흩어진 현 병사를 모아 보냄 (2026-12-23)
 		if c == b.city or world.war.besieged(c) or _army_out_from(world, c):
 			continue
 		var p := Realms.find_path(world, c, b.city)
@@ -40,10 +40,9 @@ static func _send(world: World, realm: RealmData, b: Blockade) -> bool:
 		if plan_list.size() >= GameConfig.AI_RELIEF_MAX_CITIES or total >= need:
 			break
 		var c: int = s[1]
-		var src := world.cities[c]
 		# 포위당한 성을 구하는 일은 급하니, 이웃의 위협이 있어도 평소 남길 비율(AI_GARRISON_KEEP)만 남김
-		var count := Supply.reach_count(world, c, b.city, int(src.census.soldiers * (1.0 - GameConfig.AI_GARRISON_KEEP)))
-		count = mini(count, AiWar.affordable(src, GameConfig.AI_RELIEF_RESERVE_DAYS))
+		var count := Supply.reach_count(world, c, b.city, int(Commandery.soldiers(world, c) * (1.0 - GameConfig.AI_GARRISON_KEEP)))
+		count = mini(count, AiWar.affordable(world, c, GameConfig.AI_RELIEF_RESERVE_DAYS))
 		count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 		if count < GameConfig.EXPEDITION_STEP:
 			continue

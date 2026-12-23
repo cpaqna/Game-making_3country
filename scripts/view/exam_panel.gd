@@ -155,6 +155,6 @@ func _update_counts(city_id: int) -> void:
 func _confirm(city_id: int) -> void:
 	var city := game.world.cities[city_id]
 	Talent.confirm_exam(game.world, city, _chosen(city_id, "civil"), _chosen(city_id, "military"))
-	FoodRelief.alert(game.world, city, "exam", Talent.exam_text(game.world, city), 0)
+	FoodRelief.alert(game.world, city, "exam", ExamSeats.exam_text(game.world, city), 0)
 	rebuild()
 	confirmed.emit()

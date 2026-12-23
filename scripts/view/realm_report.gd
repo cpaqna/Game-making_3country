@@ -20,9 +20,14 @@ static func realm_cities_text(world: World, selected_city: int) -> String:
 	t += S.kv([["군주", Realms.ruler_text(world, city.realm)], ["다스림", ai_text(world, city.realm)]], 1)
 	t += S.section("도시  " + S.dim("(이름을 누르면 그 도시로)"))
 	var rows := []
-	for id in Realms.cities_of(world, city.realm):
+	var ids := Realms.cities_of(world, city.realm)
+	# 군끼리 모아 보이게: 군치소 → 딸린 현 (2026-12-23). 주인 없는 땅은 너무 많아 고른 성의 군만
+	if city.realm == RealmData.NONE and city.seat >= 0:
+		ids = ids.filter(func(c: int) -> bool: return world.cities[c].seat == city.seat)
+	ids.sort_custom(func(a: int, b: int) -> bool: return _order(world, a) < _order(world, b))
+	for id in ids:
 		var c := world.cities[id]
-		var name := "%s[url=%d]%s[/url]" % ["▶ " if id == selected_city else "", id, c.name]
+		var name := "%s[url=%d]%s[/url]" % ["▶ " if id == selected_city else "", id, ("  " if Governors.is_county(c) else "") + c.name]
 		if not Intel.knows_city(world, world.player_realm, id):
 			rows.append([name, Intel.rough_count(c.census.population), "?", "?", "?"])
 			continue
@@ -35,6 +40,12 @@ static func realm_cities_text(world: World, selected_city: int) -> String:
 		rows.append([S.gold("합계 %d곳" % s.cities), S.gold(Intel.rough_count(s.population)), "?", "", ""])
 	t += S.table(["도시", "인구", "병사", "식량", "치안"], rows)
 	return t
+
+
+## 도시 표 순서: 군치소 번호 → 치소 먼저 → 번호
+static func _order(world: World, id: int) -> int:
+	var c := world.cities[id]
+	return (c.seat if c.seat >= 0 else id) * 10000 + (id + 1 if Governors.is_county(c) else 0)
 
 
 ## 모든 세력 합계 표
@@ -74,7 +85,7 @@ static func talent_text(world: World, selected_city: int) -> String:
 		return S.section("%s 인재" % city.name, true) + "정보망 밖이라 어떤 인재가 있는지 모릅니다."
 	var store := world.store
 	var t := S.section("%s 인재" % city.name, true)
-	t += Talent.exam_text(world, city) + "\n"
+	t += ExamSeats.exam_text(world, city) + "\n"
 	var y := city.this_year
 	var pairs := [["올해 급제", "%d명" % int(y.passed)], ["천거", "%d명" % int(y.recommended)], ["공적 승진", "%d명" % int(y.promoted)]]
 	t += S.kv(pairs, 3)
