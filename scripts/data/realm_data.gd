@@ -29,6 +29,8 @@ var ai_stage_target := -1
 var ai_stage_city := -1
 ## AI 가 기억하는 다른 성의 병사 수: 도시 ID → [병사 수, 알아낸 날] (Phase 4-⑥, Intel.remember)
 var known_soldiers := {}
+## AI 가 생각하는 동안만 쓰는 메모: 성마다 정보망 안인지 (1 = 앎). 생각이 끝나면 비움 (Intel.remember, 2026-12-23 속도)
+var net_known := PackedByteArray()
 ## 신의 (0~100, Phase 4-⑥ 외교). 동맹을 배신하면 크게 깎이고, 낮으면 아무도 동맹을 맺지 않거나 더 큰 예물을 요구
 var trust := GameConfig.TRUST_START
 ## 과거 급제자를 시험관에게 맡김 (석차순 자동 선발). 플레이어가 과거 창에서 켬 (사용자 결정 2026-12-13). AI 는 늘 자동

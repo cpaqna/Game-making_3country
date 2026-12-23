@@ -22,6 +22,9 @@ static func knows_city(world: World, realm: int, city_id: int) -> bool:
 	var target := world.cities[city_id]
 	if world.diplomacy.friendly(target.realm, realm):
 		return true  # 내 도시와 동맹의 도시
+	if realm >= 0 and not world.realms[realm].net_known.is_empty():
+		# AI 가 생각하는 중: 정보망 거리는 이미 재 두었음 (remember)
+		return world.realms[realm].net_known[city_id] == 1 or Vision.sees_afield(world, realm, target.world_pos)
 	for c in world.cities:  # 거리를 먼저 봄 (세력 관계를 따지는 것보다 훨씬 빠름)
 		if c.world_pos.distance_to(target.world_pos) <= intel_range(c) and world.diplomacy.friendly(c.realm, realm):
 			return true
@@ -62,6 +65,8 @@ static func remember(world: World, realm: RealmData) -> void:
 		if friends[c.realm]:
 			watch_pos.append(c.world_pos)
 			watch_range.append(intel_range(c))
+	var net := PackedByteArray()
+	net.resize(world.cities.size())
 	for c in world.cities:
 		if c.realm == realm.id:
 			continue
@@ -72,8 +77,15 @@ static func remember(world: World, realm: RealmData) -> void:
 				if watch_pos[i].distance_to(pos) <= watch_range[i]:
 					known = true
 					break
+		net[c.id] = 1 if known else 0
 		if known or Vision.sees_afield(world, realm.id, c.world_pos):
 			realm.known_soldiers[c.id] = [c.census.soldiers, world.today]
+	realm.net_known = net
+
+
+## 생각이 끝나면 메모를 지움 (그 뒤 성 주인·교화도가 바뀌면 틀린 값이 되므로)
+static func forget_net(realm: RealmData) -> void:
+	realm.net_known = PackedByteArray()
 
 
 ## realm 이 믿는 그 성의 병사 수: 지금 알면 실제, 아니면 기억, 그것도 없으면 인구로 어림
