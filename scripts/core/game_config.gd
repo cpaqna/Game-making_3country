@@ -640,7 +640,7 @@ const MILITIA_MORALE := 50.0
 ## 포위 압력·AI 판단에서 민병 한 명 = 병사 이만큼
 const MILITIA_STRENGTH := 0.5
 ## 병사 없이 민병만 있는 성: 공격군이 민병의 이 배수 이상이거나, 백성 굶주림이 이 이상이면 싸우지 않고 항복
-const MILITIA_SURRENDER_RATIO := 4.0
+const MILITIA_SURRENDER_RATIO := 3.0
 const MILITIA_SURRENDER_HUNGER := 0.3
 
 # 구원군과 출격 (2026-12-19 포위전 2단계, BlockadeBattles·AiRelief)
