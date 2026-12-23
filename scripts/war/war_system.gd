@@ -186,6 +186,8 @@ static func _find_encounters(world: World) -> void:
 				continue
 			if world.diplomacy.friendly(a.realm, b.realm) or a.road_key() != b.road_key():
 				continue
+			if a.last_foe == b.id and b.last_foe == a.id and world.today - a.last_foe_day < GameConfig.FIELD_REENGAGE_DAYS:
+				continue  # 방금 싸운 두 군대는 FIELD_REENGAGE_DAYS 동안 다시 맞붙지 않음 (2026-12-22)
 			# 마주 오는 군대끼리만 부딪힘 (같은 쪽으로 가는 군대 = 이긴 쪽이 물러나는 쪽을 따라가는 경우는 싸우지 않음)
 			if (a.from_city() < a.to_city()) == (b.from_city() < b.to_city()):
 				continue

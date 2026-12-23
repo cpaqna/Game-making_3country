@@ -21,6 +21,11 @@ static func resolve(world: World, wb: WarBattle) -> void:
 
 static func _resolve_field(world: World, wb: WarBattle) -> void:
 	var w := wb.battle.winner
+	if wb.armies.size() == 2:  # 같은 두 군대가 곧바로 다시 맞붙지 않게 기록 (WarSystem._find_encounters)
+		wb.armies[0].last_foe = wb.armies[1].id
+		wb.armies[1].last_foe = wb.armies[0].id
+		wb.armies[0].last_foe_day = world.today
+		wb.armies[1].last_foe_day = world.today
 	for side in wb.armies.size():
 		var army := wb.armies[side]
 		army.compact(world.store)

@@ -80,6 +80,9 @@ var supply_depot := -1
 var supply_city := -1
 ## 식량을 넘겨받을 세력 (-1 = 보낸 세력 자신. 외교로 다른 세력에게 보내는 식량이면 그 세력, Treasury.send_food)
 var deliver_realm := -1
+## 마지막으로 들판에서 싸운 적 군대 번호와 날 (같은 두 군대가 FIELD_REENGAGE_DAYS 안에 길에서 다시 맞붙지 않게, 2026-12-22)
+var last_foe := -1
+var last_foe_day := -100000
 var guard_of := -1
 ## 수송대가 수레 대신 배를 쓰는지 (물길로만 가는 길일 때)
 var boats := 0

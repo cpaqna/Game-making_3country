@@ -584,6 +584,9 @@ const NO_FOOD_MORALE_LOSS := 3.0
 const NO_FOOD_STAMINA_LOSS := 2
 ## 같은 길 위 두 적군이 이 거리(길 길이 대비 비율) 안이면 마주침
 const ENCOUNTER_RANGE := 0.04
+## 들판에서 싸운 두 군대는 이 날수 동안 길에서 다시 마주쳐도 싸우지 않음 (2026-12-22: 무승부로 물러난 작은 군대 둘이
+## 날마다 다시 맞붙어 한 해 야전 240번이 나던 문제)
+const FIELD_REENGAGE_DAYS := 10
 ## 최근 소식(출발·전투·함락) 몇 줄을 기억할지
 const WAR_LOG_SIZE := 12
 

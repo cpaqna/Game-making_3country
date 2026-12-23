@@ -151,6 +151,10 @@ func _check_field_encounter() -> void:
 	b2.prev_road_t = b2.road_t()
 	WarOutcome.retreat(w2, a2)
 	WarOutcome.retreat(w2, b2)
+	a2.last_foe = b2.id
+	b2.last_foe = a2.id
+	a2.last_foe_day = w2.today
+	b2.last_foe_day = w2.today
 	# 군량이 떨어지는 등으로 그 자리에 멈춰 있어도 (가까워지지 않으면) 다시 맞붙지 않음
 	WarSystem._find_encounters(w2)
 	var fights := w2.war.battles.size()
