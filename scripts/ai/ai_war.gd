@@ -7,7 +7,7 @@ extends RefCounted
 ##   - 가까운 내 성부터 최대 AI_ATTACK_MAX_CITIES 곳의 병력을 모아 함께 보냄 (비슷한 때 닿는 성만, 2026-12-20)
 ##   - 보낼 병력 = 출발 도시 병사 × (1 - 남길 비율). 위협받는 도시는 더 많이 남김
 ##     단 치중대 수레·식량으로 꾸릴 수 있는 만큼만, 수송대가 닿지 못할 만큼 먼 곳은 후보에서 뺌 (Supply.reach_count)
-##   - 수비 힘 = 목표 도시 병사(아는 만큼: Intel.believed_soldiers) × AI_SIEGE_DEFENSE_FACTOR (성벽·해자; 지력이 높으면 포위전을 알아 AI_BLOCKADE_DEFENSE_FACTOR 쪽으로, AiStrategy.defense_factor)
+##   - 수비 힘 = 목표 도시 병사(아는 만큼: Intel.believed_soldiers) × AiStrategy.defense_factor (지력 낮으면 AI_NAIVE_DEFENSE_FACTOR, 높으면 포위전을 알아 AI_BLOCKADE_DEFENSE_FACTOR)
 ##   - 보낼 병력 ÷ 수비 힘 이 (기준 - 호전성 × 감소폭) 이상이어야 출정
 ##     기회가 있으면 기준을 낮춤: 강할 때 큰 성·굶주린 성·빈집. 커진 이웃에는 다른 적과 싸우는 틈이 아니면 안 나섬 (AiOpportunity)
 ##   - 그래도 모자라거나 보급선이 너무 먼 곳: 수비가 AI_RAID_MAX_DEFENDERS 이하면 치중대만으로 닿는 성 하나가
@@ -30,7 +30,7 @@ static func plan(world: World, realm: RealmData) -> void:
 			continue
 		var city := world.cities[src]
 		var keep := GameConfig.AI_GARRISON_KEEP_THREAT if threat_to(world, src) > city.census.soldiers else GameConfig.AI_GARRISON_KEEP
-		var count := mini(int(city.census.soldiers * (1.0 - keep)), int(city.gold / _gold_per_soldier()))
+		var count := mini(int(city.census.soldiers * (1.0 - keep)), int(city.food * GameConfig.AI_DISPATCH_FOOD_SHARE / _food_per_soldier()))
 		count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 		if count >= GameConfig.EXPEDITION_STEP:
 			spare[src] = count
@@ -40,8 +40,10 @@ static func plan(world: World, realm: RealmData) -> void:
 	var best_plan: Array = []
 	var best_reasons := PackedStringArray()
 	var best_assault := false
-	# 출정 준비 (2026-12-21): 지력이 있는 세력은 아직 못 치는 성 중 가장 탐나는 곳 앞에 병력·수레를 모음 (AiDeploy)
-	var plans_ahead := AiStrategy.foresight(realm) > 0.0
+	# 출정 준비 (2026-12-21): 아직 못 치는 성 중 가장 탐나는 곳 앞에 병력·수레를 모음 (AiDeploy)
+	# 2026-12-22: 지력과 상관없이 모든 세력이 모음. 지력이 낮으면 장기 배율 없이 눈앞 이득으로 고를 뿐
+	# (지력 낮은 큰 세력이 병력을 12개 성에 흩어 둔 채 20년 넘게 아무도 못 치던 문제)
+	var plans_ahead := true
 	var wish_score := 0.0
 	var wish_dst := -1
 	for dst in _candidates(world, realm.id):
@@ -54,6 +56,7 @@ static func plan(world: World, realm: RealmData) -> void:
 		var believed := Intel.believed_soldiers(world, realm.id, dst)
 		if opp.defense_cap >= 0.0:
 			believed = minf(believed, opp.defense_cap)  # 빈집: 지금 남은 병사만
+		believed += Militia.believed_extra(target, believed)  # 병사가 없는(또는 주인 없는) 성은 민병도 수비로 셈 (2026-12-23)
 		# 여러 성의 병력을 모음 (2026-12-20: 성 하나로만 치다 큰 세력도 멈추던 문제). 치중대·수송대로 먹일 수 있는 만큼만
 		var gathered := _gather(world, spare, dst)
 		var total := _total(gathered)
@@ -192,10 +195,10 @@ static func _total(plan: Array) -> int:
 	return t
 
 
-## AI 출정 병사 1명당 드는 금 (기병·궁병 섞는 비율로 어림)
-static func _gold_per_soldier() -> float:
-	return GameConfig.DISPATCH_GOLD_PER_SOLDIER + GameConfig.CAVALRY_GOLD_EXTRA * GameConfig.AI_CAVALRY_SHARE \
-			+ GameConfig.ARCHER_GOLD_EXTRA * GameConfig.AI_ARCHER_SHARE
+## AI 출정 병사 1명당 드는 출정 비용 식량 (기병·궁병 섞는 비율로 어림)
+static func _food_per_soldier() -> float:
+	return GameConfig.DISPATCH_FOOD_PER_SOLDIER + GameConfig.CAVALRY_FOOD_EXTRA * GameConfig.AI_CAVALRY_SHARE \
+			+ GameConfig.ARCHER_FOOD_EXTRA * GameConfig.AI_ARCHER_SHARE
 
 
 ## 이 도시를 노릴 수 있는 적의 힘: 이웃 다른 세력 도시 병사 × AI_NEIGHBOR_THREAT_SHARE + 이 도시로 오는 적군

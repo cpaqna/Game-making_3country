@@ -2,15 +2,16 @@ class_name Supply
 extends RefCounted
 ## 보급: 치중대와 수송대 (Phase 4-⑤, 1부)
 ##
-## [치중대] 출정할 때 병사는 각자 SOLDIER_CARRY_DAYS 일분을 들고, 소 수레가 TRAIN_DAYS 일분(먼 길이면 도착까지 먹을 만큼)을 더 싣고 함께 떠납니다.
-##   수레 한 대 = CART_CAPACITY 일분, 수송인 CART_CREW 명. 수송인은 고향 도시의 실제 사람(역부 → 농민 순)이고,
+## [치중대] 출정할 때 병사는 각자 SOLDIER_CARRY_DAYS 일분을 들고, 수레가 TRAIN_DAYS 일분(먼 길이면 도착까지 먹을 만큼)을 더 싣고 함께 떠납니다.
+##   수레 한 대 = CART_CAPACITY 일분, 수송인 CART_CREW 명. 수레는 따로 세지 않고(2026-12-22: 수레 재고를 없앰, 백성의 소 수레를 징발한 셈)
+##   성에서 뽑을 수 있는 짐꾼 수가 한도입니다: 백성 × PORTER_MAX_SHARE 명까지 (porter_carts). 수송인은 고향 도시의 실제 사람(15~55세 남자 백성)이고,
 ##   출정 동안 도시 인구 조사에서 빠지며 하루 1일분씩 먹습니다. 수레가 있으면 군대가 수레 속도로 느려집니다.
 ## [수송대] (움직임은 Convoys) 군대의 군량이 SUPPLY_REORDER_DAYS 일보다 적게 남으면, 가장 가까운 내 도시가 수레를 보내
-##   SUPPLY_CONVOY_DAYS 일분을 가져다줍니다. 수송인은 오가는 길 내내 먹으므로, 먼 곳일수록 실제로 닿는 양이 줄고
+##   SUPPLY_CONVOY_DAYS 일분을 가져다줍니다 (짐꾼 한도 안에서). 수송인은 오가는 길 내내 먹으므로, 먼 곳일수록 실제로 닿는 양이 줄고
 ##   너무 멀면 보낼 수 없습니다. 수송대는 내 도시만 지나는 길로 다니고, 군량을 건넨 뒤 빈 수레로 돌아옵니다.
 ## [약탈] 길 위에서 적군이 수송대를 만나면 덮칩니다. 수송인은 흩어져 고향으로 도망치고, 덮친 군대의 방식(Army.raid_policy)에 따라
 ##   수레째 끌고 감(군량 전부, 대신 느려지고 쫓아온 주인에게 야전에서 지면 되찾김) / 일부만 챙기고 불태움 / 모두 불태움
-## [수레 만들기] 매달 1일, 도시마다 모자란 수레를 군수물자로 조금씩 만듭니다 (한도 = 인구 × CARTS_PER_PERSON).
+## [배] 물길로만 이어진 곳은 배(BOAT_CAPACITY, 사공 BOAT_CREW)로 갑니다. 배는 성마다 가진 척수만큼 (군주 식량으로 만듦, Boats).
 
 const Role := PopulationStore.Role
 
@@ -18,6 +19,14 @@ const Role := PopulationStore.Role
 # ─────────────────────────────────────────────
 # 치중대 (출정할 때)
 # ─────────────────────────────────────────────
+
+## 이 성에서 지금 더 꾸릴 수 있는 수레 수 = (백성 + 나가 있는 짐꾼) × PORTER_MAX_SHARE - 나가 있는 짐꾼, ÷ CART_CREW.
+## 백성 수는 매달 인구 조사 값, 나가 있는 짐꾼(porters_out)은 인구 조사 때 세고 짐꾼을 뽑을 때마다 더함
+static func porter_carts(city: CityData) -> int:
+	var out: int = city.census.get("porters_out", 0)
+	var limit := int((int(city.census.get("farmers", 0)) + out) * GameConfig.PORTER_MAX_SHARE)
+	return maxi(limit - out, 0) / GameConfig.CART_CREW
+
 
 ## 병사 count 명이 days 일분(기본 TRAIN_DAYS)을 싣고 가려면 필요한 수레 수 (수송인 자신이 먹을 몫까지 계산)
 static func carts_needed(count: int, days: int = GameConfig.TRAIN_DAYS) -> int:
@@ -71,7 +80,7 @@ static func reach_count(world: World, src: int, dst: int, want: int) -> int:
 	# 포위하며 버티려면 수송대가 계속 날라야 함: 병사 1명을 먹이는 데 늘 길 위에 있어야 하는 수레 (현지 조달 몫은 뺌)
 	var need_per_day := (GameConfig.MARCH_FOOD_MULTIPLIER - GameConfig.FORAGE_PER_SOLDIER) * GameConfig.FOOD_PER_PERSON_PER_DAY
 	var flow_per := need_per_day * 2.0 * march / (GameConfig.CART_CAPACITY * line_net_share(march))
-	var by_flow := int(city.carts / maxf(flow_per, 0.0001))
+	var by_flow := int(porter_carts(city) / maxf(flow_per, 0.0001))
 	return mini(by_train, by_flow)
 
 
@@ -81,7 +90,7 @@ static func train_count(world: World, src: int, path: Array[int], want: int) -> 
 	var city := world.cities[src]
 	var days := train_days_for(path, world)
 	var carts_per := carts_needed(1000, days) / 1000.0
-	var by_carts := int(city.carts / maxf(carts_per, 0.0001))
+	var by_carts := int(porter_carts(city) / maxf(carts_per, 0.0001))
 	var food_per := GameConfig.SOLDIER_CARRY_DAYS * GameConfig.MARCH_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY \
 			+ carts_per * GameConfig.CART_CAPACITY
 	var by_food := int(city.food * GameConfig.MARCH_FOOD_MAX_SHARE / food_per)
@@ -94,11 +103,11 @@ static func starting_food(count: int, carts: int, city_food: float) -> float:
 	return minf(carry + carts * GameConfig.CART_CAPACITY, city_food * GameConfig.MARCH_FOOD_MAX_SHARE)
 
 
-## 군대에 치중대를 붙임: 수레(또는 배)를 도시에서 빼고, 수송인(사공)을 뽑아 군대 번호를 적음. 실제로 붙인 수를 돌려줌
+## 군대에 치중대를 붙임: 수송인(사공)을 뽑아 군대 번호를 적음 (배는 도시에서 뺌). 실제로 붙인 수레(배) 수를 돌려줌
 static func attach_train(world: World, army: Army, city_id: int, want: int, by_boat: bool = false) -> int:
 	var city := world.cities[city_id]
 	var per := GameConfig.BOAT_CREW if by_boat else GameConfig.CART_CREW
-	var n := mini(want, city.boats if by_boat else city.carts)
+	var n := mini(want, city.boats if by_boat else porter_carts(city))
 	if n <= 0:
 		return 0
 	var crew := pick_crew(world, city_id, n * per)
@@ -110,9 +119,11 @@ static func attach_train(world: World, army: Army, city_id: int, want: int, by_b
 		city.boats -= n
 		army.boats = n
 	else:
-		city.carts -= n
 		army.carts = n
 	army.crew = crew
+	city.census["porters_out"] = int(city.census.get("porters_out", 0)) + crew.size()
+	if not by_boat:
+		city.census.farmers = maxi(int(city.census.farmers) - crew.size(), 0)  # 다음 인구 조사 전까지 짐꾼을 백성에서 빼 둠
 	city.census.population -= crew.size()
 	city.census.adults -= crew.size()
 	return n
@@ -139,13 +150,12 @@ static func pick_crew(world: World, city_id: int, n: int) -> PackedInt32Array:
 	return out
 
 
-## 치중대를 도시에 풀어 줌: 수송인은 그 도시 사람이 되고, 수레는 그 도시 창고로
+## 치중대를 도시에 풀어 줌: 수송인은 그 도시 사람이 되고, 배는 그 도시 나루로 (수레는 따로 세지 않음)
 static func release_train(world: World, army: Army, city_id: int) -> void:
 	for pid in army.crew:
 		if world.store.alive[pid] == 1:
 			world.store.set_army(pid, PopulationStore.NO_ID)
 			world.store.set_city(pid, city_id)
-	world.cities[city_id].carts += army.carts + army.hauled_carts
 	world.cities[city_id].boats += army.boats
 	army.crew = PackedInt32Array()
 	army.carts = 0
@@ -212,17 +222,3 @@ static func recapture(world: World, loser: Army, winner: Army) -> void:
 	loser.hauled_carts = 0
 	loser.hauled_food = 0.0
 	loser.hauled_from = RealmData.NONE
-
-
-# ─────────────────────────────────────────────
-# 수레 만들기 (매달 1일)
-# ─────────────────────────────────────────────
-
-static func build_carts(world: World) -> void:
-	for city in world.cities:
-		var cap := int(city.census.population * GameConfig.CARTS_PER_PERSON)
-		var n := mini(cap - city.carts, maxi(int(cap * GameConfig.CART_BUILD_SHARE), 1))
-		n = mini(n, int(city.goods / GameConfig.CART_GOODS_COST))
-		if n > 0:
-			city.carts += n
-			city.goods -= n * GameConfig.CART_GOODS_COST

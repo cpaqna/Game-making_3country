@@ -50,10 +50,10 @@ static func realm_color(world: World, realm_id: int) -> Color:
 	return world.realms[realm_id].color
 
 
-## 세력 하나의 합계. 키: cities(도시 수), population, soldiers, food, gold, goods
+## 세력 하나의 합계. 키: cities(도시 수), population, soldiers, food (2026-12-22: 금·군수물자 없앰)
 ## 인구·병사는 매달 1일 인구 조사(census) 값이라 가볍습니다.
 static func totals(world: World, realm_id: int) -> Dictionary:
-	var t := {"cities": 0, "population": 0, "soldiers": 0, "food": 0.0, "gold": 0.0, "goods": 0.0}
+	var t := {"cities": 0, "population": 0, "soldiers": 0, "food": 0.0}
 	for c in world.cities:
 		if c.realm != realm_id:
 			continue
@@ -61,8 +61,6 @@ static func totals(world: World, realm_id: int) -> Dictionary:
 		t.population += int(c.census.population)
 		t.soldiers += int(c.census.soldiers)
 		t.food += c.food
-		t.gold += c.gold
-		t.goods += c.goods
 	return t
 
 
@@ -74,8 +72,8 @@ static func ruler_text(world: World, realm_id: int) -> String:
 	if id == PopulationStore.NO_ID or world.store.alive[id] == 0:
 		return "군주 없음"
 	var store := world.store
-	return "%s (%d세, 통솔 %d·무력 %d·모사 %d)" % [store.names[id], store.get_age(id, world.today),
-			int(store.leadership[id]), int(store.might[id]), int(store.politics[id])]
+	return "%s (%d세, 통솔 %d·무력 %d·모사 %d·용인 %d)" % [store.names[id], store.get_age(id, world.today),
+			int(store.leadership[id]), int(store.might[id]), int(store.politics[id]), int(store.judgment[id])]
 
 
 ## 두 도시가 길로 바로 이어져 있는지

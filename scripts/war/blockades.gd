@@ -43,8 +43,8 @@ static func start(world: World, army: Army, city_id: int) -> void:
 	war.blockades.append(b)
 	var city := world.cities[city_id]
 	city.blockaded = true
-	war.add_log(world, "%s 포위 시작: %s %d명이 성을 둘러쌈 (성안 병사 %d명)" % [city.name,
-			Realms.realm_name(world, army.realm), army.alive_count(), int(city.census.soldiers)])
+	war.add_log(world, "%s 포위 시작: %s %d명이 성을 둘러쌈 (성안 병사 %d명, 민병 %d명)" % [city.name,
+			Realms.realm_name(world, army.realm), army.alive_count(), int(city.census.soldiers), Militia.count(city)])
 	if city.realm == world.player_realm:
 		FoodRelief.alert(world, city, "blockade", "%s이(가) %s에게 포위되었습니다! 성 밖 수확이 끊기고 비축으로 버텨야 합니다 (온 성이 먹으면 식량 약 %d일분)" % [
 				city.name, Realms.realm_name(world, army.realm), int(city.food / maxf(city.census.population * GameConfig.FOOD_PER_PERSON_PER_DAY, 1.0))], 0)
@@ -70,7 +70,7 @@ static func daily(world: World) -> void:
 			continue
 		if b.fighting():
 			continue  # 구원군·출격대와 야전 중: 끝날 때까지 함락·강습 판단을 미룸
-		if city.census.soldiers <= 0:
+		if Militia.defenders(city) <= 0:
 			_take(world, b, "지키는 병사가 모두 흩어져 %s이(가) 성에 들어감" % Realms.realm_name(world, b.realm))
 			continue
 		b.pressure = pressure(world, b)
@@ -95,7 +95,7 @@ static func pressure(world: World, b: Blockade) -> float:
 	var long := clampf(float(b.days(world)) / GameConfig.BLOCKADE_LONG_DAYS, 0.0, 1.0)
 	var p := hunger * GameConfig.BLOCKADE_HUNGER_WEIGHT + long * GameConfig.BLOCKADE_LONG_WEIGHT
 	# 포위군이 성안 병사보다 훨씬 많으면 버틸 마음이 꺾이고, 적으면 버팀
-	var ratio := float(b.soldiers()) / maxf(city.census.soldiers, 1.0)
+	var ratio := float(b.soldiers()) / maxf(Militia.defense_power(city), 1.0)  # 민병은 MILITIA_STRENGTH 로 셈
 	p *= clampf(ratio / GameConfig.BLOCKADE_RATIO_REF, GameConfig.BLOCKADE_RATIO_MULT_MIN, GameConfig.BLOCKADE_RATIO_MULT_MAX)
 	if relief_coming(world, b.city):
 		p *= GameConfig.BLOCKADE_RELIEF_HOPE  # 구원군이 온다는 희망
@@ -202,7 +202,7 @@ static func _open_gates(wb: WarBattle) -> void:
 ## 병력이 넉넉하면 강습, 오래 버티면 조금 모자라도 강습, 사기가 무너지면 포위를 풂
 static func _ai_decide(world: World, b: Blockade) -> void:
 	var city := world.cities[b.city]
-	var ratio := float(b.soldiers()) / maxf(city.census.soldiers, 1.0)
+	var ratio := float(b.soldiers()) / maxf(Militia.defense_power(city), 1.0)  # 민병은 MILITIA_STRENGTH 로 셈
 	if ratio >= GameConfig.AI_ASSAULT_RATIO:
 		assault(world, b)
 		return

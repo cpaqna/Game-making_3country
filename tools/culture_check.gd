@@ -19,17 +19,17 @@ func _expect(label: String, ok: bool, detail: String) -> void:
 	print("%s %s: %s" % ["OK " if ok else "실패", label, detail])
 
 
-## 상업이 발달할수록(세금을 낮출수록) 학당이 잘 생기고, 한계에 닿거나 굶으면 안 생김
+## 백성 곡식(치안)이 넉넉할수록(세금을 낮출수록) 학당이 잘 생기고, 한계에 닿거나 굶으면 안 생김 (2026-12-22: 상업 대신)
 func _check_chance() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var city := world.cities[2]  # 평원: 학당 1칸
 	var chances := []
-	for dev in [0.7, 1.0, 1.5]:
-		city.commerce_dev = dev
-		EconomySystem.take_census(world)
+	EconomySystem.take_census(world)
+	for sec in [20.0, 50.0, 90.0]:
+		city.security = sec
 		chances.append(Culture.school_chance(city))
-	_expect("상업이 발달할수록 새 학당이 잘 생김", chances[0] < chances[1] and chances[1] < chances[2],
-		"상업 발달 70%%/100%%/150%% → 한 달 %.1f%%/%.1f%%/%.1f%%" % [chances[0] * 100, chances[1] * 100, chances[2] * 100])
+	_expect("백성 곡식이 넉넉할수록 새 학당이 잘 생김", chances[0] < chances[1] and chances[1] < chances[2],
+		"치안 20/50/90 → 한 달 %.1f%%/%.1f%%/%.1f%%" % [chances[0] * 100, chances[1] * 100, chances[2] * 100])
 	var big := world.cities[0]
 	_expect("인구가 많을수록 학당 한계가 큼", Culture.school_limit(big) > Culture.school_limit(city),
 		"%s %d칸, %s %d칸" % [big.name, Culture.school_limit(big), city.name, Culture.school_limit(city)])
@@ -44,7 +44,6 @@ func _check_chance() -> void:
 func _check_growth() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var city := world.cities[2]
-	city.commerce_dev = GameConfig.COMMERCE_DEV_MAX
 	PopulationPolicy.set_tax(city, GameConfig.TAX_MIN)
 	var sim := Simulation.new(world)
 	sim.add_system(LifecycleSystem.new())

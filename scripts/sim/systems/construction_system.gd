@@ -4,7 +4,7 @@ extends SimSystem
 ##
 ## [착공] 플레이어가 지도에서 칸을 고르면 order() 가 불림
 ##   - 지을 수 있는 자리인지 확인 (빈 평지, 성안/성 밖/강가 규칙)
-##   - 금·군수물자를 미리 내고, 그 칸을 "공사 현장"으로 표시한 뒤 대기열 맨 뒤에 넣음
+##   - 군주 식량을 미리 내고, 그 칸을 "공사 현장"으로 표시한 뒤 대기열 맨 뒤에 넣음
 ## [철거] demolish(): 지어진 건물을 바로 허묾 (비용·환급 없음. 성벽·성문·해자·태수부·오벽은 불가)
 ## [매일] 도시의 노역 작업력(census.labor_power)을 대기열 앞쪽 현장들에 나눠 투입
 ##   - 공사량이 다 차면 완공: 구조물이 생기고 현장 표시가 지워짐
@@ -36,7 +36,7 @@ func _work_city(city: CityData) -> void:
 	if m.site_queue.is_empty():
 		Walls.daily(city, power)  # 공사가 없으면 노역은 성벽 관리에
 		return
-	Walls.daily(city, 0.0)  # 방어건물을 짓는 동안은 노역이 모두 공사판에 감 → 성벽이 낡음 (금으로 관리하면 메움)
+	Walls.daily(city, 0.0)  # 방어건물을 짓는 동안은 노역이 모두 공사판에 감 → 성벽이 낡음 (식량으로 관리하면 메움)
 	if power <= 0.0:
 		return
 	var active := mini(m.site_queue.size(), GameConfig.MAX_ACTIVE_SITES)
@@ -69,10 +69,9 @@ static func order(world: World, city_id: int, x: int, y: int, structure: int) ->
 	var reason := placement_problem(m, x, y, str(info.place))
 	if reason != "":
 		return reason
-	if city.gold < info.gold or city.goods < info.goods:
-		return "비용이 모자랍니다 (금 %d, 군수 %d 필요)." % [int(info.gold), int(info.goods)]
-	city.gold -= info.gold
-	city.goods -= info.goods
+	if city.food < info.food:
+		return "식량이 모자랍니다 (식량 %d 필요)." % int(info.food)
+	city.food -= info.food
 	var i := m.index(x, y)
 	m.site_structure[i] = structure
 	m.site_progress[i] = 0.0
@@ -110,8 +109,7 @@ static func cancel(world: World, city_id: int, x: int, y: int) -> bool:
 		return false
 	var i := m.index(x, y)
 	var info := BuildingCatalog.info(m.site_structure[i])
-	city.gold += float(info.get("gold", 0.0)) * 0.5
-	city.goods += float(info.get("goods", 0.0)) * 0.5
+	city.food += float(info.get("food", 0.0)) * 0.5
 	m.site_structure[i] = S.NONE
 	m.site_progress[i] = 0.0
 	m.site_queue.erase(i)

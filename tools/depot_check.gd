@@ -50,7 +50,6 @@ func _check_build_and_draw() -> void:
 	sim.step_days(3)
 	var units0 := army.units.size()
 	var food0 := army.food
-	var carts_home := world.cities[JINLIU].carts
 	var problem := Depots.build(world, army)
 	_expect("영채를 세움", problem == "" and world.war.depots.size() == 1, problem)
 	if world.war.depots.is_empty():
@@ -60,7 +59,7 @@ func _check_build_and_draw() -> void:
 	_expect("수비대를 남김 (백인단 약 20%)", guard != null and guard.units.size() >= 1 and army.units.size() == units0 - guard.units.size(),
 			"수비대 %d명" % (guard.alive_count() if guard else 0))
 	_expect("남는 군량은 창고로", depot.food > 0.0 and absf(depot.food + army.food + guard.food - food0) < 1.0, "창고 %d" % int(depot.food))
-	_expect("치중대는 고향으로 → 본대가 빨라짐", army.carts == 0 and army.speed_factor() == 1.0 and world.cities[JINLIU].carts > carts_home)
+	_expect("치중대는 고향으로 → 본대가 빨라짐", army.carts == 0 and army.speed_factor() == 1.0)
 	army.food = 0.0
 	sim.step_day()
 	_expect("가까운 군대가 영채에서 군량을 꺼내 감", army.food > army.daily_food() * 5, "%d일분" % int(army.food_days()))

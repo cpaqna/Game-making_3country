@@ -38,7 +38,8 @@ static func school_chance(city: CityData) -> float:
 	if city.civil_hunger > 0.0 or int(city.facilities.get("school_tiles", 0)) >= school_limit(city):
 		return 0.0
 	var pop_factor := clampf(float(city.census.get("population", 0)) / GameConfig.CULTURE_POP_REF, 0.5, 2.0)
-	return GameConfig.CULTURE_SCHOOL_CHANCE * Intel.commerce(city) / GameConfig.CULTURE_COMMERCE_REF * pop_factor
+	# 2026-12-22: 상업 대신 백성 곡식(= 치안)이 넉넉할수록 (상업을 없앰)
+	return GameConfig.CULTURE_SCHOOL_CHANCE * city.security / GameConfig.CULTURE_SECURITY_REF * pop_factor
 
 
 ## 한 해 동안 새 학당이 하나라도 생길 확률 (화면용)

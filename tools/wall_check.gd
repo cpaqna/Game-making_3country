@@ -9,7 +9,7 @@ var failures := 0
 func _init() -> void:
 	_check_idle_upkeep()
 	_check_building_decay()
-	_check_gold_upkeep()
+	_check_food_upkeep()
 	_check_siege_effect()
 	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
 	quit(1 if failures > 0 else 0)
@@ -39,7 +39,7 @@ func _check_building_decay() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := _sim(world)
 	var city := world.cities[0]
-	city.gold = 1e6
+	city.food = 1e6
 	_order_walls(world, 0, 5)
 	for d in 120:
 		sim.step_day()
@@ -47,19 +47,18 @@ func _check_building_decay() -> void:
 	_expect("성문은 거의 안 낡음", city.gate_condition > 97.0, "성문 %.1f%%" % city.gate_condition)
 
 
-## 금으로 관리를 켜면 공사 중에도 낡지 않고 금이 듦
-func _check_gold_upkeep() -> void:
+## 식량으로 관리를 켜면 공사 중에도 낡지 않고 군주 식량이 듦
+func _check_food_upkeep() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := _sim(world)
 	var city := world.cities[0]
-	city.gold = 1e6
-	city.wall_upkeep_gold = true
+	city.food = 1e6
+	city.wall_upkeep_food = true
 	_order_walls(world, 0, 5)
-	var g := city.gold
 	for d in 60:
 		sim.step_day()
-	_expect("금으로 관리하면 안 낡음", city.wall_condition >= 99.9, "성벽 %.1f%%, 하루 금 %.0f" % [city.wall_condition, city.daily.get("upkeep_gold", 0.0)])
-	_expect("대신 금이 듦", city.daily.get("upkeep_gold", 0.0) > 0.0, "")
+	_expect("식량으로 관리하면 안 낡음", city.wall_condition >= 99.9, "성벽 %.1f%%, 하루 식량 %.0f" % [city.wall_condition, city.daily.get("upkeep_food", 0.0)])
+	_expect("대신 식량이 듦", city.daily.get("upkeep_food", 0.0) > 0.0, "")
 
 
 ## 공성전: 낡은 성문은 내구도가 낮음

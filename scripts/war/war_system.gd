@@ -65,11 +65,6 @@ func on_day(world: World) -> void:
 	war.armies = war.armies.filter(func(a: Army) -> bool: return a.state != Army.State.DONE)
 
 
-## 매달 1일: 도시마다 모자란 수레를 조금씩 만듦
-func on_month_start(world: World) -> void:
-	Supply.build_carts(world)
-
-
 # ─────────────────────────────────────────────
 # 군량
 # ─────────────────────────────────────────────
@@ -133,11 +128,15 @@ static func _arrive_hostile(world: World, army: Army, city_id: int) -> void:
 		army.state = Army.State.WAIT
 		return
 	army.target_city = city_id
-	world.diplomacy.mark_war(army.realm, city.realm, world.today)  # 상단 교역이 끊김 (Merchants)
-	if _garrison(world, city_id) <= 0:
+	world.diplomacy.mark_war(army.realm, city.realm, world.today)  # 최근에 싸운 세력 (AiStrategy 주적)
+	# 지키는 사람이 없는 성(병사도 민병도 없음)은 바로 점령. 민병만 있는 성은 압도적이거나 백성이 굶으면 항복 (Militia, 2026-12-23)
+	var surrender := Militia.surrenders(city, army.alive_count())
+	if Militia.defenders(city) <= 0 or surrender:
 		var b := war.blockade_at(city_id)
 		if b != null:
 			war.blockades.erase(b)  # 남의 포위가 있던 빈 성: 먼저 들어간 쪽이 차지
+		if surrender:
+			war.add_log(world, "%s 백성이 싸우지 않고 항복 (민병 %d명)" % [city.name, Militia.count(city)])
 		WarOutcome.capture(world, army, city_id)
 		return
 	if war.blockade_at(city_id) != null and not Blockades.joinable(world, army, city_id):
@@ -168,9 +167,9 @@ static func start_siege(world: World, army: Army, city_id: int) -> WarBattle:
 	return wb
 
 
-## 도시에 남아 지키는 병사 수 (출정 중인 군대 제외)
+## 도시에 남아 지키는 사람 수: 병사(출정 중인 군대 제외) + 민병 (Militia)
 static func _garrison(world: World, city_id: int) -> int:
-	return int(world.cities[city_id].census.soldiers)
+	return Militia.defenders(world.cities[city_id])
 
 
 # ─────────────────────────────────────────────
@@ -191,12 +190,17 @@ static func _find_encounters(world: World) -> void:
 				continue
 			if world.diplomacy.friendly(a.realm, b.realm) or a.road_key() != b.road_key():
 				continue
+			if a.last_foe == b.id and b.last_foe == a.id and world.today - a.last_foe_day < GameConfig.FIELD_REENGAGE_DAYS:
+				continue  # 방금 싸운 두 군대는 FIELD_REENGAGE_DAYS 동안 다시 맞붙지 않음 (2026-12-22)
 			# 마주 오는 군대끼리만 부딪힘 (같은 쪽으로 가는 군대 = 이긴 쪽이 물러나는 쪽을 따라가는 경우는 싸우지 않음)
 			if (a.from_city() < a.to_city()) == (b.from_city() < b.to_city()):
 				continue
 			var now := a.road_t() - b.road_t()
 			var before := a.prev_road_t - b.prev_road_t
-			if absf(now) <= GameConfig.ENCOUNTER_RANGE or now * before < 0.0:
+			# 가까워지는 중이거나 서로 엇갈려 지나칠 때만 (2026-12-22: 무승부로 둘 다 물러난 군대가 같은 자리에서
+			# 등을 돌려 멀어지는데도 날마다 다시 맞붙던 문제 — 215년 한 해 야전 240번)
+			var closing := absf(now) < absf(before)
+			if (absf(now) <= GameConfig.ENCOUNTER_RANGE and closing) or now * before < 0.0:
 				start_field(world, a, b)
 
 

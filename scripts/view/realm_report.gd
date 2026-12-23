@@ -27,13 +27,13 @@ static func realm_cities_text(world: World, selected_city: int) -> String:
 			rows.append([name, Intel.rough_count(c.census.population), "?", "?", "?"])
 			continue
 		rows.append([name, comma(c.census.population), comma(c.census.soldiers), "%d일" % int(c.food_reserve_days()),
-			comma(int(c.gold))])
+			str(int(c.security))])
 	var s := Realms.totals(world, city.realm)
 	if Intel.knows_realm(world, world.player_realm, city.realm):
 		rows.append([S.gold("합계 %d곳" % s.cities), S.gold(comma(s.population)), S.gold(comma(s.soldiers)), "", ""])
 	else:
 		rows.append([S.gold("합계 %d곳" % s.cities), S.gold(Intel.rough_count(s.population)), "?", "", ""])
-	t += S.table(["도시", "인구", "병사", "식량", "금"], rows)
+	t += S.table(["도시", "인구", "병사", "식량", "치안"], rows)
 	return t
 
 
@@ -115,10 +115,11 @@ static func _people_table(world: World, list: Array[Vector2i], military: bool) -
 		var age := "%d" % store.get_age(id, world.today)
 		if military:
 			rows.append([store.names[id], age, PopulationStore.RANK_NAMES[store.rank[id]], S.dim(origin),
-				int(store.leadership[id]), int(store.might[id]), store.merits[id]])
+				int(store.leadership[id]), int(store.might[id]), store.merits[id], int(store.loyalty[id])])
 		else:
-			rows.append([store.names[id], age, S.dim(origin), int(store.politics[id]), int(store.admin[id])])
-	var headers := ["이름", "나이", "계급", "출신", "통솔", "무력", "공적"] if military else ["이름", "나이", "출신", "모사", "행정"]
+			rows.append([store.names[id], age, S.dim(origin), int(store.politics[id]), int(store.admin[id]), int(store.loyalty[id])])
+	# 충성 (2026-12-22): LOYALTY_COUNCIL_MIN 미만 문관은 아직 계책을 내지 않음 (빼앗은 성에서 남은 사람 등)
+	var headers := ["이름", "나이", "계급", "출신", "통솔", "무력", "공적", "충성"] if military else ["이름", "나이", "출신", "모사", "행정", "충성"]
 	var t := S.table(headers, rows)
 	if list.size() > GameConfig.TALENT_SHOW_COUNT:
 		t += S.dim("… 외 %d명" % (list.size() - GameConfig.TALENT_SHOW_COUNT)) + "\n"

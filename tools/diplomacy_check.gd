@@ -1,5 +1,5 @@
 extends SceneTree
-## 외교(Phase 4-⑥ 2부) 점검 도구: 동맹 제안·예물·효과(위협·시야)·배신·파기·기한·신의, 포로(척후·몸값·교환·되찾기), 물자 교환
+## 외교(Phase 4-⑥ 2부) 점검 도구: 동맹 제안·예물·효과(위협·시야)·배신·파기·기한·신의, 포로(척후·몸값·교환·되찾기)
 ## 실행: godot --headless --path . --script res://tools/diplomacy_check.gd   (약 1분, 실패 시 종료코드 1)
 ## 플레이어 = 조조군(3, 진류·제남). 원소군(1)은 업(5)·남피(6)로 진류와 맞닿음, 유비군(9)은 평원(2)
 
@@ -22,7 +22,6 @@ func _init() -> void:
 	_check_refusals()
 	_check_prisoners()
 	_check_prisoner_fate()
-	_check_trade()
 	print("결과: %s" % ("모두 통과" if _failed == 0 else "%d개 실패" % _failed))
 	quit(1 if _failed > 0 else 0)
 
@@ -31,6 +30,22 @@ func _expect(title: String, ok: bool, detail: String = "") -> void:
 	print("  %s %s  %s" % ["통과" if ok else "실패", title, detail])
 	if not ok:
 		_failed += 1
+
+
+## realm 에게 보내는 식량 수송대에 실린 양의 합 (Treasury.send_food)
+func _cargo_to(world: World, realm: int) -> float:
+	var t := 0.0
+	for a in world.war.armies:
+		if a.is_convoy() and a.deliver_realm == realm and a.state != Army.State.DONE:
+			t += a.cargo
+	return t
+
+
+func _logged(world: World, word: String) -> bool:
+	for line in world.war.log:
+		if line.find(word) >= 0:
+			return true
+	return false
 
 
 func _new_world() -> Array:
@@ -55,12 +70,14 @@ func _check_alliance() -> void:
 	_expect("원소군은 국경이 맞닿아 동맹할 뜻이 있음", offer.ok, str(offer.text))
 	var threat0 := AiWar.threat_to(world, YE)
 	var seen0 := Vision.sees(world, ME, world.cities[NANPI].world_pos + Vector2(3, 0))
-	var gold0 := Treasury.total_gold(world, ME)
-	var yuan_gold0 := Treasury.total_gold(world, YUAN)
+	var food0 := Treasury.total_food(world, ME)
 	var result := Alliances.propose(world, ME, YUAN)
 	_expect("동맹을 맺음", world.diplomacy.allied(ME, YUAN), result)
-	_expect("예물만큼 금이 오감", absf(gold0 - Treasury.total_gold(world, ME) - offer.price) < 1.0
-		and absf(Treasury.total_gold(world, YUAN) - yuan_gold0 - offer.price) < 1.0, "금 %d" % int(offer.price))
+	var cargo := _cargo_to(world, YUAN)
+	_expect("예물 식량은 수송대로 떠남 (바로 옮기지 않음)", absf(cargo - offer.price) < 1.0 and food0 - Treasury.total_food(world, ME) > offer.price,
+		"예물 %d, 실은 양 %d, 내 식량 -%d" % [int(offer.price), int(cargo), int(food0 - Treasury.total_food(world, ME))])
+	pair[1].step_days(60)
+	_expect("예물 수송대가 원소군 도읍에 닿음", _cargo_to(world, YUAN) == 0.0 and _logged(world, "도착"), "")
 	_expect("업은 동맹(진류)을 위협으로 보지 않음 → 병력을 다른 곳에 씀", AiWar.threat_to(world, YE) < threat0,
 		"%d → %d" % [int(threat0), int(AiWar.threat_to(world, YE))])
 	_expect("동맹 도시 둘레가 보임 (시야 공유)", not seen0 and Vision.sees(world, ME, world.cities[NANPI].world_pos + Vector2(3, 0)))
@@ -82,7 +99,6 @@ func _check_betrayal() -> void:
 		"%d → %d" % [int(trust0), int(world.realms[ME].trust)])
 	_expect("원소군은 다시는 동맹하지 않음", world.diplomacy.has_grudge(YUAN, ME) and not AiDiplomacy.ally_offer(world, ME, YUAN).ok,
 		str(AiDiplomacy.ally_offer(world, ME, YUAN).text))
-	_expect("원소군은 거래도 거절", not Trade.quote(world, ME, YUAN, "food", 1000, "gold").ok)
 	var logged := false
 	for line in world.war.log:
 		if line.find("배신") >= 0:
@@ -158,18 +174,18 @@ func _check_prisoners() -> void:
 	_expect("돌아간 동탁군 병사는 동탁군 도시로", world.cities[world.store.city_id[theirs[0]]].realm == DONG)
 	# 몸값 받고 풀어 주기
 	_make_prisoners(world, LUOYANG, JINLIU, DONG, ME, 2)
-	var gold0 := Treasury.total_gold(world, ME)
 	var price := Prisoners.value(Prisoners.held(world, ME, DONG)) * GameConfig.RANSOM_SHARE
-	Prisoners.ransom_out(world, ME, DONG)
-	_expect("몸값을 받고 풀어 줌", Prisoners.held(world, ME, DONG).is_empty() and absf(Treasury.total_gold(world, ME) - gold0 - price) < 1.0,
-		"금 %d" % int(price))
+	var inbound0 := _cargo_to(world, ME)
+	var r2 := Prisoners.ransom_out(world, ME, DONG)
+	_expect("몸값을 받고 풀어 줌 (몸값은 수송대로 옴)", Prisoners.held(world, ME, DONG).is_empty() and absf(_cargo_to(world, ME) - inbound0 - price) < 1.0,
+		"식량 %d · %s" % [int(price), r2])
 	# 몸값 내고 데려오기
 	_make_prisoners(world, JINLIU, LUOYANG, ME, DONG, 2)
 	var cost := Prisoners.ransom_in_price(world, ME, DONG)
-	gold0 = Treasury.total_gold(world, ME)
-	Prisoners.ransom_in(world, ME, DONG)
-	_expect("몸값을 내고 데려옴", Prisoners.held(world, DONG, ME).is_empty() and absf(gold0 - Treasury.total_gold(world, ME) - cost) < 1.0,
-		"금 %d" % int(cost))
+	var food0 := Treasury.total_food(world, ME)
+	var r3 := Prisoners.ransom_in(world, ME, DONG)
+	_expect("몸값을 내고 데려옴", Prisoners.held(world, DONG, ME).is_empty() and food0 - Treasury.total_food(world, ME) >= cost - 1.0,
+		"식량 %d · %s" % [int(cost), r3])
 	# 포로가 있는 도시를 원래 세력이 되찾으면 풀려남
 	var held := _make_prisoners(world, LUOYANG, JINLIU, DONG, ME, 2)
 	world.cities[JINLIU].realm = DONG
@@ -228,22 +244,3 @@ func _check_prisoner_fate() -> void:
 	_expect("AI 는 오래 잡은 포로를 편입", Prisoners.held(world, DONG, ME).is_empty() and store.role[mine[0]] == PopulationStore.Role.SOLDIER
 		and store.city_id[mine[0]] == LUOYANG)
 
-
-## 물자 교환: 값어치 비율대로, 이윤만큼 덜 받음 (동맹이면 이윤 없음), 상대 비축 한도
-func _check_trade() -> void:
-	print("[물자 교환]")
-	var pair := _new_world()
-	var world: World = pair[0]
-	var q := Trade.quote(world, ME, YUAN, "food", 10000, "goods")
-	var fair := 10000.0 * GameConfig.TRADE_VALUE.food / GameConfig.TRADE_VALUE.goods
-	_expect("이윤만큼 덜 받음", q.ok and float(q.amount) < fair, str(q.text))
-	var food0 := world.cities[JINLIU].food
-	var goods0 := world.cities[JINLIU].goods
-	var r := Trade.execute(world, ME, YUAN, JINLIU, "food", 10000, "goods")
-	_expect("진류 식량이 나가고 군수가 들어옴", absf(food0 - world.cities[JINLIU].food - 10000) < 1.0
-		and absf(world.cities[JINLIU].goods - goods0 - float(q.amount)) < 1.0, r)
-	Alliances.make(world, ME, YUAN)
-	var q2 := Trade.quote(world, ME, YUAN, "food", 10000, "goods")
-	_expect("동맹이면 더 후하게 쳐 줌", float(q2.amount) > float(q.amount) and absf(float(q2.amount) - fair) < 1.0, str(q2.text))
-	var huge := Trade.quote(world, ME, YUAN, "gold", 100000000, "food")
-	_expect("상대 비축 한도를 넘으면 거절", not huge.ok, str(huge.text))

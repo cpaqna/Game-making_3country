@@ -25,12 +25,12 @@ static func apply(world: World, city_id: int, x: int, y: int, tool: int) -> Stri
 	return problem if problem != "" else "%s 착공!" % BuildingCatalog.info(tool).name
 
 
-## 공사 현황 한 줄: 현장 수, 노역 백성, 하루 작업력, 예상 일수, 남은 금·군수 (+ 방금 한 일의 결과 또는 도움말)
+## 공사 현황 한 줄: 현장 수, 노역 백성, 하루 작업력, 예상 일수, 남은 군주 식량 (+ 방금 한 일의 결과 또는 도움말)
 static func status_text(city: CityData, tool: int, message: String, help: String) -> String:
 	var days := ConstructionSystem.estimated_days(city)
-	var text := "[%s 공사] 현장 %d곳 · 노역 백성 %d명 · 하루 작업력 %.0f · 모두 끝나기까지 약 %s · 금 %d · 군수 %d" % [
+	var text := "[%s 공사] 현장 %d곳 · 노역 백성 %d명 · 하루 작업력 %.0f · 모두 끝나기까지 약 %s · 식량 %d" % [
 		city.name, city.map.site_queue.size(), int(city.census.get("corvee", 0)), city.census.labor_power * GameConfig.WORK_PER_LABOR_POINT,
-		("%d일" % days) if days >= 0 else "?", int(city.gold), int(city.goods)]
+		("%d일" % days) if days >= 0 else "?", int(city.food)]
 	if tool == BuildPalette.NO_TOOL:
 		text += "   |   " + help
 	elif message != "":

@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## 1. 유민 받기 (CityData.policy["accept_refugees"], 기본 켬)
 ##    끄면 유민이 이 성으로 옮겨 오지도 정착하지도 않음 (땅이 빠듯한 성이 굶주림을 막음).
-##    켜 두면 낯선 사람이 드나들어 치안 회복이 조금 느림 (POLICY_REFUGEE_SECURITY_RECOVERY 배).
+##    켜 두면 유민이 백성 곡식을 나눠 먹어 곡식 일수(= 치안)가 줄 수 있음 (2026-12-22).
 ## 2. 세율 (CityData.tax_rate) - 효과는 Taxation 에 있음:
 ##    낮추면 출산 증가, 유민 유입, 상업 발달 / 높이면 비축이 늘지만 백성 살림이 빠듯해짐
 ## (출산 장려는 사용자 결정 2026-12-13 으로 뺌)
@@ -26,11 +26,6 @@ static func accepts_refugees(city: CityData) -> bool:
 	return is_on(city, "accept_refugees")
 
 
-## 치안 회복 속도 배율: 유민을 받으면 조금 느림
-static func security_recovery_factor(city: CityData) -> float:
-	return GameConfig.POLICY_REFUGEE_SECURITY_RECOVERY if accepts_refugees(city) else 1.0
-
-
 ## 세율을 바꿈 (TAX_MIN~TAX_MAX, 1% 단위)
 static func set_tax(city: CityData, rate: float) -> void:
 	city.tax_rate = clampf(snappedf(rate, 0.01), GameConfig.TAX_MIN, GameConfig.TAX_MAX)
@@ -45,7 +40,7 @@ static func plan_ai(world: World, city: CityData) -> void:
 	var t := city.tax_rate
 	if city.civil_hunger > 0.0 or city.security < GameConfig.AI_TAX_CUT_SECURITY:
 		t -= GameConfig.TAX_STEP
-	elif city.food_reserve_days() < GameConfig.AI_TAX_RAISE_FOOD_DAYS or city.gold < GameConfig.AI_TAX_RAISE_GOLD:
+	elif city.food_reserve_days() < GameConfig.AI_TAX_RAISE_FOOD_DAYS:
 		t += GameConfig.TAX_STEP
 	else:
 		t = move_toward(t, city.subsistence_tax, GameConfig.TAX_STEP)  # 평소엔 먹고살 세율 쪽으로

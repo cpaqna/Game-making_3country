@@ -39,12 +39,6 @@ static func farming_gender_factor(gender: int) -> float:
 	return GameConfig.FEMALE_FARMING_FACTOR
 
 
-## 성별에 따른 상업·방직(재화 생산) 배율
-static func commerce_gender_factor(gender: int) -> float:
-	if gender == PopulationStore.Gender.MALE:
-		return GameConfig.MALE_COMMERCE_FACTOR
-	return GameConfig.FEMALE_COMMERCE_FACTOR
-
 
 ## 실전 무력 = 원래 무력 × 나이 배율 × 성별 배율
 static func effective_might(store: PopulationStore, id: int, today: int) -> float:

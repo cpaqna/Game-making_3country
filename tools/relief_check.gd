@@ -100,9 +100,10 @@ func _check_long_march() -> void:
 	_expect("장안 원정군의 군량이 걷는 날보다 넉넉", army.food_days() >= march, "군량 %d일분, 걷는 날 %d일" % [int(army.food_days()), int(march)])
 	_expect("AI: 수송대가 닿지 못할 먼 곳(수춘→장사)에는 출정 안 함", Supply.reach_count(world, SHOUCHUN, CHANGSHA, 500) == 0)
 	_expect("AI: 가까운 곳(진류→영천)은 출정 가능", Supply.reach_count(world, JINLIU, YINGCHUAN, 500) == 500)
-	world.cities[JINLIU].carts = 10
+	world.cities[JINLIU].census.farmers = int(10 * GameConfig.CART_CREW / GameConfig.PORTER_MAX_SHARE)  # 짐꾼이 수레 10대 몫뿐
+	world.cities[JINLIU].census.porters_out = 0
 	var capped := Supply.reach_count(world, JINLIU, YINGCHUAN, 500)
-	_expect("AI: 수레가 모자라면 꾸릴 수 있는 만큼만", capped > 0 and capped < 500, "수레 10대 → %d명" % capped)
+	_expect("AI: 짐꾼이 모자라면 꾸릴 수 있는 만큼만", capped > 0 and capped < 500, "수레 10대 → %d명" % capped)
 
 
 ## 수송대가 닿는 날만큼 미리 주문
@@ -224,12 +225,12 @@ func _check_ai_relief() -> void:
 	var sim: Simulation = pair[1]
 	_blockade(world, sim, 600)
 	var realm := world.realms[world.cities[LUOYANG].realm]
-	world.cities[LUOYANG].gold = 0.0
-	world.cities[4].gold = 0.0  # 장안도
+	world.cities[LUOYANG].food = 0.0
+	world.cities[4].food = 0.0  # 장안도
 	AiRelief.plan(world, realm)
 	_expect("출정 비용을 못 내 모자라면 보내지 않음", not Blockades.relief_coming(world, YINGCHUAN))
-	world.cities[LUOYANG].gold = 20000.0
-	world.cities[4].gold = 20000.0
+	world.cities[LUOYANG].food = 1000000.0
+	world.cities[4].food = 1000000.0
 	AiRelief.plan(world, realm)
 	var sent := 0
 	for a in world.war.armies:

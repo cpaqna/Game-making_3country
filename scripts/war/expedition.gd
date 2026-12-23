@@ -7,18 +7,18 @@ extends RefCounted
 ## 3. 부대원에게 군대 번호를 적음 (PopulationStore.army_id) → 도시 인구 조사에서 빠지고 군량을 먹음
 ## 4. 치중대(Supply): 소 수레와 수송인을 붙임. 먼 길이면 도착할 때까지 먹을 만큼 더 실음 (with_train 이 false 면 병사 휴대분만 들고 빠르게)
 ## 5. 군량을 고향 도시 식량에서 덜어 감 (병사 휴대분 + 수레 적재량, 최대 고향 식량의 절반)
-## 6. 출정 비용: 병사 1명당 금 DISPATCH_GOLD_PER_SOLDIER (기병은 CAVALRY_GOLD_EXTRA 더). 병장기를 만들거나 사는 값
-##    (사용자 결정 2026-12-12: 병장기·군수품 개념을 없애고 출정할 때 금을 씀)
+## 6. 출정 비용: 병사 1명당 군주 비축 식량 DISPATCH_FOOD_PER_SOLDIER (기병은 CAVALRY_FOOD_EXTRA 더). 채비 값
+##    (사용자 결정 2026-12-12: 병장기 없음, 2026-12-22: 금을 없애고 식량으로 냄)
 ## 7. 기병(cavalry 명): 도시의 말을 태워 앞쪽 백인단부터 기병으로 (백인단 하나를 다 태울 말이 있을 때만)
-## 8. 궁병(archers 명): 뒤쪽 백인단부터 궁병으로 (백인단 단위, 화살값 ARCHER_GOLD_EXTRA). 나머지는 창병
+## 8. 궁병(archers 명): 뒤쪽 백인단부터 궁병으로 (백인단 단위, 화살값 ARCHER_FOOD_EXTRA). 나머지는 창병
 ##    (사용자 결정 2026-12-13: 창병·궁병·기병)
 
 
-## 출정 비용 (금): 병사 count 명 중 기병 cavalry 명 (도시의 말 수까지만 셈), 궁병 archers 명
+## 출정 비용 (군주 비축 식량): 병사 count 명 중 기병 cavalry 명 (도시의 말 수까지만 셈), 궁병 archers 명
 static func cost(city: CityData, count: int, cavalry: int = 0, archers: int = 0) -> float:
 	var cav := mini(cavalry, mini(city.horses, count))
 	var arc := mini(archers, count - cav)
-	return count * GameConfig.DISPATCH_GOLD_PER_SOLDIER + cav * GameConfig.CAVALRY_GOLD_EXTRA + arc * GameConfig.ARCHER_GOLD_EXTRA
+	return count * GameConfig.DISPATCH_FOOD_PER_SOLDIER + cav * GameConfig.CAVALRY_FOOD_EXTRA + arc * GameConfig.ARCHER_FOOD_EXTRA
 
 
 ## 출정할 수 없는 까닭 (할 수 있으면 빈 글자)
@@ -32,8 +32,8 @@ static func problem(world: World, from_city: int, count: int, target: int, caval
 	if Realms.find_path(world, from_city, target).is_empty():
 		return "길로 이어져 있지 않습니다."
 	var city := world.cities[from_city]
-	if city.gold < cost(city, count, cavalry, archers):
-		return "출정 비용 금 %d이 필요한데 %s에는 금이 %d뿐입니다." % [int(cost(city, count, cavalry, archers)), city.name, int(city.gold)]
+	if city.food < cost(city, count, cavalry, archers):
+		return "출정 비용 식량 %d이 필요한데 %s 비축은 %d뿐입니다." % [int(cost(city, count, cavalry, archers)), city.name, int(city.food)]
 	return ""
 
 
@@ -63,8 +63,8 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 		n_units += u.alive_count
 		n_cav += u.alive_count if u.cavalry else 0
 		n_arc += u.alive_count if u.archer else 0
-	var gold := n_units * GameConfig.DISPATCH_GOLD_PER_SOLDIER + n_cav * GameConfig.CAVALRY_GOLD_EXTRA + n_arc * GameConfig.ARCHER_GOLD_EXTRA
-	city.gold -= gold  # 출정 비용 (병장기·채비 값)
+	var fee := n_units * GameConfig.DISPATCH_FOOD_PER_SOLDIER + n_cav * GameConfig.CAVALRY_FOOD_EXTRA + n_arc * GameConfig.ARCHER_FOOD_EXTRA
+	city.food = maxf(city.food - fee, 0.0)  # 출정 비용 (채비 값, 군주 비축 식량)
 	var war := world.war
 	var army := Army.new()
 	army.id = war.next_army_id
@@ -95,8 +95,8 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	var days := ceili(Realms.path_days(world, army.path) / army.speed_factor())
 	var horse_text := (", 기병 %d" % army.cavalry_count()) if army.horses() > 0 else ""
 	horse_text += (", 궁병 %d" % n_arc) if n_arc > 0 else ""
-	war.add_log(world, "%s에서 %s %d명%s 출진 → %s (금 %d, 약 %d일, 수레 %d대·수송인 %d명, 군량 %d일분)" % [city.name,
-			Realms.realm_name(world, city.realm), n, horse_text, world.cities[target].name, int(gold), days, army.carts, army.crew.size(), int(army.food_days())])
+	war.add_log(world, "%s에서 %s %d명%s 출진 → %s (식량 %d, 약 %d일, 수레 %d대·수송인 %d명, 군량 %d일분)" % [city.name,
+			Realms.realm_name(world, city.realm), n, horse_text, world.cities[target].name, int(fee), days, army.carts, army.crew.size(), int(army.food_days())])
 	return army
 
 

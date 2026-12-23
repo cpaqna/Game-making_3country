@@ -10,6 +10,7 @@ func _init() -> void:
 	_check_start()
 	_check_farmland()
 	_check_natural()
+	_check_pasture()
 	_check_school()
 	_check_housing()
 	_check_barracks()
@@ -59,8 +60,8 @@ func _check_natural() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	EconomySystem.take_census(world)
 	var city := world.cities[0]
-	_expect("농업·상업 한계와 인구 한계", city.farm_limit > city.facilities.farm_tiles and city.market_limit > 0 and city.pop_cap > city.census.population,
-		"농지 %d/%d칸, 관시 한계 %d, 인구 %d / 한계 %d" % [city.facilities.farm_tiles, city.farm_limit, city.market_limit, city.census.population, city.pop_cap])
+	_expect("농업 한계와 인구 한계", city.farm_limit > city.facilities.farm_tiles and city.pop_cap > city.census.population,
+		"농지 %d/%d칸, 인구 %d / 한계 %d" % [city.facilities.farm_tiles, city.farm_limit, city.census.population, city.pop_cap])
 	var removed := _remove(city.map, S.FARMLAND, 0.5)
 	Facilities.refresh(city)
 	var low: int = city.facilities.farm_tiles
@@ -84,6 +85,40 @@ func _check_natural() -> void:
 	city.pop_cap = int(city.census.population * 0.9)
 	_expect("인구 한계를 넘으면 땅 압박이 1 이상", NaturalGrowth.land_pressure(city) >= 1.0,
 		"땅 압박 %.2f" % NaturalGrowth.land_pressure(city))
+
+
+## 목축지 (2026-12-22): 목축 적합도가 있는 성에서 농지를 못 얻은 백성이 목축지 한계까지 가축을 치고,
+## 그 소출은 세금 없이 백성 곡식으로. 적합도가 없는 성에는 생기지 않음
+func _check_pasture() -> void:
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
+	var sim := _sim(world)
+	sim.step_day()
+	var north := world.cities[0]
+	var south := world.cities[1]
+	north.horse_breed = 0.02
+	south.horse_breed = 0.0
+	for c in [north, south]:
+		c.farm_limit = maxi(int(c.facilities.farm_tiles * 0.6), 1)  # 땅이 모자라 땅 없는 백성이 생기게
+		NaturalGrowth.set_pasture_limit(c)
+		Facilities.refresh(c)
+	_expect("목축지 한계: 적합도 있는 성만", north.pasture_limit > 0 and south.pasture_limit == 0,
+		"북 %d칸 · 남 %d칸" % [north.pasture_limit, south.pasture_limit])
+	for k in 36:
+		NaturalGrowth.monthly(world)
+	var f: Dictionary = north.facilities
+	_expect("땅 없는 백성이 있으면 목축지가 한계까지 생김", int(f.pasture_tiles) > 0 and int(f.pasture_tiles) <= north.pasture_limit,
+		"%d칸 (한계 %d)" % [f.pasture_tiles, north.pasture_limit])
+	_expect("적합도 없는 성엔 목축지가 안 생김", int(south.facilities.pasture_tiles) == 0, "%d칸" % south.facilities.pasture_tiles)
+	_expect("목자 = 목축지 칸 × 목자 수 (땅 없는 백성 안에서)", int(f.herders) > 0 and int(f.herders) <= int(f.pasture_tiles) * GameConfig.HERDERS_PER_PASTURE_TILE,
+		"목자 %d명" % f.herders)
+	sim.step_day()
+	var d: Dictionary = north.daily
+	_expect("목축 소출은 세금 없이 백성 몫", float(d.pasture) > 0.0 and is_equal_approx(float(d.food_in), float(d.harvest) * north.tax_rate),
+		"하루 목축 %.0f · 세금 %.0f" % [d.pasture, d.food_in])
+	var cap0 := north.pop_cap
+	north.pasture_limit = 0
+	NaturalGrowth.update_pop_cap(north)
+	_expect("목축지가 인구 한계를 늘림", cap0 > north.pop_cap, "%d → 목축지 없으면 %d" % [cap0, north.pop_cap])
 
 
 ## 평원(교화 20)에 학당 3칸을 더 지으면 교화도가 매달 오름
@@ -135,10 +170,23 @@ func _check_barracks() -> void:
 		if remove:
 			_remove(city.map, S.BARRACKS, 1.0)
 		Facilities.refresh(city)
-		var before := _soldier_might(world, 0)
+		# 무력 한계(능력치마다 다름, 2026-12-22)에 걸려 훈련 효과가 가려지지 않게 모두 100으로
+		for id in world.store.size():
+			world.store.set_stat_cap(id, PopulationStore.Stat.MIGHT, 100)
+		# 처음 병사였던 사람들만 따라감 (새로 뽑힌 병사의 무력이 평균을 흔들지 않게, 2026-12-22)
+		var start := {}
+		for id in world.store.size():
+			if world.store.alive[id] == 1 and world.store.city_id[id] == 0 and world.store.role[id] == PopulationStore.Role.SOLDIER:
+				start[id] = world.store.might[id]
 		for d in 180:
 			sim.step_day()
-		gains.append(_soldier_might(world, 0) - before)
+		var sum := 0.0
+		var n := 0
+		for id in start:
+			if world.store.alive[id] == 1 and world.store.role[id] == PopulationStore.Role.SOLDIER:
+				sum += world.store.might[id] - float(start[id])
+				n += 1
+		gains.append(sum / maxi(n, 1))
 	_expect("병영 제거 → 훈련 느려짐", gains[1] < gains[0] * 0.6, "병사 평균 무력 6개월 상승 %.2f → %.2f" % gains)
 
 
@@ -163,21 +211,23 @@ func _check_granary() -> void:
 			"%d → %d" % [int(cap_before), int(city.facilities.food_capacity)])
 
 
-## 관시를 없애면 세금이 줄고, 나루터를 없애면 교역 수입이 사라짐
+## 나루터: 강가 도시는 나루터 칸만큼 한 달에 배를 만들 수 있고, 나루터를 없애면 못 만듦 (2026-12-22: 관시·나루터 금 수입 없앰)
 func _check_market_dock() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var sim := _sim(world)
 	var city := world.cities[0]
 	sim.step_day()
-	var before: float = city.daily.gold_in
 	var docks: int = city.facilities.dock_tiles
-	_remove(city.map, S.MARKET, 1.0)
+	city.food = 1e6
+	var boats0 := city.boats
+	var built := Boats.build(city, 100)
+	_expect("나루터 칸만큼 한 달에 배를 만듦 (군주 식량)", docks > 0 and built == docks * GameConfig.BOATS_PER_DOCK_PER_MONTH
+			and city.boats == boats0 + built and is_equal_approx(city.food, 1e6 - built * GameConfig.BOAT_FOOD_COST),
+			"나루터 %d칸 → %d척" % [docks, built])
+	Boats.month_start(world)
 	_remove(city.map, S.DOCK, 1.0)
 	Facilities.refresh(city)
-	sim.step_day()
-	var after: float = city.daily.gold_in
-	_expect("관시·나루터 제거 → 금 수입 감소", after < before - docks * GameConfig.DOCK_GOLD_PER_DAY,
-			"하루 금 %.0f → %.0f (나루터 %d칸)" % [before, after, docks])
+	_expect("나루터가 없으면 배를 못 만듦", Boats.can_build(city) == 0, "")
 
 
 ## 철거: 농지는 허물 수 있고 성벽은 안 됨

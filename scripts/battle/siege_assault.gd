@@ -184,7 +184,6 @@ static func spot(b: SiegeBattle, f: SiegeFront, u: BattleUnit) -> Vector2i:
 static func work(b: SiegeBattle) -> void:
 	var store := b.world.store
 	var today := b.world.today
-	var city: CityData = b.world.cities[b.side_city[0]]
 	for f in b.fronts:
 		if f.breached:
 			continue
@@ -192,7 +191,7 @@ static func work(b: SiegeBattle) -> void:
 			if u.side != 0 or u.front != f.index or not u.is_fighting():
 				continue
 			if u.task == Task.FILL and not f.moat_filled and u.pos.distance_to(SiegeBattle.center_of(f.moat)) <= GameConfig.FILL_REACH:
-				_fill(b, f, u, city)
+				_fill(b, f, u)
 			elif (u.task == Task.RAM and f.moat_filled) or u.task == Task.INSIDE:
 				if u.state == State.ENGAGED or u.pos.distance_to(SiegeBattle.center_of(f.gate)) > GameConfig.ENGAGE_RANGE + 0.6:
 					continue
@@ -207,17 +206,12 @@ static func work(b: SiegeBattle) -> void:
 			_ladders(b, f)
 
 
-static func _fill(b: SiegeBattle, f: SiegeFront, u: BattleUnit, city: CityData) -> void:
+static func _fill(b: SiegeBattle, f: SiegeFront, u: BattleUnit) -> void:
 	var labor := 0.0
 	for i in u.alive_indices():
 		labor += StatModifiers.effective_labor(b.world.store, u.members[i], b.world.today)
+	# 흙·나무를 사람이 퍼 나름: 매립 십의 역부 능력만큼 (2026-12-22: 군수물자를 없애 비용 없이 사람 수로만 정함)
 	var work := labor * GameConfig.MOAT_FILL_PER_LABOR
-	var goods_need := work * GameConfig.MOAT_FILL_GOODS / GameConfig.MOAT_FILL_WORK
-	if city.goods >= goods_need:
-		city.goods -= goods_need
-		b.goods_used += goods_need
-	else:
-		work *= GameConfig.MOAT_FILL_NO_GOODS
 	if b.siege.add_fill(f.moat, work):
 		f.moat_filled = true
 		b.moat_filled = true

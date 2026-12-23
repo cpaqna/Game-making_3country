@@ -10,7 +10,7 @@ extends RefCounted
 ##   - 받는 성: 포위되지 않은 국경 성 중 "위협(AiWar.threat_to) - 병사" 가 가장 큰 성 (모두 넉넉하면 병사가 가장 적은 성)
 ##   - 내 땅만 지나는 길로 실제로 걸어가 그 성에 들어감 (Expedition.dispatch, 출정 비용 금은 똑같이 듦)
 ##   - 출정 준비 (2026-12-21): 위협에 모자란 국경 성이 없으면 대신 AiWar 가 고른 "다음에 칠 성 앞의 내 성"
-##     (RealmData.ai_stage_city, 지력이 있는 세력만)으로 보내고, 보내는 성 수레의 AI_STAGE_CART_SHARE 도 함께 옮김
+##     (RealmData.ai_stage_city, 모든 세력; 2026-12-22 전에는 지력이 있는 세력만)으로 보냄 (수레는 옮기지 않음: 수레 재고 없음)
 ## 이렇게 모인 국경 병력이 다음 달부터 AiWar 의 출정 재료가 됨.
 
 
@@ -36,7 +36,7 @@ static func plan(world: World, realm: RealmData) -> void:
 		return
 	var src := world.cities[donor]
 	var count := int(src.census.soldiers * (1.0 - GameConfig.AI_INTERIOR_KEEP))
-	count = mini(count, int(src.gold / AiWar._gold_per_soldier()))
+	count = mini(count, int(src.food * GameConfig.AI_DISPATCH_FOOD_SHARE / AiWar._food_per_soldier()))
 	count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 	if count < GameConfig.AI_MIN_ARMY:
 		return
@@ -66,15 +66,7 @@ static func plan(world: World, realm: RealmData) -> void:
 	if army == null:
 		return
 	army.label = "%s %s → %s 이동" % [realm.name, src.name, world.cities[best].name]
-	if staging and army.carts == 0 and realm.ai_stage_target >= 0:
-		# 수레도 앞으로 옮겨 그 성에서 수송대 흐름을 꾸릴 수 있게 함 (닿으면 수레·수송인이 그 성에 남음).
-		# 준비 성에 모일 병사를 먹일 만큼까지만 (수송인도 사람이라 너무 옮기면 그 성 식량·인구가 흔들림)
-		var dest := world.cities[best]
-		var want := int((dest.census.soldiers + count) * Supply.flow_carts_per_soldier(world, best, realm.ai_stage_target)) - dest.carts
-		want = mini(want, int(src.carts * GameConfig.AI_STAGE_CART_SHARE))
-		if want > 0:
-			Supply.attach_train(world, army, donor, want)
-			army.settle_train = true
+	# (예전엔 수레도 준비 성으로 옮겼으나 2026-12-22 수레 재고를 없앰: 수송대는 그 성 백성 중 짐꾼을 뽑아 꾸림)
 
 
 ## 국경 성인지: 우리 편(같은 세력·동맹)이 아닌 성과 길로 바로 이어져 있음

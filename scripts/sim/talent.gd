@@ -70,6 +70,13 @@ static func exams(world: World) -> void:
 	var c_old := world.today - (GameConfig.EXAM_CIVIL_MAX_AGE + 1) * year_days
 	var m_young := world.today - GameConfig.EXAM_MILITARY_MIN_AGE * year_days
 	var m_old := world.today - (GameConfig.EXAM_MILITARY_MAX_AGE + 1) * year_days
+	# 용인술 (2026-12-22, Patronage): 석차 = 용인 × 시험 점수 + (1 - 용인) × 눈에 든 정도(아첨·운).
+	# 시험 점수가 모자라도 눈에 든 정도가 기준을 넘으면 후보에 듦 (용인술 낮은 군주 밑에서는 아첨꾼이 붙음)
+	var judge := Patronage.judgment_by_city(world)
+	var flattery := store.flattery
+	var flat_scale := GameConfig.PATRON_FLATTERY_SCALE * 2.0  # 시험 점수는 능력치 두 개 합이라 두 배
+	var luck := GameConfig.PATRON_NOISE * 2.0
+	var pass_score := GameConfig.EXAM_PASS_SCORE
 	for id in store.size():
 		if alive[id] == 0:
 			continue
@@ -88,12 +95,14 @@ static func exams(world: World) -> void:
 		var b := birth[id]
 		if r == Role.FARMER and b <= c_young and b > c_old:
 			var s := store.politics[id] + store.admin[id] + rng.randf_range(-noise, noise)
-			if s >= GameConfig.EXAM_PASS_SCORE:
-				civil[c].append(Vector2i(int(s * 100.0), id))
+			var f := flattery[id] * flat_scale + rng.randf_range(-luck, luck)
+			if s >= pass_score or f >= pass_score:
+				civil[c].append(Vector2i(int(Patronage.blend(judge[c], s, f) * 100.0), id))
 		if (r == Role.FARMER or (r == Role.SOLDIER and ranks[id] <= Rank.SQUAD_LEADER)) and b <= m_young and b > m_old:
 			var s2 := store.might[id] + store.leadership[id] + rng.randf_range(-noise, noise)
-			if s2 >= GameConfig.EXAM_PASS_SCORE:
-				military[c].append(Vector2i(int(s2 * 100.0), id))
+			var f2 := flattery[id] * flat_scale + rng.randf_range(-luck, luck)
+			if s2 >= pass_score or f2 >= pass_score:
+				military[c].append(Vector2i(int(Patronage.blend(judge[c], s2, f2) * 100.0), id))
 	for city in world.cities:
 		var ci := city.id
 		var adults: int = city.census.get("adults", 0)
@@ -208,6 +217,7 @@ static func appoint(world: World, id: int, origin: int, civil_track: bool = true
 			store.set_role(id, Role.SOLDIER, world.today)
 		store.set_rank(id, Rank.CENTURION)
 	store.set_origin(id, origin)
+	store.set_loyalty(id, GameConfig.APPOINTED_LOYALTY)  # 지금 군주에게 뽑힌 사람 (2026-12-22)
 
 
 ## 과거 결과 글자 (알림·인재 탭)
@@ -261,6 +271,8 @@ static func promote_by_merit(world: World) -> void:
 	for id in ready:
 		var c := city_of[id]
 		var city := world.cities[c]
+		if not Patronage.promotes(world, city.realm, id):
+			continue  # 용인술 낮은 군주는 공이 있어도 아첨하지 않는 사람을 잘 안 올려 줌 (2026-12-22)
 		var new_rank := Rank.GENERAL
 		if ranks[id] == Rank.CENTURION:
 			if chiliarchs[c] >= maxi(soldiers[c] / GameConfig.SOLDIERS_PER_CHILIARCH, 1):
@@ -309,6 +321,11 @@ static func recommend(world: World) -> void:
 			recommend_in(world, city)
 
 
+## 이번 특채가 아첨꾼에게 가는지 (용인 j 가 낮을수록 자주)
+static func rng_pick_flatterer(world: World, j: float) -> bool:
+	return world.rng.randf() < (1.0 - j) * GameConfig.PATRON_FLATTERER_RECOMMEND
+
+
 ## 그 성의 숨은 고잠재력 인재 중 한 명을 발탁 (잠재력이 높을수록 잘 뽑힘). 뽑힌 ID, 없으면 -1
 static func recommend_in(world: World, city: CityData) -> int:
 	var store := world.store
@@ -317,19 +334,28 @@ static func recommend_in(world: World, city: CityData) -> int:
 	var ids := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	var total := 0.0
+	# 용인술이 낮은 군주에게는 숨은 인재 대신 아첨꾼이 천거됨 (2026-12-22, Patronage)
+	var j := Patronage.judgment(world, city.realm)
+	var flatterers := rng_pick_flatterer(world, j)
 	for id in store.size():
 		if store.alive[id] == 0 or store.city_id[id] != city.id or store.army_id[id] >= 0:
 			continue
-		if store.potential[id] < GameConfig.RECOMMEND_MIN_POTENTIAL or store.origin[id] != Origin.NONE:
-			continue
-		if store.gender[id] != Gender.MALE:
+		if store.origin[id] != Origin.NONE or store.gender[id] != Gender.MALE:
 			continue  # 관직은 남성만 (RoleAllocator 규칙과 같음)
+		var w := 0.0
+		if flatterers:
+			if store.flattery[id] < GameConfig.PATRON_FLATTERER_MIN:
+				continue
+			w = pow(store.flattery[id] - GameConfig.PATRON_FLATTERER_MIN + 1.0, 2.0)
+		else:
+			if store.potential[id] < GameConfig.RECOMMEND_MIN_POTENTIAL:
+				continue
+			w = pow(store.potential[id] - GameConfig.RECOMMEND_MIN_POTENTIAL + 1.0, 2.0)
 		var r := store.role[id]
 		if not (r == Role.FARMER or (r == Role.SOLDIER and store.rank[id] <= Rank.SQUAD_LEADER)):
 			continue
 		if store.birth_day[id] > young or store.birth_day[id] <= old:
 			continue
-		var w := pow(store.potential[id] - GameConfig.RECOMMEND_MIN_POTENTIAL + 1.0, 2.0)
 		ids.append(id)
 		weights.append(w)
 		total += w

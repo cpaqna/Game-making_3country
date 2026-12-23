@@ -14,6 +14,8 @@ var name := ""          # 예) "조조군"
 var ruler_name := ""    # 군주 이름. 예) "조조"
 ## 군주 본인의 사람 ID (PopulationStore). 같은 이름의 역사 인물이 없거나 죽으면 -1
 var ruler_id := PopulationStore.NO_ID
+## 이 세력을 이어 온 군주 이름들 (처음 군주부터, 2026-12-22). 역사 상성은 이 집안 전체에 이어짐 (조조를 좋게 본 사람은 조비도)
+var lineage: Array = []
 var color := Color.GRAY # 전국 지도에서 이 세력 도시를 칠할 색
 var description := ""
 ## AI 군주의 호전성 (0~1). 높을수록 병사를 늘리고, 더 자주·더 불리한 싸움에도 출정 (Phase 4-④)
@@ -39,6 +41,8 @@ static func from_dict(d: Dictionary) -> RealmData:
 	r.id = int(d.get("id", 0))
 	r.name = str(d.get("name", "이름없는 세력"))
 	r.ruler_name = str(d.get("ruler", ""))
+	if r.ruler_name != "":
+		r.lineage = [r.ruler_name]
 	r.color = Color.from_string(str(d.get("color", "#888888")), Color.GRAY)
 	r.description = str(d.get("description", ""))
 	r.aggression = clampf(float(d.get("aggression", 0.5)), 0.0, 1.0)

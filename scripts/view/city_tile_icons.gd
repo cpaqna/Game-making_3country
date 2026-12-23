@@ -27,7 +27,7 @@ enum V {
 	FOREST_0, FOREST_1, FOREST_2, FOREST_3, HILL_0, HILL_1, WATER_0, WATER_1, GRASS_0, GRASS_1,
 	HOUSE_TILE_0, HOUSE_TILE_1, HOUSE_THATCH_0, HOUSE_THATCH_1, SCHOOL, GOVERNOR, BARRACKS_0, BARRACKS_1,
 	GRANARY, MARKET_0, MARKET_1, FARM_V_0, FARM_V_1, FARM_H_0, FARM_H_1, DOCK, MANOR, WALL, GATE,
-	ROAD_0, ROAD_1, MOUNTAIN, MARSH,
+	ROAD_0, ROAD_1, MOUNTAIN, MARSH, PASTURE,
 	COUNT,
 }
 
@@ -66,6 +66,8 @@ static func pick(map: CityMap, x: int, y: int, s: int, terrain: int, h: float, t
 			return (V.FARM_V_0 if vertical else V.FARM_H_0) + (0 if h < 0.6 else 1)
 		CityMap.Structure.DOCK:
 			return V.DOCK
+		CityMap.Structure.PASTURE:
+			return V.PASTURE
 		CityMap.Structure.MANOR:
 			return V.MANOR
 		CityMap.Structure.WALL:
@@ -114,6 +116,12 @@ static func draw_variant(ci: CanvasItem, v: int, r: Rect2, t: float) -> void:
 			_dock(ci, r, t)
 		V.MANOR:
 			_manor(ci, r, t, 0.3)
+		V.PASTURE:
+			# 목축지: 풀밭 + 울타리 한 줄 + 가축 두 마리 (점)
+			_grass(ci, r, t, 0.3)
+			ci.draw_line(_pt(r, Vector2(0.08, 0.82)), _pt(r, Vector2(0.92, 0.82)), Color(0.45, 0.32, 0.18), maxf(t * 0.04, 1.0))
+			_dot(ci, r, t, Vector2(0.35, 0.5), 0.07, Color(0.42, 0.28, 0.18))
+			_dot(ci, r, t, Vector2(0.62, 0.6), 0.06, Color(0.85, 0.82, 0.74))
 		V.WALL:
 			_wall_layers(ci, r, t)
 		V.GATE:

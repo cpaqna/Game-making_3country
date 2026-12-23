@@ -45,6 +45,7 @@ static func split(companies: Array[BattleUnit]) -> Array[BattleUnit]:
 			sq.facing = c.facing
 			sq.cavalry = c.cavalry
 			sq.archer = c.archer
+			sq.militia = c.militia
 			sq.volleys = c.volleys
 			sq.formation = c.formation
 			sq.morale = c.morale

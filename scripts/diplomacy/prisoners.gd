@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## 전투에서 붙잡힌 패주병(Battle.finish)과 잡힌 척후병(Scouts)은 붙잡은 쪽 도시로 끌려가 농민으로 일하며,
 ## 원래 세력·계급과 함께 포로 명단(World.diplomacy.prisoners)에 오릅니다.
-## [교환] swap: 서로 가진 포로를 모두 돌려줌. 값어치(계급별)가 모자란 쪽이 금으로 차액을 냄
+## [교환] swap: 서로 가진 포로를 모두 돌려줌. 값어치(계급별)가 모자란 쪽이 식량으로 차액을 냄 (수송대)
 ## [몸값 받고 풀어 주기] ransom_out: 상대가 값어치 × RANSOM_SHARE 를 냄
 ## [몸값 내고 데려오기] ransom_in: 내가 값어치 × 상대 이윤 배율(AiDiplomacy.margin)을 냄
 ## 풀려난 포로는 원래 세력의 가장 가까운 도시로 돌아가 다시 병사(원래 계급)가 됩니다.
@@ -29,7 +29,7 @@ static func held(world: World, captor: int, origin: int) -> Array[Dictionary]:
 	return out
 
 
-## 포로들의 값어치 (금)
+## 포로들의 값어치 (식량)
 static func value(list: Array[Dictionary]) -> float:
 	var v := 0.0
 	for p in list:
@@ -46,16 +46,14 @@ static func swap(world: World, me: int, other: int) -> String:
 	var diff := value(mine) * AiDiplomacy.margin(world, me, other) - value(theirs)
 	var note := ""
 	if diff > 0.0:  # 돌려받는 쪽이 더 값짐 → 내가 차액을 냄
-		if Treasury.total_gold(world, me) < diff:
-			return "차액으로 금 %d이 필요하지만 모자랍니다." % int(diff)
-		Treasury.pay_gold(world, me, diff)
-		Treasury.receive_gold(world, other, diff)
-		note = " (차액 금 %d을 냄)" % int(diff)
+		if not Treasury.can_send_food(world, me, other, diff):
+			return "차액으로 식량 %d을 보내야 하지만 모자라거나 보낼 길이 없습니다." % int(diff)
+		Treasury.send_food(world, me, other, diff)
+		note = " (차액 식량 %d을 수송대로 보냄)" % int(diff)
 	elif diff < 0.0:  # 내가 돌려주는 쪽이 더 값짐 → 상대가 낼 수 있는 만큼 차액을 냄
-		var got := Treasury.pay_gold(world, other, -diff)
-		Treasury.receive_gold(world, me, got)
+		var got := Treasury.send_food(world, other, me, minf(-diff, Treasury.total_food(world, other) / GameConfig.SEND_FOOD_RESERVE_MULT))
 		if got >= 1.0:
-			note = " (차액 금 %d을 받음)" % int(got)
+			note = " (차액 식량 %d이 수송대로 옴)" % int(got)
 	_release_all(world, mine)
 	_release_all(world, theirs)
 	var t := "%s과 포로 교환: 우리 %d명을 돌려받고 %d명을 돌려줌%s" % [Realms.realm_name(world, other), mine.size(), theirs.size(), note]
@@ -69,12 +67,11 @@ static func ransom_out(world: World, me: int, other: int) -> String:
 	if theirs.is_empty():
 		return "풀어 줄 포로가 없습니다."
 	var price := value(theirs) * GameConfig.RANSOM_SHARE
-	if Treasury.total_gold(world, other) < price:
-		return "%s: \"몸값 금 %d을 낼 형편이 안 된다.\"" % [Realms.realm_name(world, other), int(price)]
-	Treasury.pay_gold(world, other, price)
-	Treasury.receive_gold(world, me, price)
+	if not Treasury.can_send_food(world, other, me, price):
+		return "%s: \"몸값 식량 %d을 보낼 형편이 안 된다.\"" % [Realms.realm_name(world, other), int(price)]
+	Treasury.send_food(world, other, me, price)
 	_release_all(world, theirs)
-	var t := "%s 포로 %d명을 몸값 금 %d을 받고 풀어 줌" % [Realms.realm_name(world, other), theirs.size(), int(price)]
+	var t := "%s 포로 %d명을 몸값 식량 %d을 받기로 하고 풀어 줌 (수송대로 옴)" % [Realms.realm_name(world, other), theirs.size(), int(price)]
 	world.war.add_log(world, t)
 	return t
 
@@ -85,12 +82,11 @@ static func ransom_in(world: World, me: int, other: int) -> String:
 	if mine.is_empty():
 		return "데려올 포로가 없습니다."
 	var price := ransom_in_price(world, me, other)
-	if Treasury.total_gold(world, me) < price:
-		return "몸값으로 금 %d이 필요하지만 모자랍니다." % int(price)
-	Treasury.pay_gold(world, me, price)
-	Treasury.receive_gold(world, other, price)
+	if not Treasury.can_send_food(world, me, other, price):
+		return "몸값으로 식량 %d을 보내야 하지만 모자라거나 보낼 길이 없습니다." % int(price)
+	Treasury.send_food(world, me, other, price)
 	_release_all(world, mine)
-	var t := "%s에 몸값 금 %d을 내고 포로 %d명을 데려옴" % [Realms.realm_name(world, other), int(price), mine.size()]
+	var t := "%s에 몸값 식량 %d을 수송대로 보내고 포로 %d명을 데려옴" % [Realms.realm_name(world, other), int(price), mine.size()]
 	world.war.add_log(world, t)
 	return t
 

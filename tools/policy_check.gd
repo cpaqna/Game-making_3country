@@ -61,7 +61,6 @@ func _check_refuse_refugees() -> void:
 		var sim := _sim(world)
 		PopulationPolicy.set_tax(world.cities[0], GameConfig.TAX_MAX)
 		world.cities[0].food = 0.0
-		world.cities[0].gold = 0.0
 		if refuse:
 			world.cities[1].policy["accept_refugees"] = false
 			world.cities[2].policy["accept_refugees"] = false
@@ -85,7 +84,7 @@ func _check_refugee_security() -> void:
 		"30 → 받을 때 %.1f, 안 받을 때 %.1f" % [sec[0], sec[1]])
 
 
-## 세율을 먹고살 세율보다 10%p 낮추면: 비축 수입은 줄지만 출생·상업 발달·유민 매력이 늘고 덜 떠남
+## 세율을 먹고살 세율보다 10%p 낮추면: 비축 수입은 줄지만 출생·백성 곡식·유민 매력이 늘고 덜 떠남
 func _check_low_tax() -> void:
 	var out := []
 	for low in [false, true]:
@@ -95,22 +94,21 @@ func _check_low_tax() -> void:
 			PopulationPolicy.set_tax(city, city.subsistence_tax - 0.1)
 		var sim := _sim(world)
 		sim.step_days(2)
-		var gold_in: float = city.daily.gold_in
 		var food_in: float = city.daily.food_in
 		sim.step_days(GameConfig.DAYS_PER_YEAR - 3)
-		out.append({"gold_in": gold_in, "food_in": food_in, "births": city.this_year.births, "dev": city.commerce_dev,
+		out.append({"food_in": food_in, "births": city.this_year.births, "civil": city.civil_food,
 			"attract": MigrationSystem.attractiveness(city), "flight": Taxation.flight_factor(city), "tax": city.tax_rate})
 	var a: Dictionary = out[0]
 	var b: Dictionary = out[1]
-	_expect("세금을 낮추면 비축에 들어오는 식량·금이 줄어듦", b.food_in < a.food_in and b.gold_in < a.gold_in,
-		"세율 %d%% → %d%%, 하루 식량 %.0f → %.0f, 금 %.0f → %.0f" % [roundi(a.tax * 100), roundi(b.tax * 100), a.food_in, b.food_in, a.gold_in, b.gold_in])
+	_expect("세금을 낮추면 비축에 들어오는 식량이 줄어듦", b.food_in < a.food_in,
+		"세율 %d%% → %d%%, 하루 식량 %.0f → %.0f" % [roundi(a.tax * 100), roundi(b.tax * 100), a.food_in, b.food_in])
 	_expect("세금을 낮추면 아이가 더 태어남", b.births > a.births, "1년 출생 %d → %d명" % [a.births, b.births])
-	_expect("세금을 낮추면 상업이 발달", b.dev > a.dev and b.dev > 1.05, "상업 발달 %d%% → %d%%" % [roundi(a.dev * 100), roundi(b.dev * 100)])
+	_expect("세금을 낮추면 백성 곡식이 쌓임", b.civil > a.civil, "백성 곡식 %d → %d" % [int(a.civil), int(b.civil)])
 	_expect("세금을 낮추면 유민이 더 오고 덜 떠남", b.attract > a.attract and b.flight < a.flight,
 		"매력도 %.0f → %.0f, 떠날 배율 %.2f → %.2f" % [a.attract, b.attract, a.flight, b.flight])
 
 
-## 비축(식량·금)이 바닥나면 병사 사기가 떨어지고 탈영(유민이 되어 떠남)이 늘어남
+## 비축 식량이 바닥나면 병사 사기가 떨어지고 탈영(유민이 되어 떠남)이 늘어남
 func _check_stockpile_empty() -> void:
 	var out := []
 	for empty in [false, true]:
@@ -122,7 +120,6 @@ func _check_stockpile_empty() -> void:
 		if empty:
 			PopulationPolicy.set_tax(city, GameConfig.TAX_MIN)
 			city.food = 0.0
-			city.gold = 0.0
 		sim.step_days(GameConfig.DAYS_PER_MONTH * 3)
 		var morale := 0.0
 		var n := 0
@@ -151,8 +148,9 @@ func _check_ai() -> void:
 	_expect("AI: 백성이 굶으면 세금을 내림", city.tax_rate < t0, "%d%% → %d%%" % [roundi(t0 * 100), roundi(city.tax_rate * 100)])
 	city.pop_cap = city.census.population * 2
 	city.civil_hunger = 0.0
-	city.gold = 0.0
+	city.food = 0.0
+	city.security = 80.0
 	var t1 := city.tax_rate
 	PopulationPolicy.plan_ai(world, city)
-	_expect("AI: 금이 모자라면 세금을 올림, 땅이 남으면 유민을 받음", city.tax_rate > t1 and PopulationPolicy.accepts_refugees(city),
+	_expect("AI: 비축이 모자라면 세금을 올림, 땅이 남으면 유민을 받음", city.tax_rate > t1 and PopulationPolicy.accepts_refugees(city),
 		"%d%% → %d%%, %s" % [roundi(t1 * 100), roundi(city.tax_rate * 100), str(city.policy)])

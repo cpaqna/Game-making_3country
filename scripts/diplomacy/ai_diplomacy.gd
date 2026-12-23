@@ -6,11 +6,10 @@ extends RefCounted
 ##   - 다른 세력의 위협(이웃 적 병력)이 자기 병력의 ALLY_THREAT_SHARE 를 넘음 → 등 뒤를 지켜 줄 편이 필요
 ##   - 제안한 쪽이 자기보다 ALLY_FEAR_RATIO 배 이상 강함 → 싸우기보다 손잡는 편이 나음
 ##   - 국경이 맞닿아 있음 → 그 국경 병력을 다른 곳에 쓸 수 있음
-##   - 최근 1년 교역액이 ALLY_TRADE_VOLUME 이상 → 동맹이면 싸게 거래하고 전쟁으로 거래가 끊길 걱정이 없음
 ##   반대로 자기가 ALLY_GREED_RATIO 배 이상 강하고 호전적이면 동맹 대신 치려 함.
-##   예물(금) = ALLY_BASE_PRICE × (1 + 모자란 신의 / ALLY_PRICE_TRUST_STEP). 까닭이 둘 이상이면 절반
+##   예물(식량, 수송대로 보냄) = ALLY_BASE_PRICE × (1 + 모자란 신의 / ALLY_PRICE_TRUST_STEP). 까닭이 둘 이상이면 절반
 ##   배신당한 원한이 있거나, 신의가 ALLY_MIN_TRUST 보다 낮거나, 서로 싸우는 중이면 거절
-## [값 매기기] margin: 상대가 붙이는 이윤 배율 (동맹이면 1, 아니면 1 + TRADE_MARGIN, 신의가 낮으면 더)
+## [값 매기기] margin: 상대가 붙이는 이윤 배율 (동맹이면 1, 아니면 1 + DEAL_MARGIN, 신의가 낮으면 더)
 
 
 ## from 의 동맹 제안에 to 가 어떻게 답할지. {ok: bool, text: String, price: float}
@@ -38,8 +37,6 @@ static func ally_offer(world: World, from: int, to: int) -> Dictionary:
 		reasons.append("당신의 힘")
 	if shares_border(world, from, to):
 		reasons.append("맞닿은 국경")
-	if world.trade.volume(from, to) >= GameConfig.ALLY_TRADE_VOLUME:
-		reasons.append("교역의 이익")  # 상단이 오가며 곡식을 사고팔면 손잡을 까닭 (동맹이면 이윤 없이 거래)
 	var greedy := mine > yours * GameConfig.ALLY_GREED_RATIO and world.realms[to].aggression >= GameConfig.ALLY_GREED_AGGRESSION
 	if greedy or reasons.is_empty():
 		var why := "칠 수 있는 상대와 손잡을 까닭이 없다." if greedy else "우리에게 득 될 것이 없다."
@@ -48,7 +45,7 @@ static func ally_offer(world: World, from: int, to: int) -> Dictionary:
 	var price := GameConfig.ALLY_BASE_PRICE * (1.0 + short / GameConfig.ALLY_PRICE_TRUST_STEP)
 	if reasons.size() >= 2:
 		price *= 0.5
-	return {"ok": true, "text": "%s이 동맹을 받아들일 뜻이 있음 (까닭: %s). 예물 금 %d" % [them, ", ".join(reasons), int(price)], "price": price}
+	return {"ok": true, "text": "%s이 동맹을 받아들일 뜻이 있음 (까닭: %s). 예물 식량 %d" % [them, ", ".join(reasons), int(price)], "price": price}
 
 
 ## realm 을 노리는 다른 세력(except 와 동맹 제외)의 힘: 국경 너머 적 도시 병사 × AI_NEIGHBOR_THREAT_SHARE
@@ -89,8 +86,8 @@ static func shares_border(world: World, a: int, b: int) -> bool:
 	return false
 
 
-## to 가 from 과 거래할 때 붙이는 값 배율 (1 이상)
+## to 가 from 과 몸값을 주고받을 때 붙이는 값 배율 (1 이상)
 static func margin(world: World, from: int, to: int) -> float:
-	var m := 1.0 if world.diplomacy.allied(from, to) else 1.0 + GameConfig.TRADE_MARGIN
+	var m := 1.0 if world.diplomacy.allied(from, to) else 1.0 + GameConfig.DEAL_MARGIN
 	m += maxf(GameConfig.TRUST_START - world.realms[from].trust, 0.0) / 100.0
 	return m

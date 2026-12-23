@@ -21,6 +21,11 @@ static func resolve(world: World, wb: WarBattle) -> void:
 
 static func _resolve_field(world: World, wb: WarBattle) -> void:
 	var w := wb.battle.winner
+	if wb.armies.size() == 2:  # 같은 두 군대가 곧바로 다시 맞붙지 않게 기록 (WarSystem._find_encounters)
+		wb.armies[0].last_foe = wb.armies[1].id
+		wb.armies[1].last_foe = wb.armies[0].id
+		wb.armies[0].last_foe_day = world.today
+		wb.armies[1].last_foe_day = world.today
 	for side in wb.armies.size():
 		var army := wb.armies[side]
 		army.compact(world.store)
@@ -81,6 +86,7 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 	world.war.add_log(world, "%s 함락! %s → %s" % [city.name, old, Realms.realm_name(world, army.realm)])
 	if old_realm != RealmData.NONE and Realms.cities_of(world, old_realm).is_empty():
 		world.war.add_log(world, "%s 멸망 (마지막 도시 %s를 잃음)" % [old, city.name])
+	Loyalty.on_capture(world, city_id, old_realm, army.realm)  # 문관·장교가 옛 주인에게 가거나 은거하거나 남음 (2026-12-22)
 	enter_city(world, army, city_id)
 	FoodRelief.after_capture(world, city_id)  # 포위로 빈 창고를 새 주인이 곧바로 채움 (2026-12-20)
 
@@ -101,7 +107,7 @@ static func enter_city(world: World, army: Army, city_id: int) -> void:
 		city.horses += u.horses
 		u.horses = 0
 	# 치중대는 고향(내 도시일 때)으로 돌아가 원래 살던 곳에 풀림. 고향을 잃었으면 이 도시로
-	var home := army.home_city if world.cities[army.home_city].realm == army.realm and not army.settle_train else city_id
+	var home := army.home_city if world.cities[army.home_city].realm == army.realm else city_id
 	Supply.release_train(world, army, home)
 	city.food += army.food
 	army.food = 0.0
@@ -111,12 +117,17 @@ static func enter_city(world: World, army: Army, city_id: int) -> void:
 
 
 ## 진 군대가 물러날 도시: 고향이 아직 내 것이면 고향, 아니면 길로 갈 수 있는 가장 가까운 내 도시 (없으면 -1)
+## 적에게 포위된 성은 빼고 고름 (2026-12-22: 포위된 고향으로 물러난 작은 군대가 성에 못 들어가 날마다 포위군에 덤비고 지던 문제).
+## 갈 곳이 포위된 성뿐이면 -1 (그 자리에서 흩어짐)
 static func fallback_city(world: World, army: Army, from: int) -> int:
-	if world.cities[army.home_city].realm == army.realm and not Realms.find_path(world, from, army.home_city).is_empty():
+	if world.cities[army.home_city].realm == army.realm and world.war.blockade_at(army.home_city) == null \
+			and not Realms.find_path(world, from, army.home_city).is_empty():
 		return army.home_city
 	var best := -1
 	var best_days := 1 << 30
 	for c in Realms.cities_of(world, army.realm):
+		if world.war.blockade_at(c) != null:
+			continue
 		var p := Realms.find_path(world, from, c)
 		if not p.is_empty() and Realms.path_days(world, p) < best_days:
 			best = c

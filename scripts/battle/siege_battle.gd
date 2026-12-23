@@ -26,15 +26,14 @@ var out_dir := Vector2i.ZERO
 ## 어느 면이든 성문이 뚫렸는지 / 해자를 메웠는지
 var breached := false
 var moat_filled := false
-## 결과: 쓴 군수물자, 사다리가 밀려 넘어진 횟수, 약탈한 양
-var goods_used := 0.0
+## 결과: 사다리가 밀려 넘어진 횟수, 약탈한 양
 var ladder_falls := 0
 ## 성 밖 방화(청야): 했는지, 불탄 건물 칸 수, 불이 남은 틱, 불 난 칸
 var burned := false
 var burned_tiles := 0
 var fire_left := 0
 var fire_tiles := {}
-var plunder := {"gold": 0.0, "goods": 0.0, "food": 0.0}
+var plunder := {"food": 0.0}
 var intruders: Array[BattleUnit] = []  # 이번 틱 성안에 들어온 공격측 십 (SiegeWallPosts.find_intruders)
 
 
@@ -64,6 +63,7 @@ static func create_siege_from_units(p_world: World, attacker_home: int, a_units:
 	for u in d_units:
 		n_soldiers += u.alive_count
 	Expedition.arm_archers(d_units, roundi(n_soldiers * GameConfig.GARRISON_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE)
+	d_units.append_array(Militia.build(p_world, defender, Militia.count(p_world.cities[defender]), 1))  # 민병 (2026-12-23)
 	var a_sq := b._split(a_units)
 	var d_sq := b._split(d_units)
 	b.fronts = SiegeFront.choose(b, a_sq.size())
@@ -281,7 +281,7 @@ func _wall_attacker(u: BattleUnit, f: SiegeFront, speed: float) -> void:
 			u.state = State.ENGAGED
 			u.opponent = e
 		else:
-			u.pos = u.pos.move_toward(e.pos, speed)
+			SiegeWallPosts.walk_on_wall(self, u, e.pos, speed)  # 성벽 칸 위로만 (모서리를 질러 성안 땅으로 가지 않게)
 		return
 	# 둘레가 비었음: 안쪽 계단으로 내려감
 	u.on_wall = false
@@ -362,15 +362,19 @@ func finish() -> void:
 	super.finish()
 	siege.apply_to_city_map()
 	if winner == 0:
-		# 함락: 이긴 쪽이 금·군수물자·식량 일부를 빼앗고, 함락된 도시의 치안이 떨어짐
+		# 함락: 이긴 쪽이 군주 식량 일부를 빼앗음
 		var loser := world.cities[side_city[1]]
 		var taker := world.cities[side_city[0]]
-		for key in ["gold", "goods", "food"]:
+		for key in ["food"]:
 			var amount: float = loser.get(key) * GameConfig.PLUNDER_RATIO
 			loser.set(key, loser.get(key) - amount)
 			taker.set(key, taker.get(key) + amount)
 			plunder[key] = amount
-		loser.security = maxf(loser.security - GameConfig.FALL_SECURITY_LOSS, 0.0)
+		# 백성 집 곡식도 약탈당함 (2026-12-22: 함락 때 치안을 깎던 규칙 대신. 치안은 백성 곡식 일수로 정해짐)
+		var civil_loot := loser.civil_food * GameConfig.PLUNDER_RATIO
+		loser.civil_food -= civil_loot
+		taker.food += civil_loot
+		plunder["civil"] = civil_loot
 	Facilities.refresh(world.cities[side_city[1]])
 
 
@@ -386,10 +390,10 @@ func fronts_text() -> String:
 func summary() -> String:
 	var names := [world.cities[side_city[0]].name, world.cities[side_city[1]].name]
 	var head := "%s 함락!" % names[1] if winner == 0 else "%s 수비 성공" % names[1]
-	var t := "%s (%d틱, %s) | %s: 전사 %d · 포로 %d · 귀환 %d | %s: 전사 %d · 포로 %d · 귀환 %d | 매립에 군수 %d · 사다리 넘어짐 %d" % [
-		head, tick, fronts_text(), names[0], killed[0], captured[0], escaped[0], names[1], killed[1], captured[1], escaped[1], int(goods_used), ladder_falls]
+	var t := "%s (%d틱, %s) | %s: 전사 %d · 포로 %d · 귀환 %d | %s: 전사 %d · 포로 %d · 귀환 %d | 사다리 넘어짐 %d" % [
+		head, tick, fronts_text(), names[0], killed[0], captured[0], escaped[0], names[1], killed[1], captured[1], escaped[1], ladder_falls]
 	if burned:
 		t += " | 성 밖 방화로 건물 %d칸 불탐" % burned_tiles
 	if winner == 0:
-		t += " | 약탈: 금 %d, 군수 %d, 식량 %d" % [int(plunder.gold), int(plunder.goods), int(plunder.food)]
+		t += " | 약탈: 식량 %d, 백성 곡식 %d" % [int(plunder.food), int(plunder.get("civil", 0.0))]
 	return t

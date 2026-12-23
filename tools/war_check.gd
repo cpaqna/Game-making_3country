@@ -99,12 +99,14 @@ func _check_empty_city() -> void:
 			world.store.set_role(id, PopulationStore.Role.FARMER)
 	world.cities[YINGCHUAN].role_targets.soldier = 0.0
 	EconomySystem.take_census(world)
+	# 병사가 없어도 주인 없는 성은 민병이 지킴(Militia, 2026-12-23) → 백성이 굶는 성이라 싸우지 않고 항복
+	world.cities[YINGCHUAN].civil_hunger = GameConfig.MILITIA_SURRENDER_HUNGER + 0.2
 	Expedition.dispatch(world, JINLIU, 300, YINGCHUAN, false)  # 치중대 없이 빠르게 (5일)
 	var fought := false
 	for d in 10:
 		sim.step_day()
 		fought = fought or not world.war.battles.is_empty()
-	_expect("싸움 없이 영천 점령", world.cities[YINGCHUAN].realm == 3 and not fought,
+	_expect("굶는 성은 민병이 싸우지 않고 항복 → 싸움 없이 영천 점령", world.cities[YINGCHUAN].realm == 3 and not fought,
 			Realms.realm_name(world, world.cities[YINGCHUAN].realm))
 
 
@@ -140,6 +142,28 @@ func _check_field_encounter() -> void:
 		var loser := battle.armies[1 - w]
 		_expect("진 쪽은 고향 쪽으로 물러나거나 전멸",
 				loser.state == Army.State.DONE or loser.mission == Army.Mission.RETURN)
+	# 무승부로 둘 다 물러나 같은 자리에서 등을 돌린 군대는 다시 맞붙지 않음 (2026-12-22: 날마다 야전이 되풀이되던 문제)
+	var pair2 := _new_world()
+	var w2: World = pair2[0]
+	var a2 := Expedition.dispatch(w2, JINLIU, 600, LUOYANG)
+	var b2 := Expedition.dispatch(w2, LUOYANG, 600, JINLIU)
+	a2.progress = 0.5
+	b2.progress = 0.5
+	a2.prev_road_t = a2.road_t()
+	b2.prev_road_t = b2.road_t()
+	WarOutcome.retreat(w2, a2)
+	WarOutcome.retreat(w2, b2)
+	a2.last_foe = b2.id
+	b2.last_foe = a2.id
+	a2.last_foe_day = w2.today
+	b2.last_foe_day = w2.today
+	# 군량이 떨어지는 등으로 그 자리에 멈춰 있어도 (가까워지지 않으면) 다시 맞붙지 않음
+	WarSystem._find_encounters(w2)
+	var fights := w2.war.battles.size()
+	for d in 5:
+		pair2[1].step_day()
+		fights += w2.war.battles.size()
+	_expect("둘 다 물러난 군대는 멀어지며 다시 싸우지 않음", fights == 0, "야전 %d번" % fights)
 
 
 ## 시계 하나: 틱을 조금씩(내 전투를 볼 때) 돌려도, 하루에 몰아(평소) 돌려도 결과가 같음

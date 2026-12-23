@@ -29,12 +29,12 @@ func _expect(title: String, ok: bool, detail: String = "") -> void:
 		_failed += 1
 
 
-## 도시 15곳, 총 인구 약 31만, 모든 도시 주인이 올바른 세력(또는 공백지)
+## 도시 18곳(2026-12-22 하북 청하·거록·중산 더함), 총 인구 약 33만, 모든 도시 주인이 올바른 세력(또는 공백지)
 func _check_data(world: World) -> void:
 	print("[데이터]")
 	EconomySystem.take_census(world)  # 세력 합계(인구·병사)는 인구 조사 값을 씀
-	_expect("도시 15곳", world.cities.size() == 15, str(world.cities.size()))
-	_expect("총 인구 28만~34만", world.store.alive_count > 280000 and world.store.alive_count < 340000, str(world.store.alive_count))
+	_expect("도시 18곳", world.cities.size() == 18, str(world.cities.size()))
+	_expect("총 인구 30만~37만", world.store.alive_count > 300000 and world.store.alive_count < 370000, str(world.store.alive_count))
 	var bad := 0
 	for c in world.cities:
 		if c.realm < RealmData.NONE or c.realm >= world.realms.size():

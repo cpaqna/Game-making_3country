@@ -2,7 +2,7 @@ class_name Alliances
 extends RefCounted
 ## 동맹과 신의 (Phase 4-⑥ 2부)
 ##
-## [동맹 제안] propose: 상대(AI)가 AiDiplomacy.ally_offer 로 받아들일지와 예물(금)을 정하고, 받아들이면 예물을 내고 맺음
+## [동맹 제안] propose: 상대(AI)가 AiDiplomacy.ally_offer 로 받아들일지와 예물(식량)을 정하고, 받아들이면 예물을 내고 맺음
 ## [동맹의 효과] 서로 공격하지 않음(AI 는 동맹 도시를 노리지 않고, 그 국경을 위협으로 보지 않아 병력을 다른 곳에 씀),
 ##   길에서 만나도 싸우지 않음, 상대 도시를 지나갈 수 있음, 시야·정보망을 나눔
 ## [기한] ALLY_DAYS 일. 끝까지 지키면 신의 +TRUST_KEPT_BONUS
@@ -17,12 +17,11 @@ static func propose(world: World, from: int, to: int) -> String:
 	if not offer.ok:
 		return str(offer.text)
 	var price: float = offer.price
-	if Treasury.total_gold(world, from) < price:
-		return "예물로 금 %d이 필요하지만 모자랍니다." % int(price)
-	Treasury.pay_gold(world, from, price)
-	Treasury.receive_gold(world, to, price)
+	if not Treasury.can_send_food(world, from, to, price):
+		return "예물로 식량 %d을 보내야 하지만 모자라거나 보낼 길이 없습니다." % int(price)
+	var sent := Treasury.send_food(world, from, to, price)  # 예물은 수송대로 감 (2026-12-22: 금 없앰)
 	make(world, from, to)
-	return "동맹을 맺었습니다 (예물 금 %d, %d일 동안)." % [int(price), GameConfig.ALLY_DAYS]
+	return "동맹을 맺었습니다 (예물 식량 %d을 수송대로 보냄, %d일 동안)." % [int(sent), GameConfig.ALLY_DAYS]
 
 
 ## 동맹을 맺음 (예물 없이. 점검 도구·propose 가 부름)

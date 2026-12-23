@@ -23,11 +23,11 @@ static func city_brief(world: World, city_id: int) -> String:
 		["인구", "%s / %s" % [comma(city.census.population), comma(city.pop_cap)]],
 		["병사", comma(city.census.soldiers)],
 		["식량", "%s일분" % comma(int(city.food_reserve_days()))],
-		["금", comma(int(city.gold))],
-		["치안", str(int(city.security))],
+		["치안 (백성 곡식)", str(int(city.security))],
 		["교화", str(int(city.education))],
 		["세율", "%d%% %s" % [roundi(city.tax_rate * 100), S.dim("(먹고살 %d%%)" % roundi(city.subsistence_tax * 100))]],
 		["살림", _pct_color(city.civil_food_ratio)],
+		["백성 곡식", "%s일분" % comma(int(city.civil_food / maxf(city.daily.get("civil_need", 0.0), 1.0)))],
 	])
 	t += _alerts(city)
 	return t
@@ -104,18 +104,10 @@ static func _overview(world: World, city: CityData, first := false) -> String:
 		pairs.append(["성벽·성문", "%d%% · %d%%" % [int(city.wall_condition), int(city.gate_condition)]])
 		pairs.append(["병사", "훈련(평균 무력) %d · 사기 %d" % [int(city.census.get("soldier_might", 0.0)),
 			int(city.census.get("soldier_morale", 100.0))]])
-		pairs.append(["상업 발달", "%d%%" % roundi(city.commerce_dev * 100)])
-		var caravans := world.trade.count_from(city.id)
-		if city.import_rate >= 1.0:
-			pairs.append(["상단", "%d개 · 곡식 하루 %s 사 옴 (인구 한계 +%s)" % [caravans, comma(int(city.import_rate)),
-				comma(city.pop_cap - city.land_cap)]])
-		elif caravans > 0:
-			pairs.append(["상단", "%d개가 곡식을 사러 다님" % caravans])
 	if world.weather.size() == world.cities.size():
 		pairs.append(["오늘 날씨", Weather.NAMES[world.weather[city.id]]])  # 비·눈이면 활·행군·기병 돌격이 약해짐
 	if city.realm == world.player_realm and world.player_realm != RealmData.NONE:
-		pairs.append(["정보망", "%s %s" % [range_text(Intel.intel_range(city)), S.dim("(교화 %d + 상업 %d)" % [int(city.education),
-			int(Intel.commerce(city))])]])
+		pairs.append(["정보망", "%s %s" % [range_text(Intel.intel_range(city)), S.dim("(교화 %d)" % int(city.education))]])
 	if city.historical_population > 0:
 		# 140년 조사는 군 전체(현 여러 개) 인구. 190년 값은 난리 피해를 어림한 것.
 		pairs.append(["실제 인구", "%s명 → %s명 %s" % [comma(city.historical_population),
@@ -127,16 +119,16 @@ static func _overview(world: World, city: CityData, first := false) -> String:
 	return t + S.kv(pairs, 1)
 
 
-## 물자 표: 보유 · 하루 들어옴 · 하루 나감
+## 물자 표: 보유 · 하루 들어옴 · 하루 나감 (2026-12-22: 금·군수물자 없앰. 군주 식량·백성 곡식·말·배)
 static func _supplies(city: CityData) -> String:
 	var d := city.daily
 	var t := S.section("물자")
 	t += S.table(["", "보유", "하루 +", "하루 −"], [
 		["식량", comma(int(city.food)), comma(int(d.food_in)), comma(int(d.food_out))],
-		["군수", comma(int(city.goods)), comma(int(d.goods_in)), ""],
-		["금", comma(int(city.gold)), comma(int(d.gold_in)), comma(int(d.gold_out))],
+		["백성 곡식", comma(int(city.civil_food)), "", ""],
 		["말", "%d필%s" % [city.horses, S.dim(" (산지)") if city.horse_land else ""], "",
 			S.dim("식량 %d" % int(city.horses * GameConfig.HORSE_FOOD_PER_DAY))],
+		["배", "%d척" % city.boats, "", ""],
 	])
 	return t
 

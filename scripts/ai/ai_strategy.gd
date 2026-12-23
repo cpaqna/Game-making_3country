@@ -3,7 +3,7 @@ extends RefCounted
 ## AI 군주의 장기 판단 (사용자 결정 2026-12-21: 딱딱한 제한 대신, 지력에 따라 멀리 내다보는 판단).
 ##
 ## [세력 지력] 군주와 높은 문관(모사가 높은 순 AI_COUNCIL_SIZE 명)의 모사를 직위로 가중 평균 (군주 AI_WISDOM_RULER_WEIGHT,
-##   문관은 순서대로 AI_COUNCIL_WEIGHTS). 매달 AI 가 생각하기 전에 update_wisdom 이 RealmData.ai_wisdom 에 적음.
+##   문관은 순서대로 AI_COUNCIL_WEIGHTS, 충성 LOYALTY_COUNCIL_MIN 이상만 — 빼앗은 성의 모사는 마음을 열어야 셈). 매달 AI 가 생각하기 전에 update_wisdom 이 RealmData.ai_wisdom 에 적음.
 ##   지력 → 내다보는 힘 foresight (AI_WISDOM_MIN 이하 0 ~ AI_WISDOM_FULL 이상 1).
 ## [장기 점수] 출정 후보마다 AiWar 의 눈앞 판단(병력비 ≥ 기준 × 기회 배율)에 장기 배율을 한 번 더 곱함:
 ##   배율 = 1 + foresight × (방어선 + 두 번째 전선 - 주적 집중 + 회복 기간 + 빈집 위험 - 얻는 사람)
@@ -26,24 +26,37 @@ static func update_wisdom(world: World) -> void:
 	var city := store.city_id
 	var army := store.army_id
 	var politics := store.politics
+	var judge := PackedFloat32Array()
+	for realm in world.realms:
+		judge.append(Patronage.judgment(world, realm.id))
 	for id in store.size():
 		if alive[id] == 0 or role[id] != PopulationStore.Role.OFFICIAL or army[id] >= 0:
 			continue
+		if not Loyalty.counsels(store, id):
+			continue  # 아직 마음을 열지 않은 문관은 계책을 내지 않음 (2026-12-22)
 		var r: int = world.cities[city[id]].realm
 		if r < 0:
 			continue
 		if not by_realm.has(r):
 			by_realm[r] = []
-		by_realm[r].append(politics[id])
+		# 참모 고르기 (2026-12-22, Patronage): 용인술 높은 군주는 모사 순, 낮은 군주는 아첨·운 순으로 곁에 둠
+		var score := Patronage.blend(judge[r], politics[id], Patronage.steady_favor(store, id))
+		by_realm[r].append(Vector2(score, politics[id]))
 	for realm in world.realms:
 		var list: Array = by_realm.get(realm.id, [])
-		realm.ai_wisdom = wisdom_of(world, realm, list)
+		list.sort_custom(func(x: Vector2, y: Vector2) -> bool: return x.x > y.x)
+		var council := []
+		for v in list.slice(0, GameConfig.AI_COUNCIL_WEIGHTS.size()):
+			council.append(v.y)
+		realm.ai_wisdom = wisdom_of(world, realm, council, true)
 
 
 ## 군주와 문관 모사 목록으로 세력 지력 (가중 평균). 아무도 없으면 0
-static func wisdom_of(world: World, realm: RealmData, officials: Array) -> float:
-	officials.sort()
-	officials.reverse()
+## presorted 면 officials 를 이미 고른 순서(참모 자리 순)대로 씀
+static func wisdom_of(world: World, realm: RealmData, officials: Array, presorted: bool = false) -> float:
+	if not presorted:
+		officials.sort()
+		officials.reverse()
 	var sum := 0.0
 	var weight := 0.0
 	var rid := realm.ruler_id
@@ -62,8 +75,10 @@ static func foresight(realm: RealmData) -> float:
 
 
 ## 성 수비 병사를 몇 배로 볼지: 지력이 높을수록 포위(굶기기)로 떨어뜨릴 수 있음을 알아 덜 두려워함
+## 2026-12-22: 지력이 낮아도 AI_NAIVE_DEFENSE_FACTOR (전에는 강습 시절 값 AI_SIEGE_DEFENSE_FACTOR 2.0이라
+## 지력 낮은 큰 세력이 병사 1.3배로는 아무 성도 못 쳐 전쟁이 멈춤. 지금은 도착하면 포위가 기본)
 static func defense_factor(realm: RealmData) -> float:
-	return lerpf(GameConfig.AI_SIEGE_DEFENSE_FACTOR, GameConfig.AI_BLOCKADE_DEFENSE_FACTOR, foresight(realm))
+	return lerpf(GameConfig.AI_NAIVE_DEFENSE_FACTOR, GameConfig.AI_BLOCKADE_DEFENSE_FACTOR, foresight(realm))
 
 
 ## 출정 후보 하나의 장기 배율. plan = [[출발 성, 병사, 길 일수], ...], believed = 아는 수비 병력

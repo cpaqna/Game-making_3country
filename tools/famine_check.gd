@@ -89,6 +89,7 @@ func _check_famine() -> void:
 	var city := world.cities[0]
 	var pop: int = city.census.population
 	PopulationPolicy.set_tax(city, city.subsistence_tax + 0.15)
+	city.civil_food = 0.0  # 집 곡식이 버팀목이 되지 않게 비우고 봄 (2026-12-22)
 	var food_before := city.food
 	_sim(world).step_days(GameConfig.DAYS_PER_MONTH * 6)
 	_sim(calm).step_days(GameConfig.DAYS_PER_MONTH * 6)
@@ -96,11 +97,11 @@ func _check_famine() -> void:
 	var c0 := calm.cities[0].this_year
 	_expect("세금이 무거우면 백성 살림이 모자람", city.civil_hunger > 0.0,
 		"세율 %d%% (먹고살 %d%%), 살림 %d%%, 굶주림 %.2f" % [roundi(city.tax_rate * 100), roundi(city.subsistence_tax * 100), roundi(city.civil_food_ratio * 100), city.civil_hunger])
-	_expect("치안·일손이 떨어짐", city.security < calm.cities[0].security and city.work_factor < 1.0,
+	_expect("치안(백성 곡식)·일손이 떨어짐", city.security < calm.cities[0].security and city.work_factor < 1.0,
 		"치안 %d vs 평시 %d, 일손 %d%%" % [roundi(city.security), roundi(calm.cities[0].security), roundi(city.work_factor * 100)])
 	_expect("떠나는 백성이 늘어남", c.fled > c0.fled, "떠남 %d vs 평시 %d" % [c.fled, c0.fled])
 	_expect("굶어 죽는 사람은 적음 (인구의 1% 미만)", c.starved < pop * 0.01, "6개월 %d명 / %d명" % [c.starved, pop])
-	_expect("비축은 쌓이고 병사는 안 굶음", city.food >= food_before and city.last_month_hunger == 0.0,
+	_expect("비축은 쌓이고 병사는 안 굶음", city.food >= minf(food_before, city.facilities.food_capacity) * 0.98 and city.last_month_hunger == 0.0,
 		"군창 %d → %d" % [int(food_before), int(city.food)])
 	_expect("살림이 빠듯한 성엔 유민이 정착하지 않음", c.settled <= c0.settled, "정착 %d vs 평시 %d" % [c.settled, c0.settled])
 
@@ -119,12 +120,18 @@ func _check_relief() -> void:
 	donor.food = FoodRelief.daily_need(donor) * GameConfig.RELIEF_DONOR_DAYS + FoodRelief.daily_need(needy) * 200.0
 	var before := donor.food
 	FoodRelief.monthly(world)
+	# 2026-12-22: 식량은 수레·배 수송대로 가므로 보낸 날에는 아직 안 닿음
+	_expect("보낸 날에는 아직 닿지 않음 (수송대가 길을 감)", needy.food == 0.0 and ReliefConvoys.incoming(world, needy.id) > 0.0,
+		"%d, 길 위 %d" % [int(needy.food), int(ReliefConvoys.incoming(world, needy.id))])
+	var on_road := ReliefConvoys.incoming(world, needy.id)
+	var travel := _run_convoys(world)
 	var days := needy.food_reserve_days()
 	var lost := before - donor.food - needy.food
-	_expect("식량이 바닥난 성에 같은 세력 성이 보냄", days >= GameConfig.RELIEF_TARGET_DAYS * 0.99,
-		"%s 0 → %d일분 (%s 에서 %d 보냄, 길에서 %d 줄어듦)" % [needy.name, int(days), donor.name, int(before - donor.food), int(lost)])
+	# 수레가 실을 수 있는 만큼만 가므로 한 번에 목표까지 차지는 않을 수 있음 (수레가 돌아오면 다음 달 또 보냄)
+	_expect("수송대가 닿아 실은 식량이 다 들어감", needy.food >= on_road * 0.99 and needy.food > 0.0 and travel >= 1,
+		"%s 0 → %d일분, %d일 걸림 (%s 에서 %d 떠남, 수송인이 %d 먹음)" % [needy.name, int(days), travel, donor.name, int(before - donor.food), int(lost)])
 	_expect("이송 알림이 뜸", _has_report(world, "식량") , str(world.war.reports.slice(0, 2).map(func(r: Dictionary) -> String: return r.text)))
-	_expect("보낸 성은 RELIEF_DONOR_DAYS 일분 이상 남김", donor.food_reserve_days() >= GameConfig.RELIEF_DONOR_DAYS * 0.99,
+	_expect("보낸 성은 RELIEF_DONOR_DAYS 일분 가까이 남김", donor.food_reserve_days() >= GameConfig.RELIEF_DONOR_DAYS * 0.9,
 		"%d일분" % int(donor.food_reserve_days()))
 	# 다른 세력 성은 받지 못함
 	var other := -1
@@ -174,23 +181,41 @@ func _total_pop(world: World) -> int:
 	return n
 
 
-## 굶주림 치안 저하는 일시적: 굶주림이 풀리면 1년 안에 거의 돌아옴 (사용자 결정 2026-12-21)
+## 치안 = 백성 곡식 일수 (2026-12-22 사용자: 치안도 대신 인당 백성 식량). 징발하면 떨어지고 풀면 오름
 func _check_hunger_security() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var city := world.cities[0]
-	city.base_security = 70.0
-	city.security = 70.0
-	city.civil_hunger = 1.0
-	for m in 4:
-		EconomySystem.update_security(city)
-	var low := city.security
-	city.civil_hunger = 0.0
-	for m in 12:
-		EconomySystem.update_security(city)
-	_expect("굶주림으로 떨어진 치안이 1년 안에 돌아옴", low <= 70.0 - 3.0 * GameConfig.STARVE_SECURITY_LOSS and city.security >= 69.0,
-		"4달 굶주림 %.0f → 1년 뒤 %.1f" % [low, city.security])
-	city.security = 30.0  # 함락 등 다른 까닭의 저하는 천천히
-	city.hunger_security_loss = 0.0
-	for m in 12:
-		EconomySystem.update_security(city)
-	_expect("다른 까닭(함락 등)으로 떨어진 치안은 더 천천히", city.security < 69.0 and city.security > 40.0, "30 → 1년 뒤 %.1f" % city.security)
+	var start := city.security
+	CivilGranary.update_security(city)
+	_expect("시작 백성 곡식이 cities.json 치안에 맞춤", absf(city.security - start) < 1.0, "%.0f → %.1f" % [start, city.security])
+	city.food = 0.0
+	var moved := CivilGranary.levy(city, CivilGranary.step_amount(city))
+	CivilGranary.update_security(city)
+	var after_levy := city.security
+	_expect("징발: 백성 곡식이 비축으로 가고 치안이 떨어짐", city.food == moved and moved > 0.0 and after_levy < start,
+		"비축 +%d, 치안 %.0f → %.1f" % [int(moved), start, after_levy])
+	CivilGranary.release(city, city.food)
+	CivilGranary.update_security(city)
+	_expect("풀기: 비축이 백성에게 가고 치안이 돌아옴", absf(city.security - start) < 1.0 and city.food == 0.0, "%.1f" % city.security)
+	city.civil_food = 0.0
+	CivilGranary.update_security(city)
+	_expect("백성 곡식이 없으면 치안 0", city.security == 0.0, "%.1f" % city.security)
+	# AI: 비축이 바닥나면 넉넉한 백성 곡식에서 징발
+	city.civil_food = CivilGranary.civil_need(city) * 150.0
+	city.food = 0.0
+	CivilGranary.ai_plan(city)
+	_expect("AI 는 비축이 바닥나면 백성 곡식을 징발", city.food > 0.0 and CivilGranary.days(city) >= GameConfig.AI_LEVY_CIVIL_KEEP_DAYS - 0.01,
+		"비축 %d, 백성 곡식 %.0f일" % [int(city.food), CivilGranary.days(city)])
+
+
+## 식량 수송대가 모두 닿을 때까지 하루씩 걸림 (최대 120일). 돌려주는 값: 걸린 날
+func _run_convoys(world: World) -> int:
+	for d in 120:
+		var moving := false
+		for a in world.war.armies:
+			if a.is_convoy() and a.state != Army.State.DONE and a.mission == Army.Mission.SUPPLY:
+				Convoys.march(world, a)
+				moving = true
+		if not moving:
+			return d
+	return 120

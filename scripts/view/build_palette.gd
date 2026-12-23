@@ -26,7 +26,7 @@ func setup(p_time: TimeManager) -> void:
 	add_theme_constant_override("h_separation", 4)
 	for s in BuildingCatalog.buildable_list():
 		var info := BuildingCatalog.info(s)
-		_add_tool_button(s, "%s (금%d·군%d)" % [info.name, int(info.gold), int(info.goods)])
+		_add_tool_button(s, "%s (식량 %d)" % [info.name, int(info.food)])
 	_add_tool_button(CANCEL_TOOL, "공사 취소")
 	_add_tool_button(DEMOLISH_TOOL, "철거")
 	var clear := Button.new()

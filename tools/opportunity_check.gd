@@ -47,7 +47,7 @@ func _clear(world: World) -> void:
 			world.store.set_army(pid, PopulationStore.NO_ID)
 	world.war.armies.clear()
 	for c in world.cities:
-		c.gold = 100000.0
+		c.food = maxf(c.food, 100000.0)
 
 
 func _fresh() -> World:
@@ -161,13 +161,20 @@ func _check_gather_and_capture() -> void:
 		if c != PINGYUAN:
 			donor_before += world.cities[c].food
 	FoodRelief.after_capture(world, PINGYUAN)
+	_expect("빼앗은 날에는 수송대가 떠날 뿐 창고는 아직 빔 (2026-12-22)", pc.food == 0.0 and ReliefConvoys.incoming(world, PINGYUAN) > 0.0,
+			"%d, 길 위 %d" % [int(pc.food), int(ReliefConvoys.incoming(world, PINGYUAN))])
+	var on_road := ReliefConvoys.incoming(world, PINGYUAN)
+	for d in 120:
+		for a in world.war.armies:
+			if a.is_convoy() and a.state != Army.State.DONE and a.mission == Army.Mission.SUPPLY:
+				Convoys.march(world, a)
 	var donor_after := 0.0
 	for c in Realms.cities_of(world, me):
 		if c != PINGYUAN:
 			donor_after += world.cities[c].food
 	var want: float = pc.census.population * GameConfig.FOOD_PER_PERSON_PER_DAY * GameConfig.CAPTURE_RELIEF_DAYS
-	_expect("빼앗은 날 새 주인이 빈 창고를 채움", pc.food >= want * 0.9 and donor_after < donor_before,
-			"%d (목표 %d)" % [int(pc.food), int(want)])
+	_expect("수송대가 닿아 실은 곡식이 창고에 들어감 (수레가 실을 만큼)", pc.food >= on_road * 0.99 and pc.food > 0.0 and donor_after < donor_before,
+			"%d (목표 %d, 수레 한계로 일부)" % [int(pc.food), int(want)])
 
 
 ## 안쪽 성의 병사를 국경 성으로 옮김 (원소군: 남피는 안쪽, 업은 국경)
@@ -177,6 +184,8 @@ func _check_deploy() -> void:
 	var realm := world.realms[world.cities[NANPI].realm]
 	world.cities[7].realm = realm.id  # 북평·평원도 원소 땅으로 → 남피는 안쪽 성
 	world.cities[PINGYUAN].realm = realm.id
+	for c in [15, 16, 17]:  # 청하·거록·중산도 (2026-12-22 하북 성: 남피와 길로 이어짐)
+		world.cities[c].realm = realm.id
 	_expect("남피는 안쪽 성, 업은 국경 성", not AiDeploy.is_frontier(world, NANPI) and AiDeploy.is_frontier(world, 5))
 	var before: float = world.cities[NANPI].census.soldiers
 	AiDeploy.plan(world, realm)
@@ -197,7 +206,6 @@ func _check_raid() -> void:
 	const CHANGAN := 4
 	var wc := world.cities[WAN]
 	wc.realm = world.cities[JINLIU].realm
-	wc.carts = 1000
 	wc.food = 2000000.0
 	var reach := Supply.reach_count(world, WAN, CHANGAN, 1000)
 	var plan := AiWar._raid(world, {WAN: 1000}, CHANGAN, 56.0)
@@ -206,11 +214,12 @@ func _check_raid() -> void:
 			str(plan))
 	plan = AiWar._raid(world, {WAN: 5000}, CHANGAN, GameConfig.AI_RAID_MAX_DEFENDERS + 100.0)
 	_expect("수비가 많으면 기습 강습 안 함", plan.is_empty(), str(plan))
-	wc.carts = 0
+	var farmers: int = wc.census.farmers
+	wc.census.farmers = 0  # 짐꾼으로 뽑을 백성이 없음 (2026-12-22: 수레 재고 대신 짐꾼 수)
 	plan = AiWar._raid(world, {WAN: 1000}, CHANGAN, 56.0)
-	_expect("치중대 수레가 없으면 못 감", plan.is_empty(), str(plan))
+	_expect("짐꾼이 없으면 못 감", plan.is_empty(), str(plan))
 	# 실제 출정: 닿자마자 강습하는 군대
-	wc.carts = 1000
+	wc.census.farmers = farmers
 	var army := Expedition.dispatch(world, WAN, 400, CHANGAN, true, -1, 0, 0, true)
 	_expect("기습 강습 군대는 도착 즉시 강습", army != null and army.assault_on_arrival)
 

@@ -21,7 +21,7 @@ func _check_strong_attacker() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	EconomySystem.take_census(world)
 	var moats_before: int = world.cities[2].map.count_structures().get(S.MOAT, 0)
-	var gold_before := world.cities[0].gold
+	var food_before := world.cities[0].food
 	var b := SiegeBattle.create_siege(world, 0, 2000, 2)
 	var t0 := Time.get_ticks_msec()
 	b.run_to_end()
@@ -34,8 +34,7 @@ func _check_strong_attacker() -> void:
 			bridges_ok = false
 	_expect("성문 앞 다리 칸을 메워 건넘 (전투 뒤 지도는 그대로)", moats_after == moats_before and bridges_ok, "해자 %d칸, 다리 칸 모두 길 %s" % [moats_after, bridges_ok])
 	_expect("병력이 넉넉하면 4개 성문을 모두 침", b.fronts.size() == 4, "%d면: %s" % [b.fronts.size(), b.fronts_text()])
-	_expect("약탈", world.cities[0].gold > gold_before and b.plunder.gold > 0, "금 %d 빼앗음" % int(b.plunder.gold))
-	_expect("군수물자로 매립", b.goods_used > 0, "%d 사용" % int(b.goods_used))
+	_expect("약탈 (군주 식량·백성 곡식)", world.cities[0].food > food_before and b.plunder.food > 0, "식량 %d 빼앗음" % int(b.plunder.food))
 
 
 ## 제남 병사 1,000명이 진류(병사 약 2,400명)를 치면 수비 성공, 성벽 사격으로 공격측 피해가 큼
@@ -49,19 +48,14 @@ func _check_weak_attacker() -> void:
 	_expect("공격측 피해가 더 큼", b.killed[0] > b.killed[1], "공격측 전사 %d, 수비측 전사 %d" % [b.killed[0], b.killed[1]])
 
 
-## 군수물자가 없으면 매립이 느려짐
+## 군수물자 없이도 매립 십이 흙을 퍼 날라 해자를 메움 (2026-12-22: 군수물자 없앰, 속도는 사람 수와 역부 능력으로만)
 func _check_no_goods() -> void:
-	var ticks := []
-	for empty in [false, true]:
-		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
-		EconomySystem.take_census(world)
-		if empty:
-			world.cities[0].goods = 0.0
-		var b := SiegeBattle.create_siege(world, 0, 2000, 2)
-		while not b.moat_filled and not b.finished:
-			b.step()
-		ticks.append(b.tick)
-	_expect("군수물자 없으면 매립 느림", ticks[1] > ticks[0] * 2, "매립까지 %d틱 → %d틱" % ticks)
+	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
+	EconomySystem.take_census(world)
+	var b := SiegeBattle.create_siege(world, 0, 2000, 2)
+	while not b.moat_filled and not b.finished and b.tick < 3000:
+		b.step()
+	_expect("비용 없이 사람이 해자를 메움", b.moat_filled, "매립까지 %d틱" % b.tick)
 
 
 ## 해자·성벽은 막힘: 성 밖에서 성안으로 가는 길이 없음 (성문·다리를 거둔 상태)
