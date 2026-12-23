@@ -87,8 +87,8 @@ static func daily(world: World) -> void:
 static func _check_caught(world: World, s: Scout) -> void:
 	var captor := RealmData.NONE
 	for c in world.cities:
-		if not world.diplomacy.friendly(c.realm, s.realm) and c.realm != RealmData.NONE \
-				and c.world_pos.distance_to(s.pos) <= GameConfig.SCOUT_CATCH_RANGE:
+		if c.world_pos.distance_to(s.pos) <= GameConfig.SCOUT_CATCH_RANGE \
+				and c.realm != RealmData.NONE and not world.diplomacy.friendly(c.realm, s.realm):  # 거리를 먼저 봄 (빠름)
 			captor = c.realm
 			break
 	if captor == RealmData.NONE:
