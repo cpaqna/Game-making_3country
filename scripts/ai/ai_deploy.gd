@@ -40,16 +40,19 @@ static func plan(world: World, realm: RealmData) -> void:
 	count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 	if count < GameConfig.AI_MIN_ARMY:
 		return
+	ThinkMemo.begin()  # 고르는 동안은 세계가 안 바뀜
 	# 받는 성: 위협에 비해 병사가 가장 모자란 국경 성 (내 땅만 지나 닿을 수 있는 성)
 	var best := -1
 	var best_gap := -INF
+	var reach := world.routes.days_within(world, donor, realm.id)
 	for c in frontier:
-		if world.war.besieged(c) or Realms.find_path(world, donor, c, realm.id).is_empty():
+		if world.war.besieged(c) or reach[c] >= RouteFinder.FAR:
 			continue
 		var gap: float = AiWar.threat_to(world, c) - Commandery.soldiers(world, c)
 		if gap > best_gap:
 			best_gap = gap
 			best = c
+	ThinkMemo.end()
 	# 출정 준비 (2026-12-21): 모자란 국경 성이 없으면 다음에 칠 성 앞(AiWar 가 고른 ai_stage_city)에 모음
 	var stage := realm.ai_stage_city
 	var staging := false

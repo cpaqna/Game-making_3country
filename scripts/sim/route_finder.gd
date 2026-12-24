@@ -43,6 +43,12 @@ func days_to(world: World, a: int, b: int) -> int:
 	return d if d < FAR else -1
 
 
+## a 에서 한 세력 땅만 지나 닿는 도시마다의 행군 일수 (PackedInt32Array, 닿지 못하면 FAR). 여러 성을 한꺼번에 볼 때 씀
+func days_within(world: World, a: int, realm: int) -> PackedInt32Array:
+	_search(world, a, -1, realm)
+	return _last_dist
+
+
 ## a 에서 모든 도시까지의 길을 아직 모르면 계산해 기억해 둠
 func _ensure_tree(world: World, a: int) -> void:
 	if not _trees.has(a):

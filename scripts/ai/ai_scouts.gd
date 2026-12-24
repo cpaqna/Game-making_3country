@@ -17,6 +17,7 @@ static func plan(world: World, realm: RealmData) -> void:
 	var best := -1
 	var best_from := -1
 	var best_d := INF
+	ThinkMemo.begin()  # 고르는 동안은 세계가 안 바뀜
 	for src in Realms.cities_of(world, realm.id):
 		var from := world.cities[src]
 		for n in from.neighbors:
@@ -28,6 +29,7 @@ static func plan(world: World, realm: RealmData) -> void:
 				best_d = d
 				best = n
 				best_from = src
+	ThinkMemo.end()
 	if best < 0:
 		return
 	var target := world.cities[best].world_pos

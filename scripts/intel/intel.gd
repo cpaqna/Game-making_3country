@@ -55,6 +55,7 @@ static func rough_count(n: int) -> String:
 
 ## AI 가 지금 아는 성의 병사 수를 기억해 둠 (매달 생각하기 전에 AiLordSystem 이 부름)
 static func remember(world: World, realm: RealmData) -> void:
+	ThinkMemo.begin()
 	# [속도] 우리 편 성과 정보망 거리를 먼저 모아 두고, 다른 성마다 그것만 봄 (성이 천 곳이 넘어도 빠르게, 2026-12-23)
 	var watch_pos := PackedVector2Array()
 	var watch_range := PackedFloat64Array()
@@ -81,6 +82,7 @@ static func remember(world: World, realm: RealmData) -> void:
 		if known or Vision.sees_afield(world, realm.id, c.world_pos):
 			realm.known_soldiers[c.id] = [c.census.soldiers, world.today]
 	realm.net_known = net
+	ThinkMemo.end()
 
 
 ## 생각이 끝나면 메모를 지움 (그 뒤 성 주인·교화도가 바뀌면 틀린 값이 되므로)
