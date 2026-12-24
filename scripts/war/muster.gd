@@ -40,11 +40,14 @@ static func shares(world: World, members: PackedInt32Array, count: int) -> Dicti
 
 ## 모일 때까지 걸리는 날 (가장 먼 현 기준). 혼자인 성은 0
 static func days(world: World, rally: int, members: PackedInt32Array) -> int:
+	var key := ["집결", rally]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
 	var most := 0
 	for c in members:
 		if int(world.cities[c].census.soldiers) > 0:
 			most = maxi(most, walk_days(world, c, rally))
-	return most
+	return ThinkMemo.keep(key, most)
 
 
 ## 현 c 에서 집결지까지 걷는 날 (내 땅 길로)

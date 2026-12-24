@@ -24,6 +24,8 @@ static func plan(world: World, realm: RealmData) -> void:
 	if world.rng.randf() > realm.aggression:
 		return  # 이번 달은 싸우지 않기로 함
 	var need := GameConfig.AI_ATTACK_RATIO_BASE - realm.aggression * GameConfig.AI_ATTACK_RATIO_AGGRESSION
+	# 여기서 출정을 명하기 전까지는 세계가 바뀌지 않으므로, 되풀이되는 계산은 한 번만 하고 적어 둠
+	ThinkMemo.begin()
 	# 성마다 내보낼 수 있는 병사 (출정 중인 성은 빼고, 위협받는 성은 더 남김)
 	var spare := {}
 	# 군을 현으로 나눈 곳은 집결지 하나로 봄: 흩어진 현 병사를 모두 합쳐 셈 (Commandery, 2026-12-23)
@@ -93,6 +95,7 @@ static func plan(world: World, realm: RealmData) -> void:
 			best_assault = assault
 	realm.ai_stage_target = wish_dst
 	realm.ai_stage_city = _supplied_stage(world, realm.id, wish_dst) if wish_dst >= 0 else -1
+	ThinkMemo.end()
 	if best_dst < 0:
 		return
 	var sent := 0
@@ -121,11 +124,8 @@ static func stage_for(world: World, realm_id: int, dst: int) -> int:
 	for c in world.cities[dst].neighbors:
 		if world.cities[c].realm != realm_id:
 			continue
-		var p := Realms.find_path(world, c, dst)
-		if p.is_empty():
-			continue
-		var d := Realms.path_days(world, p)
-		if d < best_days:
+		var d := Realms.route_days(world, c, dst)
+		if d >= 0 and d < best_days:
 			best_days = d
 			best = c
 	return Commandery.base(world, best) if best >= 0 else -1
@@ -152,10 +152,14 @@ static func _supplied_stage(world: World, realm_id: int, dst: int) -> int:
 ## 칠 만한 성: 내 성과 길로 바로 이어진, 우리 편이 아니고 아직 노리지 않았고 포위되지 않은 성
 static func _candidates(world: World, realm_id: int) -> Array[int]:
 	var out: Array[int] = []
+	var seen := {}
 	for c in Realms.cities_of(world, realm_id):
 		for dst in world.cities[c].neighbors:
+			if seen.has(dst):
+				continue
+			seen[dst] = true
 			var target := world.cities[dst]
-			if out.has(dst) or world.diplomacy.friendly(target.realm, realm_id) or _targeted(world, realm_id, dst) \
+			if world.diplomacy.friendly(target.realm, realm_id) or _targeted(world, realm_id, dst) \
 					or world.war.besieged(dst):
 				continue
 			out.append(dst)
@@ -167,13 +171,13 @@ static func _candidates(world: World, realm_id: int) -> Array[int]:
 static func _gather(world: World, spare: Dictionary, dst: int) -> Array:
 	var near: Array = []
 	for src in spare:
-		var p := Realms.find_path(world, src, dst)
-		if p.is_empty():
+		var route := Realms.route_days(world, src, dst)
+		if route < 0:
 			continue
 		var n := Supply.reach_count(world, src, dst, spare[src])
 		n = n / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 		if n >= GameConfig.EXPEDITION_STEP:
-			near.append([src, n, Realms.path_days(world, p) + Muster.days(world, src, Commandery.group(world, src))])
+			near.append([src, n, route + Muster.days(world, src, Commandery.group(world, src))])
 	near.sort_custom(func(x: Array, y: Array) -> bool: return x[2] < y[2])
 	var out: Array = []
 	for item in near:
@@ -194,10 +198,9 @@ static func _raid(world: World, spare: Dictionary, dst: int, believed: float) ->
 	for src in spare:
 		if spare[src] < size:
 			continue
-		var p := Realms.find_path(world, src, dst)
-		if p.is_empty() or Supply.train_count(world, src, p, size) < size:
+		var days := Realms.route_days(world, src, dst)
+		if days < 0 or Supply.train_count(world, src, days, size) < size:
 			continue
-		var days := Realms.path_days(world, p)
 		if best.is_empty() or days < best[0][2]:
 			best = [[src, size, days]]
 	return best
@@ -233,6 +236,9 @@ static func _food_per_soldier() -> float:
 ## 이 도시를 노릴 수 있는 적의 힘: 이웃 다른 세력 도시 병사 × AI_NEIGHBOR_THREAT_SHARE + 이 도시로 오는 적군
 ## 군을 현으로 나눈 곳은 묶음(Commandery.group) 단위로 봄: 내 현들과 맞닿은 적 묶음의 병사를 한 번씩만 셈 (2026-12-23)
 static func threat_to(world: World, city_id: int) -> float:
+	var key := ["위협", city_id]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
 	var city := world.cities[city_id]
 	var t := 0.0
 	var mine := Commandery.group(world, city_id)
@@ -251,7 +257,7 @@ static func threat_to(world: World, city_id: int) -> float:
 		if not world.diplomacy.friendly(a.realm, city.realm) and a.mission == Army.Mission.ATTACK and mine.has(a.target_city) \
 				and Intel.sees_threat(world, city.realm, a):  # 알아챈 적군만
 			t += a.alive_count()
-	return t
+	return ThinkMemo.keep(key, t)
 
 
 static func _army_out_from(world: World, city_id: int) -> bool:

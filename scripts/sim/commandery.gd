@@ -93,18 +93,24 @@ static func borders(world: World, city_id: int, other: int) -> bool:
 
 ## 묶음의 군주 비축 식량 합
 static func food(world: World, city_id: int) -> float:
+	var key := ["식량", city_id]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
 	var f := 0.0
 	for c in group(world, city_id):
 		f += maxf(world.cities[c].food, 0.0)
-	return f
+	return ThinkMemo.keep(key, f)
 
 
 ## 묶음이 지금 더 꾸릴 수 있는 수레 수
 static func porter_carts(world: World, city_id: int) -> int:
+	var key := ["수레", city_id]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
 	var n := 0
 	for c in group(world, city_id):
 		n += Supply.porter_carts(world.cities[c])
-	return n
+	return ThinkMemo.keep(key, n)
 
 
 ## 병사 목표 비율은 묶음이 함께 씀 (플레이어 내정 창·AI)

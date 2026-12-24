@@ -13,14 +13,15 @@ const CITY_BITS := 20  # 대기 줄 값 = 일수 × 2^20 + 도시 번호 (정렬
 const CITY_MASK := (1 << CITY_BITS) - 1
 
 var _trees := {}  # 출발 도시 → 도시마다 바로 앞 도시 (PackedInt32Array, 닿지 못하면 -1)
+var _dists := {}  # 출발 도시 → 도시마다 행군 일수 합 (_trees 와 함께 만듦, 닿지 못하면 FAR)
+var _last_dist: PackedInt32Array  # 방금 _search 가 구한 일수 합
 var _days := {}   # 도시 → 이웃마다 행군 일수 (neighbors 와 같은 순서)
 
 
 func find(world: World, a: int, b: int, through_realm: int) -> Array[int]:
 	var prev: PackedInt32Array
 	if through_realm == Realms.ANY_REALM:
-		if not _trees.has(a):
-			_trees[a] = _search(world, a, -1, through_realm)
+		_ensure_tree(world, a)
 		prev = _trees[a]
 	else:
 		prev = _search(world, a, b, through_realm)
@@ -33,6 +34,20 @@ func find(world: World, a: int, b: int, through_realm: int) -> Array[int]:
 		c = prev[c]
 	path.reverse()
 	return path
+
+
+## a → b 로 가는 가장 짧은 길(아무 땅이나 지남)의 행군 일수 합. 길 목록을 만들지 않아 빠름. 갈 수 없으면 -1
+func days_to(world: World, a: int, b: int) -> int:
+	_ensure_tree(world, a)
+	var d: int = _dists[a][b]
+	return d if d < FAR else -1
+
+
+## a 에서 모든 도시까지의 길을 아직 모르면 계산해 기억해 둠
+func _ensure_tree(world: World, a: int) -> void:
+	if not _trees.has(a):
+		_trees[a] = _search(world, a, -1, Realms.ANY_REALM)
+		_dists[a] = _last_dist
 
 
 ## a 에서 시작해 도시마다 "바로 앞 도시"를 구함. b >= 0 이면 b 를 확정하는 순간 멈춤
@@ -64,6 +79,7 @@ func _search(world: World, a: int, b: int, through_realm: int) -> PackedInt32Arr
 				prev[nb] = best
 				var key := (d << CITY_BITS) | nb
 				queue.insert(queue.bsearch(key), key)
+	_last_dist = dist
 	return prev
 
 
