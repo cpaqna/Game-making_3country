@@ -21,7 +21,10 @@ extends RefCounted
 static func plan(world: World, realm: RealmData) -> void:
 	if world.today < GameConfig.AI_WAR_START_DAY or world.today < realm.ai_next_war_day:
 		return
-	if world.rng.randf() > realm.aggression:
+	# 쌓아 둔 재력이 넉넉하거나 그 재력으로 병사를 모아 두었으면 조용한 군주도 밖으로 눈을 돌림 (2026-12-24: 유언이 곡식 수십 년치를 쌓고도 나서지 않던 문제)
+	var will := realm.aggression + GameConfig.AI_WAR_WEALTH_WILL * maxf(Recruitment.readiness(world, realm),
+			Recruitment.wealth(world, PackedInt32Array(Realms.cities_of(world, realm.id))))
+	if world.rng.randf() > will:
 		return  # 이번 달은 싸우지 않기로 함
 	var need := GameConfig.AI_ATTACK_RATIO_BASE - realm.aggression * GameConfig.AI_ATTACK_RATIO_AGGRESSION
 	# 여기서 출정을 명하기 전까지는 세계가 바뀌지 않으므로, 되풀이되는 계산은 한 번만 하고 적어 둠
@@ -96,6 +99,7 @@ static func plan(world: World, realm: RealmData) -> void:
 	realm.ai_stage_target = wish_dst
 	realm.ai_stage_city = _supplied_stage(world, realm.id, wish_dst) if wish_dst >= 0 else -1
 	ThinkMemo.end()
+	_mark_stockpile(world, realm)
 	if best_dst < 0:
 		return
 	var sent := 0
@@ -115,6 +119,14 @@ static func plan(world: World, realm: RealmData) -> void:
 	if best_plan.size() > 1 or why != "":
 		world.war.add_log(world, "%s, %d개 성에서 %d명을 모아 %s을(를) 침%s" % [realm.name, best_plan.size(), sent,
 				world.cities[best_dst].name, why])
+
+
+## 준비 성(ai_stage_city)의 묶음에만 군량 모으기를 켬 → 매달 1일 뒤쪽 성들이 군량을 날라 옴 (FoodRelief.stock_up, 2026-12-24)
+static func _mark_stockpile(world: World, realm: RealmData) -> void:
+	var stage := Commandery.base(world, realm.ai_stage_city) if realm.ai_stage_city >= 0 else -1
+	for b in Commandery.bases_of(world, realm.id):
+		for c in Commandery.group(world, b):
+			world.cities[c].policy["stockpile"] = b == stage
 
 
 ## dst 를 치러 갈 때 병력을 모을 내 성: dst 와 길로 맞닿은 내 성 중 길이 가장 짧은 성 (없으면 -1)
@@ -223,8 +235,7 @@ static func affordable(world: World, city_id: int, reserve_days: float) -> int:
 	var spare := 0.0
 	for c in Commandery.group(world, city_id):
 		spare += world.cities[c].food - FoodRelief.daily_need(world.cities[c]) * reserve_days
-	var each := _food_per_soldier() + GameConfig.AI_CAMPAIGN_DAYS * GameConfig.MARCH_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY
-	return maxi(int(spare / each), 0)
+	return maxi(int(spare / FoodRelief.campaign_food(GameConfig.AI_CAMPAIGN_DAYS)), 0)
 
 
 ## AI 출정 병사 1명당 드는 출정 비용 식량 (기병·궁병 섞는 비율로 어림)

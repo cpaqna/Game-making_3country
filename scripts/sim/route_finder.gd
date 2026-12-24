@@ -43,6 +43,33 @@ func days_to(world: World, a: int, b: int) -> int:
 	return d if d < FAR else -1
 
 
+## 여러 성(sources) 가운데 가장 가까운 곳까지의 길: {"days": 성마다 행군 일수(닿지 못하거나 limit 를 넘으면 -1), "next": 그쪽으로 가는 다음 성(-1 = 없음)}
+func nearest_of(world: World, sources: Array[int], limit: int) -> Dictionary:
+	var n := world.cities.size()
+	var days := PackedInt32Array(); days.resize(n); days.fill(-1)
+	var next := PackedInt32Array(); next.resize(n); next.fill(-1)
+	var queue := PackedInt64Array(sources)  # 일수 0 이면 값 = 성 번호 (성 번호 순이라 이미 정렬됨)
+	for s in sources:
+		days[s] = 0
+	var at := 0
+	while at < queue.size():
+		var c := int(queue[at] & CITY_MASK)
+		var d0 := int(queue[at] >> CITY_BITS)
+		at += 1
+		if d0 > days[c]:
+			continue
+		var hops := _neighbor_days(world, c)
+		for i in hops.size():
+			var nb := world.cities[c].neighbors[i]
+			var d := d0 + hops[i]
+			if d <= limit and (days[nb] < 0 or d < days[nb]):
+				days[nb] = d
+				next[nb] = c
+				var key := (d << CITY_BITS) | nb
+				queue.insert(queue.bsearch(key), key)
+	return {"days": days, "next": next}
+
+
 ## a 에서 한 세력 땅만 지나 닿는 도시마다의 행군 일수 (PackedInt32Array, 닿지 못하면 FAR). 여러 성을 한꺼번에 볼 때 씀
 func days_within(world: World, a: int, realm: int) -> PackedInt32Array:
 	_search(world, a, -1, realm)

@@ -92,6 +92,10 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 	if city.seat >= 0:
 		# 새로 얻은 현은 군대를 보낸 곳과 같은 병사 비율을 씀 (주인 없던 현은 0 이었음)
 		city.role_targets["soldier"] = world.cities[army.home_city].role_targets["soldier"]
+	# 구휼·녹봉도 군대를 보낸 곳과 같게 (옛 주인이 정한 값이 남지 않게, 2026-12-24)
+	city.policy["relief"] = PopulationPolicy.is_on(world.cities[army.home_city], "relief")
+	city.policy["stockpile"] = false
+	city.soldier_pay = world.cities[army.home_city].soldier_pay
 	if not _leave_garrison(world, army, city_id):
 		enter_city(world, army, city_id, true)
 	Registry.on_capture(city)  # 장부를 볼 문관이 떠난 만큼 장부율이 바로 떨어짐

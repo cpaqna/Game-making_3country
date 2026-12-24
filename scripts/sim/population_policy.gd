@@ -7,15 +7,22 @@ extends RefCounted
 ##    켜 두면 유민이 백성 곡식을 나눠 먹어 곡식 일수(= 치안)가 줄 수 있음 (2026-12-22).
 ## 2. 세율 (CityData.tax_rate) - 효과는 Taxation 에 있음:
 ##    낮추면 출산 증가, 유민 유입, 상업 발달 / 높이면 비축이 늘지만 백성 살림이 빠듯해짐
+## 3. 구휼 (CityData.policy["relief"], 기본 끔, 2026-12-24): 군주 비축을 풀어 먼 곳의 유민까지 불러 정착시킴 (RefugeeRelief)
+## 4. 군량 모으기 (CityData.policy["stockpile"], 기본 끔, 2026-12-24): 앞쪽 성에 출정할 군량을 미리 쌓음 (FoodRelief.stock_up)
 ## (출산 장려는 사용자 결정 2026-12-13 으로 뺌)
 ## 화면은 내정 창(AdminPanel), AI 는 plan_ai 로 스스로 정함.
 
-const KEYS := ["accept_refugees"]
-const NAMES := {"accept_refugees": "유민 받기"}
+const KEYS := ["accept_refugees", "relief", "stockpile"]
+const NAMES := {"accept_refugees": "유민 받기", "relief": "구휼", "stockpile": "군량 모으기"}
+const TIPS := {
+	"accept_refugees": "끄면 유민이 이 성으로 오지도 정착하지도 않습니다. 켜 두면 유민이 백성 곡식을 나눠 먹습니다",
+	"relief": "군주 식량을 풀어 유민을 먹이고 정착할 밑천을 줍니다. 소문을 듣고 먼 곳의 유민도 찾아옵니다.\n비축이 모자라거나 성이 포위되면 저절로 쉽니다",
+	"stockpile": "내 세력의 다른 군에서 남는 군주 식량을 이곳으로 날라 와 출정할 군량을 쌓습니다.\n수송대가 길을 걸어오고 짐꾼이 오가며 먹으므로 먼 곳에서는 덜 닿습니다",
+}
 
 
 static func defaults() -> Dictionary:
-	return {"accept_refugees": true}
+	return {"accept_refugees": true, "relief": false, "stockpile": false}
 
 
 static func is_on(city: CityData, key: String) -> bool:
@@ -37,6 +44,13 @@ static func set_tax(city: CityData, rate: float) -> void:
 static func plan_ai(world: World, city: CityData) -> void:
 	city.policy["accept_refugees"] = NaturalGrowth.land_pressure(city) < GameConfig.AI_POLICY_REFUSE_PRESSURE \
 			and city.civil_hunger <= 0.0
+	# 구휼: 비축이 아주 넉넉하고, 부른 사람이 살 땅이 있거나 병사 자리가 비어 있을 때 (2026-12-24)
+	var wealth := Recruitment.wealth(world, PackedInt32Array([city.id]))
+	var room: bool = city.pop_cap > int(city.census.population) * (1.0 + GameConfig.AI_RELIEF_ROOM_SHARE) \
+			or float(city.role_targets.soldier) * int(city.census.adults) > int(city.census.soldiers) * (1.0 + GameConfig.AI_RELIEF_ROOM_SHARE)
+	city.policy["relief"] = wealth > GameConfig.AI_RELIEF_POLICY_WEALTH and room
+	if city.policy["relief"]:
+		city.policy["accept_refugees"] = true
 	var t := city.tax_rate
 	if city.civil_hunger > 0.0 or city.security < GameConfig.AI_TAX_CUT_SECURITY:
 		t -= GameConfig.TAX_STEP

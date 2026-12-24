@@ -177,6 +177,27 @@ const START_OFFICIAL_SHARE := 0.005
 const SOLDIER_PAY_FOOD_PER_DAY := 0.3
 const OFFICIAL_PAY_FOOD_PER_DAY := 1.5
 
+## 모병 (2026-12-24, Recruitment): 병사 봉록에 곱하는 배수 (1 ~ 최대, 한 번에 바꾸는 단위).
+## 아래 효과는 배수가 최대일 때의 값이고 그 사이는 비례
+const SOLDIER_PAY_MAX := 3.0
+const SOLDIER_PAY_STEP := 0.5
+const PAY_VOLUNTEER_SHARE := 0.8       # 호구 장부에 없는 백성 중 지원하는 몫
+const PAY_FLIGHT_EASE := 0.08          # 과도한 징병으로 보는 병사 비율(FLIGHT_SOLDIER_RATIO)에 더함
+const PAY_REFUGEE_ENLIST_RATE := 0.8   # 유민 남자가 한 달에 병사로 지원할 확률
+## 군량 모으기 (2026-12-24, FoodRelief.stock_up): 묶음의 병사가 모두 나가 싸울 일수 / 남겨 둘 살림 일수
+const STOCK_CAMPAIGN_DAYS := 90.0
+const STOCK_RESERVE_DAYS := 120.0
+## 구휼 (2026-12-24, RefugeeRelief): 비축이 이 일수보다 적으면 쉼 / 소문이 닿는 길(일) / 소문 들은 유민이 한 달에 걷는 길(일)
+const RELIEF_MIN_RESERVE_DAYS := 180.0
+const RELIEF_CALL_DAYS := 40
+const RELIEF_WALK_DAYS := 20
+## 소문이 가장 셀 때 한 달에 길을 나서는 유민 가구 비율 / 살기 어려운 백성이 떠날 확률에 더하는 배율
+const RELIEF_ANSWER_SHARE := 0.6
+const RELIEF_FLIGHT_BONUS := 0.5
+## 정착 확률 배율 / 정착하는 사람마다 주는 밑천 (사람 하루 식량 단위: 씨앗 + 첫 수확까지)
+const RELIEF_SETTLE_MULT := 2.0
+const RELIEF_SEED_FOOD := 120.0
+
 ## 새 게임의 군주 비축 (사용자 결정 2026-12-23: 7년치 넘던 것을 1~2년치로). 병사·문관·말이 하루 먹는 양과 봉록 × 이 날 수
 const START_LORD_FOOD_DAYS := 540.0
 
@@ -762,6 +783,17 @@ const AI_SOLDIER_AGGRESSION_BONUS := 0.06
 const AI_SOLDIER_THREAT_BONUS := 0.04
 const AI_SOLDIER_FAMINE_CUT := 0.03
 const AI_SOLDIER_MIN := 0.03
+## 재력 쓰기 (2026-12-24, 사용자 결정: 쌓인 곡식을 사람과 병력으로): 비축이 AI_RICH_DAYS 일분을 넘으면 넉넉하다고 보고,
+## 거기서 AI_RICH_SPAN_DAYS 일분이 더 쌓이면 가장 넉넉함(1.0). 넉넉한 만큼 병사 비율·녹봉·출정할 마음이 커지고,
+## AI_RELIEF_POLICY_WEALTH 를 넘으면 구휼을 함
+const AI_RICH_DAYS := 300.0
+const AI_RICH_SPAN_DAYS := 1080.0
+const AI_SOLDIER_WEALTH_BONUS := 0.10
+const AI_WAR_WEALTH_WILL := 0.4
+const AI_READY_EXTRA := 0.5  # 평소보다 병사가 이 비율만큼 더 많으면 출정 준비가 다 된 것으로 봄
+const AI_RELIEF_POLICY_WEALTH := 0.15
+## 구휼로 부를 사람 자리: 인구 한계나 병사 목표가 지금보다 이 비율 넘게 남아야 함
+const AI_RELIEF_ROOM_SHARE := 0.05
 const AI_SOLDIER_MAX := 0.22
 ## 국경 성 병사 목표 ≥ 지금 병사 비율 × 이 값 (AiDeploy 로 옮겨 온 병사가 인구 조사 때 백성으로 돌아가지 않게, 2026-12-21)
 const AI_FRONTIER_HOLD_MARGIN := 1.0
@@ -796,6 +828,10 @@ const SUPPLY_REORDER_DAYS := 7
 const SUPPLY_CONVOY_DAYS := 30
 ## 수송대 주문을 앞당기는 날의 최대치: 군량이 (SUPPLY_REORDER_DAYS + 가장 가까운 내 도시에서 수레로 닿는 날)보다 적으면 주문
 const SUPPLY_LEAD_MAX_DAYS := 60
+## 수송대를 나눠 보내는 성 수의 한도 / 첫 성보다 이 일수 넘게 늦게 닿는 성은 뺌 / 남은 양이 이 비율보다 적으면 그만 (2026-12-24)
+const CONVOY_MAX_CITIES := 6
+const CONVOY_JOIN_DAYS := 10.0
+const CONVOY_ENOUGH_SHARE := 0.1
 ## 치중대는 목적지에 닿은 뒤에도 이 일수만큼 남도록 싣고 감 (먼 길이면 TRAIN_DAYS 보다 많이, Supply.train_days_for)
 const SUPPLY_ARRIVE_SPARE_DAYS := 10
 

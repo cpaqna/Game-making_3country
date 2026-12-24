@@ -132,10 +132,11 @@ static func init_rates(world: World) -> void:
 
 
 ## 하루에 군주 비축에서 나가는 식량: 병사·문관이 먹는 양과 봉록, 말 먹이
-static func lord_spending(city: CityData) -> float:
+## pay 를 주면 병사 녹봉 배수를 그 값으로 봄 (-1 = 지금 배수, Recruitment)
+static func lord_spending(city: CityData, pay: float = -1.0) -> float:
 	var c := city.census
 	return (c.soldiers + c.officials) * GameConfig.FOOD_PER_PERSON_PER_DAY + city.horses * GameConfig.HORSE_FOOD_PER_DAY \
-			+ c.soldiers * GameConfig.SOLDIER_PAY_FOOD_PER_DAY + c.officials * GameConfig.OFFICIAL_PAY_FOOD_PER_DAY
+			+ c.soldiers * GameConfig.SOLDIER_PAY_FOOD_PER_DAY * (city.soldier_pay if pay < 0.0 else pay) + c.officials * GameConfig.OFFICIAL_PAY_FOOD_PER_DAY
 
 
 ## 새 게임(전국 지도): 군주 비축을 START_LORD_FOOD_DAYS 일분으로 (사용자 결정 2026-12-23)

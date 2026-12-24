@@ -6,7 +6,7 @@ extends RefCounted
 ##   수레 한 대 = CART_CAPACITY 일분, 수송인 CART_CREW 명. 수레는 따로 세지 않고(2026-12-22: 수레 재고를 없앰, 백성의 소 수레를 징발한 셈)
 ##   성에서 뽑을 수 있는 짐꾼 수가 한도입니다: 백성 × PORTER_MAX_SHARE 명까지 (porter_carts). 수송인은 고향 도시의 실제 사람(15~55세 남자 백성)이고,
 ##   출정 동안 도시 인구 조사에서 빠지며 하루 1일분씩 먹습니다. 수레가 있으면 군대가 수레 속도로 느려집니다.
-## [수송대] (움직임은 Convoys) 군대의 군량이 SUPPLY_REORDER_DAYS 일보다 적게 남으면, 가장 가까운 내 도시가 수레를 보내
+## [수송대] (움직임은 Convoys) 군대의 군량이 SUPPLY_REORDER_DAYS 일보다 적게 남으면, 가장 가까운 내 도시들이 수레를 보내
 ##   SUPPLY_CONVOY_DAYS 일분을 가져다줍니다 (짐꾼 한도 안에서). 수송인은 오가는 길 내내 먹으므로, 먼 곳일수록 실제로 닿는 양이 줄고
 ##   너무 멀면 보낼 수 없습니다. 수송대는 내 도시만 지나는 길로 다니고, 군량을 건넨 뒤 빈 수레로 돌아옵니다.
 ## [약탈] 길 위에서 적군이 수송대를 만나면 덮칩니다. 수송인은 흩어져 고향으로 도망치고, 덮친 군대의 방식(Army.raid_policy)에 따라
@@ -54,38 +54,42 @@ static func line_net_share(march: float) -> float:
 	return 1.0 - crew_food / GameConfig.CART_CAPACITY
 
 
-## src 에서 dst 까지 수송대가 군량을 건넬 수 있는 보급선인지 (AI_SUPPLY_MIN_NET 이상 남음)
+## 수송대는 집결지가 아니라 앞쪽 현에서 떠나므로, 아래 두 함수는 묶음(Commandery)의 현마다 목적지까지의 거리를 따로 잼
+## (2026-12-24: 집결지에서만 재서, 현이 국경에 붙어 있어도 "보급선이 너무 멀다"고 보던 문제. 성도→한중)
+
+## src 묶음의 어느 현에서든 dst 까지 수송대가 군량을 건넬 수 있는 보급선인지 (AI_SUPPLY_MIN_NET 이상 남음)
 static func line_ok(world: World, src: int, dst: int) -> bool:
-	var days := Realms.route_days(world, src, dst)
-	return days >= 0 and line_net_share(days / GameConfig.CART_SPEED_FACTOR) >= GameConfig.AI_SUPPLY_MIN_NET
+	return flow_soldiers(world, src, dst) >= 0.0
 
 
-## 병사 1명을 포위 동안 먹이는 데 늘 길 위에 있어야 하는 수레 수 (src → dst 수송대 흐름, reach_count 와 같은 셈)
-static func flow_carts_per_soldier(world: World, src: int, dst: int) -> float:
-	var path := Realms.find_path(world, src, dst)
-	if path.is_empty():
-		return 0.0
-	var march := Realms.path_days(world, path) / GameConfig.CART_SPEED_FACTOR
+## 포위하며 버티는 동안 src 묶음의 현들이 수송대로 계속 먹일 수 있는 병사 수. 닿는 현이 하나도 없으면 -1.
+## 병사 1명을 먹이려면 수레가 (하루 군량 × 오가는 날 ÷ 한 대가 건네는 양) 대 늘 길 위에 있어야 함 (현지 조달 몫은 뺌)
+static func flow_soldiers(world: World, src: int, dst: int) -> float:
+	var key := ["보급", src, dst]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
 	var need_per_day := (GameConfig.MARCH_FOOD_MULTIPLIER - GameConfig.FORAGE_PER_SOLDIER) * GameConfig.FOOD_PER_PERSON_PER_DAY
-	return need_per_day * 2.0 * march / (GameConfig.CART_CAPACITY * maxf(line_net_share(march), 0.01))
+	var fed := -1.0
+	for c in Commandery.group(world, src):
+		var days := Realms.route_days(world, c, dst)
+		if days < 0:
+			continue
+		var march := days / GameConfig.CART_SPEED_FACTOR
+		var share := line_net_share(march)
+		if share >= GameConfig.AI_SUPPLY_MIN_NET:
+			var carts_per := need_per_day * 2.0 * march / (GameConfig.CART_CAPACITY * share)
+			fed = maxf(fed, 0.0) + porter_carts(world.cities[c]) / maxf(carts_per, 0.0001)
+	return ThinkMemo.keep(key, fed)
 
 
-## AI 출정 한도: src 에서 dst 까지 치중대를 끌고 가 도착할 때 군량이 남고, 그 뒤에도 수송대로 먹일 수 있는 병사 수.
-## 보급선이 너무 길면(수송대가 AI_SUPPLY_MIN_NET 도 못 건넴) 0. 아니면 도시 수레·식량으로 치중대를 꾸리고,
-## 포위 동안 수송대 흐름(오가는 데 걸리는 날 × 하루 군량 ÷ 한 대가 건네는 양)을 댈 수 있는 만큼 (want 이하)
+## AI 출정 한도: src 에서 dst 까지 치중대를 끌고 가 도착할 때 군량이 남고, 그 뒤에도 수송대로 먹일 수 있는 병사 수 (want 이하).
+## 보급선이 너무 길면(어느 현의 수송대도 AI_SUPPLY_MIN_NET 을 못 건넴) 0
 static func reach_count(world: World, src: int, dst: int, want: int) -> int:
 	var route := Realms.route_days(world, src, dst)
-	if route < 0:
+	var fed := flow_soldiers(world, src, dst)
+	if route < 0 or fed < 0.0:
 		return 0
-	var march := route / GameConfig.CART_SPEED_FACTOR
-	if line_net_share(march) < GameConfig.AI_SUPPLY_MIN_NET:
-		return 0
-	var by_train := train_count(world, src, route, want)
-	# 포위하며 버티려면 수송대가 계속 날라야 함: 병사 1명을 먹이는 데 늘 길 위에 있어야 하는 수레 (현지 조달 몫은 뺌)
-	var need_per_day := (GameConfig.MARCH_FOOD_MULTIPLIER - GameConfig.FORAGE_PER_SOLDIER) * GameConfig.FOOD_PER_PERSON_PER_DAY
-	var flow_per := need_per_day * 2.0 * march / (GameConfig.CART_CAPACITY * line_net_share(march))
-	var by_flow := int(Commandery.porter_carts(world, src) / maxf(flow_per, 0.0001))
-	return mini(by_train, by_flow)
+	return mini(train_count(world, src, route, want), int(fed))
 
 
 ## 치중대만으로 꾸릴 수 있는 병사 수 (want 이하, route = 목적지까지 행군 일수): 목적지까지 걷는 날 + 여유만큼 실을 수레와 고향 식량 한도.

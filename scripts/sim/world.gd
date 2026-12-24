@@ -24,6 +24,8 @@ var commanderies := {}
 var groups := CommanderyGroups.new()
 ## 길 찾기 (한 번 찾은 길을 기억함, 2026-12-23)
 var routes := RouteFinder.new()
+## 구휼 소문이 퍼진 곳 (매달 1일에 다시 셈, 비어 있으면 구휼하는 성이 없음. RefugeeRelief)
+var relief_call := {}
 ## 플레이어가 맡은 세력 ID (내정·출정 창에는 이 세력 도시만 나옴)
 var player_realm := 0
 ## 움직이는 군대와 벌어지는 전투 (Phase 4-③)

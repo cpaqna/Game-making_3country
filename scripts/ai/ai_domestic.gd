@@ -8,6 +8,7 @@ extends RefCounted
 ##   국경 성은 지금 병사 비율 아래로 내리지 않음 (재배치로 옮겨 온 병사를 지킴, AI_FRONTIER_HOLD_MARGIN)
 ##   문관 = START_OFFICIAL_SHARE. 나머지 성인은 백성 (공사는 백성의 노역으로)
 ## [성벽] 비축이 AI_WALL_FOOD_RESERVE_DAYS 일분을 넘으면 성벽을 식량 품삯으로도 관리. [배] 강가 성은 배를 만듦 (Boats)
+## [모병] 비축이 넉넉할수록 녹봉 배수와 병사 비율을 올림 (Recruitment.wealth)
 ## [인구 정책] PopulationPolicy.plan_ai
 ## [백성 곡식] CivilGranary.ai_plan: 징발·풀기
 ## [말] Horses.ai_buy: 기병에 쓸 말이 모자라고 비축이 넉넉하면 삼 (말 값이 비싼 곳은 덜)
@@ -33,6 +34,10 @@ static func _plan_soldiers(world: World, realm: RealmData, city: CityData) -> vo
 	var soldier := float(start.get("soldier", 0.07)) + realm.aggression * GameConfig.AI_SOLDIER_AGGRESSION_BONUS
 	if AiWar.threat_to(world, city.id) > have:
 		soldier += GameConfig.AI_SOLDIER_THREAT_BONUS
+	# 쌓인 재력이 넉넉하면 녹봉을 후하게 주고 병사를 더 모음 (사용자 결정 2026-12-24, Recruitment)
+	var wealth := Recruitment.wealth(world, Commandery.group(world, city.id))
+	soldier += wealth * GameConfig.AI_SOLDIER_WEALTH_BONUS
+	Recruitment.set_pay(world, city.id, 1.0 + wealth * (GameConfig.SOLDIER_PAY_MAX - 1.0))
 	if city.food_reserve_days() < GameConfig.AI_FOOD_LOW_DAYS:
 		soldier -= GameConfig.AI_SOLDIER_FAMINE_CUT
 	# 국경 성은 AiDeploy 가 안쪽 성에서 옮겨 온 병사를 백성으로 돌려보내지 않음 (2026-12-21: 옮겨 온 병사가 목표 비율을 넘어

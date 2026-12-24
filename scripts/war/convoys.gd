@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## [언제] 군대의 군량이 (SUPPLY_REORDER_DAYS + 수송대가 닿는 날) 일분보다 적고 가까운 영채에서 꺼낼 수도 없을 때,
 ##        또는 영채의 군량이 (근처 군대 소비 × DEPOT_REORDER_DAYS)보다 적을 때
-## [어디서] 내 도시만 지나는 길로 이어진 가장 가까운 내 도시
+## [어디서] 내 도시만 지나는 길로 이어진 가장 가까운 내 도시 (모자라면 그 둘레 CONVOY_MAX_CITIES 곳까지 나눠서)
 ## [무엇으로] 지나는 길이 모두 물길(data/waterways.json)이고 그 도시에 배가 있으면 배(빠르고 많이 실음), 아니면 소 수레
 ## [얼마나] 수송인은 오가는 길 내내 먹음 → 멀수록 실제로 닿는 양이 줄고, 너무 멀면 보낼 수 없음
 ## [어떻게] 도시에 닿거나 같은 길에서 군대·영채를 만나면 건네고, 빈 수레로 돌아옴.
@@ -67,57 +67,90 @@ static func send_to_depot(world: World, depot: Depot) -> bool:
 	return _dispatch(world, depot.realm, [depot.a, depot.b] as Array[int], depot, amount, NO_TARGET, depot)
 
 
-## 수송대를 꾸려 보냄. who = 받는 쪽(Army 또는 Depot: label·supply_warned 를 씀)
+## 수송대를 꾸려 보냄. who = 받는 쪽(Army 또는 Depot: label·supply_warned 를 씀).
+## 가장 가까운 성부터, 짐꾼이나 식량이 모자라면 그다음 성도 나눠 보냄 (2026-12-24: 작은 현 하나가 큰 군대를 다 먹일 수 없던 문제)
 static func _dispatch(world: World, realm: int, ends: Array[int], depot: Depot, amount: float, army_id: int, who: Variant) -> bool:
-	# 가장 빨리 닿는 내 도시와 길 (배로 갈 수 있으면 배 속도로 셈.
-	# 영채면 영채가 있는 길의 반대쪽 끝까지 이어서, 가는 길에 영채를 지나게 함)
-	var src := -1
-	var path: Array[int] = []
-	var best := INF
 	var reach: Array[PackedInt32Array] = []  # 끝점마다 내 땅만 지나 닿는 일수 (거꾸로 한 번에 잼)
 	for e in ends:
 		reach.append(world.routes.days_within(world, e, realm))
+	var tried := {}
+	var left := amount
+	var limit := INF  # 첫 수송대보다 CONVOY_JOIN_DAYS 일 넘게 늦는 성은 부르지 않음
+	var why := "내 도시와 이어진 길이 없어"
+	for i in GameConfig.CONVOY_MAX_CITIES:
+		var from := _nearest_source(world, realm, ends, reach, depot, tried, limit)
+		if from.is_empty():
+			break
+		tried[from.src] = true
+		var cap := GameConfig.BOAT_CAPACITY if from.boat else GameConfig.CART_CAPACITY
+		var per := GameConfig.BOAT_CREW if from.boat else GameConfig.CART_CREW
+		# 오가는 일수 동안 수송인이 먹을 몫을 빼고, 한 대(척)가 실제로 건넬 수 있는 양
+		var round_trip := maxf(2.0 * float(from.days), 1.0)
+		var crew_food := per * GameConfig.CREW_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY * round_trip
+		var net := cap - crew_food
+		if net < cap * 0.1:
+			why = "보급선이 너무 길어 (%s에서 왕복 %d일)" % [world.cities[from.src].name, int(round_trip)]
+			break
+		if limit == INF:
+			limit = float(from.days) + GameConfig.CONVOY_JOIN_DAYS
+		left -= _send(world, realm, from, depot, left, net, crew_food, army_id, who)
+		if left < amount * GameConfig.CONVOY_ENOUGH_SHARE:
+			break
+	if left >= amount:
+		if not tried.is_empty() and limit < INF:
+			why = "수레, 수송인, 식량이 모자라"
+		return _warn(world, who, why)
+	who.supply_warned = false
+	return true
+
+
+## 가장 빨리 닿는 내 도시와 길 (배로 갈 수 있으면 배 속도로 셈. 이미 보낸 성과 짐꾼·식량이 없는 성은 뺌.
+## 영채면 영채가 있는 길의 반대쪽 끝까지 이어서, 가는 길에 영채를 지나게 함). 없으면 {}
+static func _nearest_source(world: World, realm: int, ends: Array[int], reach: Array[PackedInt32Array], depot: Depot,
+		tried: Dictionary, limit: float) -> Dictionary:
+	var best := {}
+	var best_days := limit
 	for c in Realms.cities_of(world, realm):
+		var city := world.cities[c]
+		if tried.has(c) or city.food * GameConfig.MARCH_FOOD_MAX_SHARE < GameConfig.CART_CAPACITY \
+				or (city.boats <= 0 and Supply.porter_carts(city) <= 0):
+			continue
+		# 배가 있으면 배 속도로 가도 지금까지 찾은 가장 빠른 길보다 못한 성은 길을 찾아볼 것도 없음 (2026-12-24 속도 개선)
+		var fastest := GameConfig.BOAT_SPEED_FACTOR if city.boats > 0 else GameConfig.CART_SPEED_FACTOR
 		for i in ends.size():
-			var e := ends[i]
-			# 배가 있으면 배 속도로 가도 지금까지 찾은 가장 빠른 길보다 못한 성은 길을 찾아볼 것도 없음 (2026-12-24 속도 개선)
-			var fastest := GameConfig.BOAT_SPEED_FACTOR if world.cities[c].boats > 0 else GameConfig.CART_SPEED_FACTOR
-			if reach[i][c] >= RouteFinder.FAR or reach[i][c] / fastest >= best:
+			if reach[i][c] >= RouteFinder.FAR or reach[i][c] / fastest >= best_days:
 				continue
-			var p := Realms.find_path(world, c, e, realm)
+			var p := Realms.find_path(world, c, ends[i], realm)
 			if p.is_empty():
 				continue
 			if depot != null:
-				p.append(depot.b if e == depot.a else depot.a)
-			var boat := world.cities[c].boats > 0 and _all_water(world, p)
+				p.append(depot.b if ends[i] == depot.a else depot.a)
+			var boat := city.boats > 0 and _all_water(world, p)
 			var days := Realms.path_days(world, p) / (GameConfig.BOAT_SPEED_FACTOR if boat else GameConfig.CART_SPEED_FACTOR)
-			if days < best:
-				best = days
-				src = c
-				path = p
-	if src < 0:
-		return _warn(world, who, "내 도시와 이어진 길이 없어")
-	var city := world.cities[src]
-	var by_boat := city.boats > 0 and _all_water(world, path)
-	var cap := GameConfig.BOAT_CAPACITY if by_boat else GameConfig.CART_CAPACITY
-	var per := GameConfig.BOAT_CREW if by_boat else GameConfig.CART_CREW
-	var speed := GameConfig.BOAT_SPEED_FACTOR if by_boat else GameConfig.CART_SPEED_FACTOR
-	# 오가는 일수 동안 수송인이 먹을 몫을 빼고, 한 대(척)가 실제로 건넬 수 있는 양
-	var round_trip := maxf(2.0 * Realms.path_days(world, path) / speed, 1.0)
-	var crew_food := per * GameConfig.CREW_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY * round_trip
-	var net := cap - crew_food
-	if net < cap * 0.1:
-		return _warn(world, who, "보급선이 너무 길어 (%s에서 왕복 %d일)" % [city.name, int(round_trip)])
-	var want := mini(ceili(amount / net), int(city.food * GameConfig.MARCH_FOOD_MAX_SHARE / cap))
+			if days < best_days:
+				best_days = days
+				best = {"src": c, "path": p, "boat": boat, "days": days}
+	return best
+
+
+## 한 성에서 수송대 하나를 떠나보냄 (net = 한 대가 건네는 양, crew_food = 한 대의 수송인이 오가며 먹는 양). 돌려주는 값 = 실은 군량
+static func _send(world: World, realm: int, from: Dictionary, depot: Depot, amount: float, net: float, crew_food: float,
+		army_id: int, who: Variant) -> float:
+	var city := world.cities[from.src]
+	var by_boat: bool = from.boat
+	var path: Array[int] = from.path
+	var want := mini(ceili(amount / net), int(city.food * GameConfig.MARCH_FOOD_MAX_SHARE / (net + crew_food)))
+	if want <= 0:
+		return 0.0
 	var convoy := Army.new()
 	convoy.id = world.war.next_army_id
 	world.war.next_army_id += 1
-	var n := Supply.attach_train(world, convoy, src, want, by_boat) if want > 0 else 0
+	var n := Supply.attach_train(world, convoy, city.id, want, by_boat)
 	if n <= 0:
-		return _warn(world, who, "%s에 %s, 수송인, 식량이 모자라" % [city.name, "배" if by_boat else "수레"])
+		return 0.0
 	convoy.kind = Army.Kind.CONVOY
 	convoy.realm = realm
-	convoy.home_city = src
+	convoy.home_city = city.id
 	convoy.target_city = path[path.size() - 1]
 	convoy.mission = Army.Mission.SUPPLY
 	convoy.supply_for = army_id
@@ -129,11 +162,10 @@ static func _dispatch(world: World, realm: int, ends: Array[int], depot: Depot, 
 	city.food -= convoy.food + convoy.cargo
 	convoy.label = "%s %s 수송대%s" % [Realms.realm_name(world, realm), city.name, " (배)" if by_boat else ""]
 	world.war.armies.append(convoy)
-	who.supply_warned = false
 	if realm == world.player_realm:
 		world.war.add_log(world, "%s 출발: %s %d%s → %s (군량 %d)" % [convoy.label, "배" if by_boat else "수레", n,
 				"척" if by_boat else "대", who.label, int(convoy.cargo)])
-	return true
+	return convoy.cargo
 
 
 ## 길의 모든 구간이 물길인지

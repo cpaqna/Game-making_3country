@@ -47,6 +47,7 @@ func on_city_month(world: World, city_ids: PackedInt32Array) -> void:
 	Commandery.spread_due(world, city_ids)
 	# 사망·성인 발현으로 직업 인원이 목표에서 꽤 벗어난 도시만 다시 맞춤 (매번 하면 느림)
 	for city in due:
+		Recruitment.enlist(world, city)  # 녹봉이 후한 성: 유민이 병사로 지원 (2026-12-24)
 		if RoleAllocator.needs_rebalance(world, city):
 			RoleAllocator.rebalance_city(world, city.id)
 	take_census(world, city_ids)
@@ -204,6 +205,7 @@ func _apply_month_end(world: World, city_ids: PackedInt32Array) -> void:
 	var civil_hunger := PackedFloat32Array(); civil_hunger.resize(n)
 	var civil_death := PackedFloat32Array(); civil_death.resize(n)  # 백성 사망 위험: 심한 굶주림(CIVIL_DEATH_START 넘음)에서만
 	var mil_hardship := PackedFloat32Array(); mil_hardship.resize(n)
+	var recover := PackedInt32Array(); recover.resize(n)  # 배불리 먹는 병사의 사기가 한 달에 오르는 값 (녹봉이 후하면 빠름)
 	var drill := PackedFloat32Array(); drill.resize(n)  # 병영 가동률에 따른 병사 훈련 배율
 	for city in world.pick_cities(city_ids):
 		var ci := city.id
@@ -214,6 +216,7 @@ func _apply_month_end(world: World, city_ids: PackedInt32Array) -> void:
 		civil_hunger[ci] = city.civil_hunger
 		civil_death[ci] = clampf((city.civil_hunger - GameConfig.CIVIL_DEATH_START) / (1.0 - GameConfig.CIVIL_DEATH_START), 0.0, 1.0)
 		mil_hardship[ci] = city.military_hardship
+		recover[ci] = Recruitment.morale_recovery(city)
 		drill[ci] = Facilities.barracks_efficiency(city)
 		update_security(city)
 		city.starving_days = 0
@@ -290,7 +293,7 @@ func _apply_month_end(world: World, city_ids: PackedInt32Array) -> void:
 			if stamina[id] < 100:
 				stamina[id] = mini(stamina[id] + fed_stamina, 100)
 			if morale[id] < start_morale:
-				morale[id] = mini(morale[id] + fed_morale, start_morale)
+				morale[id] = mini(morale[id] + (recover[ci] if r == Role.SOLDIER else fed_morale), start_morale)
 
 		# 한 달 일한 경험을 능력치에 더함 (설계서 2-A). 능력치마다의 한계(stat_caps, 2026-12-22)를 넘어서는 오르지 않음
 		# [속도] 30만 명 반복이라 _grow 함수 호출 대신 같은 계산을 바로 씁니다 (min(값 + 경험치, 한계)). 한계 0 = 아직 안 나눔 → 잠재력
