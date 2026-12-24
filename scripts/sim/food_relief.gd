@@ -59,10 +59,12 @@ static func stock_up(world: World, base_id: int) -> Array[Dictionary]:
 	if need < GameConfig.RELIEF_MIN_AMOUNT:
 		return sent
 	var realm := world.cities[base_id].realm
-	var reach := world.routes.days_within(world, base_id, realm)
+	var route := SupplyRoute.plan(world, base_id, realm)  # 배와 수레를 섞어 가장 빨리 닿는 길 (2026-12-24)
+	var reach := {}
 	var donors: Array[int] = []
 	for id in _donors(world, Realms.cities_of(world, realm), base_id):
-		if not mine.has(id) and reach[id] < RouteFinder.FAR:
+		reach[id] = route.best_days(id)
+		if not mine.has(id) and reach[id] < INF:
 			donors.append(id)
 	donors.sort_custom(func(a: int, b: int) -> bool: return reach[a] < reach[b] or (reach[a] == reach[b] and a < b))
 	for id in donors:
@@ -71,7 +73,7 @@ static func stock_up(world: World, base_id: int) -> Array[Dictionary]:
 		var give := minf(world.cities[id].food - daily_need(world.cities[id]) * GameConfig.RELIEF_DONOR_DAYS, need)
 		if give < GameConfig.RELIEF_MIN_AMOUNT:
 			continue
-		var r := ReliefConvoys.send(world, id, base_id, give)
+		var r := ReliefConvoys.send(world, id, base_id, give, -1, route)
 		if r.cargo > 0.0:
 			need -= r.cargo
 			sent.append({"from": id, "to": base_id, "amount": r.cargo, "days": r.days})
@@ -91,15 +93,18 @@ static func send_to(world: World, to_id: int, need: float) -> Array[Dictionary]:
 	if needy.realm == RealmData.NONE:
 		return sent
 	need -= ReliefConvoys.incoming(world, to_id)
+	var route: SupplyRoute = null
 	for from_id in _donors(world, Realms.cities_of(world, needy.realm), to_id):
 		if need <= 0.0:
 			break
+		if route == null:
+			route = SupplyRoute.plan(world, to_id, needy.realm)
 		var donor := world.cities[from_id]
 		var spare := donor.food - daily_need(donor) * GameConfig.RELIEF_DONOR_DAYS
 		var give := minf(spare, need)
 		if give < GameConfig.RELIEF_MIN_AMOUNT:
 			continue
-		var r := ReliefConvoys.send(world, from_id, to_id, give)
+		var r := ReliefConvoys.send(world, from_id, to_id, give, -1, route)
 		if r.cargo <= 0.0:
 			continue
 		need -= r.cargo

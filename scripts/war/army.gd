@@ -92,6 +92,8 @@ var last_foe_day := -100000
 var guard_of := -1
 ## 수송대가 수레 대신 배를 쓰는지 (물길로만 가는 길일 때)
 var boats := 0
+## 길 끝이 목적지가 아니라 배·수레를 갈아 싣는 나루인지 (SupplyRoute, ConvoyRelay)
+var relay := false
 ## 이 군대에 수송대를 보낼 수 없다는 소식을 이미 남겼는지 (같은 소식 반복 방지)
 var supply_warned := false
 ## 적 수송대를 덮쳤을 때의 방식
@@ -125,6 +127,8 @@ func is_on_road() -> bool:
 
 ## 전국 지도 위 위치
 func world_pos(world: World) -> Vector2:
+	if boats > 0 and Waterways.has(world, from_city(), to_city()):
+		return Waterways.point_at(world, from_city(), to_city(), progress)  # 배는 강줄기를 따라감
 	var a := world.cities[from_city()].world_pos
 	var b := world.cities[to_city()].world_pos
 	return a.lerp(b, progress)

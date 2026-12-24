@@ -8,13 +8,17 @@ extends RefCounted
 static func draw_army(v: WorldView, world: World, army: Army) -> void:
 	var p := v.to_screen(army.world_pos(world))
 	var color := Realms.realm_color(world, army.realm)
+	if army.is_convoy() and army.boats > 0:
+		_draw_boat(v, p, color)
+		v.draw_label(p + Vector2(11, -2), "배 %d" % army.boats, 11, Color(0.8, 0.95, 1.0))
+		return
 	if army.is_convoy():
 		var box := Rect2(p + Vector2(-7, -9), Vector2(14, 8))
 		v.draw_rect(box, Color(0.55, 0.38, 0.2))
 		v.draw_rect(box, color, false, 2.0)
 		v.draw_circle(p + Vector2(-4, 1), 2.5, Color(0.2, 0.15, 0.1))
 		v.draw_circle(p + Vector2(4, 1), 2.5, Color(0.2, 0.15, 0.1))
-		v.draw_label(p + Vector2(9, -2), "보급 %d" % (army.carts + army.boats), 11, Color(1, 0.9, 0.7))
+		v.draw_label(p + Vector2(9, -2), "보급 %d" % army.carts, 11, Color(1, 0.9, 0.7))
 		return
 	var dir := (world.cities[army.to_city()].world_pos - world.cities[army.from_city()].world_pos).normalized()
 	if dir != Vector2.ZERO:
@@ -40,6 +44,28 @@ static func draw_army(v: WorldView, world: World, army: Army) -> void:
 	elif army.state == Army.State.BLOCKADE:
 		text += " (포위)"
 	v.draw_label(p + Vector2(21, -14), text, 13, Color.WHITE)
+
+
+## 짐 실은 배: 나무 배 몸통 + 세력 색 돛
+static func _draw_boat(v: WorldView, p: Vector2, color: Color) -> void:
+	v.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, -2), p + Vector2(9, -2), p + Vector2(6, 4), p + Vector2(-6, 4)]), Color(0.45, 0.3, 0.16))
+	v.draw_line(p + Vector2(0, -2), p + Vector2(0, -15), Color(0.2, 0.15, 0.1), 1.5)
+	v.draw_rect(Rect2(p + Vector2(-5, -14), Vector2(10, 9)), color)
+	v.draw_rect(Rect2(p + Vector2(-5, -14), Vector2(10, 9)), Color(0, 0, 0, 0.6), false, 1.0)
+
+
+## 뱃길: 강줄기를 따라 하늘색 점선. 양 끝이 모두 내 나루면 굵고 밝게 (수송선이 다닐 수 있는 구간)
+static func draw_waterways(v: WorldView, world: World) -> void:
+	var view := Rect2(Vector2.ZERO, v.size).grow(200.0)
+	for key: Vector2i in world.waterways:
+		if not view.has_point(v.to_screen(world.cities[key.x].world_pos)) and not view.has_point(v.to_screen(world.cities[key.y].world_pos)):
+			continue
+		var me := world.player_realm
+		var mine := me != RealmData.NONE and world.cities[key.x].realm == me and world.cities[key.y].realm == me
+		var pts := Waterways.line(world, key.x, key.y)
+		for i in pts.size() - 1:
+			v.draw_dashed_line(v.to_screen(pts[i]), v.to_screen(pts[i + 1]), Color(0.75, 0.97, 1.0, 0.95) if mine else Color(0.55, 0.8, 0.95, 0.5),
+					3.0 if mine else 1.5, 7.0)
 
 
 ## 집결 중 (Muster): 현마다 집결지로 걸어오는 병사를 작은 깃발로. 돌려주는 값 = 집결지 깃발 글자 "모인 수/전체 (집결 n일 남음)"

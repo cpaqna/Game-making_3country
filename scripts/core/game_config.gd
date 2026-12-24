@@ -381,6 +381,10 @@ const BOAT_FOOD_COST := 5000.0
 const BOATS_PER_DOCK_PER_MONTH := 2
 ## AI: 강가 성은 병사 수 × 이 값만큼 배를 가지려 함, 비축이 이 일수분을 넘을 때만 만듦
 const AI_BOATS_PER_SOLDIER := 0.01
+## AI: 묶음(군)의 남는 비축(AI_BOAT_FOOD_RESERVE_DAYS 일분 위)이 많을수록 실어 나를 배를 더 지음: 남는 식량의 이 몫을 한 번에
+## 나를 만큼. 병사 1명당 AI_BOATS_PER_SOLDIER_MAX 척까지 (2026-12-24)
+const AI_BOAT_SURPLUS_SHARE := 0.05
+const AI_BOATS_PER_SOLDIER_MAX := 0.04
 const AI_BOAT_FOOD_RESERVE_DAYS := 180.0
 
 
@@ -865,6 +869,17 @@ const VISION_DEPOT := 25.0
 const BOAT_CAPACITY := 2000.0
 const BOAT_CREW := 5
 const BOAT_SPEED_FACTOR := 1.0
+## 뱃길 속도 (2026-12-24 사용자: "강을 통한 운항로도 활성화되어야 해"): 하루에 가는 거리 [거슬러 오를 때, 내려갈 때] (당나라 리).
+## 근거 당육전 권3: 짐 실은 배는 황하를 거슬러 30리·강 40리·나머지 물 45리, 내려갈 때 150·100·70리, 수레는 30리
+## → 수레(CART_SPEED_FACTOR)가 하루 30리인 것에 맞춰 바꿈 (Waterways). 물길마다 나눠 적지 않은 강은 "" 줄
+const BOAT_LI := {"황하": [30.0, 150.0], "장강": [40.0, 100.0], "": [45.0, 70.0]}
+const CART_LI := 30.0
+## 나루에서 배와 수레 사이에 짐을 옮겨 싣는 데 드는 날 (SupplyRoute)
+const TRANSSHIP_DAYS := 1.0
+## 짐을 배로 옮겨 실으려고 들르는 나루에는 배가 적어도 이만큼 있어야 함
+const TRANSSHIP_MIN_BOATS := 2
+## 식량 이송은 배가 수레보다 이 배수까지 늦어도 배로 보냄 (짐꾼이 적게 들고 덜 먹음. 급한 군대 보급은 빠른 쪽부터 둘 다 씀)
+const BOAT_PREFER := 1.5
 ## 강가 도시(지도에 강이 있는 도시)가 가진 배 수 = 인구 × 이 값
 const BOATS_PER_PERSON := 0.002
 ## 현지 조달: 적 도시 앞에 머무는 군대는 병사 1명당 하루 이만큼을 그 도시 들판에서 거둠 (도시 식량에서 빠짐)

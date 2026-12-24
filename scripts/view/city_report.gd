@@ -129,6 +129,11 @@ static func _overview(world: World, city: CityData, first := false) -> String:
 	for n in city.neighbors:
 		roads.append("[url=%d]%s[/url] %s" % [n, world.cities[n].name, S.dim("%d일" % Realms.travel_days(world, city.id, n))])
 	pairs.append(["길", ", ".join(roads)])
+	var ways := PackedStringArray()  # 강을 따라 바로 다음 나루까지 (수송선이 다님, Waterways)
+	for n in Waterways.neighbors(world, city.id):
+		ways.append("[url=%d]%s[/url] %s" % [n, world.cities[n].name, S.dim("%d일" % ceili(Waterways.days(world, city.id, n)))])
+	if not ways.is_empty():
+		pairs.append(["뱃길", ", ".join(ways)])
 	return t + S.kv(pairs, 1)
 
 

@@ -58,7 +58,7 @@ func nearest_of(world: World, sources: Array[int], limit: int) -> Dictionary:
 		at += 1
 		if d0 > days[c]:
 			continue
-		var hops := _neighbor_days(world, c)
+		var hops := neighbor_days(world, c)
 		for i in hops.size():
 			var nb := world.cities[c].neighbors[i]
 			var d := d0 + hops[i]
@@ -101,7 +101,7 @@ func _search(world: World, a: int, b: int, through_realm: int) -> PackedInt32Arr
 		if best == b:
 			break
 		var city := world.cities[best]
-		var days := _neighbor_days(world, best)
+		var days := neighbor_days(world, best)
 		for i in city.neighbors.size():
 			var nb := city.neighbors[i]
 			if through_realm != Realms.ANY_REALM and nb != b and world.cities[nb].realm != through_realm:
@@ -117,7 +117,7 @@ func _search(world: World, a: int, b: int, through_realm: int) -> PackedInt32Arr
 
 
 ## 이 도시에서 이웃 도시마다의 행군 일수 (한 번 계산해 기억)
-func _neighbor_days(world: World, c: int) -> PackedInt32Array:
+func neighbor_days(world: World, c: int) -> PackedInt32Array:
 	if not _days.has(c):
 		var out := PackedInt32Array()
 		for nb in world.cities[c].neighbors:

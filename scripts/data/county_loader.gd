@@ -75,14 +75,11 @@ static func merge_roads(old_roads: Array[Vector2i], cities: Array[CityData]) -> 
 	return out
 
 
-## 물길: 옛 물길은 길이 남아 있는 것만, 거기에 counties.json 의 물길을 더함
-static func merge_waterways(old_ways: Dictionary, cities: Array[CityData]) -> Dictionary:
+## 물길: counties.json 의 뱃길 (강을 따라 바로 다음 나루까지. 현이 없는 옛 지도의 물길 waterways.json 을 대신함, 2026-12-24)
+static func load_waterways() -> Dictionary:
 	var out := {}
-	for key: Vector2i in old_ways:
-		if cities[key.x].neighbors.has(key.y):
-			out[key] = old_ways[key]
 	for r in DataLoader.load_json(PATH).get("waterways", []):
 		var a := int(r[0])
 		var b := int(r[1])
-		out[Vector2i(mini(a, b), maxi(a, b))] = str(r[2])
+		out[Vector2i(mini(a, b), maxi(a, b))] = Waterways.from_row(r)
 	return out

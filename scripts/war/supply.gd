@@ -11,7 +11,7 @@ extends RefCounted
 ##   너무 멀면 보낼 수 없습니다. 수송대는 내 도시만 지나는 길로 다니고, 군량을 건넨 뒤 빈 수레로 돌아옵니다.
 ## [약탈] 길 위에서 적군이 수송대를 만나면 덮칩니다. 수송인은 흩어져 고향으로 도망치고, 덮친 군대의 방식(Army.raid_policy)에 따라
 ##   수레째 끌고 감(군량 전부, 대신 느려지고 쫓아온 주인에게 야전에서 지면 되찾김) / 일부만 챙기고 불태움 / 모두 불태움
-## [배] 물길로만 이어진 곳은 배(BOAT_CAPACITY, 사공 BOAT_CREW)로 갑니다. 배는 성마다 가진 척수만큼 (군주 식량으로 만듦, Boats).
+## [배] 강으로 갈 수 있는 데까지는 배(BOAT_CAPACITY, 사공 BOAT_CREW)로 갑니다. 나루에서 수레와 갈아 실음 (SupplyRoute). 배는 성마다 가진 척수만큼 (군주 식량으로 만듦, Boats).
 
 const Role := PopulationStore.Role
 
@@ -79,7 +79,44 @@ static func flow_soldiers(world: World, src: int, dst: int) -> float:
 		if share >= GameConfig.AI_SUPPLY_MIN_NET:
 			var carts_per := need_per_day * 2.0 * march / (GameConfig.CART_CAPACITY * share)
 			fed = maxf(fed, 0.0) + porter_carts(world.cities[c]) / maxf(carts_per, 0.0001)
+	var by_boat := _boat_flow(world, src, dst, need_per_day)
+	if by_boat > 0.0:
+		fed = maxf(fed, 0.0) + by_boat
 	return ThinkMemo.keep(key, fed)
+
+
+## 그 묶음의 배로 먹일 수 있는 병사 수 (2026-12-24): 강을 따라 배로 가서 나루에서 갈아 싣는 만큼.
+## 나루에서 목적지까지 남은 길은 그 나루 성의 짐꾼이 나를 수 있는 만큼만 (나루마다 한 번만 셈)
+static func _boat_flow(world: World, src: int, dst: int, need_per_day: float) -> float:
+	var ports: Array[int] = []
+	for c in Commandery.group(world, src):
+		if world.cities[c].boats > 0 and c != dst:
+			ports.append(c)
+	if ports.is_empty():
+		return 0.0
+	var realm := world.cities[src].realm
+	var key := ["수송로", dst, realm]
+	var route: SupplyRoute = ThinkMemo.data[key] if ThinkMemo.on and ThinkMemo.data.has(key) \
+			else ThinkMemo.keep(key, SupplyRoute.plan(world, dst, realm))
+	var at_hub := {}  # 갈아 싣는 나루(또는 목적지) → 배로 거기까지 먹일 수 있는 병사 수
+	for c in ports:
+		if route.days(c, SupplyRoute.WATER) == INF:
+			continue
+		var leg := route.leg(c, SupplyRoute.WATER)
+		var load := Convoys.load_of(true, leg.days)
+		if load.net >= load.cap * GameConfig.AI_SUPPLY_MIN_NET:
+			at_hub[leg.end] = at_hub.get(leg.end, 0.0) + world.cities[c].boats * load.net / (need_per_day * maxf(2.0 * leg.days, 1.0))
+	var fed := 0.0
+	for hub: int in at_hub:
+		if hub == dst:
+			fed += at_hub[hub]
+			continue
+		var leg := route.leg(hub, SupplyRoute.LAND)
+		var share := line_net_share(leg.days)
+		if leg.end == dst and share >= GameConfig.AI_SUPPLY_MIN_NET:
+			var carts := porter_carts(world.cities[hub])
+			fed += minf(at_hub[hub] * share, carts * GameConfig.CART_CAPACITY * share / (need_per_day * maxf(2.0 * leg.days, 1.0)))
+	return fed
 
 
 ## AI 출정 한도: src 에서 dst 까지 치중대를 끌고 가 도착할 때 군량이 남고, 그 뒤에도 수송대로 먹일 수 있는 병사 수 (want 이하).
@@ -204,7 +241,8 @@ static func raid(world: World, convoy: Army, raider: Army) -> void:
 			raider.hauled_carts += convoy.carts
 			raider.hauled_food += taken
 			raider.hauled_from = convoy.realm
-			text = "수레 %d대째 끌고 감 (군량 %d, 느려짐)" % [convoy.carts, int(taken)]
+			text = "수레 %d대째 끌고 감 (군량 %d, 느려짐)" % [convoy.carts, int(taken)] if convoy.boats <= 0 \
+					else "배 %d척의 군량 %d 빼앗음" % [convoy.boats, int(taken)]
 		Army.RaidPolicy.SKIM:
 			taken = minf(seized, carry_capacity(raider))
 			text = "군량 %d만 챙기고 수레 %d대 불태움" % [int(taken), convoy.carts]

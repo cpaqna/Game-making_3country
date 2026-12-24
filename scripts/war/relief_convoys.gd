@@ -12,51 +12,63 @@ extends RefCounted
 
 
 ## from_id 성에서 to_id 성으로 식량 amount(닿는 양 기준)를 보냄. 돌려주는 값: {cargo: 실은 양, days: 가는 일수} (못 보내면 cargo 0)
-## deliver_realm >= 0 이면 다른 세력에게 보내는 식량 (외교 예물·몸값·교환, Treasury.send_food): 남의 땅도 지나감
-static func send(world: World, from_id: int, to_id: int, amount: float, deliver_realm: int = -1) -> Dictionary:
+## deliver_realm >= 0 이면 다른 세력에게 보내는 식량 (외교 예물·몸값·교환, Treasury.send_food): 남의 땅도 지나감 (갈아 싣지는 않음)
+## 배로 갈 수 있는 데까지는 배로 가서 나루에서 갈아 실음 (SupplyRoute). 배가 모자라면 남은 몫은 수레로도 보냄.
+## route = 같은 to_id 로 여러 성이 보낼 때 한 번 잰 수송로를 같이 씀 (없으면 여기서 잼)
+static func send(world: World, from_id: int, to_id: int, amount: float, deliver_realm: int = -1, route: SupplyRoute = null) -> Dictionary:
 	var out := {"cargo": 0.0, "days": 0.0}
 	var city := world.cities[from_id]
-	var through := city.realm if deliver_realm < 0 else Realms.ANY_REALM
-	var path := Realms.find_path(world, from_id, to_id, through)
-	if path.size() < 2 or amount <= 0.0:
+	if from_id == to_id or amount <= 0.0:
 		return out
-	var by_boat := city.boats > 0 and Convoys._all_water(world, path)
-	var cap := GameConfig.BOAT_CAPACITY if by_boat else GameConfig.CART_CAPACITY
-	var per := GameConfig.BOAT_CREW if by_boat else GameConfig.CART_CREW
-	var speed := GameConfig.BOAT_SPEED_FACTOR if by_boat else GameConfig.CART_SPEED_FACTOR
-	var one_way := maxf(Realms.path_days(world, path) / speed, 1.0)
+	if route == null:
+		route = SupplyRoute.plan(world, to_id, city.realm if deliver_realm < 0 else Realms.ANY_REALM)
+	var first := route.best_mode(from_id)
+	if first < 0:
+		return out
+	_send_by(world, from_id, to_id, amount, deliver_realm, route, first, out)
+	if first == SupplyRoute.WATER and amount - out.cargo >= GameConfig.RELIEF_MIN_AMOUNT and route.days(from_id, SupplyRoute.LAND) < INF:
+		_send_by(world, from_id, to_id, amount - out.cargo, deliver_realm, route, SupplyRoute.LAND, out)
+	return out
+
+
+## 한 가지 수단으로 수송대 하나를 보내고 out 에 더함
+static func _send_by(world: World, from_id: int, to_id: int, amount: float, deliver_realm: int, route: SupplyRoute, mode: int, out: Dictionary) -> void:
+	var city := world.cities[from_id]
+	var leg := route.leg(from_id, mode)
+	var path: Array[int] = leg.path
+	var by_boat: bool = leg.boat
 	# 수송인이 오가는 동안 먹을 몫을 빼고 한 대(척)가 건넬 수 있는 양
-	var crew_food := per * GameConfig.CREW_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY * 2.0 * one_way
-	var net := cap - crew_food
-	if net < cap * GameConfig.RELIEF_MIN_NET_SHARE:
-		return out  # 너무 멀어 수송인이 거의 다 먹음
-	var want := mini(ceili(amount / net), int(city.food / cap))
+	var load := Convoys.load_of(by_boat, maxf(leg.days, 1.0))
+	if path.size() < 2 or load.net < load.cap * GameConfig.RELIEF_MIN_NET_SHARE:
+		return  # 너무 멀어 수송인이 거의 다 먹음
+	amount = minf(amount, route.hub_limit(leg))
+	var want := mini(ceili(amount / load.net), int(city.food / load.cap))
 	if want <= 0:
-		return out
+		return
 	var convoy := Army.new()
 	convoy.id = world.war.next_army_id
 	world.war.next_army_id += 1
 	var n := Supply.attach_train(world, convoy, from_id, want, by_boat)
 	if n <= 0:
-		return out
+		return
 	convoy.kind = Army.Kind.CONVOY
 	convoy.realm = city.realm
 	convoy.home_city = from_id
-	convoy.target_city = to_id
+	convoy.target_city = leg.end
+	convoy.relay = leg.end != to_id
 	convoy.mission = Army.Mission.SUPPLY
 	convoy.supply_for = -1
 	convoy.supply_city = to_id
 	convoy.deliver_realm = deliver_realm
 	convoy.path = path
 	convoy.prev_road_t = convoy.road_t()
-	convoy.food = crew_food * n
-	convoy.cargo = minf(net * n, amount)
+	convoy.food = load.crew * n
+	convoy.cargo = minf(load.net * n, amount)
 	city.food -= convoy.food + convoy.cargo
 	convoy.label = "%s %s 식량 수송대%s" % [Realms.realm_name(world, city.realm), city.name, " (배)" if by_boat else ""]
 	world.war.armies.append(convoy)
-	out.cargo = convoy.cargo
-	out.days = one_way
-	return out
+	out.cargo += convoy.cargo
+	out.days = maxf(out.days, route.days(from_id, mode))
 
 
 ## 수송대가 길 끝(node)에 닿음: 받을 성이면 창고에 부리고 돌아섬, 아니면 싣고 돌아감

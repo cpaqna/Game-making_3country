@@ -106,6 +106,14 @@ static func kill(battle: Battle, u: BattleUnit, i: int) -> void:
 	battle.pursuit_killed[u.side] += 1
 	battle.world.cities[battle.world.store.city_id[id]].count("killed")
 	LifecycleSystem.die(battle.world, id)
+	horse_falls(battle, u)
+
+
+## 기병이 쓰러지면(싸우다가든 쫓기다가든) 말도 HORSE_LOSS_ON_DEATH 확률로 함께 죽음. 살아남은 말은 부대가 데리고 감
+static func horse_falls(battle: Battle, u: BattleUnit) -> void:
+	if u.cavalry and u.horses > 0 and battle.world.rng.randf() < GameConfig.HORSE_LOSS_ON_DEATH:
+		u.horses -= 1
+		battle.horses_lost[u.side] += 1
 
 
 ## 붙잡힘: 이긴 쪽 도시의 농민 + 외교 포로 명단 (원래 세력·계급을 기억해 두었다가 교환·몸값으로 돌려보냄)
