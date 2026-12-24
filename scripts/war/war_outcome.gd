@@ -88,34 +88,83 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 		world.war.add_log(world, "%s 멸망 (마지막 도시 %s를 잃음)" % [old, city.name])
 	Loyalty.on_capture(world, city_id, old_realm, army.realm)  # 문관·장교가 옛 주인에게 가거나 은거하거나 남음 (2026-12-22)
 	Governors.vacate(world, city, "")  # 태수 자리는 새 주인이 다시 임명 (2026-12-23)
-	enter_city(world, army, city_id)
+	world.groups.clear()
+	if city.seat >= 0:
+		# 새로 얻은 현은 군대를 보낸 곳과 같은 병사 비율을 씀 (주인 없던 현은 0 이었음)
+		city.role_targets["soldier"] = world.cities[army.home_city].role_targets["soldier"]
+	if not _leave_garrison(world, army, city_id):
+		enter_city(world, army, city_id, true)
 	Registry.on_capture(city)  # 장부를 볼 문관이 떠난 만큼 장부율이 바로 떨어짐
 	FoodRelief.after_capture(world, city_id)  # 포위로 빈 창고를 새 주인이 곧바로 채움 (2026-12-20)
 
 
+## 작은 현을 점령했을 때: 현이 감당할 만큼만 수비대로 남기고 나머지는 고향으로 돌아감 (2026-12-23).
+## (성인 몇백 명인 현에 수천 명이 들어앉으면 먹일 것이 없고, 다음 결산일에 병사가 백성으로 흩어짐). 다 남아야 하면 false
+static func _leave_garrison(world: World, army: Army, city_id: int) -> bool:
+	var city := world.cities[city_id]
+	if city.seat < 0 or army.home_city == city_id:
+		return false
+	var keep := maxi(roundi(city.census.adults * GameConfig.COUNTY_GARRISON_SHARE), GameConfig.UNIT_SIZE)
+	var stay: Array[BattleUnit] = []
+	var n := 0
+	for i in range(army.units.size() - 1, -1, -1):  # 뒤쪽 백인단부터 (앞쪽은 기병·정예)
+		if n >= keep:
+			break
+		stay.append(army.units[i])
+		n += army.units[i].alive_count
+	if army.alive_count() - n < GameConfig.UNIT_SIZE:
+		return false
+	# 남는 병사만 담은 임시 군대로 성에 들여보냄 (군량은 사람 수만큼 나눔)
+	var guard := Army.new()
+	guard.id = army.id
+	guard.realm = army.realm
+	guard.home_city = city_id
+	guard.path = [city_id] as Array[int]
+	guard.units = stay
+	guard.food = army.food * n / maxi(army.alive_count(), 1)
+	army.food -= guard.food
+	army.units = army.units.filter(func(u: BattleUnit) -> bool: return not stay.has(u))
+	enter_city(world, guard, city_id, true)
+	army.path = [city_id] as Array[int]
+	army.leg = 0
+	army.progress = 0.0
+	world.war.add_log(world, "%s에 수비대 %d명을 남기고 나머지 %d명은 돌아감" % [city.name, n, army.alive_count()])
+	retreat(world, army, "돌아감")
+	return true
+
+
 ## 군대가 도시에 들어가 주둔: 부대원은 그 도시 사람이 되고, 남은 군량은 그 도시 창고로, 말은 그 도시 마구간으로
-static func enter_city(world: World, army: Army, city_id: int) -> void:
+## stay = true 면 가까운 현 병사도 제 현으로 돌아가지 않고 이 성에 남음 (방금 점령한 성의 수비대)
+static func enter_city(world: World, army: Army, city_id: int, stay: bool = false) -> void:
 	var store := world.store
 	var city := world.cities[city_id]
+	# 고향(함께 병사를 모으는 현들)으로 돌아온 병사는 제 현으로 흩어짐 (2026-12-23 사용자 결정: 평소에는 현에 흩어져 있음)
+	var going_home := not stay and city.seat >= 0 and city.realm == army.realm and Commandery.same_group(world, army.home_city, city_id)
+	var touched := {city_id: true}
 	for u in army.units:
 		for i in u.members.size():
 			var pid := u.members[i]
 			if u.alive[i] == 0 or store.alive[pid] == 0:
 				continue
 			store.set_army(pid, PopulationStore.NO_ID)
-			store.set_city(pid, city_id)
+			if going_home and Commandery.same_group(world, store.city_id[pid], city_id):
+				touched[store.city_id[pid]] = true
+			else:
+				store.set_city(pid, city_id)
 			store.set_stamina(pid, maxi(int(u.hp[i]), 1))
 		# 기병의 말은 이 도시 마구간으로
 		city.horses += u.horses
 		u.horses = 0
 	# 치중대는 고향(내 도시일 때)으로 돌아가 원래 살던 곳에 풀림. 고향을 잃었으면 이 도시로
 	var home := army.home_city if world.cities[army.home_city].realm == army.realm else city_id
-	Supply.release_train(world, army, home)
+	for c in Supply.release_train(world, army, home):
+		touched[c] = true
+	touched[home] = true
 	city.food += army.food
 	army.food = 0.0
 	army.state = Army.State.DONE
 	# 사람이 옮겨졌으니 이 성과 짐꾼이 돌아간 성의 인구 조사를 다시 함 (다른 성은 제 결산일에)
-	EconomySystem.take_census(world, [city_id] if home == city_id else [city_id, home])
+	EconomySystem.take_census(world, PackedInt32Array(touched.keys()))
 
 
 ## 진 군대가 물러날 도시: 고향이 아직 내 것이면 고향, 아니면 길로 갈 수 있는 가장 가까운 내 도시 (없으면 -1)
@@ -138,7 +187,7 @@ static func fallback_city(world: World, army: Army, from: int) -> int:
 
 
 ## 물러나기: 길 위에 있으면 왔던 쪽으로 돌아서고, 도시에 있으면 그 도시에서 출발
-static func retreat(world: World, army: Army) -> void:
+static func retreat(world: World, army: Army, word: String = "물러남") -> void:
 	army.mission = Army.Mission.RETURN
 	army.state = Army.State.MARCH
 	if army.is_on_road() and army.progress > 0.0:
@@ -167,7 +216,7 @@ static func retreat(world: World, army: Army) -> void:
 		army.progress = 0.0
 		army.target_city = dest
 	army.prev_road_t = army.road_t()
-	world.war.add_log(world, "%s, %s(으)로 물러남" % [army.label, world.cities[army.target_city].name])
+	world.war.add_log(world, "%s, %s(으)로 %s" % [army.label, world.cities[army.target_city].name, word])
 
 
 ## 돌아갈 내 도시가 하나도 없음: 그 자리 도시에 흩어져 농민이 됨

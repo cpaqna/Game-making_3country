@@ -109,9 +109,9 @@ static func assess(world: World, me: RealmData, dst: int, plan: Array, believed:
 	var threat_sum := 0.0
 	for item in plan:
 		var src: int = item[0]
-		var have: float = world.cities[src].census.soldiers
+		var have := float(Commandery.soldiers(world, src))
 		var threat := AiWar.threat_to(world, src)
-		if world.cities[src].neighbors.has(dst):
+		if Commandery.borders(world, src, dst):
 			# 치러 가는 성의 병사는 제 성을 지키느라 내 빈집을 못 노림
 			threat = maxf(threat - Intel.believed_soldiers(world, me.id, dst) * GameConfig.AI_NEIGHBOR_THREAT_SHARE, 0.0)
 		added += maxf(threat - (have - int(item[1])), 0.0) - maxf(threat - have, 0.0)

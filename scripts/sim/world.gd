@@ -18,6 +18,10 @@ var realms: Array[RealmData] = []
 var roads: Array[Vector2i] = []
 ## 배로 갈 수 있는 물길: Vector2i(작은 도시 ID, 큰 도시 ID) → 물길 이름 (data/waterways.json, Phase 4-⑤)
 var waterways := {}
+## 군(郡)마다 딸린 현: 치소 성 번호 → 현 성 번호들 (치소 포함, Commandery.link)
+var commanderies := {}
+## 군마다 "함께 병사를 모으는 현들"을 오늘 하루 기억해 둠 (Commandery.group)
+var groups := CommanderyGroups.new()
 ## 길 찾기 (한 번 찾은 길을 기억함, 2026-12-23)
 var routes := RouteFinder.new()
 ## 플레이어가 맡은 세력 ID (내정·출정 창에는 이 세력 도시만 나옴)
@@ -43,6 +47,7 @@ var rng := RandomNumberGenerator.new()
 ## 새 게임 세계를 만듭니다. seed 가 같으면 똑같은 사람들이 만들어집니다.
 ## city_limit > 0 이면 점검 도구용 시험장(data/testbed_cities.json)의 앞 번호 도시만 만듭니다.
 ## (예: 3 → Phase 1~3 때의 진류 5만·제남 3만·평원 1만)
+## GameConfig.NO_COUNTIES 면 현을 나누지 않은 옛 18개 성 지도 (전쟁·외교 규칙 점검 도구가 씀)
 static func create_new(seed: int, city_limit: int = 0) -> World:
 	var w := World.new()
 	w.rng.seed = seed
@@ -50,6 +55,10 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 	w.roads = DataLoader.load_roads(w.cities.size(), city_limit)
 	if city_limit <= 0:
 		w.waterways = DataLoader.load_waterways(w.cities.size())
+	if city_limit == 0:
+		w.roads = CountyLoader.merge_roads(w.roads, w.cities)
+		w.waterways = CountyLoader.merge_waterways(w.waterways, w.cities)
+	Commandery.link(w)
 	w.realms = DataLoader.load_realms()
 	w.player_realm = DataLoader.load_player_realm()
 	PopulationGenerator.generate(w)

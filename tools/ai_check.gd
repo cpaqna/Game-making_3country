@@ -8,7 +8,7 @@ extends SceneTree
 ##   - 처음 AI_WAR_START_DAY 일 동안은 출정하지 않고, 그 뒤에는 출정함
 ##   - 같은 seed 로 두 번 돌리면 같은 역사 (도시 주인·인구가 똑같음)
 
-const YEARS := 3
+const YEARS := 2  # 현이 들어와 성이 344곳이 된 뒤 3년 → 2년 (2026-12-23, 점검 시간을 줄이려고)
 
 var _failed := 0
 

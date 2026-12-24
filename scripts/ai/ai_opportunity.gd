@@ -38,7 +38,7 @@ static func assess(world: World, me: RealmData, dst: int) -> Dictionary:
 		out.mult *= GameConfig.AI_OPP_GAP_MULT
 		out.reasons.append("강한 이웃이 바쁜 틈")
 	# ① 강할 때 큰 먹잇감
-	if mine >= theirs * GameConfig.AI_DOMINANT_RATIO and target.census.population >= GameConfig.AI_PRIZE_POPULATION:
+	if mine >= theirs * GameConfig.AI_DOMINANT_RATIO and target.census.population >= (GameConfig.AI_PRIZE_POPULATION if target.seat < 0 else GameConfig.AI_PRIZE_POPULATION_COUNTY):
 		out.mult *= GameConfig.AI_OPP_DOMINANT_MULT
 		out.reasons.append("강한 국력·큰 성")
 	# ② 굶주린 성 (정보망 안에서 아는 성만)

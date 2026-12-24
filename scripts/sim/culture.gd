@@ -55,7 +55,7 @@ static func _open_school(world: World, city: CityData) -> void:
 		return
 	city.map.set_structure(tile.x, tile.y, S.SCHOOL)
 	Facilities.refresh(city)
-	if city.realm == world.player_realm:
+	if city.realm == world.player_realm and not Governors.is_county(city):
 		FoodRelief.alert(world, city, "culture", "%s에 선비들이 새 학당을 열었습니다 (학당 %d칸, 교화도가 %d까지 오릅니다)" % [
 			city.name, city.facilities.school_tiles, int(city.facilities.education_target)], 0)
 
@@ -67,6 +67,6 @@ static func _close_school(world: World, city: CityData) -> void:
 			m.set_structure(i % m.width, i / m.width, S.NONE)
 			break
 	Facilities.refresh(city)
-	if city.realm == world.player_realm:
+	if city.realm == world.player_realm and not Governors.is_county(city):
 		FoodRelief.alert(world, city, "culture", "%s의 학당 하나가 문을 닫았습니다 (백성이 굶거나 치안이 무너짐). 교화도가 %d까지 내려갑니다" % [
 			city.name, int(city.facilities.education_target)], 0)

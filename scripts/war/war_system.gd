@@ -35,7 +35,7 @@ func on_day(world: World) -> void:
 	war.battles = war.battles.filter(func(wb: WarBattle) -> bool: return not wb.resolved)
 	for army in war.armies:
 		if army.state == Army.State.MARCH or army.state == Army.State.WAIT or army.state == Army.State.CAMP \
-				or army.state == Army.State.BLOCKADE:
+				or army.state == Army.State.BLOCKADE or army.state == Army.State.MUSTER:
 			army.compact(world.store)  # 자연사한 사람 정리
 			if army.is_convoy() and army.crew.is_empty():
 				army.state = Army.State.DONE
@@ -49,6 +49,9 @@ func on_day(world: World) -> void:
 		elif army.state == Army.State.MARCH:
 			_supply(world, army)
 			_march(world, army)
+		elif army.state == Army.State.MUSTER:
+			_supply(world, army)
+			Muster.daily(world, army)  # 여러 현의 병사가 모이는 중 (2026-12-23)
 		elif army.state == Army.State.WAIT or army.state == Army.State.BATTLE or army.state == Army.State.CAMP \
 				or army.state == Army.State.BLOCKADE:
 			Depots.forage(world, army)  # 적 도시 앞이면 들판에서 거둠
@@ -128,12 +131,14 @@ static func _arrive_hostile(world: World, army: Army, city_id: int) -> void:
 		army.state = Army.State.WAIT
 		return
 	army.target_city = city_id
+	Muster.on_threat(world, city_id)  # 여기서 모이던 적 병사는 성을 지킴 (2026-12-23)
 	world.diplomacy.mark_war(army.realm, city.realm, world.today)  # 최근에 싸운 세력 (AiStrategy 주적)
 	# 지키는 사람이 없는 성(병사도 민병도 없음)은 바로 점령. 민병만 있는 성은 압도적이거나 백성이 굶으면 항복 (Militia, 2026-12-23)
 	var surrender := Militia.surrenders(city, army.alive_count())
 	if Militia.defenders(city) <= 0 or surrender:
 		var b := war.blockade_at(city_id)
 		if b != null:
+			world.groups.clear()
 			war.blockades.erase(b)  # 남의 포위가 있던 빈 성: 먼저 들어간 쪽이 차지
 		if surrender:
 			war.add_log(world, "%s 백성이 싸우지 않고 항복 (민병 %d명)" % [city.name, Militia.count(city)])
@@ -161,6 +166,7 @@ static func start_siege(world: World, army: Army, city_id: int) -> WarBattle:
 	army.state = Army.State.BATTLE
 	army.target_city = city_id
 	war.battles.append(wb)
+	world.groups.clear()  # 둘러싸인 성은 병력 묶음에서 빠짐 (Commandery)
 	city.blockaded = true
 	war.add_log(world, "%s 공성전 시작: %s %d명 대 수비 %d명" % [city.name, Realms.realm_name(world, army.realm),
 			army.alive_count(), _garrison(world, city_id)])

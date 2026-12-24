@@ -12,7 +12,7 @@ var store: PopulationStore
 
 
 func _init() -> void:
-	world = World.create_new(190)
+	world = World.create_new(190, GameConfig.NO_COUNTIES)
 	store = world.store
 	world.player_realm = world.cities[0].realm  # 조조군 (진류·제남)
 	_check_start()
@@ -142,7 +142,7 @@ func _check_effects() -> void:
 	var workers: int = city.census.adults
 	_expect("장부에 오른 만큼만 새로 뽑음 (목표 20% × 50%)", absf(float(city.census.soldiers) / workers - 0.1) < 0.005,
 		"성인의 %.1f%%" % (float(city.census.soldiers) / workers * 100))
-	_expect("채울 만큼 채웠으면 다시 맞추지 않음", not RoleAllocator.needs_rebalance(city))
+	_expect("채울 만큼 채웠으면 다시 맞추지 않음", not RoleAllocator.needs_rebalance(world, city))
 	city.registered = 0.5
 	city.registry.target = 1.0
 	Registry.drift(city)

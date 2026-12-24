@@ -51,7 +51,7 @@ func _clear(world: World) -> void:
 
 
 func _fresh() -> World:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	var me := world.cities[JINLIU].realm
 	for c in Realms.cities_of(world, me):
 		world.cities[c].education = 100000.0  # 정보망이 온 나라를 덮음 → 병사 수를 정확히 앎
@@ -142,7 +142,7 @@ func _check_rules() -> void:
 ## 여러 성 병력을 모아 침, 갓 빼앗은 성의 빈 창고를 새 주인이 채움
 func _check_gather_and_capture() -> void:
 	print("[병력 모으기·빼앗은 성 창고]")
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	var plan := AiWar._gather(world, {JINLIU: 500, JENAN: 200}, PINGYUAN)
 	var srcs := []
 	for item in plan:
@@ -180,7 +180,7 @@ func _check_gather_and_capture() -> void:
 ## 안쪽 성의 병사를 국경 성으로 옮김 (원소군: 남피는 안쪽, 업은 국경)
 func _check_deploy() -> void:
 	print("[병력 재배치]")
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	var realm := world.realms[world.cities[NANPI].realm]
 	world.cities[7].realm = realm.id  # 북평·평원도 원소 땅으로 → 남피는 안쪽 성
 	world.cities[PINGYUAN].realm = realm.id
@@ -201,7 +201,7 @@ func _check_deploy() -> void:
 ## 완 → 장안 (29일 길): 수송대로 포위를 이어 갈 수 없는 먼 길(reach_count 0)이라도 수비가 적으면 기습 강습 병력을 냄
 func _check_raid() -> void:
 	print("[먼 성 기습 강습]")
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	const WAN := 8
 	const CHANGAN := 4
 	var wc := world.cities[WAN]

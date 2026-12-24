@@ -639,7 +639,7 @@ const AI_BLOCKADE_GIVEUP_MORALE := 25.0
 ## 민병 수 = 그 성 백성(농민, 남녀 모두) × 이 비율 (성인 남자의 약 4분의 1)
 const MILITIA_SHARE := 0.1
 ## 인구가 이보다 적은 "거의 빈 성"에는 민병이 없음 (그냥 들어가지만 성벽·백성 곡식을 채워야 쓸모가 생김)
-const MILITIA_MIN_POPULATION := 3000
+const MILITIA_MIN_POPULATION := 100
 ## 민병으로 나서는 남자 나이
 const MILITIA_MIN_AGE := 16
 const MILITIA_MAX_AGE := 50
@@ -1360,3 +1360,30 @@ const WEATHER_ARCHER_MULT := [1.0, 0.6, 0.35, 0.8]
 const WEATHER_SPEED_MULT := [1.0, 0.9, 0.75, 0.85]
 const WEATHER_CHARGE_MULT := [1.0, 0.8, 0.5, 0.7]
 const WEATHER_MARCH_MULT := [1.0, 0.8, 0.5, 0.7]
+
+
+# ─────────────────────────────────────────────
+# 현 (2026-12-23, 1단계 하북·중원. CountyLoader·Commandery·Muster)
+# ─────────────────────────────────────────────
+
+## World.create_new 에 넘기면 현을 나누지 않은 옛 18개 성 지도 (전쟁·외교 규칙 점검 도구용)
+const NO_COUNTIES := -1
+## 현의 교화도 = 물려받을 성의 교화도 × 이 비율 (학당은 대개 군치소에 있음)
+const COUNTY_EDUCATION_SHARE := 0.5
+## 주인 없는 군의 치소에 남은 상비병 (성인 중 비율). 딸린 현은 0 (민병만)
+const OWNERLESS_SEAT_SOLDIERS := 0.03
+## 매달 병사를 현마다 나눌 때, 제 몫과 이 비율(과 최소 인원) 넘게 차이 나는 현만 옮김
+const SPREAD_TOLERANCE := 0.1
+const SPREAD_MIN_MOVE := 5
+## 현을 점령한 군대가 남기는 수비대 (그 현 성인 중 비율, 최소 백인단 하나). 나머지는 고향으로 돌아감
+const COUNTY_GARRISON_SHARE := 0.3
+## AI 출정 판단: 치려는 현과 같은 군에 있는 적 병사 중 이만큼은 모여서 구하러 온다고 봄
+const AI_SIBLING_HELP_SHARE := 0.5
+## AI "큰 먹잇감" 인구 기준 (AI_PRIZE_POPULATION)을 현에 쓸 때의 값 (군치소쯤 되는 현)
+const AI_PRIZE_POPULATION_COUNTY := 3000
+## 현 지도 틀(MapTemplates)을 같은 크기·같은 강 방향마다 몇 가지 모양으로 만들지
+const COUNTY_MAP_VARIANTS := 3
+## AI 가 현을 치러 갈 때 최소 병력 (군을 나누지 않은 성은 AI_MIN_ARMY)
+const AI_MIN_ARMY_COUNTY := 100
+## 현의 특채 확률 = 보통 확률 × 인구 ÷ 이 값 (최대 1배). 옛 18개 성의 평균 인구쯤
+const RECOMMEND_COUNTY_POP_REF := 15000.0

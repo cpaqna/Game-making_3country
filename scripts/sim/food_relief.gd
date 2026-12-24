@@ -117,33 +117,50 @@ static func _alerts(world: World, sent: Array[Dictionary]) -> void:
 		if to.realm == world.player_realm:
 			alert(world, to, "relief", "%s에서 %s(으)로 식량 %s을 실은 수송대가 떠났습니다 (약 %d일 뒤 도착, 지금 %d일분)" % [
 					world.cities[int(t.from)].name, to.name, _num(t.amount), int(t.get("days", 0.0)), int(to.food_reserve_days())], 0)
-	for city in world.cities:
-		if city.realm != world.player_realm or city.realm == RealmData.NONE:
-			continue
-		var pressure := NaturalGrowth.land_pressure(city)
-		if city.civil_hunger > 0.0:
-			alert(world, city, "famine", "%s 백성이 먹을 것이 모자랍니다 (세후 식량이 먹을 양의 %d%%). 치안·생산이 떨어지고 백성이 떠납니다. 세율을 낮추세요" % [
-					city.name, roundi(city.civil_food_ratio * 100)])
-		elif pressure >= GameConfig.LAND_ALERT_SHARE:
-			alert(world, city, "land", "%s 땅이 빠듯합니다 (인구 %s / 한계 %s). 더 늘면 기근이 옵니다" % [
-					city.name, _num(city.census.population), _num(city.pop_cap)])
-		if city.military_hardship > 0.0:
-			alert(world, city, "military", "%s 비축이 모자라 병사 사기가 떨어지고 탈영이 늘어납니다 (비축 식량 %d일분)" % [
-					city.name, int(city.food_reserve_days())])
-		var d := city.daily
-		if d.food_out > d.food_in and city.food_reserve_days() < GameConfig.FOOD_ALERT_DAYS:
-			alert(world, city, "food", "%s 식량이 줄고 있습니다 (남은 식량 %d일분)" % [city.name, int(city.food_reserve_days())])
+	# 함께 모이는 현들(Commandery.group)은 한 번에 묶어 알림: 가장 심한 현 하나를 들고 "외 n곳" (2026-12-23, 현마다 뜨면 너무 많음)
+	for b in Commandery.bases_of(world, world.player_realm):
+		var worst := {}  # 알림 종류 → [심한 정도, 글, 성, 해당하는 현 수]
+		for c in Commandery.group(world, b):
+			_find_trouble(world.cities[c], worst)
+		for kind in worst:
+			var w: Array = worst[kind]
+			var more := " (같은 군의 현 %d곳도 비슷함)" % (int(w[3]) - 1) if int(w[3]) > 1 else ""
+			alert(world, world.cities[b], kind, w[1] + more, GameConfig.ALERT_COOLDOWN_DAYS, w[2])
 
 
-## 알림 하나를 띄움. 같은 종류는 cooldown 일 안에 다시 띄우지 않음 (0 이면 늘 띄움)
+## 성 하나의 걱정거리를 찾아 종류마다 가장 심한 것을 worst 에 남김
+static func _find_trouble(city: CityData, worst: Dictionary) -> void:
+	var pressure := NaturalGrowth.land_pressure(city)
+	if city.civil_hunger > 0.0:
+		_note(worst, "famine", city.civil_hunger, city, "%s 백성이 먹을 것이 모자랍니다 (세후 식량이 먹을 양의 %d%%). 치안·생산이 떨어지고 백성이 떠납니다. 세율을 낮추세요" % [
+				city.name, roundi(city.civil_food_ratio * 100)])
+	elif pressure >= GameConfig.LAND_ALERT_SHARE:
+		_note(worst, "land", pressure, city, "%s 땅이 빠듯합니다 (인구 %s / 한계 %s). 더 늘면 기근이 옵니다" % [
+				city.name, _num(city.census.population), _num(city.pop_cap)])
+	if city.military_hardship > 0.0:
+		_note(worst, "military", city.military_hardship, city, "%s 비축이 모자라 병사 사기가 떨어지고 탈영이 늘어납니다 (비축 식량 %d일분)" % [
+				city.name, int(city.food_reserve_days())])
+	var d := city.daily
+	if d.food_out > d.food_in and city.food_reserve_days() < GameConfig.FOOD_ALERT_DAYS:
+		_note(worst, "food", -city.food_reserve_days(), city, "%s 식량이 줄고 있습니다 (남은 식량 %d일분)" % [city.name, int(city.food_reserve_days())])
+
+
+static func _note(worst: Dictionary, kind: String, level: float, city: CityData, text: String) -> void:
+	var old: Array = worst.get(kind, [])
+	var n := int(old[3]) + 1 if not old.is_empty() else 1
+	worst[kind] = [level, text, city, n] if old.is_empty() or level > float(old[0]) else [old[0], old[1], old[2], n]
+
+
+## 알림 하나를 띄움 (at = 지도에서 가리킬 성, 없으면 city). 같은 종류는 cooldown 일 안에 다시 띄우지 않음 (0 이면 늘 띄움)
 static func alert(world: World, city: CityData, kind: String, text: String,
-		cooldown: int = GameConfig.ALERT_COOLDOWN_DAYS) -> void:
+		cooldown: int = GameConfig.ALERT_COOLDOWN_DAYS, at: CityData = null) -> void:
 	if cooldown > 0 and world.today - int(city.alert_days.get(kind, -100000)) < cooldown:
 		return
 	city.alert_days[kind] = world.today
 	var war := world.war
-	war.reports.push_front({"day": world.today, "city": city.id, "realm": city.realm,
-			"pos": city.world_pos, "seen_day": world.today, "text": text, "kind": "domestic"})
+	var spot := at if at != null else city
+	war.reports.push_front({"day": world.today, "city": spot.id, "realm": city.realm,
+			"pos": spot.world_pos, "seen_day": world.today, "text": text, "kind": "domestic"})
 	war.report_serial += 1
 	war.add_log(world, text)
 

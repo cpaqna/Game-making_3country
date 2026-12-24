@@ -13,7 +13,7 @@ var _failed := 0
 
 
 func _init() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	world.player_realm = -5  # 모든 세력을 AI 로 (과거 후보를 플레이어가 고르지 않음)
 	_check_caps(world)
 	_check_exams(world)

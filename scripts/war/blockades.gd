@@ -41,6 +41,7 @@ static func start(world: World, army: Army, city_id: int) -> void:
 	b.start_day = world.today
 	b.armies = [army] as Array[Army]
 	war.blockades.append(b)
+	world.groups.clear()  # 둘러싸인 성은 병력 묶음에서 빠짐 (Commandery)
 	var city := world.cities[city_id]
 	city.blockaded = true
 	war.add_log(world, "%s 포위 시작: %s %d명이 성을 둘러쌈 (성안 병사 %d명, 민병 %d명)" % [city.name,
@@ -106,7 +107,7 @@ static func pressure(world: World, b: Blockade) -> float:
 static func relief_coming(world: World, city_id: int) -> bool:
 	var owner := world.cities[city_id].realm
 	for a in world.war.armies:
-		if a.is_convoy() or a.state != Army.State.MARCH or a.mission != Army.Mission.ATTACK:
+		if a.is_convoy() or (a.state != Army.State.MARCH and a.state != Army.State.MUSTER) or a.mission != Army.Mission.ATTACK:
 			continue
 		if world.diplomacy.friendly(a.realm, owner) and a.target_city == city_id:
 			return true
@@ -239,4 +240,5 @@ static func _end_all(world: World, b: Blockade) -> void:
 
 static func _remove(world: World, b: Blockade) -> void:
 	world.war.blockades.erase(b)
+	world.groups.clear()
 	world.cities[b.city].blockaded = world.war.besieged(b.city)

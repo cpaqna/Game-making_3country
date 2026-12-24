@@ -15,7 +15,7 @@ extends RefCounted
 
 
 static func plan(world: World, realm: RealmData) -> void:
-	var cities := Realms.cities_of(world, realm.id)
+	var cities := Commandery.bases_of(world, realm.id)  # 집결지 단위 (흩어진 현 병사를 합쳐 봄, 2026-12-23)
 	var frontier: Array[int] = []
 	var interior: Array[int] = []
 	for c in cities:
@@ -30,13 +30,13 @@ static func plan(world: World, realm: RealmData) -> void:
 	for c in interior:
 		if AiWar._army_out_from(world, c) or world.war.besieged(c):
 			continue
-		if donor < 0 or world.cities[c].census.soldiers > world.cities[donor].census.soldiers:
+		if donor < 0 or Commandery.soldiers(world, c) > Commandery.soldiers(world, donor):
 			donor = c
 	if donor < 0:
 		return
 	var src := world.cities[donor]
-	var count := int(src.census.soldiers * (1.0 - GameConfig.AI_INTERIOR_KEEP))
-	count = mini(count, int(src.food * GameConfig.AI_DISPATCH_FOOD_SHARE / AiWar._food_per_soldier()))
+	var count := int(Commandery.soldiers(world, donor) * (1.0 - GameConfig.AI_INTERIOR_KEEP))
+	count = mini(count, int(Commandery.food(world, donor) * GameConfig.AI_DISPATCH_FOOD_SHARE / AiWar._food_per_soldier()))
 	count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 	if count < GameConfig.AI_MIN_ARMY:
 		return
@@ -46,7 +46,7 @@ static func plan(world: World, realm: RealmData) -> void:
 	for c in frontier:
 		if world.war.besieged(c) or Realms.find_path(world, donor, c, realm.id).is_empty():
 			continue
-		var gap: float = AiWar.threat_to(world, c) - world.cities[c].census.soldiers
+		var gap: float = AiWar.threat_to(world, c) - Commandery.soldiers(world, c)
 		if gap > best_gap:
 			best_gap = gap
 			best = c
@@ -72,7 +72,8 @@ static func plan(world: World, realm: RealmData) -> void:
 ## 국경 성인지: 우리 편(같은 세력·동맹)이 아닌 성과 길로 바로 이어져 있음
 static func is_frontier(world: World, city_id: int) -> bool:
 	var city := world.cities[city_id]
-	for n in city.neighbors:
-		if not world.diplomacy.friendly(world.cities[n].realm, city.realm):
-			return true
+	for c in Commandery.group(world, city_id):  # 묶음의 어느 현이든 닿아 있으면 국경
+		for n in world.cities[c].neighbors:
+			if not world.diplomacy.friendly(world.cities[n].realm, city.realm):
+				return true
 	return false

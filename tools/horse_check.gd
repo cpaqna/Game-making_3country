@@ -10,7 +10,7 @@ var failures := 0
 
 
 func _init() -> void:
-	var world := World.create_new(190)  # 전국 지도 (말 산지·세력이 있는 도시)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)  # 전국 지도 (말 산지·세력이 있는 도시)
 	EconomySystem.take_census(world)
 	_check_start(world)
 	_check_monthly(world)

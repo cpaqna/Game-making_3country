@@ -26,12 +26,13 @@ static func plan(world: World, realm: RealmData) -> void:
 	var need := GameConfig.AI_ATTACK_RATIO_BASE - realm.aggression * GameConfig.AI_ATTACK_RATIO_AGGRESSION
 	# 성마다 내보낼 수 있는 병사 (출정 중인 성은 빼고, 위협받는 성은 더 남김)
 	var spare := {}
-	for src in Realms.cities_of(world, realm.id):
+	# 군을 현으로 나눈 곳은 집결지 하나로 봄: 흩어진 현 병사를 모두 합쳐 셈 (Commandery, 2026-12-23)
+	for src in Commandery.bases_of(world, realm.id):
 		if _army_out_from(world, src):
 			continue
-		var city := world.cities[src]
-		var keep := GameConfig.AI_GARRISON_KEEP_THREAT if threat_to(world, src) > city.census.soldiers else GameConfig.AI_GARRISON_KEEP
-		var count := mini(int(city.census.soldiers * (1.0 - keep)), affordable(city, GameConfig.AI_WAR_RESERVE_DAYS))
+		var have := Commandery.soldiers(world, src)
+		var keep := GameConfig.AI_GARRISON_KEEP_THREAT if threat_to(world, src) > have else GameConfig.AI_GARRISON_KEEP
+		var count := mini(int(have * (1.0 - keep)), affordable(world, src, GameConfig.AI_WAR_RESERVE_DAYS))
 		count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 		if count >= GameConfig.EXPEDITION_STEP:
 			spare[src] = count
@@ -57,6 +58,7 @@ static func plan(world: World, realm: RealmData) -> void:
 		var believed := Intel.believed_soldiers(world, realm.id, dst)
 		if opp.defense_cap >= 0.0:
 			believed = minf(believed, opp.defense_cap)  # 빈집: 지금 남은 병사만
+		believed += _sibling_help(world, realm.id, dst)  # 같은 군의 다른 현에서 모여 올 구원 병력 (2026-12-23)
 		believed += Militia.believed_extra(target, believed)  # 병사가 없는(또는 주인 없는) 성은 민병도 수비로 셈 (2026-12-23)
 		# 여러 성의 병력을 모음 (2026-12-20: 성 하나로만 치다 큰 세력도 멈추던 문제). 치중대·수송대로 먹일 수 있는 만큼만
 		var gathered := _gather(world, spare, dst)
@@ -71,11 +73,11 @@ static func plan(world: World, realm: RealmData) -> void:
 			if wish > wish_score:
 				wish_score = wish
 				wish_dst = dst
-		if total < GameConfig.AI_MIN_ARMY or ratio < bar:
+		if total < min_army(target) or ratio < bar:
 			# 오래 포위할 보급선은 안 되지만 수비가 아주 적으면: 치중대만 끌고 가 닿자마자 치는 짧은 출정 (2026-12-20, 장안 문제)
 			gathered = _raid(world, spare, dst, believed)
 			total = _total(gathered)
-			if total < GameConfig.AI_MIN_ARMY:
+			if total < min_army(target):
 				continue
 			ratio = total / maxf(believed * GameConfig.AI_SIEGE_DEFENSE_FACTOR, 1.0)
 			if ratio < GameConfig.AI_RAID_RATIO * strat.mult:
@@ -126,7 +128,19 @@ static func stage_for(world: World, realm_id: int, dst: int) -> int:
 		if d < best_days:
 			best_days = d
 			best = c
-	return best
+	return Commandery.base(world, best) if best >= 0 else -1
+
+
+## 목표 성과 같은 군·같은 주인인 다른 현들의 병사 × AI_SIBLING_HELP_SHARE: 성을 둘러싸면 그 병사들이 모여 구하러 옴
+static func _sibling_help(world: World, me: int, dst: int) -> float:
+	var target := world.cities[dst]
+	if target.seat < 0 or target.realm == RealmData.NONE:
+		return 0.0
+	var n := 0.0
+	for c in Commandery.group(world, dst):
+		if c != dst:
+			n += Intel.believed_soldiers(world, me, c)
+	return n * GameConfig.AI_SIBLING_HELP_SHARE
 
 
 ## 보급선이 닿는 준비 성 (stage_for 가 수송대로 dst 까지 먹일 수 있는 길이면 그 성, 아니면 -1)
@@ -159,7 +173,7 @@ static func _gather(world: World, spare: Dictionary, dst: int) -> Array:
 		var n := Supply.reach_count(world, src, dst, spare[src])
 		n = n / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 		if n >= GameConfig.EXPEDITION_STEP:
-			near.append([src, n, Realms.path_days(world, p)])
+			near.append([src, n, Realms.path_days(world, p) + Muster.days(world, src, Commandery.group(world, src))])
 	near.sort_custom(func(x: Array, y: Array) -> bool: return x[2] < y[2])
 	var out: Array = []
 	for item in near:
@@ -174,7 +188,7 @@ static func _gather(world: World, spare: Dictionary, dst: int) -> Array:
 static func _raid(world: World, spare: Dictionary, dst: int, believed: float) -> Array:
 	if believed > GameConfig.AI_RAID_MAX_DEFENDERS:
 		return []
-	var size := maxi(GameConfig.AI_MIN_ARMY, ceili(believed * GameConfig.AI_SIEGE_DEFENSE_FACTOR * GameConfig.AI_RAID_RATIO))
+	var size := maxi(min_army(world.cities[dst]), ceili(believed * GameConfig.AI_SIEGE_DEFENSE_FACTOR * GameConfig.AI_RAID_RATIO))
 	size = ceili(float(size) / GameConfig.EXPEDITION_STEP) * GameConfig.EXPEDITION_STEP
 	var best: Array = []
 	for src in spare:
@@ -189,6 +203,11 @@ static func _raid(world: World, spare: Dictionary, dst: int, believed: float) ->
 	return best
 
 
+## 이 성을 치러 갈 때 최소 병력. 현은 지키는 사람이 몇십 명이라 백인단 하나로도 나섬 (2026-12-23)
+static func min_army(target: CityData) -> int:
+	return GameConfig.AI_MIN_ARMY if target.seat < 0 else GameConfig.AI_MIN_ARMY_COUNTY
+
+
 static func _total(plan: Array) -> int:
 	var t := 0
 	for item in plan:
@@ -196,9 +215,11 @@ static func _total(plan: Array) -> int:
 	return t
 
 
-## 이 성 비축으로 감당할 수 있는 출정 병사 수: 살림 reserve_days 일분을 남기고, 출정 비용과 AI_CAMPAIGN_DAYS 일 군량까지 셈 (2026-12-23)
-static func affordable(city: CityData, reserve_days: float) -> int:
-	var spare := city.food - FoodRelief.daily_need(city) * reserve_days
+## 이 성(과 함께 병사를 모으는 현들) 비축으로 감당할 수 있는 출정 병사 수: 살림 reserve_days 일분을 남기고, 출정 비용과 AI_CAMPAIGN_DAYS 일 군량까지 셈 (2026-12-23)
+static func affordable(world: World, city_id: int, reserve_days: float) -> int:
+	var spare := 0.0
+	for c in Commandery.group(world, city_id):
+		spare += world.cities[c].food - FoodRelief.daily_need(world.cities[c]) * reserve_days
 	var each := _food_per_soldier() + GameConfig.AI_CAMPAIGN_DAYS * GameConfig.MARCH_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY
 	return maxi(int(spare / each), 0)
 
@@ -210,16 +231,24 @@ static func _food_per_soldier() -> float:
 
 
 ## 이 도시를 노릴 수 있는 적의 힘: 이웃 다른 세력 도시 병사 × AI_NEIGHBOR_THREAT_SHARE + 이 도시로 오는 적군
+## 군을 현으로 나눈 곳은 묶음(Commandery.group) 단위로 봄: 내 현들과 맞닿은 적 묶음의 병사를 한 번씩만 셈 (2026-12-23)
 static func threat_to(world: World, city_id: int) -> float:
 	var city := world.cities[city_id]
 	var t := 0.0
-	for n in city.neighbors:
-		var other := world.cities[n]
-		# 동맹의 국경은 위협으로 보지 않음 → 그 도시 병력을 다른 전선에 씀 (Phase 4-⑥)
-		if not world.diplomacy.friendly(other.realm, city.realm) and other.realm != RealmData.NONE:
-			t += Intel.believed_soldiers(world, city.realm, n) * GameConfig.AI_NEIGHBOR_THREAT_SHARE
+	var mine := Commandery.group(world, city_id)
+	var counted := {}
+	for c in mine:
+		for n in world.cities[c].neighbors:
+			var other := world.cities[n]
+			# 동맹의 국경은 위협으로 보지 않음 → 그 도시 병력을 다른 전선에 씀 (Phase 4-⑥)
+			if world.diplomacy.friendly(other.realm, city.realm) or other.realm == RealmData.NONE:
+				continue
+			for e in Commandery.group(world, n):
+				if not counted.has(e):
+					counted[e] = true
+					t += Intel.believed_soldiers(world, city.realm, e) * GameConfig.AI_NEIGHBOR_THREAT_SHARE
 	for a in world.war.armies:
-		if not world.diplomacy.friendly(a.realm, city.realm) and a.mission == Army.Mission.ATTACK and a.target_city == city_id \
+		if not world.diplomacy.friendly(a.realm, city.realm) and a.mission == Army.Mission.ATTACK and mine.has(a.target_city) \
 				and Intel.sees_threat(world, city.realm, a):  # 알아챈 적군만
 			t += a.alive_count()
 	return t

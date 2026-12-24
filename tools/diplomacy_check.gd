@@ -49,7 +49,7 @@ func _logged(world: World, word: String) -> bool:
 
 
 func _new_world() -> Array:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	world.player_realm = ME
 	var sim := Simulation.new(world)
 	sim.add_system(LifecycleSystem.new())

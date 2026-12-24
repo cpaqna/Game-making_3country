@@ -123,7 +123,7 @@ static func vacate(world: World, city: CityData, reason: String) -> void:
 	var name := world.store.names[city.governor]
 	city.governor = NO_ID
 	Registry.refresh(world, city)
-	if reason != "" and city.realm == world.player_realm:
+	if reason != "" and city.realm == world.player_realm and not is_auto_city(world, city):
 		FoodRelief.alert(world, city, "governor", "%s 태수 %s: %s. 새 태수를 임명해 주세요" % [city.name, name, reason], 0)
 
 
@@ -147,10 +147,25 @@ static func is_auto(world: World, realm_id: int) -> bool:
 	return realm_id >= 0 and (realm_id != world.player_realm or world.realms[realm_id].auto_governor)
 
 
+## 저절로 임명하는 성인지: 플레이어도 군치소의 태수만 직접 고르고, 딸린 현의 현령은 저절로 채워짐 (2026-12-23)
+static func is_auto_city(world: World, city: CityData) -> bool:
+	return is_auto(world, city.realm) or (city.realm >= 0 and is_county(city))
+
+
+## 치소가 아닌 현인지 (다스리는 사람이 태수가 아니라 현령)
+static func is_county(city: CityData) -> bool:
+	return city.seat >= 0 and city.seat != city.id
+
+
+## 그 성을 다스리는 자리 이름
+static func title(city: CityData) -> String:
+	return "현령" if is_county(city) else "태수"
+
+
 static func monthly(world: World) -> void:
 	var review := world.get_month() == 1
 	for city in world.cities:
-		if city.realm == world.player_realm and city.realm >= 0 and city.governor == NO_ID and not is_auto(world, city.realm) \
+		if city.realm == world.player_realm and city.realm >= 0 and city.governor == NO_ID and not is_auto_city(world, city) \
 				and head(world, city) == NO_ID:
 			FoodRelief.alert(world, city, "governor", "%s에 태수가 없습니다. 태수를 임명해 주세요" % city.name)
 	_fill(world, review, false)
@@ -166,7 +181,7 @@ static func init(world: World) -> void:
 static func _fill(world: World, review: bool, everyone: bool) -> void:
 	var missing := {}  # 세력 → 그 성에 마땅한 사람이 없는 성들
 	for city in world.cities:
-		if city.realm < 0 or not (everyone or is_auto(world, city.realm)):
+		if city.realm < 0 or not (everyone or is_auto_city(world, city)):
 			continue
 		if city.governor != NO_ID and not review:
 			continue

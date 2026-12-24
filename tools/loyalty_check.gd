@@ -16,7 +16,7 @@ var _failed := 0
 
 
 func _init() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	_check_start(world)
 	_check_capture(world)
 	_check_council(world)

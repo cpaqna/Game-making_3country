@@ -17,13 +17,20 @@ extends RefCounted
 const Role := PopulationStore.Role
 
 
-## 이 성을 지키러 나설 민병 수 (병사가 있는 주인 있는 성, 거의 빈 성은 0)
+## 이 성을 지키러 나설 민병 수 (병사가 있는 주인 있는 성, 거의 빈 성은 0).
+## 현(CityData.seat ≥ 0)은 상비병이 몇십 명뿐이라, 병사가 민병 수보다 적으면 모자란 만큼 백성이 거듦 (2026-12-23)
 static func count(city: CityData) -> int:
-	if city.realm != RealmData.NONE and int(city.census.get("soldiers", 0)) > 0:
-		return 0
+	return _count(city, float(city.census.get("soldiers", 0)))
+
+
+## 병사가 soldiers 명이라고 볼 때의 민병 수
+static func _count(city: CityData, soldiers: float) -> int:
 	if int(city.census.get("population", 0)) < GameConfig.MILITIA_MIN_POPULATION:
 		return 0
-	return int(int(city.census.get("farmers", 0)) * GameConfig.MILITIA_SHARE)
+	var full := int(int(city.census.get("farmers", 0)) * GameConfig.MILITIA_SHARE)
+	if city.realm == RealmData.NONE or soldiers <= 0.0:
+		return full
+	return maxi(full - ceili(soldiers), 0) if city.seat >= 0 else 0
 
 
 ## 성을 지키는 사람 수 (병사 + 민병)
@@ -39,11 +46,7 @@ static func defense_power(city: CityData) -> float:
 ## AI 가 어림하는 수비 힘에 더할 민병 몫: 병사가 있다고 믿는 주인 있는 성은 0.
 ## 민병은 인구(누구나 아는 정도)로 정해지니 정보망 밖이라도 셈
 static func believed_extra(city: CityData, believed_soldiers: float) -> float:
-	if city.realm != RealmData.NONE and believed_soldiers > 0.0:
-		return 0.0
-	if int(city.census.get("population", 0)) < GameConfig.MILITIA_MIN_POPULATION:
-		return 0.0
-	return int(city.census.get("farmers", 0)) * GameConfig.MILITIA_SHARE * GameConfig.MILITIA_STRENGTH
+	return _count(city, believed_soldiers) * GameConfig.MILITIA_STRENGTH
 
 
 ## 병사 없이 민병만 지키는 성이 이 군대(army_count 명) 앞에서 싸우지 않고 항복하는지

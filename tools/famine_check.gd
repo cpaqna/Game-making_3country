@@ -108,7 +108,7 @@ func _check_famine() -> void:
 
 ## 전국 지도: 플레이어 성 식량이 바닥나면 같은 세력 성이 보내 줌 (길에서 10% 줄어듦), 포위된 성은 못 받음
 func _check_relief() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	EconomySystem.take_census(world)
 	var ids := Realms.cities_of(world, world.player_realm)
 	if ids.size() < 2:
@@ -146,7 +146,7 @@ func _check_relief() -> void:
 
 ## 징조 알림: 땅이 빠듯함, 식량이 줄고 있음, 같은 알림은 90일에 한 번
 func _check_alerts() -> void:
-	var world := World.create_new(190)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
 	EconomySystem.take_census(world)
 	var city := world.cities[Realms.cities_of(world, world.player_realm)[0]]
 	city.pop_cap = int(city.census.population / 0.97)

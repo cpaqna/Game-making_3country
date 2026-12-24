@@ -19,7 +19,7 @@ func _init() -> void:
 ## 여름 장마철에 비가 잦고 겨울엔 드묾, 비가 며칠 이어짐, 북쪽 겨울엔 눈
 func _check_seasons() -> void:
 	print("[계절]")
-	var world := World.create_new(190)  # 전국 지도 (실제 위도)
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)  # 전국 지도 (실제 위도)
 	var wet_by_month := PackedInt32Array(); wet_by_month.resize(12)
 	var snow := 0
 	var after_wet := [0, 0]  # [어제 젖음, 그중 오늘도 젖음]
@@ -121,7 +121,7 @@ func _check_march() -> void:
 	print("[행군]")
 	var days := []
 	for w in [K.CLEAR, K.HEAVY_RAIN]:
-		var world := World.create_new(190)  # 전국 지도: 진류(0) → 제남(1)
+		var world := World.create_new(190, GameConfig.NO_COUNTIES)  # 전국 지도: 진류(0) → 제남(1)
 		EconomySystem.take_census(world)
 		var sim := Simulation.new(world)
 		sim.add_system(EconomySystem.new(world))

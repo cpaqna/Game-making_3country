@@ -22,6 +22,11 @@ var bandit_loot := 0.0  # 도적에게 빼앗긴 식량 누계
 ## 인접 도시 ID 목록 (길로 바로 이어진 곳. 유민 이동·행군). cities.json 의 roads 로 채움
 var neighbors: Array[int] = []
 
+## 이 성이 딸린 군의 치소(성 번호). 치소 자신은 제 번호. 군을 현으로 나누지 않은 성은 -1 (Commandery, 2026-12-23)
+var seat := -1
+## 한자 이름 (현만, 화면 표시용)
+var hanja := ""
+
 ## 주인 세력 ID (RealmData). -1 = 주인 없는 공백지. 도시를 빼앗기면 이 값만 바뀜
 var realm := RealmData.NONE
 ## 전국 지도 위 위치 (지도 좌표, 1칸 = 1.4km. cities.json 의 pos = 실제 경위도 lonlat 을 바꾼 값)

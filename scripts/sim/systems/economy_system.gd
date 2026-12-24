@@ -43,9 +43,11 @@ func on_month_start(world: World) -> void:
 func on_city_month(world: World, city_ids: PackedInt32Array) -> void:
 	_apply_month_end(world, city_ids)
 	var due := world.pick_cities(city_ids)
+	# 한 군의 현들은 병사를 성인 수에 맞게 나눠 가짐 (Commandery, 2026-12-23)
+	Commandery.spread_due(world, city_ids)
 	# 사망·성인 발현으로 직업 인원이 목표에서 꽤 벗어난 도시만 다시 맞춤 (매번 하면 느림)
 	for city in due:
-		if RoleAllocator.needs_rebalance(city):
+		if RoleAllocator.needs_rebalance(world, city):
 			RoleAllocator.rebalance_city(world, city.id)
 	take_census(world, city_ids)
 	# 학당: 교화도가 목표치 쪽으로 한 달 치만큼 움직임
