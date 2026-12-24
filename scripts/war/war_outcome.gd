@@ -172,17 +172,17 @@ static func enter_city(world: World, army: Army, city_id: int, stay: bool = fals
 ## 갈 곳이 포위된 성뿐이면 -1 (그 자리에서 흩어짐)
 static func fallback_city(world: World, army: Army, from: int) -> int:
 	if world.cities[army.home_city].realm == army.realm and world.war.blockade_at(army.home_city) == null \
-			and not Realms.find_path(world, from, army.home_city).is_empty():
+			and Realms.route_days(world, from, army.home_city) >= 0:
 		return army.home_city
 	var best := -1
 	var best_days := 1 << 30
 	for c in Realms.cities_of(world, army.realm):
 		if world.war.blockade_at(c) != null:
 			continue
-		var p := Realms.find_path(world, from, c)
-		if not p.is_empty() and Realms.path_days(world, p) < best_days:
+		var days := Realms.route_days(world, from, c)
+		if days >= 0 and days < best_days:
 			best = c
-			best_days = Realms.path_days(world, p)
+			best_days = days
 	return best
 
 

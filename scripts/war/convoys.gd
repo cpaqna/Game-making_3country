@@ -36,10 +36,11 @@ static func order_convoys(world: World) -> void:
 static func lead_days(world: World, army: Army) -> float:
 	var best := float(GameConfig.SUPPLY_LEAD_MAX_DAYS)
 	var to := army.anchor_city()
+	# 성마다 따로 길을 찾지 않고, 목적지에서 거꾸로 한 번만 퍼져 나가며 잼 (내 땅만 지나는 일수는 어느 쪽에서 재도 같음, 2026-12-24)
+	var days := world.routes.days_within(world, to, army.realm)
 	for c in Realms.cities_of(world, army.realm):
-		var p := Realms.find_path(world, c, to, army.realm)
-		if not p.is_empty():
-			best = minf(best, Realms.path_days(world, p) / GameConfig.CART_SPEED_FACTOR)
+		if days[c] < RouteFinder.FAR:
+			best = minf(best, days[c] / GameConfig.CART_SPEED_FACTOR)
 	return best
 
 
@@ -73,8 +74,16 @@ static func _dispatch(world: World, realm: int, ends: Array[int], depot: Depot, 
 	var src := -1
 	var path: Array[int] = []
 	var best := INF
+	var reach: Array[PackedInt32Array] = []  # 끝점마다 내 땅만 지나 닿는 일수 (거꾸로 한 번에 잼)
+	for e in ends:
+		reach.append(world.routes.days_within(world, e, realm))
 	for c in Realms.cities_of(world, realm):
-		for e in ends:
+		for i in ends.size():
+			var e := ends[i]
+			# 배가 있으면 배 속도로 가도 지금까지 찾은 가장 빠른 길보다 못한 성은 길을 찾아볼 것도 없음 (2026-12-24 속도 개선)
+			var fastest := GameConfig.BOAT_SPEED_FACTOR if world.cities[c].boats > 0 else GameConfig.CART_SPEED_FACTOR
+			if reach[i][c] >= RouteFinder.FAR or reach[i][c] / fastest >= best:
+				continue
 			var p := Realms.find_path(world, c, e, realm)
 			if p.is_empty():
 				continue
