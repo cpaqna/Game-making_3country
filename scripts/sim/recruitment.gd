@@ -31,8 +31,11 @@ static func draft_share(city: CityData) -> float:
 	return city.registered + (1.0 - city.registered) * GameConfig.PAY_VOLUNTEER_SHARE * bounty(city)
 
 
-## 병사가 성인의 이 비율을 넘으면 백성이 떠나기 시작함
+## 병사가 성인의 이 비율을 넘으면 백성이 떠나기 시작함. 다른 군에서 군량을 날라 오는 곳(군량 모으기)의 주둔군은
+## 그 고장에서 뽑고 먹이는 병사가 아니므로 부담으로 보지 않음
 static func flight_ratio(city: CityData) -> float:
+	if PopulationPolicy.is_on(city, "stockpile"):
+		return 1.0
 	return GameConfig.FLIGHT_SOLDIER_RATIO + GameConfig.PAY_FLIGHT_EASE * bounty(city)
 
 
@@ -74,6 +77,32 @@ static func enlist(world: World, city: CityData) -> int:
 	city.census.adults += n
 	city.count("enlisted", n)
 	return n
+
+
+## 출신 성마다 지금 병사인 사람 수를 셈 (고향을 떠나 다른 성을 지키거나 출정 중인 사람도 고향에 셈)
+static func count_origins(world: World) -> void:
+	var n := PackedInt32Array()
+	n.resize(world.cities.size())
+	var store := world.store
+	var alive := store.alive
+	var role := store.role
+	var home := store.home_city
+	for id in store.special_ids():
+		if alive[id] == 1 and role[id] == Role.SOLDIER:
+			n[home[id]] += 1
+	world.soldier_origins = n
+
+
+## 묶음의 고장이 더 뽑아도 되는 병사 수: 그 고장 사람 중 병사가 (남은 성인 + 병사로 나가 있는 사람)의 AI_SOLDIER_MAX 를 넘지 않을 만큼.
+## (2026-12-24: 부유한 성도가 병사를 뽑는 족족 국경으로 보내고 또 뽑아, 몇 년 만에 젊은 남자가 바닥나던 문제)
+static func draftable(world: World, base_id: int) -> int:
+	if world.soldier_origins.size() != world.cities.size():
+		count_origins(world)
+	var out := 0
+	for c in Commandery.group(world, base_id):
+		out += world.soldier_origins[c]
+	var away := maxi(out - Commandery.soldiers(world, base_id), 0)
+	return maxi(int(GameConfig.AI_SOLDIER_MAX * (Commandery.adults(world, base_id) + away)) - out, 0)
 
 
 ## 세력이 평소보다 병사를 얼마나 더 모아 두었는지 (0~1). AI 가 모은 병사를 놀리지 않고 출정하도록 (재력은 병사를 모으는 동안 줄어드므로 따로 봄)

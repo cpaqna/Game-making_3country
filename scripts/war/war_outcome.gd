@@ -108,7 +108,7 @@ static func _leave_garrison(world: World, army: Army, city_id: int) -> bool:
 	var city := world.cities[city_id]
 	if city.seat < 0 or army.home_city == city_id:
 		return false
-	var keep := maxi(roundi(city.census.adults * GameConfig.COUNTY_GARRISON_SHARE), GameConfig.UNIT_SIZE)
+	var keep := clampi(roundi(city.census.adults * GameConfig.COUNTY_GARRISON_SHARE), GameConfig.UNIT_SIZE, GameConfig.COUNTY_GARRISON_MAX)
 	var stay: Array[BattleUnit] = []
 	var n := 0
 	for i in range(army.units.size() - 1, -1, -1):  # 뒤쪽 백인단부터 (앞쪽은 기병·정예)
@@ -169,6 +169,7 @@ static func enter_city(world: World, army: Army, city_id: int, stay: bool = fals
 	army.state = Army.State.DONE
 	# 사람이 옮겨졌으니 이 성과 짐꾼이 돌아간 성의 인구 조사를 다시 함 (다른 성은 제 결산일에)
 	EconomySystem.take_census(world, PackedInt32Array(touched.keys()))
+	AiDeploy.on_arrival(world, city_id)
 
 
 ## 진 군대가 물러날 도시: 고향이 아직 내 것이면 고향, 아니면 길로 갈 수 있는 가장 가까운 내 도시 (없으면 -1)

@@ -38,11 +38,15 @@ static func _plan_soldiers(world: World, realm: RealmData, city: CityData) -> vo
 	var wealth := Recruitment.wealth(world, Commandery.group(world, city.id))
 	soldier += wealth * GameConfig.AI_SOLDIER_WEALTH_BONUS
 	Recruitment.set_pay(world, city.id, 1.0 + wealth * (GameConfig.SOLDIER_PAY_MAX - 1.0))
+	if adults > 0:  # 고장 사람을 너무 많이 뽑아 농사지을 사람이 없어지지 않게
+		soldier = minf(soldier, float(have + Recruitment.draftable(world, city.id)) / adults)
 	if city.food_reserve_days() < GameConfig.AI_FOOD_LOW_DAYS:
 		soldier -= GameConfig.AI_SOLDIER_FAMINE_CUT
 	# 국경 성은 AiDeploy 가 안쪽 성에서 옮겨 온 병사를 백성으로 돌려보내지 않음 (2026-12-21: 옮겨 온 병사가 목표 비율을 넘어
 	# 다음 인구 조사 때 백성이 되고 안쪽 성은 또 뽑아 보내, 큰 세력의 병력이 국경에 모이지 않던 문제)
-	if AiDeploy.is_frontier(world, city.id) and adults > 0:
+	# 안쪽 성도 비축이 넉넉하면 와 있는 병사를 풀지 않음 (2026-12-24: 국경이 넓어져 안쪽이 된 성에서 병사가 그대로 백성이 되던 문제.
+	# 다음 달에 AiDeploy 가 새 국경으로 옮김)
+	if adults > 0 and (AiDeploy.is_frontier(world, city.id) or city.food_reserve_days() > GameConfig.AI_HOLD_RESERVE_DAYS):
 		soldier = maxf(soldier, float(have) / adults * GameConfig.AI_FRONTIER_HOLD_MARGIN)
-	soldier = clampf(soldier, GameConfig.AI_SOLDIER_MIN, GameConfig.AI_SOLDIER_MAX)
+	soldier = clampf(soldier, GameConfig.AI_SOLDIER_MIN, AiDeploy.max_share(world, realm, city.id))
 	Commandery.set_soldier_target(world, city.id, snappedf(soldier, 0.001))

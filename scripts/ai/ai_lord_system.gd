@@ -25,6 +25,7 @@ func on_day(world: World) -> void:
 
 ## 모든 AI 세력이 한 번씩 생각함 (검사 도구에서도 부름)
 static func think_all(world: World) -> void:
+	Recruitment.count_origins(world)  # 고장마다 병사로 나간 사람 수 (2026-12-24)
 	AiStrategy.update_wisdom(world)  # 세력 지력 (장기 판단, 2026-12-21)
 	for realm in world.realms:
 		if realm.id == world.player_realm:

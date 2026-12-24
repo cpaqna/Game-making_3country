@@ -26,6 +26,8 @@ var groups := CommanderyGroups.new()
 var routes := RouteFinder.new()
 ## 구휼 소문이 퍼진 곳 (매달 1일에 다시 셈, 비어 있으면 구휼하는 성이 없음. RefugeeRelief)
 var relief_call := {}
+## 출신 성마다 지금 병사인 사람 수 (어디에 있든. AI 가 매달 생각하기 전에 셈, Recruitment.count_origins)
+var soldier_origins := PackedInt32Array()
 ## 플레이어가 맡은 세력 ID (내정·출정 창에는 이 세력 도시만 나옴)
 var player_realm := 0
 ## 움직이는 군대와 벌어지는 전투 (Phase 4-③)

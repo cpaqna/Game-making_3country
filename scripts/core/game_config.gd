@@ -790,6 +790,8 @@ const AI_RICH_DAYS := 300.0
 const AI_RICH_SPAN_DAYS := 1080.0
 const AI_SOLDIER_WEALTH_BONUS := 0.10
 const AI_WAR_WEALTH_WILL := 0.4
+const AI_HOLD_RESERVE_DAYS := 180.0  # 안쪽 성도 비축이 이보다 넉넉하면 와 있는 병사를 백성으로 풀지 않음
+const AI_STAGE_SOLDIER_MAX := 0.5  # 출정을 준비하는 성에 머물 수 있는 병사 비율 (뒤쪽에서 군량을 대므로 AI_SOLDIER_MAX 보다 높음)
 const AI_READY_EXTRA := 0.5  # 평소보다 병사가 이 비율만큼 더 많으면 출정 준비가 다 된 것으로 봄
 const AI_RELIEF_POLICY_WEALTH := 0.15
 ## 구휼로 부를 사람 자리: 인구 한계나 병사 목표가 지금보다 이 비율 넘게 남아야 함
@@ -1413,6 +1415,8 @@ const SPREAD_TOLERANCE := 0.1
 const SPREAD_MIN_MOVE := 5
 ## 현을 점령한 군대가 남기는 수비대 (그 현 성인 중 비율, 최소 백인단 하나). 나머지는 고향으로 돌아감
 const COUNTY_GARRISON_SHARE := 0.3
+## 큰 현이라도 이보다 많이 남기지는 않음 (2026-12-24: 외진 큰 현 하나에 원정군이 통째로 눌러앉던 문제)
+const COUNTY_GARRISON_MAX := 400
 ## AI 출정 판단: 치려는 현과 같은 군에 있는 적 병사 중 이만큼은 모여서 구하러 온다고 봄
 const AI_SIBLING_HELP_SHARE := 0.5
 ## AI "큰 먹잇감" 인구 기준 (AI_PRIZE_POPULATION)을 현에 쓸 때의 값 (군치소쯤 되는 현)
