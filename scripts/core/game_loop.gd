@@ -42,6 +42,7 @@ func _register_systems() -> void:
 	simulation.add_system(MigrationSystem.new())  # 유민 발생·이동·정착 (경제 결산 결과를 보고 판단)
 	simulation.add_system(BanditSystem.new())     # 도적: 치안 하락·노략·토벌·귀순 (패잔병이 도적이 됨)
 	simulation.add_system(TalentSystem.new())     # 인재: 과거(해마다 3월)·공적 승진·특채
+	simulation.add_system(GovernorSystem.new())   # 태수: 빈자리 확인(매일)·AI 임명(매달)·고과(1월)
 	simulation.add_system(ConstructionSystem.new())  # 백성 노역으로 방어건물 공사 진행
 	simulation.add_system(DiplomacySystem.new())  # 외교: 동맹 기한·신의 회복·포로 명단 (매달)
 	simulation.add_system(AiLordSystem.new())     # AI 군주: 매달 내정·건설·출정 판단

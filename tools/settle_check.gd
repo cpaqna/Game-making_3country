@@ -86,6 +86,9 @@ func _check_census(world: World) -> void:
 	for k in some.size():
 		var full: Dictionary = world.cities[some[k]].census
 		for key in full:
+			if key == "official_ids":  # 숫자가 아니라 문관 명단
+				same = same and full[key] == part[k][key]
+				continue
 			if absf(float(full[key]) - float(part[k][key])) > 0.01:
 				same = false
 				print("    다름: ", world.cities[some[k]].name, " ", key, " ", part[k][key], " / ", full[key])

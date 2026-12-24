@@ -6,6 +6,7 @@ extends RefCounted
 ##   - 후보: 내 도시와 길로 바로 이어진 다른 세력(또는 공백지) 도시
 ##   - 가까운 내 성부터 최대 AI_ATTACK_MAX_CITIES 곳의 병력을 모아 함께 보냄 (비슷한 때 닿는 성만, 2026-12-20)
 ##   - 보낼 병력 = 출발 도시 병사 × (1 - 남길 비율). 위협받는 도시는 더 많이 남김
+##     성 살림 AI_WAR_RESERVE_DAYS 일분을 남기고 감당할 만큼만 (affordable, 2026-12-23)
 ##     단 치중대 수레·식량으로 꾸릴 수 있는 만큼만, 수송대가 닿지 못할 만큼 먼 곳은 후보에서 뺌 (Supply.reach_count)
 ##   - 수비 힘 = 목표 도시 병사(아는 만큼: Intel.believed_soldiers) × AiStrategy.defense_factor (지력 낮으면 AI_NAIVE_DEFENSE_FACTOR, 높으면 포위전을 알아 AI_BLOCKADE_DEFENSE_FACTOR)
 ##   - 보낼 병력 ÷ 수비 힘 이 (기준 - 호전성 × 감소폭) 이상이어야 출정
@@ -30,7 +31,7 @@ static func plan(world: World, realm: RealmData) -> void:
 			continue
 		var city := world.cities[src]
 		var keep := GameConfig.AI_GARRISON_KEEP_THREAT if threat_to(world, src) > city.census.soldiers else GameConfig.AI_GARRISON_KEEP
-		var count := mini(int(city.census.soldiers * (1.0 - keep)), int(city.food * GameConfig.AI_DISPATCH_FOOD_SHARE / _food_per_soldier()))
+		var count := mini(int(city.census.soldiers * (1.0 - keep)), affordable(city, GameConfig.AI_WAR_RESERVE_DAYS))
 		count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 		if count >= GameConfig.EXPEDITION_STEP:
 			spare[src] = count
@@ -193,6 +194,13 @@ static func _total(plan: Array) -> int:
 	for item in plan:
 		t += item[1]
 	return t
+
+
+## 이 성 비축으로 감당할 수 있는 출정 병사 수: 살림 reserve_days 일분을 남기고, 출정 비용과 AI_CAMPAIGN_DAYS 일 군량까지 셈 (2026-12-23)
+static func affordable(city: CityData, reserve_days: float) -> int:
+	var spare := city.food - FoodRelief.daily_need(city) * reserve_days
+	var each := _food_per_soldier() + GameConfig.AI_CAMPAIGN_DAYS * GameConfig.MARCH_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY
+	return maxi(int(spare / each), 0)
 
 
 ## AI 출정 병사 1명당 드는 출정 비용 식량 (기병·궁병 섞는 비율로 어림)

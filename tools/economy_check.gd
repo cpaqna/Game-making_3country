@@ -32,6 +32,7 @@ func _check_role_targets() -> void:
 	var world: World = _new_sim()[0]
 	var city := world.cities[0]
 	var before: int = city.census.soldiers
+	city.registered = 1.0  # 호구 장부가 완전할 때 (장부율이 낮으면 덜 뽑힘은 governor_check)
 	RoleAllocator.set_target(world, 0, "soldier", 0.20)
 	var after: int = city.census.soldiers
 	var target := int(round(0.20 * city.census.adults))

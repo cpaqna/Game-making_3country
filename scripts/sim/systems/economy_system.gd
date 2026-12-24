@@ -51,6 +51,7 @@ func on_city_month(world: World, city_ids: PackedInt32Array) -> void:
 	# 학당: 교화도가 목표치 쪽으로 한 달 치만큼 움직임
 	for city in due:
 		Facilities.drift_education(city)
+		Registry.drift(city)  # 호구 장부: 문관의 일솜씨가 정한 목표 쪽으로 한 달 치만큼
 
 
 func on_day(world: World) -> void:
@@ -96,7 +97,7 @@ static func take_census(world: World, city_ids: PackedInt32Array = PackedInt32Ar
 	var soldiers := PackedInt32Array(); soldiers.resize(n_cities)
 	var officers := PackedInt32Array(); officers.resize(n_cities)
 	var officials := PackedInt32Array(); officials.resize(n_cities)
-	var official_admin := PackedFloat64Array(); official_admin.resize(n_cities)
+	var official_ids := {}  # 성 번호 → 그 성 문관들의 ID (Registry·Governors 가 씀)
 	var refugees := PackedInt32Array(); refugees.resize(n_cities)
 	var farmers := PackedInt32Array(); farmers.resize(n_cities)
 	var corvee := PackedInt32Array(); corvee.resize(n_cities)
@@ -112,7 +113,6 @@ static func take_census(world: World, city_ids: PackedInt32Array = PackedInt32Ar
 	var birth := store.birth_day
 	var farm_power := PackedFloat64Array(); farm_power.resize(n_cities)
 	var porters := PackedInt32Array(); porters.resize(n_cities)
-	var admin := store.admin
 
 	var alive := store.alive
 	var city_of := store.city_id
@@ -168,20 +168,23 @@ static func take_census(world: World, city_ids: PackedInt32Array = PackedInt32Ar
 				officers[c] += 1  # 무관 (백부장 이상)
 		elif r == Role.OFFICIAL:
 			officials[c] += 1  # 문관
-			official_admin[c] += admin[id] * eff
+			if not official_ids.has(c):
+				official_ids[c] = []
+			official_ids[c].append(id)
 
 	var share := corvee_share(world)
 	for city in world.pick_cities(city_ids):
 		var i := city.id
 		city.census = {"population": population[i], "adults": adults[i],
 				"farm_full": farm_power[i], "farm_of_corvee": farm_of_corvee[i], "farmers": farmers[i],
-				"soldiers": soldiers[i], "officers": officers[i], "officials": officials[i], "official_admin": official_admin[i],
+				"soldiers": soldiers[i], "officers": officers[i], "officials": officials[i], "official_ids": PackedInt32Array(official_ids.get(i, [])),
 				"refugees": refugees[i], "porters_out": porters[i], "corvee_men": corvee[i], "labor_full": labor_full[i],
 				"soldier_might": soldier_might[i] / maxi(soldiers[i], 1), "soldier_morale": soldier_morale[i] / maxi(soldiers[i], 1)}
 		apply_corvee(city, share)
 		# 인원이 바뀌었으니 농지 가동률과 주거 과밀도, 인구 한계도 다시 계산
 		Facilities.refresh(city)
 		NaturalGrowth.update_pop_cap(city)
+		Registry.refresh(world, city)  # 문관이 하는 일: 목표 장부율과 빼돌리는 세금 (2026-12-23)
 
 
 # ─────────────────────────────────────────────

@@ -58,6 +58,9 @@ func rebuild() -> void:
 			var value := Label.new()
 			value.custom_minimum_size.x = 130
 			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			if key == "soldier":
+				value.tooltip_text = "병사는 호구 장부에 오른 백성에게서만 새로 뽑습니다. 장부율이 낮으면 정한 비율보다 적게 모입니다 (태수 창)"
+				value.mouse_filter = Control.MOUSE_FILTER_PASS
 			cell.add_child(value)
 			cell.add_child(_small_button("+", _on_change.bind(city.id, key, float(KEY_STEPS[key]))))
 			add_child(cell)

@@ -113,7 +113,7 @@ func _check_pasture() -> void:
 		"목자 %d명" % f.herders)
 	sim.step_day()
 	var d: Dictionary = north.daily
-	_expect("목축 소출은 세금 없이 백성 몫", float(d.pasture) > 0.0 and is_equal_approx(float(d.food_in), float(d.harvest) * north.tax_rate),
+	_expect("목축 소출은 세금 없이 백성 몫", float(d.pasture) > 0.0 and is_equal_approx(float(d.food_in), float(d.harvest) * north.tax_rate * Registry.collected_share(north)),
 		"하루 목축 %.0f · 세금 %.0f" % [d.pasture, d.food_in])
 	var cap0 := north.pop_cap
 	north.pasture_limit = 0

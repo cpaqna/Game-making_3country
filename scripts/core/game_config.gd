@@ -177,6 +177,9 @@ const START_OFFICIAL_SHARE := 0.005
 const SOLDIER_PAY_FOOD_PER_DAY := 0.3
 const OFFICIAL_PAY_FOOD_PER_DAY := 1.5
 
+## 새 게임의 군주 비축 (사용자 결정 2026-12-23: 7년치 넘던 것을 1~2년치로). 병사·문관·말이 하루 먹는 양과 봉록 × 이 날 수
+const START_LORD_FOOD_DAYS := 540.0
+
 ## 직업을 바꾼 뒤 적응 기간(일). 이 기간에는 생산량이 ADAPTING_EFFICIENCY 배
 const ROLE_ADAPT_DAYS := 60
 const ADAPTING_EFFICIENCY := 0.5
@@ -232,10 +235,12 @@ const ATTRACT_HUNGER_PENALTY := 50.0
 ## 지금 도시보다 매력도가 이만큼 이상 높아야 옮겨 감
 const MOVE_ATTRACT_MARGIN := 5.0
 
-## 정착 조건과 확률: 치안·식량이 이 이상인 도시에서 한 달에 SETTLE_MONTHLY_RATE 확률로 농민이 됨
+## 정착 조건과 확률: 치안(= 백성 곡식 일수)이 이 이상인 도시에서 한 달에 SETTLE_MONTHLY_RATE 확률로 농민이 됨
+## (군주 비축은 보지 않음, 2026-12-23: 백성은 군주 비축으로 먹지 않는데도 비축이 비면 유민이 영영 정착 못 하던 문제)
 const SETTLE_SECURITY_MIN := 45.0
-const SETTLE_FOOD_DAYS_MIN := 60.0
 const SETTLE_MONTHLY_RATE := 0.25
+## 치안이 SETTLE_SECURITY_MIN 아래이거나 백성이 굶는 성에서 정착 확률에 곱함 (빈 땅에 농사를 지어야 굶주림이 풀림)
+const SETTLE_UNREST_MULT := 0.5
 ## 교화도 100이면 정착 확률이 이만큼 배가 됨
 const SETTLE_EDUCATION_MULTIPLIER := 2.0
 
@@ -747,6 +752,11 @@ const AI_ATTACK_RATIO_BASE := 1.3
 const AI_ATTACK_RATIO_AGGRESSION := 0.6
 ## 이웃 적 도시 병사 중 이만큼을 "우리 도시를 노리는 위협"으로 봄
 const AI_NEIGHBOR_THREAT_SHARE := 0.5
+## 출정 살림 (2026-12-23: 시작 비축을 1~2년치로 줄이자 AI 가 창고를 다 쏟아 출정해 나라가 굶던 문제).
+## 비축에서 이 일수만큼은 성 살림으로 남기고(구원군은 급하니 덜 남김), 나머지로 AI_CAMPAIGN_DAYS 동안 먹일 수 있는 만큼만 보냄
+const AI_WAR_RESERVE_DAYS := 90.0
+const AI_RELIEF_RESERVE_DAYS := 45.0
+const AI_CAMPAIGN_DAYS := 60.0
 ## 병사 비율 = 처음 비율 + 호전성 × AI_SOLDIER_AGGRESSION_BONUS (+ 위협받으면 AI_SOLDIER_THREAT_BONUS, 식량이 모자라면 - AI_SOLDIER_FAMINE_CUT)
 const AI_SOLDIER_AGGRESSION_BONUS := 0.06
 const AI_SOLDIER_THREAT_BONUS := 0.04
@@ -1156,6 +1166,22 @@ const PATRON_KEEP_SCORE := 20.0          # 빼앗은 성의 남은 관리를 계
 const PATRON_PROMOTE_FLATTERY_REF := 40.0  # 용인술 낮은 군주가 공적 찬 사람을 올려 줄 때: 아첨 이만큼이면 반드시
 const PATRON_FLATTERER_RECOMMEND := 0.6  # 특채가 아첨꾼에게 갈 확률 = (1 - 용인) × 이 값
 const PATRON_FLATTERER_MIN := 30.0       # 특채로 뽑힐 만한 아첨꾼의 아첨 하한
+## 태수 (사용자 결정 2026-12-23: 성마다 태수만 직접 임명하고 나머지 문관은 저절로 일함, 태수의 용인술이 중요. Governors)
+const GOVERNOR_VACANT_JUDGMENT := 0.5     # 태수가 없는 성의 용인 = 멀리 있는 군주의 용인 × 이 값 (군주가 그 성에 있으면 직접 다스려 그대로)
+const GOVERNOR_REVIEW_MARGIN := 15.0      # AI(와 태수 맡기기): 해마다 1월, 기용 점수가 지금 태수보다 이만큼 높은 사람이 그 성에 있으면 바꿈
+const GOVERNOR_FAR_PENALTY := 0.5         # AI 가 다른 성에서 태수를 데려올 때 행군 하루마다 깎는 점수
+const GOVERNOR_LIST_COUNT := 40           # 태수 창에 보이는 후보 수 (행정·용인 합이 높은 순)
+## 문관의 일 = 호구 조사와 세금 (Registry). 장부에 오른 백성에게서만 세금을 걷고 병사를 뽑음
+const REGISTRY_PEOPLE_PER_POST := 400     # 백성 이만큼마다 문관 자리(직무) 하나. 문관이 모자라면 빈자리는 일이 안 됨
+const REGISTRY_KEY_POST_SHARE := 0.2      # 자리 중 요직의 비율 (태수가 고른 순서대로 요직부터 앉음)
+const REGISTRY_KEY_WORK_SHARE := 0.5      # 문관이 하는 일 중 요직이 맡는 몫 → 태수가 요직에 누굴 앉히느냐가 중요
+const REGISTRY_GOVERNOR_SHARE := 0.25     # 성 전체 일 중 태수(또는 직접 다스리는 군주) 본인의 행정이 맡는 몫
+const REGISTRY_FULL_WORK := 50.0          # 평균 행정이 이만큼이면 장부율 100%
+const REGISTRY_MIN := 0.3                 # 문관이 하나도 없어도 남는 장부율 (성 안과 큰 마을)
+const REGISTRY_UP_PER_MONTH := 0.015      # 장부율이 한 달에 오르는 폭 (호구 조사는 오래 걸림)
+const REGISTRY_DOWN_PER_MONTH := 0.03     # 내리는 폭 (도망·누락은 금방 늘어남)
+const REGISTRY_HIDDEN_HOME_SHARE := 0.5   # 장부에서 빠진 백성이 안 낸 세금 중 백성 집에 남는 몫 (나머지는 숨겨 준 호족의 몫)
+const REGISTRY_GRAFT_PER_FLATTERY := 0.5  # 빼돌리는 세금 비율 = 맡은 일의 몫으로 평균한 아첨 ÷ 100 × 이 값
 ## 후계 (2026-12-22): 아들·형제가 없을 때 장수·문관 중 고르는 점수 = 계급 × 이 값 + 충성 + 통솔 + 모사
 const HEIR_RANK_WEIGHT := 40.0
 ## 주군이 다른 세력의 군주로 살아 있는데 남을 섬기고 있으면 한 달에 이 확률로 주군에게 떠남 (관우처럼, 1년 안에 약 70%)

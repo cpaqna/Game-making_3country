@@ -30,6 +30,8 @@ var expedition_panel: ExpeditionPanel
 ## 과거 창 (사용자 결정 2026-12-13: 후보 2배수 중 최종 급제자는 플레이어가 고름)
 var exam_window: PausingWindow
 var exam_panel: ExamPanel
+## 태수 창 (사용자 결정 2026-12-23: 태수만 직접 임명)
+var governor_window: GovernorWindow
 ## 마지막으로 저절로 띄운 과거 날 (같은 과거로 창을 다시 띄우지 않음)
 var _exam_shown_day := -1
 ## 백성의 보고 팝업 (지도 왼쪽 위)
@@ -73,6 +75,7 @@ func _build_ui() -> void:
 	top.add_child(time_bar)
 	time_bar.setup(game.time)
 	top.add_child(_make_button("내정 (창 열면 일시정지)", _on_admin_pressed))
+	top.add_child(_make_button("태수", func() -> void: governor_window.toggle_window()))
 	top.add_child(_make_button("출정", _on_expedition_pressed))
 	top.add_child(_make_button("과거", _on_exam_pressed))
 	top.add_child(_make_button("다시 생성", _on_regenerate_pressed))
@@ -168,6 +171,10 @@ func _build_ui() -> void:
 	expedition_panel.setup(game)
 	expedition_panel.dispatched.connect(_on_army_dispatched)
 	expedition_window.body.add_child(expedition_panel)
+
+	governor_window = GovernorWindow.new()
+	add_child(governor_window)
+	governor_window.build(game)
 
 	# 과거 창: 3월 과거 날 저절로 뜸 (닫아도 기한 안엔 [과거] 버튼으로 다시 열 수 있음)
 	exam_window = PausingWindow.new()

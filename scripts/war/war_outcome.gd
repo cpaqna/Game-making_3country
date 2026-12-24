@@ -87,7 +87,9 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 	if old_realm != RealmData.NONE and Realms.cities_of(world, old_realm).is_empty():
 		world.war.add_log(world, "%s 멸망 (마지막 도시 %s를 잃음)" % [old, city.name])
 	Loyalty.on_capture(world, city_id, old_realm, army.realm)  # 문관·장교가 옛 주인에게 가거나 은거하거나 남음 (2026-12-22)
+	Governors.vacate(world, city, "")  # 태수 자리는 새 주인이 다시 임명 (2026-12-23)
 	enter_city(world, army, city_id)
+	Registry.on_capture(city)  # 장부를 볼 문관이 떠난 만큼 장부율이 바로 떨어짐
 	FoodRelief.after_capture(world, city_id)  # 포위로 빈 창고를 새 주인이 곧바로 채움 (2026-12-20)
 
 

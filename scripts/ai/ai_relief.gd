@@ -43,7 +43,7 @@ static func _send(world: World, realm: RealmData, b: Blockade) -> bool:
 		var src := world.cities[c]
 		# 포위당한 성을 구하는 일은 급하니, 이웃의 위협이 있어도 평소 남길 비율(AI_GARRISON_KEEP)만 남김
 		var count := Supply.reach_count(world, c, b.city, int(src.census.soldiers * (1.0 - GameConfig.AI_GARRISON_KEEP)))
-		count = mini(count, int(src.food * GameConfig.AI_DISPATCH_FOOD_SHARE / _food_per_soldier()))
+		count = mini(count, AiWar.affordable(src, GameConfig.AI_RELIEF_RESERVE_DAYS))
 		count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 		if count < GameConfig.EXPEDITION_STEP:
 			continue
@@ -60,12 +60,6 @@ static func _send(world: World, realm: RealmData, b: Blockade) -> bool:
 			army.label = "%s %s 구원군" % [Realms.realm_name(world, realm.id), world.cities[item[0]].name]
 	world.war.add_log(world, "%s, 포위된 %s에 구원군 %d명을 보냄 (포위군 %d명)" % [realm.name, city.name, total, b.soldiers()])
 	return true
-
-
-## AI 출정 병사 1명당 드는 출정 식량 (기병·궁병 섞는 비율로 어림)
-static func _food_per_soldier() -> float:
-	return GameConfig.DISPATCH_FOOD_PER_SOLDIER + GameConfig.CAVALRY_FOOD_EXTRA * GameConfig.AI_CAVALRY_SHARE \
-			+ GameConfig.ARCHER_FOOD_EXTRA * GameConfig.AI_ARCHER_SHARE
 
 
 static func _army_out_from(world: World, city_id: int) -> bool:

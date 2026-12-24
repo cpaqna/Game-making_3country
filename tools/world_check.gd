@@ -135,13 +135,18 @@ func _check_year(world: World) -> void:
 	_expect("인구 ±5% 안", absf(world.store.alive_count - before) < before * 0.05)
 	# 함락된 성은 점령군·수송인이 몰려들어 땅이 모자라 기근이 들 수 있으므로 뺌 (사용자 결정 2026-12-12: 기근·유민)
 	var starving := PackedStringArray()
+	# 지금 포위당한 성도 뺌: 비축이 1~2년치로 줄어 오래 포위되면 창고가 비는 것이 규칙대로의 결과 (2026-12-23)
 	var captured := PackedStringArray()
+	var besieged := PackedStringArray()
 	for c in world.cities:
 		if c.realm != owners[c.id]:
 			captured.append("%s(굶어 죽음 %d)" % [c.name, c.last_year.starved])
+		elif c.blockaded:
+			besieged.append("%s(비축 %d)" % [c.name, c.food])
 		elif c.last_year.starved > 0 or c.food <= 0.0:
 			starving.append(c.name)
-	_expect("굶는 도시 없음 (함락된 성 빼고)", starving.is_empty(), ", ".join(starving) + "  함락: " + ", ".join(captured))
+	_expect("굶는 도시 없음 (함락·포위된 성 빼고)", starving.is_empty(),
+			", ".join(starving) + "  함락: " + ", ".join(captured) + "  포위: " + ", ".join(besieged))
 	game.free()
 
 
