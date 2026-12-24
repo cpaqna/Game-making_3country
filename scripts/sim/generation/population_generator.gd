@@ -96,6 +96,16 @@ static func give_base_stats(world: World, id: int) -> void:
 	var store := world.store
 	var rng := world.rng
 	roll_caps(world, id)
-	for stat in PopulationStore.Stat.values():
-		var ratio := rng.randf_range(GameConfig.START_STAT_RATIO_MIN, GameConfig.START_STAT_RATIO_MAX)
-		store.set_stat(id, stat, store.stat_cap(id, stat) * ratio)
+	# 처음 만들 때 수십만 번 부르므로 set_stat 대신 바로 넣음. 한계가 1~100 이라 0~100 을 벗어나지 않음 (2026-12-24)
+	var low := GameConfig.START_STAT_RATIO_MIN
+	var high := GameConfig.START_STAT_RATIO_MAX
+	var caps := store.stat_caps
+	var at := id * PopulationStore.STAT_COUNT
+	store.leadership[id] = caps[at] * rng.randf_range(low, high)
+	store.might[id] = caps[at + 1] * rng.randf_range(low, high)
+	store.politics[id] = caps[at + 2] * rng.randf_range(low, high)
+	store.admin[id] = caps[at + 3] * rng.randf_range(low, high)
+	store.farming[id] = caps[at + 4] * rng.randf_range(low, high)
+	store.labor[id] = caps[at + 5] * rng.randf_range(low, high)
+	store.judgment[id] = caps[at + 6] * rng.randf_range(low, high)
+	store.flattery[id] = caps[at + 7] * rng.randf_range(low, high)

@@ -31,8 +31,8 @@ func _expect(title: String, ok: bool, detail: String = "") -> void:
 
 func _check_data(world: World) -> void:
 	print("[현 자료]")
-	_expect("성 344곳 (현 336 + 나누지 않은 성 8)", world.cities.size() == 344, str(world.cities.size()))
-	_expect("총 인구 50만~58만", world.store.alive_count > 500000 and world.store.alive_count < 580000, str(world.store.alive_count))
+	_expect("성 999곳, 군 90개 (전국, 2026-12-24)", world.cities.size() == 999 and world.commanderies.size() == 90, str(world.cities.size()))
+	_expect("총 인구 95만~105만", world.store.alive_count > 950000 and world.store.alive_count < 1050000, str(world.store.alive_count))
 	# 같은 이름의 현은 화면에서 군 이름이 붙거나 한자가 붙어 구별됨
 	var names := {}
 	var twins := PackedStringArray()
@@ -52,13 +52,15 @@ func _check_data(world: World) -> void:
 				todo.append(nb)
 	_expect("모든 성이 길로 이어짐", seen.size() == world.cities.size(), "%d곳" % seen.size())
 	_expect("업과 제남은 주인 없이 시작 (사용자 결정)", world.cities[YE].realm == RealmData.NONE and world.cities[JENAM].realm == RealmData.NONE)
+	var undivided := world.cities.filter(func(c: CityData) -> bool: return c.seat < 0)
+	_expect("군을 나누지 않은 성이 남지 않음", undivided.is_empty(), "%d곳" % undivided.size())
 	# 군 인구를 현이 나눠 가짐: 치소가 군 전체 인구를 또 갖지 않음
 	var double := 0
 	for seat in world.commanderies:
 		var sum := 0
 		for c in world.commanderies[seat]:
 			sum += world.cities[c].start_population
-		if world.commanderies[seat].size() > 3 and world.cities[seat].start_population > sum / 2:
+		if world.commanderies[seat].size() > 3 and world.cities[seat].start_population > sum * 3 / 4:  # 현이 4곳뿐인 군은 치소가 7분의 4
 			double += 1
 	_expect("치소가 군 인구를 혼자 갖고 있지 않음", double == 0, "잘못 %d곳" % double)
 	# 틀에서 복사한 지도가 서로 다른 그릇인지
@@ -79,9 +81,9 @@ func _check_rules(world: World) -> void:
 	_expect("한 군의 현은 결산일이 같음", one_day)
 	var weak := 0
 	for c in world.cities:
-		if c.realm == RealmData.NONE and Militia.defenders(c) <= 0:
+		if c.realm == RealmData.NONE and c.census.population >= GameConfig.MILITIA_MIN_POPULATION and Militia.defenders(c) <= 0:
 			weak += 1
-	_expect("주인 없는 성은 모두 지키는 백성(민병)이 있음", weak == 0, "없는 곳 %d" % weak)
+	_expect("주인 없는 성은 모두 지키는 백성(민병)이 있음 (변방의 거의 빈 현은 빼고)", weak == 0, "없는 곳 %d" % weak)
 	var county := world.cities[Commandery.group(world, JINRYU)[1]]
 	_expect("딸린 현은 현령이라 부르고 저절로 임명, 치소만 태수", Governors.title(county) == "현령" and Governors.is_auto_city(world, county)
 			and Governors.title(world.cities[JINRYU]) == "태수" and not Governors.is_auto_city(world, world.cities[JINRYU]))

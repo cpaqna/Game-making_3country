@@ -205,9 +205,11 @@ func _make_button(text: String, on_pressed: Callable) -> Button:
 
 
 func _generate_world() -> void:
+	var cover := await LoadingCover.show_over(self, game)  # 오래 걸리므로 먼저 "만드는 중" 화면을 그림
 	var started := Time.get_ticks_msec()
 	game.new_world(world_seed)
 	_generation_seconds = (Time.get_ticks_msec() - started) / 1000.0
+	cover.finish()
 	_refresh_all()
 
 
