@@ -20,6 +20,8 @@ static func build(world: World, army: Army) -> String:
 		return "출정 중인 군대만 영채를 세울 수 있습니다."
 	if not army.is_on_road() or army.state == Army.State.BATTLE:
 		return "길 위에서 싸우지 않을 때만 세울 수 있습니다."
+	if army.boats > 0:
+		return "배로 가는 군대는 강가에 영채를 세울 수 없습니다."
 	if army.units.size() < 2:
 		return "백인단이 2개 이상 있어야 수비대를 남길 수 있습니다."
 	var war := world.war

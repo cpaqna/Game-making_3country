@@ -281,7 +281,8 @@ static func send_train_home(world: World, army: Army) -> void:
 	convoy.home_city = army.home_city
 	convoy.supply_for = NO_TARGET
 	convoy.carts = army.carts
-	convoy.crew = army.crew
+	var riders := army.crew.size() - army.boats * GameConfig.BOAT_CREW  # 배가 있으면 사공은 남음
+	convoy.crew = army.crew.slice(0, riders)
 	for pid in convoy.crew:
 		world.store.set_army(pid, convoy.id)
 	var here := army.from_city()
@@ -295,7 +296,7 @@ static func send_train_home(world: World, army: Army) -> void:
 	convoy.food = minf(need, army.food * 0.5)
 	army.food -= convoy.food
 	army.carts = 0
-	army.crew = PackedInt32Array()
+	army.crew = army.crew.slice(riders)
 	world.war.armies.append(convoy)
 	_go_home(world, convoy, here)
 
@@ -352,7 +353,7 @@ static func find_meetings(world: World) -> void:
 		for other in world.war.armies:
 			if other.is_convoy() or other.state == Army.State.DONE or not other.is_on_road():
 				continue
-			if other.road_key() != convoy.road_key() or not close(convoy, other):
+			if other.pair_key() != convoy.pair_key() or not close(convoy, other):
 				continue
 			if not world.diplomacy.friendly(other.realm, convoy.realm) and (other.state == Army.State.MARCH or other.state == Army.State.CAMP):
 				Supply.raid(world, convoy, other)

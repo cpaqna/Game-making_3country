@@ -130,6 +130,7 @@ static func _leave_garrison(world: World, army: Army, city_id: int) -> bool:
 	army.units = army.units.filter(func(u: BattleUnit) -> bool: return not stay.has(u))
 	enter_city(world, guard, city_id, true)
 	army.path = [city_id] as Array[int]
+	army.sail = PackedByteArray()
 	army.leg = 0
 	army.progress = 0.0
 	world.war.add_log(world, "%s에 수비대 %d명을 남기고 나머지 %d명은 돌아감" % [city.name, n, army.alive_count()])
@@ -160,6 +161,7 @@ static func enter_city(world: World, army: Army, city_id: int, stay: bool = fals
 		city.horses += u.horses
 		u.horses = 0
 	# 치중대는 고향(내 도시일 때)으로 돌아가 원래 살던 곳에 풀림. 고향을 잃었으면 이 도시로
+	RiverMarch.moor(world, army, city_id)  # 타고 온 배는 이 성 나루에
 	var home := army.home_city if world.cities[army.home_city].realm == army.realm else city_id
 	for c in Supply.release_train(world, army, home):
 		touched[c] = true
@@ -203,10 +205,14 @@ static func retreat(world: World, army: Army, word: String = "물러남") -> voi
 		if dest < 0:
 			_disband_lost(world, army, back)
 			return
-		var rest := Realms.find_path(world, back, dest)
+		var river := RiverMarch.home_route(world, army, back, dest)  # 타고 온 배로 돌아감 (2026-12-25)
+		var rest: Array[int] = river.path if not river.is_empty() else Realms.find_path(world, back, dest)
+		var on_water := army.sails()
 		army.path = [ahead, back] as Array[int]
 		for i in range(1, rest.size()):
 			army.path.append(rest[i])
+		army.sail = PackedByteArray([1 if on_water else 0])
+		army.sail.append_array(river.get("sail", PackedByteArray()))
 		army.leg = 0
 		army.progress = 1.0 - army.progress
 		army.target_city = dest
@@ -216,12 +222,18 @@ static func retreat(world: World, army: Army, word: String = "물러남") -> voi
 		if dest < 0:
 			_disband_lost(world, army, here)
 			return
-		army.path = Realms.find_path(world, here, dest)
+		var river := RiverMarch.home_route(world, army, here, dest)
+		army.path = river.path if not river.is_empty() else Realms.find_path(world, here, dest)
+		army.sail = river.get("sail", PackedByteArray())
 		army.leg = 0
 		army.progress = 0.0
 		army.target_city = dest
+	army.rest_until = 0
+	if not army.aboard:
+		RiverMarch.moor(world, army, army.path[0])  # 배에 오르기 전에 물러남: 배는 나루에 그대로
 	army.prev_road_t = army.road_t()
-	world.war.add_log(world, "%s, %s(으)로 %s" % [army.label, world.cities[army.target_city].name, word])
+	world.war.add_log(world, "%s, %s(으)로 %s%s" % [army.label, world.cities[army.target_city].name,
+			"배를 타고 " if army.sail.has(1) else "", word])
 
 
 ## 돌아갈 내 도시가 하나도 없음: 그 자리 도시에 흩어져 농민이 됨

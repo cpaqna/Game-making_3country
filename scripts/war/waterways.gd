@@ -6,7 +6,7 @@ extends RefCounted
 ## 자료는 data/counties.json 의 waterways (저장소 밖 build_waterways.py 가 world_map.json 의 강줄기를 따라 만듦).
 ##   - 내려갈 때는 빠르고 거슬러 오를 때는 느림: 당육전에 적힌 강마다의 하루 거리 (GameConfig.BOAT_LI)
 ##   - 척당 짐은 어느 강이나 같고, 큰 강은 여러 척이 함께, 중간 강은 한 번에 몇 척까지만 감 (fleet)
-##   - 배(수송대)만 다님. 병사는 여전히 땅의 길로 행군함
+##   - 수송대의 배와, 배를 탄 군대(RiverMarch, 2026-12-25)가 다님
 ##   - 내 나루를 이어서 감. 사이에 남의 나루가 있으면 그 강은 막힘 (SupplyRoute)
 
 

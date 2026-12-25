@@ -23,6 +23,8 @@ var train_check: CheckBox
 ## 도착하면 바로 강습할지 (끄면 먼저 성을 둘러싸 포위, 2026-12-19)
 var assault_check: CheckBox
 var raid_pick: OptionButton
+## 강을 따라 배로 갈지 (RiverMarch, 2026-12-25)
+var boat_check: CheckBox
 var info_label: Label
 var go_button: Button
 
@@ -76,6 +78,13 @@ func setup(p_game: GameLoop) -> void:
 	train_check.focus_mode = Control.FOCUS_NONE
 	train_check.toggled.connect(func(_on: bool) -> void: _update_info())
 	grid.add_child(train_check)
+
+	grid.add_child(_label("배"))
+	boat_check = CheckBox.new()
+	boat_check.text = "강을 따라 배로 감 (내려갈 때 빠름)"
+	boat_check.focus_mode = Control.FOCUS_NONE
+	boat_check.toggled.connect(func(_on: bool) -> void: _update_info())
+	grid.add_child(boat_check)
 
 	grid.add_child(_label("성에 닿으면"))
 	assault_check = CheckBox.new()
@@ -152,11 +161,19 @@ func _update_info() -> void:
 	var problem := Expedition.problem(world, a, count, t, int(cavalry_box.value), int(archer_box.value))
 	if problem == "" and _soldiers(a) < count:
 		problem = "%s의 병사는 %d명뿐입니다." % [world.cities[a].name, _soldiers(a)]
+	var river := RiverMarch.plan(world, a, t, train_check.button_pressed)
+	boat_check.disabled = river.is_empty()
+	if river.is_empty():
+		boat_check.set_pressed_no_signal(false)
+	boat_check.text = "강을 따라 배로 감 " + ("(이 목표로는 배가 있는 나루에서 이어진 뱃길 없음)" if river.is_empty() else "(쓸 수 있는 배 %d척)" % river.boats)
+	var by_boat := boat_check.button_pressed
+	if problem == "" and by_boat:
+		problem = RiverMarch.problem(world, a, t, count, mini(int(cavalry_box.value), count), train_check.button_pressed)
 	go_button.disabled = problem != ""
 	if problem != "":
 		info_label.text = problem
 		return
-	var path := Realms.find_path(world, a, t)
+	var path: Array[int] = river.path if by_boat else Realms.find_path(world, a, t)
 	var src := world.cities[a]
 	var members := Commandery.group(world, a)
 	var horses := 0
@@ -168,14 +185,20 @@ func _update_info() -> void:
 	var cav := mini(int(cavalry_box.value), mini(horses, count))
 	archer_box.max_value = maxi(count - cav, 0)
 	var arc := mini(int(archer_box.value), count - cav)
-	var carts := mini(Supply.carts_needed(count, Supply.train_days_for(path, world)), porters) if train_check.button_pressed else 0
+	var need := RiverMarch.needs(river, count, cav, train_check.button_pressed) if by_boat else {}
+	var want_carts: int = need.carts if by_boat else (Supply.carts_needed(count, Supply.train_days_for(path, world)) if train_check.button_pressed else 0)
+	var carts := mini(want_carts, porters)
 	var speed := GameConfig.CART_SPEED_FACTOR if carts > 0 else (GameConfig.CAVALRY_MARCH_FACTOR if cav >= count else 1.0)
 	var days := ceili(Realms.path_days(world, path) / speed)
+	if by_boat:
+		days = ceili(river.days + RiverMarch.waves(need.boats, river.fleet))
 	var names := PackedStringArray()
-	for c in path:
-		names.append(world.cities[c].name)
-	var food := Supply.starting_food(count, carts, stock)
-	var daily := GameConfig.FOOD_PER_PERSON_PER_DAY * (count * GameConfig.MARCH_FOOD_MULTIPLIER + carts * GameConfig.CART_CREW * GameConfig.CREW_FOOD_MULTIPLIER) \
+	for i in path.size():
+		names.append(("(배) " if by_boat and i > 0 and river.sail[i - 1] == 1 else "") + world.cities[path[i]].name)
+	var food_boats: int = need.food_boats if by_boat else 0
+	var food := Supply.starting_food(count, carts + roundi(food_boats * GameConfig.BOAT_CAPACITY / GameConfig.CART_CAPACITY), stock)
+	var crew: int = carts * GameConfig.CART_CREW + (need.boats * GameConfig.BOAT_CREW if by_boat else 0)
+	var daily := GameConfig.FOOD_PER_PERSON_PER_DAY * (count * GameConfig.MARCH_FOOD_MULTIPLIER + crew * GameConfig.CREW_FOOD_MULTIPLIER) \
 			+ cav * GameConfig.HORSE_FOOD_PER_DAY
 	var horse := ("기병 %d명 (%s 말 %d필 중). 들판에서 빠르고 처음 부딪칠 때 돌격 피해 ×%.1f, 공성전에서는 보병과 같음.%s" % [cav, src.name,
 			horses, GameConfig.CAVALRY_CHARGE_MULT, " 모두 기병이라 행군이 빠름." if cav >= count and carts == 0 else ""]) \
@@ -189,6 +212,11 @@ func _update_info() -> void:
 	var train := "치중대: 수레 %d대 · 수송인 %d명 (%s 짐꾼으로 꾸릴 수 있는 수레 %d대 중). 병사 휴대 %d일분 + 수레 %d일분." % [carts,
 			carts * GameConfig.CART_CREW, src.name, porters, GameConfig.SOLDIER_CARRY_DAYS, GameConfig.TRAIN_DAYS] if carts > 0 else \
 			"치중대 없이 빠르게 갑니다. 병사가 들고 가는 %d일분뿐이라 오래 버티지 못합니다." % GameConfig.SOLDIER_CARRY_DAYS
+	if by_boat:
+		train = "배 %d척 · 사공 %d명: %s 나루에서 탐. 배가 모이는 데 약 %d일.%s%s" % [need.boats, need.boats * GameConfig.BOAT_CREW,
+				world.cities[river.port].name, ceili(RiverMarch.gather_days(river, world, need.boats)),
+				" 군량은 그중 %d척에 싣습니다." % food_boats if food_boats > 0 else (" 수레 %d대를 싣고 가서 내린 뒤 끌고 갑니다." % carts if carts > 0 else ""),
+				" 물러날 때도 배가 빠르면 배로 돌아옵니다." if river.all_boat else " 내린 뒤에는 배가 돌아가므로 물러날 때는 걸어옵니다."]
 	info_label.text = ("%s 병사 %d명 중 %d명(백인단 %d개) 출정. 비용 식량 %d (%s 군주 식량 %d).\n길: %s (약 %d일)\n%s\n%s\n군량 %d (약 %d일분). 군량이 %d일분 아래로 줄면 가까운 내 도시에서 수송대가 찾아옵니다.\n%s\n" +
 			"가는 길에 다른 세력 군대와 마주치면 그 자리에서 야전. 이기면 도시를 차지하고 주둔, 지면 고향으로 퇴각합니다.") % [
 		src.name, _soldiers(a), count, ceili(count / float(GameConfig.UNIT_SIZE)),
@@ -199,7 +227,7 @@ func _update_info() -> void:
 func _on_go() -> void:
 	var army := Expedition.dispatch(game.world, attacker_pick.get_selected_id(), int(count_box.value), target_pick.get_selected_id(),
 			train_check.button_pressed, raid_pick.get_selected_id() - 1, int(cavalry_box.value), int(archer_box.value),
-			assault_check.button_pressed)
+			assault_check.button_pressed, boat_check.button_pressed)
 	if army != null:
 		dispatched.emit(army)
 	else:

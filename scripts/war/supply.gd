@@ -220,6 +220,8 @@ static func scatter_train(world: World, army: Army) -> void:
 		return
 	var here := army.from_city()
 	var dest: int = WarOutcome.fallback_city(world, army, here)
+	if not army.aboard:
+		RiverMarch.moor(world, army, here)  # 아직 타지 않은 배는 나루에 그대로 있음
 	army.carts = 0
 	army.boats = 0
 	army.hauled_carts = 0

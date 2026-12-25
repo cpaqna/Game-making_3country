@@ -94,8 +94,13 @@ static func _march(world: World, army: Army) -> void:
 	if not army.is_on_road():
 		_arrive(world, army, army.from_city())
 		return
-	army.progress += army.speed_factor() * Weather.march_mult(Weather.at(world, army.world_pos(world))) \
-			/ Realms.travel_days(world, army.from_city(), army.to_city())  # 비·눈이면 길이 진창
+	if RiverMarch.before_leg(world, army):
+		return  # 배에 타거나 내리는 중
+	if army.sails():
+		army.progress += 1.0 / Waterways.days(world, army.from_city(), army.to_city())
+	else:
+		army.progress += army.speed_factor() * Weather.march_mult(Weather.at(world, army.world_pos(world))) \
+				/ Realms.travel_days(world, army.from_city(), army.to_city())  # 비·눈이면 길이 진창
 	if army.progress < 1.0:
 		return
 	army.leg += 1
@@ -224,8 +229,9 @@ static func start_field(world: World, a: Army, b: Army) -> void:
 	b.state = Army.State.BATTLE
 	world.diplomacy.mark_war(a.realm, b.realm, world.today)
 	world.war.battles.append(wb)
-	world.war.add_log(world, "%s %d명과 %s %d명이 길에서 마주쳐 야전!" % [Realms.realm_name(world, a.realm), a.alive_count(),
-			Realms.realm_name(world, b.realm), b.alive_count()])
+	world.war.add_log(world, "%s %d명과 %s %d명이 길에서 마주쳐 야전!%s" % [Realms.realm_name(world, a.realm), a.alive_count(),
+			Realms.realm_name(world, b.realm), b.alive_count(),
+			" (두 선단이 강가에 내려 싸움)" if a.sails() and b.sails() else ""])
 
 
 ## 군대가 걷던 길의 방향 (길 위가 아니면 ZERO → 전장에 길을 긋지 않음)

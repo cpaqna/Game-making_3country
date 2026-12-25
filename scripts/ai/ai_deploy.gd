@@ -66,7 +66,8 @@ static func plan(world: World, realm: RealmData) -> void:
 	var path := Realms.find_path(world, donor, best, realm.id)
 	# 짧은 길이면 병사 휴대 식량만으로 빨리 감, 길면 치중대를 데리고 감
 	var with_train := Realms.path_days(world, path) > GameConfig.SOLDIER_CARRY_DAYS
-	var army := Expedition.dispatch(world, donor, count, best, with_train)
+	var army := Expedition.dispatch(world, donor, count, best, with_train, -1, 0, 0, false,
+			RiverMarch.worth(world, donor, best, count, 0, with_train))
 	if army == null:
 		return
 	army.label = "%s %s → %s 이동" % [realm.name, src.name, world.cities[best].name]

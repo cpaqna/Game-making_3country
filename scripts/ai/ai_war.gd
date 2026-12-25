@@ -108,7 +108,8 @@ static func plan(world: World, realm: RealmData) -> void:
 		# 기병: 가진 말 한도 안에서 AI_CAVALRY_SHARE, 궁병: AI_ARCHER_SHARE (백인단 단위, 사용자 결정 2026-12-13: 병종)
 		var cavalry := int(count * GameConfig.AI_CAVALRY_SHARE)
 		var archers := roundi(count * GameConfig.AI_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE
-		if Expedition.dispatch(world, item[0], count, best_dst, true, -1, cavalry, archers, best_assault) != null:
+		if Expedition.dispatch(world, item[0], count, best_dst, true, -1, cavalry, archers, best_assault,
+				RiverMarch.worth(world, item[0], best_dst, count, cavalry)) != null:
 			sent += count
 	if sent <= 0:
 		return
@@ -161,12 +162,15 @@ static func _supplied_stage(world: World, realm_id: int, dst: int) -> int:
 	return stage if stage >= 0 and Supply.line_ok(world, stage, dst) else -1
 
 
-## 칠 만한 성: 내 성과 길로 바로 이어진, 우리 편이 아니고 아직 노리지 않았고 포위되지 않은 성
+## 칠 만한 성: 내 성과 길(배가 있으면 뱃길도)로 바로 이어진, 우리 편이 아니고 아직 노리지 않았고 포위되지 않은 성
 static func _candidates(world: World, realm_id: int) -> Array[int]:
 	var out: Array[int] = []
 	var seen := {}
 	for c in Realms.cities_of(world, realm_id):
-		for dst in world.cities[c].neighbors:
+		var near: Array[int] = world.cities[c].neighbors.duplicate()
+		if world.cities[c].boats > 0:
+			near.append_array(Waterways.neighbors(world, c))  # 배가 있으면 강으로 바로 닿는 나루도 (2026-12-25)
+		for dst in near:
 			if seen.has(dst):
 				continue
 			seen[dst] = true
@@ -188,6 +192,14 @@ static func _gather(world: World, spare: Dictionary, dst: int) -> Array:
 			continue
 		var n := Supply.reach_count(world, src, dst, spare[src])
 		n = n / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
+		# 배가 넉넉하면 배로: 더 빨리 닿거나, 수레로 못 갈 만큼 많이 감 (RiverMarch, 2026-12-25)
+		var river := RiverMarch.plan(world, src, dst)
+		if not river.is_empty():
+			var by_boat := mini(RiverMarch.max_men(world, src, river, spare[src], GameConfig.AI_CAVALRY_SHARE), int(Supply.flow_soldiers(world, src, dst)))
+			by_boat = by_boat / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
+			if by_boat >= maxi(n, GameConfig.EXPEDITION_STEP) and RiverMarch.worth(world, src, dst, by_boat, int(by_boat * GameConfig.AI_CAVALRY_SHARE)):
+				n = by_boat
+				route = mini(route, ceili(river.days * GameConfig.CART_SPEED_FACTOR))
 		if n >= GameConfig.EXPEDITION_STEP:
 			near.append([src, n, route + Muster.days(world, src, Commandery.group(world, src))])
 	near.sort_custom(func(x: Array, y: Array) -> bool: return x[2] < y[2])

@@ -267,6 +267,8 @@ func _armies_text() -> String:
 				else world.cities[a.target_city].name, int(a.cargo)]
 			continue
 		var carts := "수레 %d" % a.carts + (" + 약탈 수레 %d" % a.hauled_carts if a.hauled_carts > 0 else "")
+		if a.boats > 0:
+			carts += " · 배 %d척%s" % [a.boats, " (강 위)" if a.sails() and a.aboard else ""]
 		t += "　%s [url=a%d]%s[/url]  %d명 · 사기 %d · %s · %s · %s → %s · 군량 %d일\n" % [mark, a.id, a.label, a.alive_count(),
 			int(a.avg_morale()), carts, Army.STATE_NAMES[a.state], Army.MISSION_NAMES[a.mission], world.cities[a.target_city].name, int(a.food_days())]
 	return t

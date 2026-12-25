@@ -380,7 +380,7 @@ const PEOPLE_PER_DOCK_TILE := 10000
 const BOAT_FOOD_COST := 5000.0
 const BOATS_PER_DOCK_PER_MONTH := 2
 ## AI: 강가 성은 병사 수 × 이 값만큼 배를 가지려 함, 비축이 이 일수분을 넘을 때만 만듦
-const AI_BOATS_PER_SOLDIER := 0.01
+const AI_BOATS_PER_SOLDIER := 0.04
 ## AI: 묶음(군)의 남는 비축(AI_BOAT_FOOD_RESERVE_DAYS 일분 위)이 많을수록 실어 나를 배를 더 지음: 남는 식량의 이 몫을 한 번에
 ## 나를 만큼. 병사 1명당 AI_BOATS_PER_SOLDIER_MAX 척까지 (2026-12-24)
 const AI_BOAT_SURPLUS_SHARE := 0.05
@@ -878,6 +878,15 @@ const CART_LI := 30.0
 ## (사용자 결정 2026-12-25: 척당 짐은 같고 큰 강은 한 번에 여러 척이 움직임. 10척은 어림: 약 2,000석, 수레 80대 몫)
 const BIG_RIVERS := ["장강", "한수", "황하", "회수", "상수", "원수", "감수"]
 const MID_RIVER_FLEET := 10
+## 병사도 배로 출정 (사용자 결정 2026-12-25, RiverMarch). 한 척(짐 200석, 약 6톤)에 무장한 병사와 제 군량까지 약 50명 (어림),
+## 말 한 필은 사람 몇 명 자리인지, 치중대 수레(소·수송인·짐 포함)는 한 척에 몇 대인지
+const TROOPS_PER_BOAT := 50
+const HORSE_SEATS := 4
+const CARTS_PER_BOAT := 5
+## 배에 오르는 날, 내려서 대열을 갖추는 날, 중간 강에서 다음 배 무리(MID_RIVER_FLEET 척)가 뒤따르는 간격
+const EMBARK_DAYS := 1.0
+const LAND_DAYS := 1.0
+const FLEET_GAP_DAYS := 0.5
 ## 나루에서 배와 수레 사이에 짐을 옮겨 싣는 데 드는 날 (SupplyRoute)
 const TRANSSHIP_DAYS := 1.0
 ## 짐을 배로 옮겨 실으려고 들르는 나루에는 배가 적어도 이만큼 있어야 함

@@ -21,6 +21,10 @@ static func draw_army(v: WorldView, world: World, army: Army) -> void:
 		v.draw_label(p + Vector2(9, -2), "보급 %d" % army.carts, 11, Color(1, 0.9, 0.7))
 		return
 	var dir := (world.cities[army.to_city()].world_pos - world.cities[army.from_city()].world_pos).normalized()
+	if army.sails():  # 배를 탄 군대: 깃발 아래에 배, 강줄기 방향으로 화살표
+		var ahead := Waterways.point_at(world, army.from_city(), army.to_city(), minf(army.progress + 0.03, 1.0)) - army.world_pos(world)
+		dir = ahead.normalized() if ahead.length() > 0.001 else dir
+		_draw_boat(v, p + Vector2(0, 6), color)
 	if dir != Vector2.ZERO:
 		v.draw_line(p, p + dir * 22.0, Color.WHITE, 2.0, true)
 		v.draw_circle(p + dir * 22.0, 3.0, Color.WHITE)
@@ -33,6 +37,8 @@ static func draw_army(v: WorldView, world: World, army: Army) -> void:
 		text = _draw_muster(v, world, army, color)
 	if army.carts > 0:
 		text += "+수레"
+	if army.boats > 0 and army.aboard:
+		text += "+배 %d" % army.boats
 	if army.hauled_carts > 0:
 		text += " (약탈 수레 %d)" % army.hauled_carts
 	if army.mission == Army.Mission.RETURN:
