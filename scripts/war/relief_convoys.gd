@@ -43,6 +43,7 @@ static func _send_by(world: World, from_id: int, to_id: int, amount: float, deli
 		return  # 너무 멀어 수송인이 거의 다 먹음
 	amount = minf(amount, route.hub_limit(leg))
 	var want := mini(ceili(amount / load.net), int(city.food / load.cap))
+	want = mini(want, leg.fleet)  # 중간 강은 한 번에 몇 척까지만
 	if want <= 0:
 		return
 	var convoy := Army.new()

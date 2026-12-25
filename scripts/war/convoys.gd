@@ -140,7 +140,7 @@ static func _leg_from(world: World, route: SupplyRoute, src: int, mode: int, dep
 		path.append(depot.b if route.dst == depot.a else depot.a)
 		leg_days += Realms.travel_days(world, depot.a, depot.b) / GameConfig.CART_SPEED_FACTOR
 	return {"src": src, "path": path, "boat": leg.boat, "days": route.days(src, mode), "leg_days": leg_days, "relay": leg.end != route.dst,
-			"limit": route.hub_limit(leg)}
+			"limit": route.hub_limit(leg), "fleet": leg.fleet}
 
 
 ## 한 성에서 수송대 하나를 떠나보냄 (load = load_of, food_share = 그 성 식량 중 쓸 수 있는 몫). 돌려주는 값 = 실은 군량
@@ -150,6 +150,7 @@ static func _send(world: World, realm: int, from: Dictionary, depot: Depot, amou
 	var by_boat: bool = from.boat
 	var path: Array[int] = from.path
 	var want := mini(ceili(minf(amount, from.limit) / load.net), int(city.food * food_share / load.cap))
+	want = mini(want, from.fleet)  # 중간 강은 한 번에 몇 척까지만
 	if want <= 0:
 		return 0.0
 	var convoy := Army.new()

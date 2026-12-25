@@ -109,15 +109,19 @@ func best_mode(c: int) -> int:
 	return LAND if days(c, LAND) < INF else -1
 
 
-## c 에서 mode 로 떠난 수송대 하나가 갈 길: {"path": 성 순서, "days": 가는 날, "end": 끝 성, "boat": 배인지}
+## c 에서 mode 로 떠난 수송대 하나가 갈 길: {"path": 성 순서, "days": 가는 날, "end": 끝 성, "boat": 배인지,
+## "fleet": 한 번에 함께 갈 수 있는 배 수 (길에서 가장 좁은 강에 맞춤, 수레면 제한 없음)}
 ## (end 가 목적지가 아니면 거기서 갈아 실음)
 func leg(c: int, mode: int) -> Dictionary:
 	var path: Array[int] = [c]
 	var s := c * 2 + mode
+	var fleet := Waterways.NO_LIMIT
 	while _next[s] >= 0 and _next[s] >> 1 != s >> 1:
 		s = _next[s]
 		path.append(s >> 1)
-	return {"path": path, "days": (_dist[c * 2 + mode] - _dist[s]) / TENTH, "end": s >> 1, "boat": mode == WATER}
+		if mode == WATER:
+			fleet = mini(fleet, Waterways.fleet(world, path[-2], path[-1]))
+	return {"path": path, "days": (_dist[c * 2 + mode] - _dist[s]) / TENTH, "end": s >> 1, "boat": mode == WATER, "fleet": fleet}
 
 
 ## 갈아 싣는 나루가 한 번에 이어 나를 수 있는 양 (그 성의 짐꾼 수레 또는 배). 이보다 많이 실어 가면 작은 나루 창고에 쌓이기만 함.
@@ -127,5 +131,6 @@ func hub_limit(l: Dictionary) -> float:
 		return INF
 	var mode := SupplyRoute.LAND if l.boat else SupplyRoute.WATER
 	var city := world.cities[l.end]
-	var n := Supply.porter_carts(city) if mode == LAND else city.boats
-	return n * maxf(Convoys.load_of(mode == WATER, leg(l.end, mode).days).net, 0.0)
+	var next := leg(l.end, mode)
+	var n := Supply.porter_carts(city) if mode == LAND else mini(city.boats, next.fleet)
+	return n * maxf(Convoys.load_of(mode == WATER, next.days).net, 0.0)

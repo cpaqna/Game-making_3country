@@ -5,8 +5,12 @@ extends RefCounted
 ## 강가의 성(나루)끼리 강을 따라 바로 다음 나루까지 이은 길입니다. 땅의 길(roads)과 따로라서, 길이 없는 골짜기(삼협 등)도 배로는 갑니다.
 ## 자료는 data/counties.json 의 waterways (저장소 밖 build_waterways.py 가 world_map.json 의 강줄기를 따라 만듦).
 ##   - 내려갈 때는 빠르고 거슬러 오를 때는 느림: 당육전에 적힌 강마다의 하루 거리 (GameConfig.BOAT_LI)
+##   - 척당 짐은 어느 강이나 같고, 큰 강은 여러 척이 함께, 중간 강은 한 번에 몇 척까지만 감 (fleet)
 ##   - 배(수송대)만 다님. 병사는 여전히 땅의 길로 행군함
 ##   - 내 나루를 이어서 감. 사이에 남의 나루가 있으면 그 강은 막힘 (SupplyRoute)
+
+
+const NO_LIMIT := 1 << 30
 
 
 ## 자료 한 줄 [상류쪽 성, 하류쪽 성, 이름, 내려가는 거리, 거슬러 오르는 거리, 중간 점] → 사전.
@@ -45,6 +49,12 @@ static func _days(world: World, w: Dictionary, a: int, b: int) -> float:
 
 static func has(world: World, a: int, b: int) -> bool:
 	return world.water_days.has(Vector2i(a, b))
+
+
+## 이 뱃길을 한 수송대로 함께 갈 수 있는 배 수 (큰 강은 제한 없음, 중간 강은 MID_RIVER_FLEET). 거리가 없는 옛 지도 물길은 제한 없음
+static func fleet(world: World, a: int, b: int) -> int:
+	var w: Dictionary = world.waterways[Vector2i(mini(a, b), maxi(a, b))]
+	return NO_LIMIT if w.down < 0.0 or GameConfig.BIG_RIVERS.has(w.name) else GameConfig.MID_RIVER_FLEET
 
 
 ## a 나루에서 바로 옆 b 나루까지 배로 걸리는 날

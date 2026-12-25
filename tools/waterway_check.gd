@@ -16,6 +16,7 @@ func _init() -> void:
 	_check_network()
 	_check_relay()
 	_check_blocked()
+	_check_fleet()
 	_check_army()
 	_check_ai()
 	print("결과: %s" % ("모두 통과" if _failed == 0 else "%d개 실패" % _failed))
@@ -123,6 +124,28 @@ func _check_blocked() -> void:
 	var shut: Dictionary = SupplyRoute.plan(world, jiangzhou, LIU_YAN).leg(CHENGDU, SupplyRoute.WATER)
 	_expect("가운데 나루를 빼앗기면 그 앞에서 막힘", open < INF and not shut.path.has(mid), "%s" % world.cities[mid].name)
 	world.cities[mid].realm = LIU_YAN
+
+
+## 척당 짐은 같고, 큰 강은 여러 척이 함께, 중간 강은 몇 척까지만
+func _check_fleet() -> void:
+	print("[강 크기와 선단]")
+	var moved := {}
+	for pair in [["중간 강 (민강)", "성도", "무양(건위)"], ["큰 강 (장강)", "강주", "지(파)"]]:
+		var a := _id(pair[1])
+		var b := _id(pair[2])
+		world.cities[a].realm = LIU_YAN
+		world.cities[b].realm = LIU_YAN
+		world.cities[a].boats = 40
+		world.cities[a].food = 5e6
+		world.war.armies.clear()
+		ReliefConvoys.send(world, a, b, 70000.0)
+		var c: Army = world.war.armies[0]
+		moved[pair[0]] = c
+		_expect("%s 선단" % pair[0], c.boats == GameConfig.MID_RIVER_FLEET if pair[0].begins_with("중간") else c.boats > GameConfig.MID_RIVER_FLEET,
+				"%s→%s %d척" % [pair[1], pair[2], c.boats])
+		_expect("한 척의 짐은 같음", c.boats > 0 and absf((c.cargo + c.food) / c.boats - GameConfig.BOAT_CAPACITY) < GameConfig.BOAT_CAPACITY * 0.1,
+				"%d일분" % int((c.cargo + c.food) / maxi(c.boats, 1)))
+	world.war.armies.clear()
 
 
 ## 군대 보급: 강릉으로 간 유언군에게 배로 군량이 감

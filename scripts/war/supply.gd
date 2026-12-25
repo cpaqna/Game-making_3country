@@ -105,7 +105,7 @@ static func _boat_flow(world: World, src: int, dst: int, need_per_day: float) ->
 		var leg := route.leg(c, SupplyRoute.WATER)
 		var load := Convoys.load_of(true, leg.days)
 		if load.net >= load.cap * GameConfig.AI_SUPPLY_MIN_NET:
-			at_hub[leg.end] = at_hub.get(leg.end, 0.0) + world.cities[c].boats * load.net / (need_per_day * maxf(2.0 * leg.days, 1.0))
+			at_hub[leg.end] = at_hub.get(leg.end, 0.0) + mini(world.cities[c].boats, leg.fleet) * load.net / (need_per_day * maxf(2.0 * leg.days, 1.0))
 	var fed := 0.0
 	for hub: int in at_hub:
 		if hub == dst:
