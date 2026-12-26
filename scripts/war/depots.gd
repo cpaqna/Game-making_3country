@@ -168,7 +168,7 @@ static func capture(world: World, depot: Depot, raider: Army) -> void:
 
 ## 현지 조달: 적(또는 주인 없는) 도시 앞에 머무는 군대가 그 도시 들판에서 곡식을 거둠
 static func forage(world: World, army: Army) -> void:
-	if army.is_convoy() or army.is_on_road():
+	if army.is_convoy() or not army.at_city():
 		return
 	if army.state != Army.State.WAIT and army.state != Army.State.BATTLE and army.state != Army.State.BLOCKADE:
 		return

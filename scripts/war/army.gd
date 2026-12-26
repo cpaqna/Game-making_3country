@@ -99,6 +99,7 @@ var sail := PackedByteArray()
 var port := -1  # 배를 타는 나루
 var aboard := false  # 배에 올랐는지 (목적지 나루에 내려 싸우는 동안에도 배가 곁에 있으면 true)
 var boats_ready := 0  # 배가 타는 나루에 다 모이는 날
+var push_on := -1  # 막는 나루를 차지하며 가는 군대의 마지막 목적지 (-1 = 아님, 사용자 요청 2026-12-26, RiverMarch.go_on)
 var rest_until := 0  # 배에 타거나 내리느라 이 날까지 움직이지 않음
 ## 이 군대에 수송대를 보낼 수 없다는 소식을 이미 남겼는지 (같은 소식 반복 방지)
 var supply_warned := false
@@ -238,7 +239,12 @@ func is_convoy() -> bool:
 ## 수송대가 찾아갈 도시: 길 위면 가고 있는 도시(곧 닿을 곳), 도시에 있으면 그 도시
 ## (같은 길 위에서 가까워지면 그 자리에서 건넴: Convoys.find_meetings)
 func anchor_city() -> int:
-	return to_city()
+	return from_city() if at_city() else to_city()
+
+
+## 성 앞에 서 있는지: 길 끝이거나, 가던 길 가운데 성에서 포위·대기·전투 중 (배로 가다 막는 나루에 선 군대)
+func at_city() -> bool:
+	return not is_on_road() or (progress <= 0.0 and (state == State.BLOCKADE or state == State.WAIT or state == State.BATTLE))
 
 
 ## 전투·자연사로 죽은 사람과 포로로 빠진 사람을 부대에서 정리하고, 빈 부대를 지움.

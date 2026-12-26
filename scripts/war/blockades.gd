@@ -29,8 +29,9 @@ static func start(world: World, army: Army, city_id: int) -> void:
 	var b := war.blockade_at(city_id)
 	army.state = Army.State.BLOCKADE
 	army.target_city = city_id
-	Convoys.send_train_home(world, army)  # 짐을 부린 치중대는 돌아가 수송대로 쓰임 (2026-12-19)
-	RiverMarch.release_spare(world, army)  # 군량을 부린 배도 돌아감. 병사가 탈 배는 곁에 남음
+	if not RiverMarch.goes_on(army, city_id):  # 막는 나루를 뚫고 더 갈 군대는 수레와 배를 데리고 있음 (2026-12-26)
+		Convoys.send_train_home(world, army)  # 짐을 부린 치중대는 돌아가 수송대로 쓰임 (2026-12-19)
+		RiverMarch.release_spare(world, army)  # 군량을 부린 배도 돌아감. 병사가 탈 배는 곁에 남음
 	if b != null:
 		if not b.armies.has(army):
 			b.armies.append(army)
@@ -178,7 +179,7 @@ static func _take(world: World, b: Blockade, text: String) -> void:
 		if first:
 			WarOutcome.capture(world, a, b.city)
 			first = false
-		else:
+		elif not RiverMarch.go_on(world, a, b.city):
 			WarOutcome.enter_city(world, a, b.city)
 
 
@@ -233,6 +234,8 @@ static func _tidy(world: World, b: Blockade) -> void:
 static func _end_all(world: World, b: Blockade) -> void:
 	_remove(world, b)
 	for a in b.armies:
+		if RiverMarch.go_on(world, a, b.city):
+			continue
 		if world.cities[b.city].realm == a.realm:
 			WarOutcome.enter_city(world, a, b.city)
 		else:

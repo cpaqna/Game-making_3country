@@ -17,17 +17,22 @@ const BITS := 21     # 대기 줄 값 = 일수 << 21 | 성 번호 << 1 | 수단
 
 var world: World
 var dst := -1
+var home_realm := -1
+var force := false  # 막는 남의 나루를 차지했다고 치고 잼 (사용자 요청 2026-12-26, Supply.open_flow)
 var _dist: PackedInt32Array  # [성 × 2 + 수단] → 목적지까지 1/10일
 var _queue: PackedInt64Array
 var _next: PackedInt32Array  # 같은 칸 → 다음 칸 (같은 성이면 갈아 싣기, -1 = 목적지)
 
 
 ## dst 까지의 수송로를 모두 잼. realm = 지나갈 수 있는 세력 (Realms.ANY_REALM 이면 아무 땅이나, 대신 갈아 싣지 않음).
+## p_force = 남의 나루도 뱃길로 지나감 (하나마다 FORCE_PORT_DAYS 를 더 침). 거기서 수레로 갈아 실을 수도 있음
 ## cart_end = 마지막은 꼭 수레여야 함 (길 위의 영채로 보낼 때)
-static func plan(p_world: World, p_dst: int, realm: int, cart_end: bool = false) -> SupplyRoute:
+static func plan(p_world: World, p_dst: int, realm: int, cart_end: bool = false, p_force: bool = false) -> SupplyRoute:
 	var r := SupplyRoute.new()
 	r.world = p_world
 	r.dst = p_dst
+	r.force = p_force
+	r.home_realm = realm
 	r._search(realm, cart_end)
 	return r
 
@@ -45,6 +50,7 @@ func _search(realm: int, cart_end: bool) -> void:
 		_dist[dst * 2 + 1] = 0
 		_queue.append((dst << 1) | 1)
 	var switch_cost := roundi(GameConfig.TRANSSHIP_DAYS * TENTH)
+	var port_cost := roundi(GameConfig.FORCE_PORT_DAYS * TENTH)
 	var land_scale := TENTH / GameConfig.CART_SPEED_FACTOR
 	var at := 0
 	while at < _queue.size():
@@ -65,8 +71,11 @@ func _search(realm: int, cart_end: bool) -> void:
 			for nb in Waterways.neighbors(world, c):
 				if any or world.cities[nb].realm == realm:
 					_relax(nb * 2 + 1, d0 + ceili(Waterways.days(world, nb, c) * TENTH), s)
+				elif force:
+					_relax(nb * 2 + 1, d0 + ceili(Waterways.days(world, nb, c) * TENTH) + port_cost, s)
 		# 이 성까지 다른 수단으로 와서 갈아 싣는 경우
-		if not any and can_transship(world, c, realm, s & 1):
+		if not any and (can_transship(world, c, realm, s & 1) \
+				or (force and c != dst and s & 1 == LAND and world.cities[c].realm != realm and world.water_links.has(c) and Supply.porter_carts(world.cities[c]) > 0)):
 			_relax(s ^ 1, d0 + switch_cost, s)
 
 
@@ -121,7 +130,20 @@ func leg(c: int, mode: int) -> Dictionary:
 		path.append(s >> 1)
 		if mode == WATER:
 			fleet = mini(fleet, Waterways.fleet(world, path[-2], path[-1]))
-	return {"path": path, "days": (_dist[c * 2 + mode] - _dist[s]) / TENTH, "end": s >> 1, "boat": mode == WATER, "fleet": fleet}
+	var total := (_dist[c * 2 + mode] - _dist[s]) / TENTH
+	if force and mode == WATER:  # 길 고를 때만 친 값은 뺌
+		for i in path.size() - 1:
+			total -= GameConfig.FORCE_PORT_DAYS if world.cities[path[i]].realm != home_realm else 0.0
+	return {"path": path, "days": total, "end": s >> 1, "boat": mode == WATER, "fleet": fleet}
+
+
+## c 에서 배로 떠난 길을 여는 데 차지해야 할 남의 나루 (가는 순서대로, 목적지는 뺌)
+func blocks(c: int, realm: int) -> Array[int]:
+	var out: Array[int] = []
+	for p: int in leg(c, WATER).path:
+		if p != dst and world.cities[p].realm != realm:
+			out.append(p)
+	return out
 
 
 ## 갈아 싣는 나루가 한 번에 이어 나를 수 있는 양 (그 성의 짐꾼 수레 또는 배). 이보다 많이 실어 가면 작은 나루 창고에 쌓이기만 함.

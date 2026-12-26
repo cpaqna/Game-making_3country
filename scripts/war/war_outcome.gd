@@ -106,9 +106,12 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 ## (성인 몇백 명인 현에 수천 명이 들어앉으면 먹일 것이 없고, 다음 결산일에 병사가 백성으로 흩어짐). 다 남아야 하면 false
 static func _leave_garrison(world: World, army: Army, city_id: int) -> bool:
 	var city := world.cities[city_id]
-	if city.seat < 0 or army.home_city == city_id:
+	var goes_on := RiverMarch.goes_on(army, city_id)  # 막는 나루를 뚫고 더 가는 군대 (2026-12-26)
+	if (city.seat < 0 and not goes_on) or army.home_city == city_id:
 		return false
 	var keep := clampi(roundi(city.census.adults * GameConfig.COUNTY_GARRISON_SHARE), GameConfig.UNIT_SIZE, GameConfig.COUNTY_GARRISON_MAX)
+	if goes_on:
+		keep = GameConfig.PUSH_ON_GARRISON  # 갈 길이 남았으니 최소한만 (모자란 수비는 민병이 채움)
 	var stay: Array[BattleUnit] = []
 	var n := 0
 	for i in range(army.units.size() - 1, -1, -1):  # 뒤쪽 백인단부터 (앞쪽은 기병·정예)
@@ -129,6 +132,10 @@ static func _leave_garrison(world: World, army: Army, city_id: int) -> bool:
 	army.food -= guard.food
 	army.units = army.units.filter(func(u: BattleUnit) -> bool: return not stay.has(u))
 	enter_city(world, guard, city_id, true)
+	if goes_on:
+		world.war.add_log(world, "%s 나루에 수비대 %d명을 남기고 나머지 %d명은 %s(으)로 계속 감" % [city.name, n, army.alive_count(),
+				world.cities[army.push_on].name])
+		return RiverMarch.go_on(world, army, city_id)
 	army.path = [city_id] as Array[int]
 	army.sail = PackedByteArray()
 	army.leg = 0
@@ -196,6 +203,7 @@ static func fallback_city(world: World, army: Army, from: int) -> int:
 ## 물러나기: 길 위에 있으면 왔던 쪽으로 돌아서고, 도시에 있으면 그 도시에서 출발
 static func retreat(world: World, army: Army, word: String = "물러남") -> void:
 	army.mission = Army.Mission.RETURN
+	army.push_on = -1
 	army.state = Army.State.MARCH
 	if army.is_on_road() and army.progress > 0.0:
 		# 길 한가운데: 방향을 뒤집어 출발 도시 쪽으로

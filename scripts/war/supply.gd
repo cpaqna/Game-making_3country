@@ -79,28 +79,49 @@ static func flow_soldiers(world: World, src: int, dst: int) -> float:
 		if share >= GameConfig.AI_SUPPLY_MIN_NET:
 			var carts_per := need_per_day * 2.0 * march / (GameConfig.CART_CAPACITY * share)
 			fed = maxf(fed, 0.0) + porter_carts(world.cities[c]) / maxf(carts_per, 0.0001)
-	var by_boat := _boat_flow(world, src, dst, need_per_day)
+	var by_boat: float = _boat_flow(world, src, dst, need_per_day, false).fed
 	if by_boat > 0.0:
 		fed = maxf(fed, 0.0) + by_boat
 	return ThinkMemo.keep(key, fed)
 
 
+## 막는 남의 나루를 차지했을 때 src 묶음이 dst 앞의 군대를 먹일 수 있는 병사 수와, 그러려면 차지할 나루 {"fed", "blocks"} (가는 순서대로).
+## 뱃길이 막혀 있지 않으면 blocks 는 빈 배열 (사용자 요청 2026-12-26: 보급로를 잴 때 나루를 차지하는 경우도 견줌)
+static func open_flow(world: World, src: int, dst: int) -> Dictionary:
+	var need_per_day := (GameConfig.MARCH_FOOD_MULTIPLIER - GameConfig.FORAGE_PER_SOLDIER) * GameConfig.FOOD_PER_PERSON_PER_DAY
+	return _boat_flow(world, src, dst, need_per_day, true)
+
+
 ## 그 묶음의 배로 먹일 수 있는 병사 수 (2026-12-24): 강을 따라 배로 가서 나루에서 갈아 싣는 만큼.
-## 나루에서 목적지까지 남은 길은 그 나루 성의 짐꾼이 나를 수 있는 만큼만 (나루마다 한 번만 셈)
-static func _boat_flow(world: World, src: int, dst: int, need_per_day: float) -> float:
+## 나루에서 목적지까지 남은 길은 그 나루 성의 짐꾼이 나를 수 있는 만큼만 (나루마다 한 번만 셈).
+## force 면 막는 나루를 차지했다고 치고, 가장 많이 나르는 나루의 길을 여는 만큼만 셈
+static func _boat_flow(world: World, src: int, dst: int, need_per_day: float, force: bool) -> Dictionary:
 	var ports: Array[int] = []
 	for c in Commandery.group(world, src):
 		if world.cities[c].boats > 0 and c != dst:
 			ports.append(c)
 	if ports.is_empty():
-		return 0.0
+		return {"fed": 0.0, "blocks": [] as Array[int]}
 	var realm := world.cities[src].realm
-	var key := ["수송로", dst, realm]
+	var key := ["수송로", dst, realm, force]
 	var route: SupplyRoute = ThinkMemo.data[key] if ThinkMemo.on and ThinkMemo.data.has(key) \
-			else ThinkMemo.keep(key, SupplyRoute.plan(world, dst, realm))
+			else ThinkMemo.keep(key, SupplyRoute.plan(world, dst, realm, false, force))
+	var open: Array[int] = []  # 차지할 나루: 배로 가장 많이 나를 수 있는 나루에서 떠나는 길
+	if force:
+		var most := 0.0
+		for c in ports:
+			if route.days(c, SupplyRoute.WATER) == INF:
+				continue
+			var l := route.leg(c, SupplyRoute.WATER)
+			var n: float = mini(world.cities[c].boats, l.fleet) * Convoys.load_of(true, l.days).net / maxf(l.days, 0.5)
+			if n > most:
+				most = n
+				open = route.blocks(c, realm)
 	var at_hub := {}  # 갈아 싣는 나루(또는 목적지) → 배로 거기까지 먹일 수 있는 병사 수
 	for c in ports:
 		if route.days(c, SupplyRoute.WATER) == INF:
+			continue
+		if force and route.blocks(c, realm).any(func(p: int) -> bool: return not open.has(p)):
 			continue
 		var leg := route.leg(c, SupplyRoute.WATER)
 		var load := Convoys.load_of(true, leg.days)
@@ -116,7 +137,7 @@ static func _boat_flow(world: World, src: int, dst: int, need_per_day: float) ->
 		if leg.end == dst and share >= GameConfig.AI_SUPPLY_MIN_NET:
 			var carts := porter_carts(world.cities[hub])
 			fed += minf(at_hub[hub] * share, carts * GameConfig.CART_CAPACITY * share / (need_per_day * maxf(2.0 * leg.days, 1.0)))
-	return fed
+	return {"fed": fed, "blocks": open}
 
 
 ## AI 출정 한도: src 에서 dst 까지 치중대를 끌고 가 도착할 때 군량이 남고, 그 뒤에도 수송대로 먹일 수 있는 병사 수 (want 이하).

@@ -91,6 +91,8 @@ static func _supply(world: World, army: Army) -> void:
 
 static func _march(world: World, army: Army) -> void:
 	army.prev_road_t = army.road_t()
+	if army.push_on >= 0 and army.mission == Army.Mission.ATTACK:
+		army.target_city = army.push_on  # 막는 나루에서 싸우는 동안 바뀌었던 목적지를 되돌림
 	if not army.is_on_road():
 		_arrive(world, army, army.from_city())
 		return

@@ -234,7 +234,7 @@ static func _arrived(world: World, convoy: Army, node: int) -> void:
 	var target := world.war.find_army(convoy.supply_for)
 	if target == null or target.state == Army.State.DONE:
 		_go_home(world, convoy, node)
-	elif not target.is_on_road() and target.anchor_city() == node:
+	elif target.at_city() and target.anchor_city() == node:
 		deliver(world, convoy, target)
 	elif convoy.boats > 0:
 		ConvoyRelay.run(world, convoy, node)  # 배로 왔는데 군대가 옮겨 감 → 내 나루면 부려서 이어 보내고, 아니면 돌아감
