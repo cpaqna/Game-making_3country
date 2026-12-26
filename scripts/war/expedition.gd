@@ -57,14 +57,15 @@ static func cost_at(world: World, from_city: int, count: int, cavalry: int = 0, 
 ## cavalry: 말을 태울 병사 수 (도시의 말 수까지. 백인단 단위로 태움)
 ## archers: 궁병 수 (백인단 단위. 기병이 아닌 뒤쪽 부대부터)
 ## by_boat: 강을 따라 배로 감 (RiverMarch, 2026-12-25). 배가 모자라면 실패
+## force_ports: 막는 남의 나루를 하나씩 싸워 차지하며 감 (사용자 요청 2026-12-26). 아니면 막힌 곳 앞에서 내려 걸어감
 ## assault: true 면 적 성에 닿자마자 강습(공성전), false 면 먼저 성을 둘러싸 포위 (2026-12-19 포위전, Blockades)
 static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1,
-		cavalry: int = 0, archers: int = 0, assault: bool = false, by_boat: bool = false) -> Army:
+		cavalry: int = 0, archers: int = 0, assault: bool = false, by_boat: bool = false, force_ports: bool = false) -> Army:
 	if problem(world, from_city, count, target, cavalry, archers) != "":
 		return null
-	if by_boat and RiverMarch.problem(world, from_city, target, count, cavalry, with_train) != "":
+	if by_boat and RiverMarch.problem(world, from_city, target, count, cavalry, with_train, force_ports) != "":
 		return null
-	var river := RiverMarch.plan(world, from_city, target, with_train) if by_boat else {}
+	var river := RiverMarch.plan(world, from_city, target, with_train, force_ports) if by_boat else {}
 	var city := world.cities[from_city]
 	# 동맹 중인 세력의 도시로 출정 = 배신 (신의가 크게 깎이고 상대는 원한을 품음, Phase 4-⑥)
 	if world.diplomacy.allied(city.realm, world.cities[target].realm):
@@ -114,6 +115,8 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 		if need.carts > 0:
 			_attach_trains(world, army, members, came, n, need.carts)
 		RiverMarch.attach(world, army, river, need.boats)
+		if not river.blocks.is_empty():
+			army.push_on = target
 	elif with_train:
 		_attach_trains(world, army, members, came, n, Supply.carts_needed(n, Supply.train_days_for(army.path, world)))
 	# 군량을 실을 자리 (수레 몇 대 몫인지): 치중대 수레 + 군량 배

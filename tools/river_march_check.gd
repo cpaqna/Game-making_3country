@@ -26,6 +26,8 @@ func _init() -> void:
 	_check_retreat()
 	_check_meeting()
 	_check_waves()
+	_check_force()
+	_check_operation()
 	print("결과: %s" % ("모두 통과" if _failed == 0 else "%d개 실패" % _failed))
 	quit(1 if _failed > 0 else 0)
 
@@ -45,6 +47,10 @@ func _id(city_name: String) -> int:
 
 ## 파군에 배와 곡식을 넉넉히 두고, 병사 수대로 다시 셈
 func _reset(boats: int) -> void:
+	var store := world.store
+	for pid in store.living_ids():  # 앞 점검에서 나간 사람을 돌려놓고, 병사가 모자라면 백성으로 채움
+		if store.army_id[pid] >= 0:
+			store.set_army(pid, PopulationStore.NO_ID)
 	world.war.armies.clear()
 	world.war.blockades.clear()
 	world.war.battles.clear()
@@ -52,6 +58,14 @@ func _reset(boats: int) -> void:
 	for c in Commandery.group(world, base):
 		world.cities[c].boats = boats if world.water_links.has(c) else 0
 		world.cities[c].food = 2e6
+		var n := 0
+		for pid in store.people_of(PackedInt32Array([c])):
+			if store.role[pid] == PopulationStore.Role.SOLDIER:
+				n += 1
+			elif n < 90 and store.role[pid] == PopulationStore.Role.FARMER and store.gender[pid] == PopulationStore.Gender.MALE:
+				store.set_role(pid, PopulationStore.Role.SOLDIER, world.today)
+				n += 1
+	EconomySystem.take_census(world, PackedInt32Array(Commandery.group(world, base)))
 
 
 ## 모든 성과 군대의 배 합
@@ -221,3 +235,75 @@ func _check_waves() -> void:
 	print("[줄지어 가기]")
 	_expect("큰 강은 한꺼번에", RiverMarch.waves(80, Waterways.NO_LIMIT) == 0.0)
 	_expect("중간 강은 %d척씩" % GameConfig.MID_RIVER_FLEET, RiverMarch.waves(GameConfig.MID_RIVER_FLEET * 3, GameConfig.MID_RIVER_FLEET) == 2 * GameConfig.FLEET_GAP_DAYS)
+
+
+## 막는 나루를 싸워 차지하며 감: 닿으면 멈춰 포위 → 차지하면 수비대를 남기고 다시 배로 → 목적지까지
+func _check_force() -> void:
+	print("[막는 나루를 차지하며 가기]")
+	_reset(40)
+	var route := RiverMarch.plan(world, base, jiangling)
+	var mid: int = route.path[route.path.size() - 3]
+	world.cities[mid].realm = RealmData.NONE
+	world.groups.clear()
+	var around := RiverMarch.plan(world, base, jiangling)
+	var r := RiverMarch.plan(world, base, jiangling, true, true)
+	_expect("고르지 않으면 돌아가거나 내려 걷고, 고르면 그 나루를 뚫는 길", around.get("blocks", []).is_empty() and r.blocks == ([mid] as Array[int]) and r.all_boat,
+			"막는 나루 %s · %.1f일 (싸우는 날 빼고)" % [world.cities[mid].name, r.days])
+	var army := Expedition.dispatch(world, base, 600, jiangling, true, -1, 0, 0, false, true, true)
+	_expect("떠남", army != null and army.push_on == jiangling)
+	var boats := army.boats
+	_walk(army, 300, func() -> bool: return army.state == Army.State.BLOCKADE or army.state == Army.State.DONE or army.from_city() == mid)
+	if army.state == Army.State.BLOCKADE:
+		_expect("막는 나루에 닿아 포위, 배와 군량은 그대로 데리고 있음", army.from_city() == mid and army.boats == boats and army.at_city() and army.anchor_city() == mid)
+		Blockades._take(world, world.war.blockade_at(mid), "점검: 항복")
+	var left := army.alive_count()
+	_expect("차지하고 수비대를 남긴 뒤 계속 감", world.cities[mid].realm == LIU_YAN and left < 600 and left > 0 and army.state == Army.State.MARCH
+			and army.target_city == jiangling and army.boats == boats, "%d명이 계속 감 · %s 병사 %d명" % [left, world.cities[mid].name, world.cities[mid].census.soldiers])
+	_walk(army, 300, func() -> bool: return army.from_city() == jiangling and army.state != Army.State.MARCH)
+	_expect("배로 목적지까지 가 포위", army.from_city() == jiangling and army.state == Army.State.BLOCKADE and army.aboard, Army.STATE_NAMES[army.state])
+	WarOutcome.retreat(world, army)
+	_expect("물러나면 더 가지 않음", army.push_on == -1 and army.mission == Army.Mission.RETURN)
+	# 강습으로 뚫기: 공성전에서 이기면 계속, 지면 물러남
+	_reset(40)
+	world.cities[mid].realm = RealmData.NONE
+	world.groups.clear()
+	EconomySystem.take_census(world, PackedInt32Array(Commandery.group(world, base)))
+	var b := Expedition.dispatch(world, base, 500, jiangling, true, -1, 0, 0, true, true, true)
+	_expect("강습하며 뚫는 군대도 떠남", b != null)
+	if b == null:
+		return
+	_walk(b, 300, func() -> bool: return b.state == Army.State.BATTLE or b.leg > 0 and b.from_city() == jiangling)
+	if b.state == Army.State.BATTLE:
+		var wb := world.war.battles[-1]
+		for t in 6000:
+			if wb.battle.finished:
+				break
+			wb.battle.step()
+		WarOutcome.resolve(world, wb)
+		var won := wb.battle.winner == 0
+		_expect("공성전 뒤: 이기면 계속, 지면 물러남", (b.state == Army.State.MARCH and b.target_city == jiangling) if won
+				else (b.mission == Army.Mission.RETURN or b.state == Army.State.DONE), "%s · %s · 목적지 %s · 남은 %d명 · 나루 병사 %d명 · %s" % [Army.STATE_NAMES[b.state], Army.MISSION_NAMES[b.mission], world.cities[b.target_city].name, b.alive_count(), world.cities[mid].census.soldiers, world.war.log.slice(0, 5)])
+	else:
+		_expect("싸우지 않고 차지하고 지나감", world.cities[mid].realm == LIU_YAN)
+
+
+## 보급로를 여는 작전: 지금과 나루를 차지했을 때를 견주고, AI 는 막는 나루부터 노림
+func _check_operation() -> void:
+	print("[보급로 작전]")
+	_reset(40)
+	var route := RiverMarch.plan(world, base, jiangling)
+	var mid: int = route.path[route.path.size() - 3]
+	var before := Supply.flow_soldiers(world, base, jiangling)
+	world.cities[mid].realm = RealmData.NONE
+	world.groups.clear()
+	var now := Supply.flow_soldiers(world, base, jiangling)
+	var open := Supply.open_flow(world, base, jiangling)
+	_expect("나루가 막히면 지금 보급로로 먹일 병사가 줄고, 차지하면 되돌아옴", now < before * 0.7 and open.fed > now * GameConfig.OPEN_ROUTE_GAIN
+			and open.blocks == ([mid] as Array[int]), "막히기 전 %d명 · 지금 %d명 · %s 차지하면 %d명" % [int(before), int(now), world.cities[mid].name, int(open.fed)])
+	ThinkMemo.begin()
+	var ops := AiOperation.plan(world, world.realms[LIU_YAN], [] as Array[int], 1.0)
+	ThinkMemo.end()
+	_expect("AI 도 강릉을 노리고 막는 나루부터 고름", ops.has(mid), "%s" % ops)
+	world.cities[mid].realm = LIU_YAN
+	world.groups.clear()
+	_expect("막는 나루가 없으면 차지할 나루도 없음", Supply.open_flow(world, base, jiangling).blocks.is_empty())

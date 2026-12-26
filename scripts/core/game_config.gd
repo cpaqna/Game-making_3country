@@ -887,6 +887,18 @@ const CARTS_PER_BOAT := 5
 const EMBARK_DAYS := 1.0
 const LAND_DAYS := 1.0
 const FLEET_GAP_DAYS := 0.5
+## 막는 나루를 싸워 차지하며 갈 때(Army.push_on) 길을 고르면서 나루 하나를 뚫는 데 드는 것으로 치는 날 (비슷하면 덜 뚫는 길을 고르게 함)
+const FORCE_PORT_DAYS := 3.0
+## 막는 나루를 차지하고 계속 가는 군대가 나루마다 남기는 수비대 (백인단 하나 안팎)
+const PUSH_ON_GARRISON := 100
+## 막는 나루를 차지했을 때의 보급로가 지금보다 이 배 넘게 많은 병사를 먹이면 "나루부터 차지"가 낫다고 봄 (사용자 요청 2026-12-26)
+const OPEN_ROUTE_GAIN := 1.5
+## AI 보급로 작전 (AiOperation): 먼저 차지할 나루의 값어치에 진짜 목표 인구의 이 몫을 더하고, 나설 기준을 이 배로 낮춤
+const AI_OP_WORTH_SHARE := 0.5
+const AI_OP_BAR_MULT := 0.9
+## 강을 따라 남의 나루 몇 곳 너머까지 목표로 볼지, 한 달에 견줄 목표 수
+const AI_OP_MAX_PORTS := 4
+const AI_OP_GOALS := 5
 ## 나루에서 배와 수레 사이에 짐을 옮겨 싣는 데 드는 날 (SupplyRoute)
 const TRANSSHIP_DAYS := 1.0
 ## 짐을 배로 옮겨 실으려고 들르는 나루에는 배가 적어도 이만큼 있어야 함

@@ -7,6 +7,8 @@ extends RefCounted
 ## [길] 집결지 → (걸어서) 묶음의 나루 → 배로 강을 따라 → 내릴 나루 → (걸어서) 목적지. 그중 가장 빨리 닿는 길 하나를 고름 (plan)
 ##   - 뱃길은 우리 편 나루만 지나감. 사이에 남의 나루가 있으면 그 앞 우리 나루에서 내려 걸어감. 목적지가 나루면 그 성 앞까지 감
 ##     (가는 사이 남의 땅이 된 나루에 닿으면 거기서 내려 싸움: WarSystem._arrive 그대로)
+##   - "막는 나루를 차지하며 감"(force, 사용자 요청 2026-12-26)을 고르면 남의 나루로도 지나감: 닿는 나루마다 포위(또는 강습)해 차지하고,
+##     수비대를 남긴 뒤 나머지가 다시 배로 목적지까지 감 (Army.push_on, go_on). 지면 보통 군대처럼 물러남
 ## [배] 묶음(Commandery)의 나루마다 가진 배가 사공과 함께 탈 나루로 모임 (모이는 날도 셈). 한 척에 TROOPS_PER_BOAT 명, 말 한 필은 HORSE_SEATS 명 자리.
 ##   - 목적지가 나루면 군량도 배에 싣고(수레 없음), 내려서 더 걸어야 하면 치중대 수레를 싣고 감 (한 척에 CARTS_PER_BOAT 대)
 ##   - 배가 모자라면 그 병력은 배로 못 감 (problem). 병사를 줄이거나 걸어가야 함
@@ -23,9 +25,9 @@ extends RefCounted
 ## 가장 빨리 닿는 뱃길 출정로. 없으면 빈 사전.
 ## {"path": 성 순서, "sail": 구간마다 배인지, "days": 집결지를 떠나 닿을 때까지 (타고 내리는 날 포함, 배 기다림·줄지어 가는 날 제외),
 ##  "port": 타는 나루, "walk": 거기까지 걷는 날, "all_boat": 목적지까지 배로 닿는지, "boats": 모을 수 있는 배,
-##  "from": [[모이는 날, 나루], ...] 가까운 순, "fleet": 한 번에 지나갈 수 있는 배}
-static func plan(world: World, base: int, dst: int, with_train: bool = true) -> Dictionary:
-	var key := ["뱃길 출정", base, dst, with_train]
+##  "blocks": 싸워 차지해야 할 나루들 (force 일 때만), "from": [[모이는 날, 나루], ...] 가까운 순, "fleet": 한 번에 지나갈 수 있는 배}
+static func plan(world: World, base: int, dst: int, with_train: bool = true, force: bool = false) -> Dictionary:
+	var key := ["뱃길 출정", base, dst, with_train, force]
 	if ThinkMemo.on and ThinkMemo.data.has(key):
 		return ThinkMemo.data[key]
 	var realm := world.cities[base].realm
@@ -37,7 +39,7 @@ static func plan(world: World, base: int, dst: int, with_train: bool = true) -> 
 	var best_port := -1
 	var best_land := -1
 	for p in ports:
-		var tree := _tree(world, p, realm)
+		var tree := _tree(world, p, realm, force)
 		var walk := maxi(Realms.route_days(world, base, p), 0)
 		for land: int in tree.dist:
 			if land == p or (land != dst and not world.diplomacy.friendly(world.cities[land].realm, realm)):
@@ -57,12 +59,17 @@ static func plan(world: World, base: int, dst: int, with_train: bool = true) -> 
 	if best_port < 0:
 		return ThinkMemo.keep(key, {})
 	var river: Array[int] = [best_land]
-	var prev: Dictionary = _tree(world, best_port, realm).prev
+	var prev: Dictionary = _tree(world, best_port, realm, force).prev
 	while river[0] != best_port:
 		river.push_front(prev[river[0]])
 	var fleet := Waterways.NO_LIMIT
 	for i in river.size() - 1:
 		fleet = mini(fleet, Waterways.fleet(world, river[i], river[i + 1]))
+	var blocks: Array[int] = []
+	for c in river.slice(1, -1):
+		if _blocked(world, c, realm):
+			blocks.append(c)
+	best -= blocks.size() * GameConfig.FORCE_PORT_DAYS  # 길 고를 때만 친 값. 싸우는 날은 미리 알 수 없음
 	var path := Realms.find_path(world, base, best_port)
 	var sail := PackedByteArray()
 	sail.resize(path.size() - 1)
@@ -83,7 +90,7 @@ static func plan(world: World, base: int, dst: int, with_train: bool = true) -> 
 	from.sort()
 	var walk_days := Realms.route_days(world, base, best_port) / (GameConfig.CART_SPEED_FACTOR if with_train and best_land != dst else 1.0)
 	return ThinkMemo.keep(key, {"path": path, "sail": sail, "days": best, "port": best_port, "walk": walk_days,
-			"all_boat": best_land == dst, "boats": boats, "from": from, "fleet": fleet})
+			"all_boat": best_land == dst, "boats": boats, "from": from, "fleet": fleet, "blocks": blocks})
 
 
 ## 이 나루에서 지금 띄울 수 있는 배: 가진 배, 사공을 백성에서 뽑을 수 있는 만큼
@@ -92,8 +99,9 @@ static func usable_boats(city: CityData) -> int:
 
 
 ## 나루 p 에서 우리 편 나루만 지나 배로 닿는 모든 나루까지의 날 {"dist", "prev"}. 남의 나루에는 닿기만 하고 지나가지 못함
-static func _tree(world: World, p: int, realm: int) -> Dictionary:
-	var key := ["뱃길 나무", p, realm]
+## (force 면 하나마다 FORCE_PORT_DAYS 를 더 치고 지나감)
+static func _tree(world: World, p: int, realm: int, force: bool = false) -> Dictionary:
+	var key := ["뱃길 나무", p, realm, force]
 	if ThinkMemo.on and ThinkMemo.data.has(key):
 		return ThinkMemo.data[key]
 	var dist := {p: 0.0}
@@ -105,16 +113,24 @@ static func _tree(world: World, p: int, realm: int) -> Dictionary:
 			if dist[open[i]] < dist[open[at]] or (dist[open[i]] == dist[open[at]] and open[i] < open[at]):
 				at = i
 		var c: int = open.pop_at(at)
-		if c != p and (not world.diplomacy.friendly(world.cities[c].realm, realm) or world.war.besieged(c)):
-			continue
+		var extra := 0.0
+		if c != p and _blocked(world, c, realm):
+			if not force:
+				continue
+			extra = GameConfig.FORCE_PORT_DAYS
 		for nb in Waterways.neighbors(world, c):
-			var d: float = dist[c] + Waterways.days(world, c, nb)
+			var d: float = dist[c] + extra + Waterways.days(world, c, nb)
 			if d < dist.get(nb, INF):
 				dist[nb] = d
 				prev[nb] = c
 				if not open.has(nb):
 					open.append(nb)
 	return ThinkMemo.keep(key, {"dist": dist, "prev": prev})
+
+
+## 우리 배가 그냥 지나갈 수 없는 나루인지 (남의 땅이거나, 우리 편 성이 포위당해 있음)
+static func _blocked(world: World, c: int, realm: int) -> bool:
+	return not world.diplomacy.friendly(world.cities[c].realm, realm) or world.war.besieged(c)
 
 
 ## 병사 count 명(그중 기병 cavalry)이 이 길로 갈 때 필요한 것: {"boats": 배 모두, "food_boats": 그중 군량 실을 배, "carts": 싣고 갈 수레, "food": 군량 어림}
@@ -175,8 +191,8 @@ static func arrive_days(world: World, route: Dictionary, boats: int, muster: int
 
 
 ## 배로 갈 수 없는 까닭 (갈 수 있으면 빈 글자)
-static func problem(world: World, base: int, dst: int, count: int, cavalry: int, with_train: bool) -> String:
-	var route := plan(world, base, dst, with_train)
+static func problem(world: World, base: int, dst: int, count: int, cavalry: int, with_train: bool, force: bool = false) -> String:
+	var route := plan(world, base, dst, with_train, force)
 	if route.is_empty():
 		return "배로 갈 수 있는 길이 없습니다 (배가 있는 우리 나루에서 강으로 이어져야 합니다)."
 	var need: int = needs(route, count, cavalry, with_train).boats
@@ -279,6 +295,20 @@ static func send_boats_home(world: World, army: Army, n: int) -> void:
 	army.food -= convoy.food
 	world.war.armies.append(convoy)
 	Convoys._go_home(world, convoy, here)
+
+
+## 이 성을 차지한 뒤에도 더 갈 군대인지 (막는 나루를 차지하며 가는 중)
+static func goes_on(army: Army, city_id: int) -> bool:
+	return army.push_on >= 0 and army.push_on != city_id and army.mission == Army.Mission.ATTACK and army.is_on_road()
+
+
+## 막던 나루가 우리 편이 됨 → 남은 길을 계속 감. 더 갈 군대가 아니면 false
+static func go_on(world: World, army: Army, city_id: int) -> bool:
+	if not goes_on(army, city_id) or not world.diplomacy.friendly(world.cities[city_id].realm, army.realm):
+		return false
+	army.target_city = army.push_on
+	army.state = Army.State.MARCH
+	return true
 
 
 ## 포위를 시작한 군대: 돌아갈 때 탈 배만 남기고 군량을 부린 배는 돌려보냄 (다음 수송에 쓰임)

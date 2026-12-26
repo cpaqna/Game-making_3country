@@ -53,7 +53,14 @@ static func plan(world: World, realm: RealmData) -> void:
 	var plans_ahead := true
 	var wish_score := 0.0
 	var wish_dst := -1
-	for dst in _candidates(world, realm.id):
+	var candidates := _candidates(world, realm.id)
+	# 보급로 작전 (2026-12-26): 나루를 먼저 차지해야 먹일 수 있는 목표가 있으면 그 나루를 후보에 넣고 값어치를 올림
+	var ops := AiOperation.plan(world, realm, candidates, need)
+	for port: int in ops:
+		if not candidates.has(port) and not world.diplomacy.friendly(world.cities[port].realm, realm.id) \
+				and not _targeted(world, realm.id, port) and not world.war.besieged(port):
+			candidates.append(port)
+	for dst in candidates:
 		var target := world.cities[dst]
 		# 기회 (2026-12-20 사용자 결정): 강할 때 큰 성·굶주린 성·빈집이면 기준을 낮추고, 커진 이웃에는 혼자 안 나섬
 		var opp := AiOpportunity.assess(world, realm, dst)
@@ -72,9 +79,10 @@ static func plan(world: World, realm: RealmData) -> void:
 		var assault := false
 		# 장기 판단 (2026-12-21): 지력이 높을수록 방어선·두 번째 전선·회복·빈집 위험을 따져 기준을 올리거나 내림
 		var strat := AiStrategy.assess(world, realm, dst, gathered if not gathered.is_empty() else _raid(world, spare, dst, believed), believed)
-		var bar: float = need * opp.mult * strat.mult
+		var bar: float = need * opp.mult * strat.mult * (GameConfig.AI_OP_BAR_MULT if ops.has(dst) else 1.0)
+		var worth: float = target.census.population + 1000 + (ops[dst].worth if ops.has(dst) else 0.0)
 		if plans_ahead and _supplied_stage(world, realm.id, dst) >= 0:
-			var wish: float = (target.census.population + 1000) / maxf(believed * AiStrategy.defense_factor(realm), 100.0) / opp.mult / strat.mult
+			var wish: float = worth / maxf(believed * AiStrategy.defense_factor(realm), 100.0) / opp.mult / strat.mult
 			if wish > wish_score:
 				wish_score = wish
 				wish_dst = dst
@@ -89,12 +97,14 @@ static func plan(world: World, realm: RealmData) -> void:
 				continue  # 장기로 보면 안 칠 곳
 			assault = true
 		# 기회가 클수록(기준이 많이 낮아질수록), 가까울수록, 클수록 먼저 고름
-		var score: float = minf(ratio, 4.0) * (target.census.population + 1000) / maxf(gathered[0][2], 1) / opp.mult / strat.mult
+		var score: float = minf(ratio, 4.0) * worth / maxf(gathered[0][2], 1) / opp.mult / strat.mult
 		if score > best_score:
 			best_score = score
 			best_dst = dst
 			best_plan = gathered
-			best_reasons = opp.reasons
+			best_reasons = opp.reasons.duplicate()
+			if ops.has(dst):
+				best_reasons.append("%s(으)로 가는 뱃길 보급로를 열려고" % world.cities[ops[dst].goal].name)
 			best_assault = assault
 	realm.ai_stage_target = wish_dst
 	realm.ai_stage_city = _supplied_stage(world, realm.id, wish_dst) if wish_dst >= 0 else -1
