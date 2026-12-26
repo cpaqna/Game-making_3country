@@ -21,9 +21,14 @@ extends RefCounted
 static func plan(world: World, realm: RealmData) -> void:
 	if world.today < GameConfig.AI_WAR_START_DAY or world.today < realm.ai_next_war_day:
 		return
-	if world.rng.randf() > realm.aggression:
+	# 쌓아 둔 재력이 넉넉하거나 그 재력으로 병사를 모아 두었으면 조용한 군주도 밖으로 눈을 돌림 (2026-12-24: 유언이 곡식 수십 년치를 쌓고도 나서지 않던 문제)
+	var will := realm.aggression + GameConfig.AI_WAR_WEALTH_WILL * maxf(Recruitment.readiness(world, realm),
+			Recruitment.wealth(world, PackedInt32Array(Realms.cities_of(world, realm.id))))
+	if world.rng.randf() > will:
 		return  # 이번 달은 싸우지 않기로 함
 	var need := GameConfig.AI_ATTACK_RATIO_BASE - realm.aggression * GameConfig.AI_ATTACK_RATIO_AGGRESSION
+	# 여기서 출정을 명하기 전까지는 세계가 바뀌지 않으므로, 되풀이되는 계산은 한 번만 하고 적어 둠
+	ThinkMemo.begin()
 	# 성마다 내보낼 수 있는 병사 (출정 중인 성은 빼고, 위협받는 성은 더 남김)
 	var spare := {}
 	# 군을 현으로 나눈 곳은 집결지 하나로 봄: 흩어진 현 병사를 모두 합쳐 셈 (Commandery, 2026-12-23)
@@ -93,6 +98,8 @@ static func plan(world: World, realm: RealmData) -> void:
 			best_assault = assault
 	realm.ai_stage_target = wish_dst
 	realm.ai_stage_city = _supplied_stage(world, realm.id, wish_dst) if wish_dst >= 0 else -1
+	ThinkMemo.end()
+	_mark_stockpile(world, realm)
 	if best_dst < 0:
 		return
 	var sent := 0
@@ -101,7 +108,8 @@ static func plan(world: World, realm: RealmData) -> void:
 		# 기병: 가진 말 한도 안에서 AI_CAVALRY_SHARE, 궁병: AI_ARCHER_SHARE (백인단 단위, 사용자 결정 2026-12-13: 병종)
 		var cavalry := int(count * GameConfig.AI_CAVALRY_SHARE)
 		var archers := roundi(count * GameConfig.AI_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE
-		if Expedition.dispatch(world, item[0], count, best_dst, true, -1, cavalry, archers, best_assault) != null:
+		if Expedition.dispatch(world, item[0], count, best_dst, true, -1, cavalry, archers, best_assault,
+				RiverMarch.worth(world, item[0], best_dst, count, cavalry)) != null:
 			sent += count
 	if sent <= 0:
 		return
@@ -114,6 +122,14 @@ static func plan(world: World, realm: RealmData) -> void:
 				world.cities[best_dst].name, why])
 
 
+## 준비 성(ai_stage_city)의 묶음에만 군량 모으기를 켬 → 매달 1일 뒤쪽 성들이 군량을 날라 옴 (FoodRelief.stock_up, 2026-12-24)
+static func _mark_stockpile(world: World, realm: RealmData) -> void:
+	var stage := Commandery.base(world, realm.ai_stage_city) if realm.ai_stage_city >= 0 else -1
+	for b in Commandery.bases_of(world, realm.id):
+		for c in Commandery.group(world, b):
+			world.cities[c].policy["stockpile"] = b == stage
+
+
 ## dst 를 치러 갈 때 병력을 모을 내 성: dst 와 길로 맞닿은 내 성 중 길이 가장 짧은 성 (없으면 -1)
 static func stage_for(world: World, realm_id: int, dst: int) -> int:
 	var best := -1
@@ -121,11 +137,8 @@ static func stage_for(world: World, realm_id: int, dst: int) -> int:
 	for c in world.cities[dst].neighbors:
 		if world.cities[c].realm != realm_id:
 			continue
-		var p := Realms.find_path(world, c, dst)
-		if p.is_empty():
-			continue
-		var d := Realms.path_days(world, p)
-		if d < best_days:
+		var d := Realms.route_days(world, c, dst)
+		if d >= 0 and d < best_days:
 			best_days = d
 			best = c
 	return Commandery.base(world, best) if best >= 0 else -1
@@ -149,13 +162,20 @@ static func _supplied_stage(world: World, realm_id: int, dst: int) -> int:
 	return stage if stage >= 0 and Supply.line_ok(world, stage, dst) else -1
 
 
-## 칠 만한 성: 내 성과 길로 바로 이어진, 우리 편이 아니고 아직 노리지 않았고 포위되지 않은 성
+## 칠 만한 성: 내 성과 길(배가 있으면 뱃길도)로 바로 이어진, 우리 편이 아니고 아직 노리지 않았고 포위되지 않은 성
 static func _candidates(world: World, realm_id: int) -> Array[int]:
 	var out: Array[int] = []
+	var seen := {}
 	for c in Realms.cities_of(world, realm_id):
-		for dst in world.cities[c].neighbors:
+		var near: Array[int] = world.cities[c].neighbors.duplicate()
+		if world.cities[c].boats > 0:
+			near.append_array(Waterways.neighbors(world, c))  # 배가 있으면 강으로 바로 닿는 나루도 (2026-12-25)
+		for dst in near:
+			if seen.has(dst):
+				continue
+			seen[dst] = true
 			var target := world.cities[dst]
-			if out.has(dst) or world.diplomacy.friendly(target.realm, realm_id) or _targeted(world, realm_id, dst) \
+			if world.diplomacy.friendly(target.realm, realm_id) or _targeted(world, realm_id, dst) \
 					or world.war.besieged(dst):
 				continue
 			out.append(dst)
@@ -167,13 +187,21 @@ static func _candidates(world: World, realm_id: int) -> Array[int]:
 static func _gather(world: World, spare: Dictionary, dst: int) -> Array:
 	var near: Array = []
 	for src in spare:
-		var p := Realms.find_path(world, src, dst)
-		if p.is_empty():
+		var route := Realms.route_days(world, src, dst)
+		if route < 0:
 			continue
 		var n := Supply.reach_count(world, src, dst, spare[src])
 		n = n / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
+		# 배가 넉넉하면 배로: 더 빨리 닿거나, 수레로 못 갈 만큼 많이 감 (RiverMarch, 2026-12-25)
+		var river := RiverMarch.plan(world, src, dst)
+		if not river.is_empty():
+			var by_boat := mini(RiverMarch.max_men(world, src, river, spare[src], GameConfig.AI_CAVALRY_SHARE), int(Supply.flow_soldiers(world, src, dst)))
+			by_boat = by_boat / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
+			if by_boat >= maxi(n, GameConfig.EXPEDITION_STEP) and RiverMarch.worth(world, src, dst, by_boat, int(by_boat * GameConfig.AI_CAVALRY_SHARE)):
+				n = by_boat
+				route = mini(route, ceili(river.days * GameConfig.CART_SPEED_FACTOR))
 		if n >= GameConfig.EXPEDITION_STEP:
-			near.append([src, n, Realms.path_days(world, p) + Muster.days(world, src, Commandery.group(world, src))])
+			near.append([src, n, route + Muster.days(world, src, Commandery.group(world, src))])
 	near.sort_custom(func(x: Array, y: Array) -> bool: return x[2] < y[2])
 	var out: Array = []
 	for item in near:
@@ -194,10 +222,9 @@ static func _raid(world: World, spare: Dictionary, dst: int, believed: float) ->
 	for src in spare:
 		if spare[src] < size:
 			continue
-		var p := Realms.find_path(world, src, dst)
-		if p.is_empty() or Supply.train_count(world, src, p, size) < size:
+		var days := Realms.route_days(world, src, dst)
+		if days < 0 or Supply.train_count(world, src, days, size) < size:
 			continue
-		var days := Realms.path_days(world, p)
 		if best.is_empty() or days < best[0][2]:
 			best = [[src, size, days]]
 	return best
@@ -220,8 +247,7 @@ static func affordable(world: World, city_id: int, reserve_days: float) -> int:
 	var spare := 0.0
 	for c in Commandery.group(world, city_id):
 		spare += world.cities[c].food - FoodRelief.daily_need(world.cities[c]) * reserve_days
-	var each := _food_per_soldier() + GameConfig.AI_CAMPAIGN_DAYS * GameConfig.MARCH_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY
-	return maxi(int(spare / each), 0)
+	return maxi(int(spare / FoodRelief.campaign_food(GameConfig.AI_CAMPAIGN_DAYS)), 0)
 
 
 ## AI 출정 병사 1명당 드는 출정 비용 식량 (기병·궁병 섞는 비율로 어림)
@@ -233,6 +259,9 @@ static func _food_per_soldier() -> float:
 ## 이 도시를 노릴 수 있는 적의 힘: 이웃 다른 세력 도시 병사 × AI_NEIGHBOR_THREAT_SHARE + 이 도시로 오는 적군
 ## 군을 현으로 나눈 곳은 묶음(Commandery.group) 단위로 봄: 내 현들과 맞닿은 적 묶음의 병사를 한 번씩만 셈 (2026-12-23)
 static func threat_to(world: World, city_id: int) -> float:
+	var key := ["위협", city_id]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
 	var city := world.cities[city_id]
 	var t := 0.0
 	var mine := Commandery.group(world, city_id)
@@ -251,7 +280,7 @@ static func threat_to(world: World, city_id: int) -> float:
 		if not world.diplomacy.friendly(a.realm, city.realm) and a.mission == Army.Mission.ATTACK and mine.has(a.target_city) \
 				and Intel.sees_threat(world, city.realm, a):  # 알아챈 적군만
 			t += a.alive_count()
-	return t
+	return ThinkMemo.keep(key, t)
 
 
 static func _army_out_from(world: World, city_id: int) -> bool:

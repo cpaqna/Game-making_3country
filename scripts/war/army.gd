@@ -92,6 +92,14 @@ var last_foe_day := -100000
 var guard_of := -1
 ## 수송대가 수레 대신 배를 쓰는지 (물길로만 가는 길일 때)
 var boats := 0
+## 길 끝이 목적지가 아니라 배·수레를 갈아 싣는 나루인지 (SupplyRoute, ConvoyRelay)
+var relay := false
+## 병사가 배로 가는 구간 (RiverMarch, 2026-12-25): sail[i] = 1 이면 path 의 i 번째 구간은 뱃길. 비어 있으면 모두 땅의 길
+var sail := PackedByteArray()
+var port := -1  # 배를 타는 나루
+var aboard := false  # 배에 올랐는지 (목적지 나루에 내려 싸우는 동안에도 배가 곁에 있으면 true)
+var boats_ready := 0  # 배가 타는 나루에 다 모이는 날
+var rest_until := 0  # 배에 타거나 내리느라 이 날까지 움직이지 않음
 ## 이 군대에 수송대를 보낼 수 없다는 소식을 이미 남겼는지 (같은 소식 반복 방지)
 var supply_warned := false
 ## 적 수송대를 덮쳤을 때의 방식
@@ -123,8 +131,15 @@ func is_on_road() -> bool:
 	return leg < path.size() - 1
 
 
+## 지금 구간이 병사가 배로 가는 뱃길인지
+func sails() -> bool:
+	return leg < sail.size() and sail[leg] == 1 and is_on_road()
+
+
 ## 전국 지도 위 위치
 func world_pos(world: World) -> Vector2:
+	if (sails() or (is_convoy() and boats > 0)) and Waterways.has(world, from_city(), to_city()):
+		return Waterways.point_at(world, from_city(), to_city(), progress)  # 배는 강줄기를 따라감
 	var a := world.cities[from_city()].world_pos
 	var b := world.cities[to_city()].world_pos
 	return a.lerp(b, progress)
@@ -135,8 +150,14 @@ func road_t() -> float:
 	return progress if from_city() < to_city() else 1.0 - progress
 
 
-## 길 하나를 나타내는 열쇠 (방향 상관없이 같은 값)
+## 길 하나를 나타내는 열쇠 (방향 상관없이 같은 값). 배를 탄 군대는 앞뒤를 뒤집은 값 → 같은 두 성 사이 땅의 길과 구별됨
 func road_key() -> Vector2i:
+	var k := pair_key()
+	return Vector2i(k.y, k.x) if sails() else k
+
+
+## 지금 구간의 두 성 (땅의 길인지 뱃길인지 가리지 않음)
+func pair_key() -> Vector2i:
 	return Vector2i(mini(from_city(), to_city()), maxi(from_city(), to_city()))
 
 
@@ -158,7 +179,7 @@ func compact_crew(store: PopulationStore) -> void:
 			keep.append(pid)
 	crew = keep
 	carts = mini(carts, crew.size() / GameConfig.CART_CREW)
-	boats = mini(boats, crew.size() / GameConfig.BOAT_CREW)
+	boats = mini(boats, (crew.size() - carts * GameConfig.CART_CREW) / GameConfig.BOAT_CREW)
 
 
 ## 데리고 다니는 말 수 (기병 백인단들의 말 합)
@@ -204,7 +225,7 @@ func food_days() -> float:
 func speed_factor() -> float:
 	if carts > 0 or hauled_carts > 0:
 		return GameConfig.CART_SPEED_FACTOR
-	if boats > 0:
+	if boats > 0 and is_convoy():
 		return GameConfig.BOAT_SPEED_FACTOR
 	var n := alive_count()
 	return GameConfig.CAVALRY_MARCH_FACTOR if n > 0 and cavalry_count() == n else 1.0

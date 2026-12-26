@@ -152,7 +152,7 @@ func _build_ui() -> void:
 	admin_window = PausingWindow.new()
 	add_child(admin_window)
 	admin_window.setup(game.time, "내정")
-	admin_window.add_text("내 세력 도시마다 성인 중 병사·문관 비율을 정합니다. 나머지는 백성입니다. 백성은 농사짓고, 휴농기(10~2월)엔 노역에 나갑니다. 노역은 방어건물 공사에 먼저 쓰고, 남으면 성벽을 관리합니다. 공사 중이거나 노역이 모자라면 성벽이 서서히 낡습니다(성문은 거의 안 낡음). [식량으로 관리]를 켜면 모자란 만큼 일꾼을 사서 군주 식량으로 품삯을 줍니다. 성벽 칸의 괄호 = 어제 관리된 비율.\n세율: 백성이 거둔 식량 중 성 비축(군주 식량)으로 걷는 몫입니다. 병사·문관의 식량과 봉록, 출정·말·배·성벽 값도 모두 군주 식량으로 냅니다. 괄호의 [먹고살] 세율보다 높으면 백성이 덜 먹어 치안·생산이 떨어지고 떠나며, 낮추면 출산이 늘고 유민이 몰려오며 백성 곡식(치안)이 쌓여 학당이 잘 생깁니다. [징발]은 백성 곡식을 군주 비축으로 가져오고 [풀기]는 비축을 백성에게 풉니다. [유민 받기]를 끄면 유민이 오지 않습니다.\n바뀐 사람은 %d일 동안 적응 기간이라 효율이 절반입니다. 이 창이 열려 있는 동안 시간이 멈춥니다." % GameConfig.ROLE_ADAPT_DAYS)
+	admin_window.add_text("내 세력 도시마다 성인 중 병사·문관 비율을 정합니다. 나머지는 백성입니다. 백성은 농사짓고, 휴농기(10~2월)엔 노역에 나갑니다. 노역은 방어건물 공사에 먼저 쓰고, 남으면 성벽을 관리합니다. 공사 중이거나 노역이 모자라면 성벽이 서서히 낡습니다(성문은 거의 안 낡음). [식량으로 관리]를 켜면 모자란 만큼 일꾼을 사서 군주 식량으로 품삯을 줍니다. 성벽 칸의 괄호 = 어제 관리된 비율.\n세율: 백성이 거둔 식량 중 성 비축(군주 식량)으로 걷는 몫입니다. 병사·문관의 식량과 봉록, 출정·말·배·성벽 값도 모두 군주 식량으로 냅니다. 괄호의 [먹고살] 세율보다 높으면 백성이 덜 먹어 치안·생산이 떨어지고 떠나며, 낮추면 출산이 늘고 유민이 몰려오며 백성 곡식(치안)이 쌓여 학당이 잘 생깁니다. [징발]은 백성 곡식을 군주 비축으로 가져오고 [풀기]는 비축을 백성에게 풉니다. [유민 받기]를 끄면 유민이 오지 않습니다.\n쌓인 곡식 쓰기: [구휼]을 켜면 군주 식량으로 유민을 먹이고 정착할 밑천을 주어, 소문을 듣고 먼 곳의 유민도 찾아옵니다. [병사 녹봉]을 올리면 유민과 장부에 없는 백성도 병사로 지원하지만 날마다 군주 식량이 더 나갑니다.\n바뀐 사람은 %d일 동안 적응 기간이라 효율이 절반입니다. 이 창이 열려 있는 동안 시간이 멈춥니다." % GameConfig.ROLE_ADAPT_DAYS)
 	admin_panel = AdminPanel.new()
 	admin_panel.setup(game)
 	admin_window.body.add_child(admin_panel)
@@ -205,9 +205,11 @@ func _make_button(text: String, on_pressed: Callable) -> Button:
 
 
 func _generate_world() -> void:
+	var cover := await LoadingCover.show_over(self, game)  # 오래 걸리므로 먼저 "만드는 중" 화면을 그림
 	var started := Time.get_ticks_msec()
 	game.new_world(world_seed)
 	_generation_seconds = (Time.get_ticks_msec() - started) / 1000.0
+	cover.finish()
 	_refresh_all()
 
 

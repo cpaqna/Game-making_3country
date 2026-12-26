@@ -380,10 +380,7 @@ func kill_member(u: BattleUnit, i: int) -> void:
 	BattleSquads.on_killed(self, u, i)  # 같은 십의 사기 손실 (용사면 더 크게)
 	world.cities[world.store.city_id[id]].count("killed")
 	LifecycleSystem.die(world, id)
-	# 기병이 쓰러지면 말도 함께 죽을 수 있음 (살아남은 말은 부대가 데리고 감)
-	if u.cavalry and u.horses > 0 and world.rng.randf() < GameConfig.HORSE_LOSS_ON_DEATH:
-		u.horses -= 1
-		horses_lost[u.side] += 1
+	BattlePursuit.horse_falls(self, u)
 	if ci == c.commander:
 		# 백인단 지휘관 전사: 모든 십이 흔들리고, 살아 있는 부대원 중에서 승계
 		for sq in (c.squads if not c.squads.is_empty() else [u]):

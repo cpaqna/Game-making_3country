@@ -92,6 +92,10 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 	if city.seat >= 0:
 		# 새로 얻은 현은 군대를 보낸 곳과 같은 병사 비율을 씀 (주인 없던 현은 0 이었음)
 		city.role_targets["soldier"] = world.cities[army.home_city].role_targets["soldier"]
+	# 구휼·녹봉도 군대를 보낸 곳과 같게 (옛 주인이 정한 값이 남지 않게, 2026-12-24)
+	city.policy["relief"] = PopulationPolicy.is_on(world.cities[army.home_city], "relief")
+	city.policy["stockpile"] = false
+	city.soldier_pay = world.cities[army.home_city].soldier_pay
 	if not _leave_garrison(world, army, city_id):
 		enter_city(world, army, city_id, true)
 	Registry.on_capture(city)  # 장부를 볼 문관이 떠난 만큼 장부율이 바로 떨어짐
@@ -104,7 +108,7 @@ static func _leave_garrison(world: World, army: Army, city_id: int) -> bool:
 	var city := world.cities[city_id]
 	if city.seat < 0 or army.home_city == city_id:
 		return false
-	var keep := maxi(roundi(city.census.adults * GameConfig.COUNTY_GARRISON_SHARE), GameConfig.UNIT_SIZE)
+	var keep := clampi(roundi(city.census.adults * GameConfig.COUNTY_GARRISON_SHARE), GameConfig.UNIT_SIZE, GameConfig.COUNTY_GARRISON_MAX)
 	var stay: Array[BattleUnit] = []
 	var n := 0
 	for i in range(army.units.size() - 1, -1, -1):  # 뒤쪽 백인단부터 (앞쪽은 기병·정예)
@@ -126,6 +130,7 @@ static func _leave_garrison(world: World, army: Army, city_id: int) -> bool:
 	army.units = army.units.filter(func(u: BattleUnit) -> bool: return not stay.has(u))
 	enter_city(world, guard, city_id, true)
 	army.path = [city_id] as Array[int]
+	army.sail = PackedByteArray()
 	army.leg = 0
 	army.progress = 0.0
 	world.war.add_log(world, "%s에 수비대 %d명을 남기고 나머지 %d명은 돌아감" % [city.name, n, army.alive_count()])
@@ -156,6 +161,7 @@ static func enter_city(world: World, army: Army, city_id: int, stay: bool = fals
 		city.horses += u.horses
 		u.horses = 0
 	# 치중대는 고향(내 도시일 때)으로 돌아가 원래 살던 곳에 풀림. 고향을 잃었으면 이 도시로
+	RiverMarch.moor(world, army, city_id)  # 타고 온 배는 이 성 나루에
 	var home := army.home_city if world.cities[army.home_city].realm == army.realm else city_id
 	for c in Supply.release_train(world, army, home):
 		touched[c] = true
@@ -165,6 +171,7 @@ static func enter_city(world: World, army: Army, city_id: int, stay: bool = fals
 	army.state = Army.State.DONE
 	# 사람이 옮겨졌으니 이 성과 짐꾼이 돌아간 성의 인구 조사를 다시 함 (다른 성은 제 결산일에)
 	EconomySystem.take_census(world, PackedInt32Array(touched.keys()))
+	AiDeploy.on_arrival(world, city_id)
 
 
 ## 진 군대가 물러날 도시: 고향이 아직 내 것이면 고향, 아니면 길로 갈 수 있는 가장 가까운 내 도시 (없으면 -1)
@@ -172,17 +179,17 @@ static func enter_city(world: World, army: Army, city_id: int, stay: bool = fals
 ## 갈 곳이 포위된 성뿐이면 -1 (그 자리에서 흩어짐)
 static func fallback_city(world: World, army: Army, from: int) -> int:
 	if world.cities[army.home_city].realm == army.realm and world.war.blockade_at(army.home_city) == null \
-			and not Realms.find_path(world, from, army.home_city).is_empty():
+			and Realms.route_days(world, from, army.home_city) >= 0:
 		return army.home_city
 	var best := -1
 	var best_days := 1 << 30
 	for c in Realms.cities_of(world, army.realm):
 		if world.war.blockade_at(c) != null:
 			continue
-		var p := Realms.find_path(world, from, c)
-		if not p.is_empty() and Realms.path_days(world, p) < best_days:
+		var days := Realms.route_days(world, from, c)
+		if days >= 0 and days < best_days:
 			best = c
-			best_days = Realms.path_days(world, p)
+			best_days = days
 	return best
 
 
@@ -198,10 +205,14 @@ static func retreat(world: World, army: Army, word: String = "물러남") -> voi
 		if dest < 0:
 			_disband_lost(world, army, back)
 			return
-		var rest := Realms.find_path(world, back, dest)
+		var river := RiverMarch.home_route(world, army, back, dest)  # 타고 온 배로 돌아감 (2026-12-25)
+		var rest: Array[int] = river.path if not river.is_empty() else Realms.find_path(world, back, dest)
+		var on_water := army.sails()
 		army.path = [ahead, back] as Array[int]
 		for i in range(1, rest.size()):
 			army.path.append(rest[i])
+		army.sail = PackedByteArray([1 if on_water else 0])
+		army.sail.append_array(river.get("sail", PackedByteArray()))
 		army.leg = 0
 		army.progress = 1.0 - army.progress
 		army.target_city = dest
@@ -211,12 +222,18 @@ static func retreat(world: World, army: Army, word: String = "물러남") -> voi
 		if dest < 0:
 			_disband_lost(world, army, here)
 			return
-		army.path = Realms.find_path(world, here, dest)
+		var river := RiverMarch.home_route(world, army, here, dest)
+		army.path = river.path if not river.is_empty() else Realms.find_path(world, here, dest)
+		army.sail = river.get("sail", PackedByteArray())
 		army.leg = 0
 		army.progress = 0.0
 		army.target_city = dest
+	army.rest_until = 0
+	if not army.aboard:
+		RiverMarch.moor(world, army, army.path[0])  # 배에 오르기 전에 물러남: 배는 나루에 그대로
 	army.prev_road_t = army.road_t()
-	world.war.add_log(world, "%s, %s(으)로 %s" % [army.label, world.cities[army.target_city].name, word])
+	world.war.add_log(world, "%s, %s(으)로 %s%s" % [army.label, world.cities[army.target_city].name,
+			"배를 타고 " if army.sail.has(1) else "", word])
 
 
 ## 돌아갈 내 도시가 하나도 없음: 그 자리 도시에 흩어져 농민이 됨

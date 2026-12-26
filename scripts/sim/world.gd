@@ -16,14 +16,21 @@ var cities: Array[CityData] = []
 var realms: Array[RealmData] = []
 ## 도시끼리 이어진 길. Vector2i(도시A, 도시B)
 var roads: Array[Vector2i] = []
-## 배로 갈 수 있는 물길: Vector2i(작은 도시 ID, 큰 도시 ID) → 물길 이름 (data/waterways.json, Phase 4-⑤)
+## 배로 갈 수 있는 물길: Vector2i(작은 도시 ID, 큰 도시 ID) → 물길 사전 (Waterways.from_row). 현까지 있는 지도는 counties.json, 옛 지도는 waterways.json
 var waterways := {}
+## 도시 ID → 배로 바로 갈 수 있는 나루들, Vector2i(떠나는 곳, 닿는 곳) → 뱃길 일수 (Waterways.link 가 한 번 채움)
+var water_links := {}
+var water_days := {}
 ## 군(郡)마다 딸린 현: 치소 성 번호 → 현 성 번호들 (치소 포함, Commandery.link)
 var commanderies := {}
 ## 군마다 "함께 병사를 모으는 현들"을 오늘 하루 기억해 둠 (Commandery.group)
 var groups := CommanderyGroups.new()
 ## 길 찾기 (한 번 찾은 길을 기억함, 2026-12-23)
 var routes := RouteFinder.new()
+## 구휼 소문이 퍼진 곳 (매달 1일에 다시 셈, 비어 있으면 구휼하는 성이 없음. RefugeeRelief)
+var relief_call := {}
+## 출신 성마다 지금 병사인 사람 수 (어디에 있든. AI 가 매달 생각하기 전에 셈, Recruitment.count_origins)
+var soldier_origins := PackedInt32Array()
 ## 플레이어가 맡은 세력 ID (내정·출정 창에는 이 세력 도시만 나옴)
 var player_realm := 0
 ## 움직이는 군대와 벌어지는 전투 (Phase 4-③)
@@ -57,7 +64,8 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 		w.waterways = DataLoader.load_waterways(w.cities.size())
 	if city_limit == 0:
 		w.roads = CountyLoader.merge_roads(w.roads, w.cities)
-		w.waterways = CountyLoader.merge_waterways(w.waterways, w.cities)
+		w.waterways = CountyLoader.load_waterways()
+	Waterways.link(w)
 	Commandery.link(w)
 	w.realms = DataLoader.load_realms()
 	w.player_realm = DataLoader.load_player_realm()

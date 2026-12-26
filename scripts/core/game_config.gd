@@ -177,6 +177,27 @@ const START_OFFICIAL_SHARE := 0.005
 const SOLDIER_PAY_FOOD_PER_DAY := 0.3
 const OFFICIAL_PAY_FOOD_PER_DAY := 1.5
 
+## 모병 (2026-12-24, Recruitment): 병사 봉록에 곱하는 배수 (1 ~ 최대, 한 번에 바꾸는 단위).
+## 아래 효과는 배수가 최대일 때의 값이고 그 사이는 비례
+const SOLDIER_PAY_MAX := 3.0
+const SOLDIER_PAY_STEP := 0.5
+const PAY_VOLUNTEER_SHARE := 0.8       # 호구 장부에 없는 백성 중 지원하는 몫
+const PAY_FLIGHT_EASE := 0.08          # 과도한 징병으로 보는 병사 비율(FLIGHT_SOLDIER_RATIO)에 더함
+const PAY_REFUGEE_ENLIST_RATE := 0.8   # 유민 남자가 한 달에 병사로 지원할 확률
+## 군량 모으기 (2026-12-24, FoodRelief.stock_up): 묶음의 병사가 모두 나가 싸울 일수 / 남겨 둘 살림 일수
+const STOCK_CAMPAIGN_DAYS := 90.0
+const STOCK_RESERVE_DAYS := 120.0
+## 구휼 (2026-12-24, RefugeeRelief): 비축이 이 일수보다 적으면 쉼 / 소문이 닿는 길(일) / 소문 들은 유민이 한 달에 걷는 길(일)
+const RELIEF_MIN_RESERVE_DAYS := 180.0
+const RELIEF_CALL_DAYS := 40
+const RELIEF_WALK_DAYS := 20
+## 소문이 가장 셀 때 한 달에 길을 나서는 유민 가구 비율 / 살기 어려운 백성이 떠날 확률에 더하는 배율
+const RELIEF_ANSWER_SHARE := 0.6
+const RELIEF_FLIGHT_BONUS := 0.5
+## 정착 확률 배율 / 정착하는 사람마다 주는 밑천 (사람 하루 식량 단위: 씨앗 + 첫 수확까지)
+const RELIEF_SETTLE_MULT := 2.0
+const RELIEF_SEED_FOOD := 120.0
+
 ## 새 게임의 군주 비축 (사용자 결정 2026-12-23: 7년치 넘던 것을 1~2년치로). 병사·문관·말이 하루 먹는 양과 봉록 × 이 날 수
 const START_LORD_FOOD_DAYS := 540.0
 
@@ -359,7 +380,11 @@ const PEOPLE_PER_DOCK_TILE := 10000
 const BOAT_FOOD_COST := 5000.0
 const BOATS_PER_DOCK_PER_MONTH := 2
 ## AI: 강가 성은 병사 수 × 이 값만큼 배를 가지려 함, 비축이 이 일수분을 넘을 때만 만듦
-const AI_BOATS_PER_SOLDIER := 0.01
+const AI_BOATS_PER_SOLDIER := 0.04
+## AI: 묶음(군)의 남는 비축(AI_BOAT_FOOD_RESERVE_DAYS 일분 위)이 많을수록 실어 나를 배를 더 지음: 남는 식량의 이 몫을 한 번에
+## 나를 만큼. 병사 1명당 AI_BOATS_PER_SOLDIER_MAX 척까지 (2026-12-24)
+const AI_BOAT_SURPLUS_SHARE := 0.05
+const AI_BOATS_PER_SOLDIER_MAX := 0.04
 const AI_BOAT_FOOD_RESERVE_DAYS := 180.0
 
 
@@ -762,6 +787,19 @@ const AI_SOLDIER_AGGRESSION_BONUS := 0.06
 const AI_SOLDIER_THREAT_BONUS := 0.04
 const AI_SOLDIER_FAMINE_CUT := 0.03
 const AI_SOLDIER_MIN := 0.03
+## 재력 쓰기 (2026-12-24, 사용자 결정: 쌓인 곡식을 사람과 병력으로): 비축이 AI_RICH_DAYS 일분을 넘으면 넉넉하다고 보고,
+## 거기서 AI_RICH_SPAN_DAYS 일분이 더 쌓이면 가장 넉넉함(1.0). 넉넉한 만큼 병사 비율·녹봉·출정할 마음이 커지고,
+## AI_RELIEF_POLICY_WEALTH 를 넘으면 구휼을 함
+const AI_RICH_DAYS := 300.0
+const AI_RICH_SPAN_DAYS := 1080.0
+const AI_SOLDIER_WEALTH_BONUS := 0.10
+const AI_WAR_WEALTH_WILL := 0.4
+const AI_HOLD_RESERVE_DAYS := 180.0  # 안쪽 성도 비축이 이보다 넉넉하면 와 있는 병사를 백성으로 풀지 않음
+const AI_STAGE_SOLDIER_MAX := 0.5  # 출정을 준비하는 성에 머물 수 있는 병사 비율 (뒤쪽에서 군량을 대므로 AI_SOLDIER_MAX 보다 높음)
+const AI_READY_EXTRA := 0.5  # 평소보다 병사가 이 비율만큼 더 많으면 출정 준비가 다 된 것으로 봄
+const AI_RELIEF_POLICY_WEALTH := 0.15
+## 구휼로 부를 사람 자리: 인구 한계나 병사 목표가 지금보다 이 비율 넘게 남아야 함
+const AI_RELIEF_ROOM_SHARE := 0.05
 const AI_SOLDIER_MAX := 0.22
 ## 국경 성 병사 목표 ≥ 지금 병사 비율 × 이 값 (AiDeploy 로 옮겨 온 병사가 인구 조사 때 백성으로 돌아가지 않게, 2026-12-21)
 const AI_FRONTIER_HOLD_MARGIN := 1.0
@@ -796,6 +834,10 @@ const SUPPLY_REORDER_DAYS := 7
 const SUPPLY_CONVOY_DAYS := 30
 ## 수송대 주문을 앞당기는 날의 최대치: 군량이 (SUPPLY_REORDER_DAYS + 가장 가까운 내 도시에서 수레로 닿는 날)보다 적으면 주문
 const SUPPLY_LEAD_MAX_DAYS := 60
+## 수송대를 나눠 보내는 성 수의 한도 / 첫 성보다 이 일수 넘게 늦게 닿는 성은 뺌 / 남은 양이 이 비율보다 적으면 그만 (2026-12-24)
+const CONVOY_MAX_CITIES := 6
+const CONVOY_JOIN_DAYS := 10.0
+const CONVOY_ENOUGH_SHARE := 0.1
 ## 치중대는 목적지에 닿은 뒤에도 이 일수만큼 남도록 싣고 감 (먼 길이면 TRAIN_DAYS 보다 많이, Supply.train_days_for)
 const SUPPLY_ARRIVE_SPARE_DAYS := 10
 
@@ -827,6 +869,30 @@ const VISION_DEPOT := 25.0
 const BOAT_CAPACITY := 2000.0
 const BOAT_CREW := 5
 const BOAT_SPEED_FACTOR := 1.0
+## 뱃길 속도 (2026-12-24 사용자: "강을 통한 운항로도 활성화되어야 해"): 하루에 가는 거리 [거슬러 오를 때, 내려갈 때] (당나라 리).
+## 근거 당육전 권3: 짐 실은 배는 황하를 거슬러 30리·강 40리·나머지 물 45리, 내려갈 때 150·100·70리, 수레는 30리
+## → 수레(CART_SPEED_FACTOR)가 하루 30리인 것에 맞춰 바꿈 (Waterways). 물길마다 나눠 적지 않은 강은 "" 줄
+const BOAT_LI := {"황하": [30.0, 150.0], "장강": [40.0, 100.0], "": [45.0, 70.0]}
+const CART_LI := 30.0
+## 큰 강은 여러 척이 함께 가고, 나머지 중간 강·운하는 좁고 얕아 수송대 하나에 MID_RIVER_FLEET 척까지만 감
+## (사용자 결정 2026-12-25: 척당 짐은 같고 큰 강은 한 번에 여러 척이 움직임. 10척은 어림: 약 2,000석, 수레 80대 몫)
+const BIG_RIVERS := ["장강", "한수", "황하", "회수", "상수", "원수", "감수"]
+const MID_RIVER_FLEET := 10
+## 병사도 배로 출정 (사용자 결정 2026-12-25, RiverMarch). 한 척(짐 200석, 약 6톤)에 무장한 병사와 제 군량까지 약 50명 (어림),
+## 말 한 필은 사람 몇 명 자리인지, 치중대 수레(소·수송인·짐 포함)는 한 척에 몇 대인지
+const TROOPS_PER_BOAT := 50
+const HORSE_SEATS := 4
+const CARTS_PER_BOAT := 5
+## 배에 오르는 날, 내려서 대열을 갖추는 날, 중간 강에서 다음 배 무리(MID_RIVER_FLEET 척)가 뒤따르는 간격
+const EMBARK_DAYS := 1.0
+const LAND_DAYS := 1.0
+const FLEET_GAP_DAYS := 0.5
+## 나루에서 배와 수레 사이에 짐을 옮겨 싣는 데 드는 날 (SupplyRoute)
+const TRANSSHIP_DAYS := 1.0
+## 짐을 배로 옮겨 실으려고 들르는 나루에는 배가 적어도 이만큼 있어야 함
+const TRANSSHIP_MIN_BOATS := 2
+## 식량 이송은 배가 수레보다 이 배수까지 늦어도 배로 보냄 (짐꾼이 적게 들고 덜 먹음. 급한 군대 보급은 빠른 쪽부터 둘 다 씀)
+const BOAT_PREFER := 1.5
 ## 강가 도시(지도에 강이 있는 도시)가 가진 배 수 = 인구 × 이 값
 const BOATS_PER_PERSON := 0.002
 ## 현지 조달: 적 도시 앞에 머무는 군대는 병사 1명당 하루 이만큼을 그 도시 들판에서 거둠 (도시 식량에서 빠짐)
@@ -1377,6 +1443,8 @@ const SPREAD_TOLERANCE := 0.1
 const SPREAD_MIN_MOVE := 5
 ## 현을 점령한 군대가 남기는 수비대 (그 현 성인 중 비율, 최소 백인단 하나). 나머지는 고향으로 돌아감
 const COUNTY_GARRISON_SHARE := 0.3
+## 큰 현이라도 이보다 많이 남기지는 않음 (2026-12-24: 외진 큰 현 하나에 원정군이 통째로 눌러앉던 문제)
+const COUNTY_GARRISON_MAX := 400
 ## AI 출정 판단: 치려는 현과 같은 군에 있는 적 병사 중 이만큼은 모여서 구하러 온다고 봄
 const AI_SIBLING_HELP_SHARE := 0.5
 ## AI "큰 먹잇감" 인구 기준 (AI_PRIZE_POPULATION)을 현에 쓸 때의 값 (군치소쯤 되는 현)

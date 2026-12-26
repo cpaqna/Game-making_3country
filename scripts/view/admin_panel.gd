@@ -3,7 +3,7 @@ extends GridContainer
 ## 내정 창의 내용: 도시별 직업 비율을 조정하는 표입니다. (설계서 3-A 인구 배분)
 ##
 ## 줄 = 내 세력(플레이어) 도시, 칸 = 병사 / 문관 목표 비율과 [−] [+] 버튼, 나머지 백성(이번 달 노역 인원),
-## 성벽 관리, 인구 정책(세율 [−][+], 유민 받기 체크).
+## 병사 녹봉 배수, 성벽 관리, 인구 정책(세율 [−][+], 유민 받기·구휼 체크).
 ## (사용자 결정 2026-12-12: 직업은 백성·병사·장교(문관·무관)뿐. 무관 = 백부장 이상 병사)
 ## 군을 현으로 나눈 곳은 함께 병사를 모으는 현들을 한 줄로 묶고(Commandery), 버튼은 그 현 모두에 적용 (2026-12-23)
 ## 버튼을 누르면 RoleAllocator 에게 "목표 비율을 바꿔 달라"고 요청만 하고,
@@ -21,13 +21,15 @@ var _farmer_labels: Dictionary = {}
 ## 성벽 칸: 내구도 글자와 "식량으로 관리" 체크 (Walls)
 var _wall_labels: Dictionary = {}
 var _wall_checks: Dictionary = {}
-## 인구 정책 칸: _policy_checks[도시ID] = {"tax": 세율 Label, "accept_refugees": CheckBox} (PopulationPolicy)
+## 병사 녹봉 배수 글자 (Recruitment)
+var _pay_labels: Dictionary = {}
+## 인구 정책 칸: _policy_checks[도시ID] = {"tax": 세율 Label, "accept_refugees"·"relief": CheckBox} (PopulationPolicy)
 var _policy_checks: Dictionary = {}
 
 
 func setup(p_game: GameLoop) -> void:
 	game = p_game
-	columns = 1 + KEYS.size() + 3
+	columns = 1 + KEYS.size() + 4
 	add_theme_constant_override("h_separation", 18)
 	add_theme_constant_override("v_separation", 10)
 
@@ -41,10 +43,12 @@ func rebuild() -> void:
 	_wall_labels.clear()
 	_wall_checks.clear()
 	_policy_checks.clear()
+	_pay_labels.clear()
 
 	add_child(_header("도시"))
 	for key in KEYS:
 		add_child(_header("%s (성인 중 비율)" % KEY_NAMES[key]))
+	add_child(_header("병사 녹봉"))
 	add_child(_header("백성 (이번 달 노역)"))
 	add_child(_header("성벽·성문 (관리)"))
 	add_child(_header("세금·유민"))
@@ -67,6 +71,7 @@ func rebuild() -> void:
 			add_child(cell)
 			labels[key] = value
 		_value_labels[city.id] = labels
+		add_child(_pay_cell(city.id))
 		var farmer := Label.new()
 		add_child(farmer)
 		_farmer_labels[city.id] = farmer
@@ -110,6 +115,8 @@ func refresh() -> void:
 		_wall_labels[city.id].text = "%d%% · %d%% (%d%%)" % [int(city.wall_condition), int(city.gate_condition),
 			int(float(city.daily.get("upkeep", 1.0)) * 100)]
 		_wall_checks[city.id].set_pressed_no_signal(city.wall_upkeep_food)
+		_pay_labels[city.id].text = "%.1f배" % city.soldier_pay
+		_policy_checks[city.id]["relief"].set_pressed_no_signal(PopulationPolicy.is_on(city, "relief"))
 		_policy_checks[city.id]["accept_refugees"].set_pressed_no_signal(PopulationPolicy.accepts_refugees(city))
 		_policy_checks[city.id]["tax"].text = "세율 %d%% (먹고살 %d%%) · 백성 곡식 %d일" % [roundi(city.tax_rate * 100),
 				roundi(city.subsistence_tax * 100), int(CivilGranary.days(city))]
@@ -122,8 +129,10 @@ func _on_change(city_id: int, key: String, step: float) -> void:
 
 
 ## 인구 정책 칸: 세율 [−] 값 [+] 과 [유민 받기] 체크. 누르면 그 성의 값만 바꿈 (PopulationPolicy)
-func _policy_cell(city_id: int) -> HBoxContainer:
+func _policy_cell(city_id: int) -> VBoxContainer:
+	var box := VBoxContainer.new()  # 한 줄에 다 넣으면 창이 화면보다 넓어져 두 줄로 (윗줄 세율, 아랫줄 징발·풀기·정책)
 	var cell := HBoxContainer.new()
+	box.add_child(cell)
 	var parts := {}
 	cell.add_child(_small_button("−", _on_tax.bind(city_id, -GameConfig.TAX_STEP)))
 	var tax := Label.new()
@@ -134,6 +143,8 @@ func _policy_cell(city_id: int) -> HBoxContainer:
 	cell.add_child(tax)
 	parts["tax"] = tax
 	cell.add_child(_small_button("+", _on_tax.bind(city_id, GameConfig.TAX_STEP)))
+	cell = HBoxContainer.new()
+	box.add_child(cell)
 	# 백성 곡식 징발·풀기 (2026-12-22): 백성이 CIVIL_TRANSFER_DAYS 일 먹을 만큼씩
 	var levy := _small_button("징발", _on_civil.bind(city_id, true))
 	levy.tooltip_text = "백성 곡식을 거둬 성 비축으로 옮김 (백성 %d일분). 백성 곡식이 줄면 치안이 떨어짐" % int(GameConfig.CIVIL_TRANSFER_DAYS)
@@ -141,17 +152,38 @@ func _policy_cell(city_id: int) -> HBoxContainer:
 	var give := _small_button("풀기", _on_civil.bind(city_id, false))
 	give.tooltip_text = "성 비축을 백성에게 풂 (백성 %d일분). 백성 곡식이 늘면 치안이 오름" % int(GameConfig.CIVIL_TRANSFER_DAYS)
 	cell.add_child(give)
-	var check := CheckBox.new()
-	check.text = PopulationPolicy.NAMES["accept_refugees"]
-	check.tooltip_text = "끄면 유민이 이 성으로 오지도 정착하지도 않습니다. 켜 두면 유민이 백성 곡식을 나눠 먹습니다"
-	check.focus_mode = Control.FOCUS_NONE
-	check.toggled.connect(func(on: bool) -> void:
-		for c in _group(city_id):
-			c.policy["accept_refugees"] = on)
-	cell.add_child(check)
-	parts["accept_refugees"] = check
+	for key in PopulationPolicy.KEYS:
+		var check := CheckBox.new()
+		check.text = PopulationPolicy.NAMES[key]
+		check.tooltip_text = PopulationPolicy.TIPS[key]
+		check.focus_mode = Control.FOCUS_NONE
+		check.toggled.connect(func(on: bool) -> void:
+			for c in _group(city_id):
+				c.policy[key] = on)
+		cell.add_child(check)
+		parts[key] = check
 	_policy_checks[city_id] = parts
+	return box
+
+
+## 녹봉 칸: [−] 배수 [+] (Recruitment, 2026-12-24)
+func _pay_cell(city_id: int) -> HBoxContainer:
+	var cell := HBoxContainer.new()
+	cell.add_child(_small_button("−", _on_pay.bind(city_id, -GameConfig.SOLDIER_PAY_STEP)))
+	var label := Label.new()
+	label.custom_minimum_size.x = 60
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.tooltip_text = "후하게 주면 유민과 장부에 없는 백성도 병사로 지원하고, 떨어진 사기가 빨리 돌아오고 덜 도망갑니다.\n대신 날마다 그만큼 군주 식량이 더 나갑니다"
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	cell.add_child(label)
+	_pay_labels[city_id] = label
+	cell.add_child(_small_button("+", _on_pay.bind(city_id, GameConfig.SOLDIER_PAY_STEP)))
 	return cell
+
+
+func _on_pay(city_id: int, step: float) -> void:
+	Recruitment.set_pay(game.world, city_id, game.world.cities[city_id].soldier_pay + step)
+	refresh()
 
 
 ## 백성 곡식 징발(levy = true) 또는 비축 풀기

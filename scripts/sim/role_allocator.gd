@@ -70,10 +70,10 @@ static func _keeps_soldiers(world: World, city: CityData, key: String) -> bool:
 	return key == "soldier" and city.seat >= 0 and city.realm == world.player_realm
 
 
-## 새로 채울 수 있는 인원: 병사는 호구 장부에 오른 백성에게서만 뽑으므로 목표 × 장부율까지 (Registry, 2026-12-23).
+## 새로 채울 수 있는 인원: 병사는 호구 장부에 오른 백성에게서만 뽑으므로 목표 × 장부율까지 (Registry, 2026-12-23). 녹봉이 후하면 장부 밖 백성도 지원 (Recruitment).
 ## 이미 있는 병사는 장부율이 낮아도 돌려보내지 않음. 문관은 과거로만 채우므로 목표 그대로
 static func draft_target(city: CityData, key: String, target: float) -> float:
-	return target * city.registered if key == "soldier" else target
+	return target * Recruitment.draft_share(city) if key == "soldier" else target
 
 
 ## 도시 하나의 직업 인원을 목표에 맞춥니다.

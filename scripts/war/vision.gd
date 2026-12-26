@@ -22,19 +22,36 @@ static func sees(world: World, realm: int, pos: Vector2) -> bool:
 ## 성 밖에 나가 있는 우리 편(군대·영채·척후)이 pos 를 볼 수 있는지
 static func sees_afield(world: World, realm: int, pos: Vector2) -> bool:
 	var f := WorldTerrain.hide_factor(pos)
-	var r := GameConfig.VISION_ARMY * f
-	for a in world.war.armies:
-		if friend(world, realm, a.realm) and a.state != Army.State.DONE and a.world_pos(world).distance_to(pos) <= r:
-			return true
-	r = GameConfig.VISION_DEPOT * f
-	for d in world.war.depots:
-		if friend(world, realm, d.realm) and d.world_pos(world).distance_to(pos) <= r:
-			return true
-	r = GameConfig.VISION_SCOUT * f
-	for s in world.war.scouts:
-		if friend(world, realm, s.realm) and s.state != Scout.State.DONE and s.pos.distance_to(pos) <= r:
-			return true
+	var eyes := _eyes_afield(world, realm)
+	for kind in 3:
+		var r: float = EYE_RANGES[kind] * f
+		var spots: PackedVector2Array = eyes[kind]
+		for p in spots:
+			if p.distance_to(pos) <= r:
+				return true
 	return false
+
+
+const EYE_RANGES := [GameConfig.VISION_ARMY, GameConfig.VISION_DEPOT, GameConfig.VISION_SCOUT]
+## 성 밖 우리 편의 자리 [군대들, 영채들, 척후들] (EYE_RANGES 와 같은 순서).
+## AI 가 생각하는 동안에는 한 번만 모아 둠: 성 천 곳을 볼 때마다 군대 수백 개의 자리를 다시 구하느라 느렸음 (2026-12-24)
+static func _eyes_afield(world: World, realm: int) -> Array:
+	var key := ["들판의 눈", realm]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
+	var armies := PackedVector2Array()
+	for a in world.war.armies:
+		if friend(world, realm, a.realm) and a.state != Army.State.DONE:
+			armies.append(a.world_pos(world))
+	var depots := PackedVector2Array()
+	for d in world.war.depots:
+		if friend(world, realm, d.realm):
+			depots.append(d.world_pos(world))
+	var scouts := PackedVector2Array()
+	for s in world.war.scouts:
+		if friend(world, realm, s.realm) and s.state != Scout.State.DONE:
+			scouts.append(s.pos)
+	return ThinkMemo.keep(key, [armies, depots, scouts])
 
 
 ## 군대(수송대)를 볼 수 있는지: 내 편은 언제나

@@ -59,6 +59,9 @@ static func assess(world: World, me: RealmData, dst: int) -> Dictionary:
 
 ## 내 이웃(내 성과 길로 이어진 성의 주인) 중 강한 세력이 다른 적과 싸우느라 바쁜지
 static func strong_neighbor_busy(world: World, me: int, mine: float) -> bool:
+	var key := ["바쁜 이웃", me]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
 	var seen := {}
 	for c in Realms.cities_of(world, me):
 		for n in world.cities[c].neighbors:
@@ -67,31 +70,37 @@ static func strong_neighbor_busy(world: World, me: int, mine: float) -> bool:
 				continue
 			seen[r] = true
 			if realm_power(world, me, r) > mine * GameConfig.AI_BIG_NEIGHBOR_RATIO and is_busy(world, r):
-				return true
-	return false
+				return ThinkMemo.keep(key, true)
+	return ThinkMemo.keep(key, false)
 
 
 ## viewer 가 보는 realm 의 국력: 성 병사(자기 세력은 실제, 남은 아는 만큼) + 들판의 군대 병사
 static func realm_power(world: World, viewer: int, realm: int) -> float:
+	var key := ["국력", viewer, realm]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
 	var p := 0.0
 	for c in Realms.cities_of(world, realm):
 		p += world.cities[c].census.soldiers if realm == viewer else Intel.believed_soldiers(world, viewer, c)
 	for a in world.war.armies:
 		if a.realm == realm and not a.is_convoy() and a.state != Army.State.DONE:
 			p += a.alive_count()
-	return p
+	return ThinkMemo.keep(key, p)
 
 
 ## 이 세력이 다른 적과 싸우는 중인지: 공격하러 나간 군대가 있거나, 그 세력 성이 포위·강습당하고 있음
 static func is_busy(world: World, realm: int) -> bool:
+	var key := ["전쟁 중", realm]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
 	for a in world.war.armies:
 		if a.realm == realm and not a.is_convoy() and not a.sally and a.mission == Army.Mission.ATTACK \
 				and a.state != Army.State.DONE and world.cities[a.target_city].realm != realm:
-			return true
+			return ThinkMemo.keep(key, true)
 	for c in Realms.cities_of(world, realm):
 		if world.war.besieged(c):
-			return true
-	return false
+			return ThinkMemo.keep(key, true)
+	return ThinkMemo.keep(key, false)
 
 
 ## 이 성에서 나가 있는 군대 병사 수 (공격하러 나간 군대만, 출격대 제외)

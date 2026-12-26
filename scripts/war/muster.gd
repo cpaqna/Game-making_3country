@@ -40,11 +40,14 @@ static func shares(world: World, members: PackedInt32Array, count: int) -> Dicti
 
 ## 모일 때까지 걸리는 날 (가장 먼 현 기준). 혼자인 성은 0
 static func days(world: World, rally: int, members: PackedInt32Array) -> int:
+	var key := ["집결", rally]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
 	var most := 0
 	for c in members:
 		if int(world.cities[c].census.soldiers) > 0:
 			most = maxi(most, walk_days(world, c, rally))
-	return most
+	return ThinkMemo.keep(key, most)
 
 
 ## 현 c 에서 집결지까지 걷는 날 (내 땅 길로)
@@ -65,6 +68,8 @@ static func begin(world: World, army: Army, from_counts: Dictionary) -> void:
 		var arrive := world.today + walk_days(world, c, rally)
 		army.contingents.append({"city": c, "count": int(from_counts[c]), "from": world.today, "arrive": arrive})
 		last = maxi(last, arrive)
+	if army.boats > 0:  # 배가 타는 나루에 모일 때에 맞춰 떠남 (RiverMarch)
+		last = maxi(last, army.boats_ready - walk_days(world, rally, army.port))
 	if last > world.today:
 		army.muster_until = last
 		army.state = Army.State.MUSTER
@@ -117,6 +122,7 @@ static func disband(world: World, army: Army) -> void:
 			touched[c] = true
 		here.horses += u.horses
 		u.horses = 0
+	RiverMarch.moor(world, army, rally)
 	for c in Supply.release_train(world, army, rally):
 		touched[c] = true
 	here.food += army.food

@@ -100,6 +100,8 @@ var daily := {"food_in": 0.0, "food_out": 0.0, "food_spoiled": 0.0, "work": 0.0}
 ## 백성은 거둔 것에서 세금을 내고 남은 몫으로 먹고 삶.
 ## 세율 (0~1, 백성이 거둔 식량에 붙음). 성마다 정함 (내정 창, AI 는 AiDomestic)
 var tax_rate := GameConfig.TAX_DEFAULT
+## 병사 녹봉 배수 (1 = 보통, 후할수록 병사가 잘 모임. Recruitment 2026-12-24)
+var soldier_pay := 1.0
 ## 먹고살 세율: 백성이 딱 먹고살 만큼 남기는 세율 (시작 세율, 세율 효과의 기준. Taxation)
 var subsistence_tax := GameConfig.TAX_DEFAULT
 ## 월간 결산일 (1~30): 이 성의 인구 조사·경험치·출산·유민 등을 하는 날 (SettleDays 가 정함)
@@ -138,6 +140,7 @@ var exam_pending := {}
 ## 키: births(출생), deaths(사망, 굶주림 포함), marriages(결혼한 쌍), adults(14세 성인 발현), starved(굶어 죽음),
 ## fled(유민이 되어 떠남), arrived(유민 유입), settled(유민이 정착해 농민이 됨), built(완공한 공사 칸 수),
 ## killed(전사. deaths 에도 포함), imported(상단이 사 온 곡식), robbed(약탈당한 상단 수),
+## enlisted(유민이 병사로 지원), relief_food(구휼에 쓴 군주 식량),
 ## bandits_new(패잔병이 도적이 됨), bandits_caught(토벌), bandits_returned(귀순해 유민이 됨)
 var this_year := new_yearly_counts()
 var last_year := new_yearly_counts()
@@ -164,7 +167,7 @@ func hardship() -> float:
 static func new_yearly_counts() -> Dictionary:
 	return {"births": 0, "deaths": 0, "marriages": 0, "adults": 0, "starved": 0,
 			"fled": 0, "arrived": 0, "settled": 0, "built": 0, "killed": 0, "imported": 0, "robbed": 0, "bandits_new": 0, "bandits_caught": 0, "bandits_returned": 0,
-			"passed": 0, "recommended": 0, "promoted": 0}
+			"passed": 0, "recommended": 0, "promoted": 0, "enlisted": 0, "relief_food": 0}
 
 
 ## 집계 하나를 1 올립니다. 예) count("births")

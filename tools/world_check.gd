@@ -130,7 +130,12 @@ func _check_year(world: World) -> void:
 	for c in world.cities:
 		owners.append(c.realm)
 	var t := Time.get_ticks_msec()
-	game.simulation.step_days(GameConfig.DAYS_PER_YEAR)
+	var was_besieged := {}  # 이 해에 한 번이라도 둘러싸였던 성 (포위가 풀려도 창고가 빈 채로 몇 달을 굶음, 2026-12-25)
+	for d in GameConfig.DAYS_PER_YEAR:
+		game.simulation.step_day()
+		for c in world.cities:
+			if c.blockaded:
+				was_besieged[c.id] = true
 	print("    1년 진행 %d ms, 인구 %d → %d" % [Time.get_ticks_msec() - t, before, world.store.alive_count])
 	_expect("인구 ±5% 안", absf(world.store.alive_count - before) < before * 0.05)
 	# 함락된 성은 점령군·수송인이 몰려들어 땅이 모자라 기근이 들 수 있으므로 뺌 (사용자 결정 2026-12-12: 기근·유민)
@@ -141,7 +146,7 @@ func _check_year(world: World) -> void:
 	for c in world.cities:
 		if c.realm != owners[c.id]:
 			captured.append("%s(굶어 죽음 %d)" % [c.name, c.last_year.starved])
-		elif c.blockaded:
+		elif was_besieged.has(c.id):
 			besieged.append("%s(비축 %d)" % [c.name, c.food])
 		elif c.last_year.starved > 0 or c.food <= 0.0:
 			starving.append(c.name)

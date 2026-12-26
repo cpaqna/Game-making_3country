@@ -36,6 +36,15 @@ static func cities_of(world: World, realm_id: int) -> Array[int]:
 	return result
 
 
+## 이 세력이 가진 도시 수
+static func count_of(world: World, realm_id: int) -> int:
+	var n := 0
+	for c in world.cities:
+		if c.realm == realm_id:
+			n += 1
+	return n
+
+
 ## 세력 이름. 주인 없는 도시는 "공백지"
 static func realm_name(world: World, realm_id: int) -> String:
 	if realm_id < 0 or realm_id >= world.realms.size():
@@ -101,6 +110,11 @@ static func set_player_realm(world: World, realm_id: int) -> void:
 const ANY_REALM := -99
 static func find_path(world: World, a: int, b: int, through_realm: int = ANY_REALM) -> Array[int]:
 	return world.routes.find(world, a, b, through_realm)
+
+
+## a → b 로 가는 가장 짧은 길의 행군 일수 합 (find_path + path_days 와 같은 값을 바로 꺼냄). 갈 수 없으면 -1
+static func route_days(world: World, a: int, b: int) -> int:
+	return world.routes.days_to(world, a, b)
 
 
 ## 길 순서대로 갈 때 걸리는 행군 일수 합

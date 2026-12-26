@@ -9,6 +9,9 @@ extends RefCounted
 ##     수송인이 오가며 먹는 만큼 덜 닿고, 수레가 모자라면 덜 보냄. 포위된 성은 주지도 받지도 못함
 ##   - 주인 없는 성(공백지)은 보내 줄 곳이 없음
 ##   - 성을 빼앗으면 그날 새 주인의 성들이 수송대를 떠나보냄 (닿을 때까지는 걸림) (after_capture, WarOutcome.capture 가 부름)
+## [군량 모으기] 정책 "stockpile" 을 켠 묶음(Commandery)에는, 그곳 병사가 모두 출정해 STOCK_CAMPAIGN_DAYS 일을 싸울 만큼과
+##   살림 STOCK_RESERVE_DAYS 일분이 쌓일 때까지 다른 군의 남는 식량을 가까운 성부터 날라 옴 (stock_up, 2026-12-24:
+##   앞쪽 성에 병사만 모이고 창고가 비어 뒤쪽 곡식이 수십 년치여도 나서지 못하던 문제. AI 는 AiWar 가 준비 성에 켬)
 ## [알림] 플레이어 성에 일이 생기기 전에 미리 알려 줍니다 (같은 알림은 ALERT_COOLDOWN_DAYS 일에 한 번):
 ##   - 식량이 줄고 있음: 날마다 먹는 양이 거두는 양보다 많고, 남은 식량이 FOOD_ALERT_DAYS 일분 아래
 ##   - 땅이 빠듯함: 인구가 인구 한계의 LAND_ALERT_SHARE 이상 → 곧 기근이 올 수 있음
@@ -40,7 +43,46 @@ static func _relieve(world: World) -> Array[Dictionary]:
 			if needy.food_reserve_days() >= GameConfig.RELIEF_LOW_DAYS or _besieged(world, needy):
 				continue
 			sent.append_array(send_to(world, to_id, daily_need(needy) * GameConfig.RELIEF_TARGET_DAYS - needy.food))
+		for b in Commandery.bases_of(world, realm.id):
+			if PopulationPolicy.is_on(world.cities[b], "stockpile") and not _besieged(world, world.cities[b]):
+				sent.append_array(stock_up(world, b))
 	return sent
+
+
+## 묶음(집결지 base_id)에 출정할 군량을 쌓음: 다른 군의 넉넉한 성이 가까운 순서로 수송대를 보냄. 이송 기록을 돌려줌
+static func stock_up(world: World, base_id: int) -> Array[Dictionary]:
+	var sent: Array[Dictionary] = []
+	var mine := Commandery.group(world, base_id)
+	var need := Commandery.soldiers(world, base_id) * campaign_food(GameConfig.STOCK_CAMPAIGN_DAYS)
+	for c in mine:
+		need += daily_need(world.cities[c]) * GameConfig.STOCK_RESERVE_DAYS - maxf(world.cities[c].food, 0.0) - ReliefConvoys.incoming(world, c)
+	if need < GameConfig.RELIEF_MIN_AMOUNT:
+		return sent
+	var realm := world.cities[base_id].realm
+	var route := SupplyRoute.plan(world, base_id, realm)  # 배와 수레를 섞어 가장 빨리 닿는 길 (2026-12-24)
+	var reach := {}
+	var donors: Array[int] = []
+	for id in _donors(world, Realms.cities_of(world, realm), base_id):
+		reach[id] = route.best_days(id)
+		if not mine.has(id) and reach[id] < INF:
+			donors.append(id)
+	donors.sort_custom(func(a: int, b: int) -> bool: return reach[a] < reach[b] or (reach[a] == reach[b] and a < b))
+	for id in donors:
+		if need < GameConfig.RELIEF_MIN_AMOUNT:
+			break
+		var give := minf(world.cities[id].food - daily_need(world.cities[id]) * GameConfig.RELIEF_DONOR_DAYS, need)
+		if give < GameConfig.RELIEF_MIN_AMOUNT:
+			continue
+		var r := ReliefConvoys.send(world, id, base_id, give, -1, route)
+		if r.cargo > 0.0:
+			need -= r.cargo
+			sent.append({"from": id, "to": base_id, "amount": r.cargo, "days": r.days})
+	return sent
+
+
+## 병사 한 사람이 출정해 days 일을 싸우는 데 드는 군주 식량 (출정 비용 + 군량)
+static func campaign_food(days: float) -> float:
+	return AiWar._food_per_soldier() + days * GameConfig.MARCH_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY
 
 
 ## 같은 세력의 넉넉한 성들이 to_id 성에 need 만큼(닿는 양 기준) 수레·배 수송대로 보냄 (2026-12-22: 예전엔 바로 옮김).
@@ -51,15 +93,18 @@ static func send_to(world: World, to_id: int, need: float) -> Array[Dictionary]:
 	if needy.realm == RealmData.NONE:
 		return sent
 	need -= ReliefConvoys.incoming(world, to_id)
+	var route: SupplyRoute = null
 	for from_id in _donors(world, Realms.cities_of(world, needy.realm), to_id):
 		if need <= 0.0:
 			break
+		if route == null:
+			route = SupplyRoute.plan(world, to_id, needy.realm)
 		var donor := world.cities[from_id]
 		var spare := donor.food - daily_need(donor) * GameConfig.RELIEF_DONOR_DAYS
 		var give := minf(spare, need)
 		if give < GameConfig.RELIEF_MIN_AMOUNT:
 			continue
-		var r := ReliefConvoys.send(world, from_id, to_id, give)
+		var r := ReliefConvoys.send(world, from_id, to_id, give, -1, route)
 		if r.cargo <= 0.0:
 			continue
 		need -= r.cargo

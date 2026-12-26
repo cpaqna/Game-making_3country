@@ -248,6 +248,8 @@ func _draw() -> void:
 	if world == null:
 		return
 	_draw_roads()
+	if zoom >= COUNTY_LABEL_ZOOM:
+		ArmyPainter.draw_waterways(self, world)
 	var detailed := is_detailed()
 	for city in world.cities:
 		if detailed:

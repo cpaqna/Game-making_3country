@@ -90,9 +90,7 @@ static func assess(world: World, me: RealmData, dst: int, plan: Array, believed:
 		return out  # 지력이 너무 낮음: 눈앞 이득만
 	var target := world.cities[dst]
 	var mine := AiOpportunity.realm_power(world, me.id, me.id)
-	var my_pop := 0
-	for c in Realms.cities_of(world, me.id):
-		my_pop += int(world.cities[c].census.population)
+	var my_pop := _people(world, me.id)
 	var t := {}
 	t["방어선"] = _frontier_growth(world, me.id, dst)
 	var enemy := main_enemy(world, me.id)
@@ -133,6 +131,9 @@ static func assess(world: World, me: RealmData, dst: int, plan: Array, believed:
 
 ## 주적: 최근 AI_MAIN_ENEMY_DAYS 안에 싸운 세력 중 가장 센 세력 (없으면 -1)
 static func main_enemy(world: World, me: int) -> int:
+	var key := ["주적", me]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
 	var best := -1
 	var best_power := 0.0
 	for r in world.realms:
@@ -144,28 +145,41 @@ static func main_enemy(world: World, me: int) -> int:
 		if best < 0 or p > best_power:
 			best = r.id
 			best_power = p
-	return best
+	return ThinkMemo.keep(key, best)
 
 
 ## 이 성을 얻으면 맞닿는 적 성(공백지 제외)이 얼마나 늘어나는지 ÷ 내 성 수 (줄면 음수, 최소 -1)
 static func _frontier_growth(world: World, me: int, dst: int) -> float:
-	var mine := Realms.cities_of(world, me)
-	var before := _hostile_border(world, me, mine, -1)
-	var with_dst: Array[int] = mine.duplicate()
-	with_dst.append(dst)
-	var after := _hostile_border(world, me, with_dst, dst)
-	return maxf(float(after - before) / maxf(mine.size(), 1), -1.0)
+	var before := _hostile_border(world, me)
+	var grown := -1 if before.has(dst) else 0  # 얻은 성은 이제 적 성이 아님
+	for n in world.cities[dst].neighbors:
+		var r := world.cities[n].realm
+		if r != me and r != RealmData.NONE and not world.diplomacy.friendly(r, me) and not before.has(n):
+			grown += 1
+	return maxf(float(grown) / maxf(Realms.count_of(world, me), 1), -1.0)
 
 
-## 내 성들(cities)과 길로 맞닿은 적 성 수. gained = 새로 얻었다고 치는 성 (적 성으로 세지 않음)
-static func _hostile_border(world: World, me: int, cities: Array[int], gained: int) -> int:
+## 내 성들과 길로 맞닿은 적 성들 (성 번호 → true)
+static func _hostile_border(world: World, me: int) -> Dictionary:
+	var key := ["맞닿은 적", me]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
 	var seen := {}
-	for c in cities:
+	for c in Realms.cities_of(world, me):
 		for n in world.cities[c].neighbors:
-			if n == gained or cities.has(n) or seen.has(n):
-				continue
 			var r := world.cities[n].realm
-			if r == RealmData.NONE or world.diplomacy.friendly(r, me):
-				continue
-			seen[n] = true
-	return seen.size()
+			if r != me and r != RealmData.NONE and not world.diplomacy.friendly(r, me):
+				seen[n] = true
+	return ThinkMemo.keep(key, seen)
+
+
+## 세력의 인구 합 (지난 인구 조사 기준)
+static func _people(world: World, me: int) -> int:
+	var key := ["인구", me]
+	if ThinkMemo.on and ThinkMemo.data.has(key):
+		return ThinkMemo.data[key]
+	var n := 0
+	for c in world.cities:
+		if c.realm == me:
+			n += int(c.census.population)
+	return ThinkMemo.keep(key, n)

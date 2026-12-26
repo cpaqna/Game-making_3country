@@ -9,6 +9,7 @@ extends SimSystem
 ##      → 살기 좋은 도시로 사람이 몰리는 "유민 블랙홀"
 ##   3. 정착: 땅이 남는 도시에 있는 유민은 일정 확률로 그 도시 농민이 됨. 치안(백성 곡식)이 낮거나 굶는 도시에서는 느리게.
 ##      학당 교화도가 높을수록 잘 정착함.
+##   [구휼] 구휼하는 성이 있으면 소문을 들은 유민이 이웃이 아니어도 그쪽으로 걸어감 (RefugeeRelief, 2026-12-24)
 ##
 ## 사람 데이터는 그대로이고 city_id 와 직업만 바뀝니다. (능력치·가족 관계 영구 유지)
 ## 유민은 일하지 않고 식량만 먹으므로, 유민이 몰린 도시는 식량 부담이 커집니다.
@@ -26,9 +27,12 @@ func on_month_start(world: World) -> void:
 	for head in world.moved_on.keys():
 		if world.today - int(world.moved_on[head]) >= GameConfig.DAYS_PER_MONTH:
 			world.moved_on.erase(head)
+	RefugeeRelief.refresh(world)  # 구휼 소문이 퍼진 곳
 
 
 func on_city_month(world: World, city_ids: PackedInt32Array) -> void:
+	for city in world.pick_cities(city_ids):
+		RefugeeRelief.feed(city)  # 구휼: 유민 먹일 곡식을 군주 비축에서
 	# 떠날 압력이 있거나 떠도는 유민이 있는 성만 봅니다. 없으면 할 일이 없음 (가구 묶기는 무거운 일)
 	var active := PackedInt32Array()
 	for id in city_ids:
@@ -59,8 +63,9 @@ static func flight_pressure(city: CityData) -> float:
 	var adults: int = city.census.adults
 	if adults > 0:
 		var soldier_ratio: float = float(city.census.soldiers) / adults
-		if soldier_ratio > GameConfig.FLIGHT_SOLDIER_RATIO:
-			p += (soldier_ratio - GameConfig.FLIGHT_SOLDIER_RATIO) * GameConfig.FLIGHT_WEIGHT_CONSCRIPTION
+		var limit := Recruitment.flight_ratio(city)  # 녹봉이 후하면 병사가 많아도 덜 떠남
+		if soldier_ratio > limit:
+			p += (soldier_ratio - limit) * GameConfig.FLIGHT_WEIGHT_CONSCRIPTION
 	return clampf(p * Taxation.flight_factor(city), 0.0, 1.0)  # 세금이 높을수록 잘 떠남
 
 
@@ -147,8 +152,9 @@ func _flee(world: World, active: PackedInt32Array) -> Dictionary:
 	rates.resize(world.cities.size())
 	desert.resize(world.cities.size())
 	for city in world.pick_cities(active):
-		rates[city.id] = flight_pressure(city) * GameConfig.FLIGHT_MAX_MONTHLY_RATE
-		desert[city.id] = city.military_hardship * GameConfig.DESERTION_MAX_MONTHLY_RATE
+		rates[city.id] = flight_pressure(city) * GameConfig.FLIGHT_MAX_MONTHLY_RATE \
+				* (1.0 + GameConfig.RELIEF_FLIGHT_BONUS * RefugeeRelief.pull(world, city.id))  # 구휼 소문이 들리면 더 잘 떠남
+		desert[city.id] = city.military_hardship * GameConfig.DESERTION_MAX_MONTHLY_RATE / city.soldier_pay
 	var fleeing := {}
 	var households := _pick_households(world, active, rates, desert, fleeing)
 	for head in fleeing:
@@ -177,6 +183,8 @@ func _move(world: World, households: Dictionary, active: PackedInt32Array) -> Pa
 	var left := PackedInt32Array()
 	# 도시별로 "옮겨 갈 곳"을 미리 정함 (없으면 -1)
 	var destination := {}
+	var called := {}     # 구휼 소문을 듣고 길을 나설 확률과 한 달 동안 걸어 닿을 성 (RefugeeRelief)
+	var called_to := {}
 	for city in world.pick_cities(active):
 		var best := -1
 		var best_score := attractiveness(city) + GameConfig.MOVE_ATTRACT_MARGIN
@@ -188,13 +196,19 @@ func _move(world: World, households: Dictionary, active: PackedInt32Array) -> Pa
 				best = n
 				best_score = score
 		destination[city.id] = best
+		called[city.id] = RefugeeRelief.pull(world, city.id) * GameConfig.RELIEF_ANSWER_SHARE
+		called_to[city.id] = RefugeeRelief.walk_to(world, city.id) if called[city.id] > 0.0 else -1
 
 	for head in households:
 		if store.role[head] != Role.REFUGEE:
 			continue
 		var from := store.city_id[head]
+		if world.today - int(world.moved_on.get(head, -GameConfig.DAYS_PER_MONTH)) < GameConfig.DAYS_PER_MONTH:
+			continue
 		var to: int = destination[from]
-		if to < 0 or world.today - int(world.moved_on.get(head, -GameConfig.DAYS_PER_MONTH)) < GameConfig.DAYS_PER_MONTH:
+		if called_to[from] >= 0 and world.rng.randf() < called[from]:
+			to = called_to[from]
+		if to < 0:
 			continue
 		world.moved_on[head] = world.today
 		if not left.has(from):
@@ -244,6 +258,8 @@ func _settle(world: World, active: PackedInt32Array, households: Dictionary) -> 
 				and PopulationPolicy.accepts_refugees(city)  # 땅이 남고, 유민을 받는 성이어야 정착
 		var edu_mult := 1.0 + city.education / 100.0 * (GameConfig.SETTLE_EDUCATION_MULTIPLIER - 1.0)
 		chances[city.id] = GameConfig.SETTLE_MONTHLY_RATE * edu_mult * (1.0 if calm else GameConfig.SETTLE_UNREST_MULT) if ok else 0.0
+		if RefugeeRelief.is_active(city):
+			chances[city.id] *= GameConfig.RELIEF_SETTLE_MULT
 	var roles := store.role
 	var alive := store.alive
 	var candidates := PackedInt32Array()
@@ -259,3 +275,5 @@ func _settle(world: World, active: PackedInt32Array, households: Dictionary) -> 
 			room[c] -= 1
 			store.set_role(id, Role.FARMER, world.today)
 			world.cities[c].count("settled")
+			if RefugeeRelief.is_active(world.cities[c]):
+				RefugeeRelief.give_seed(world.cities[c])

@@ -56,11 +56,15 @@ static func cost_at(world: World, from_city: int, count: int, cavalry: int = 0, 
 ## raid_policy: 적 수송대를 만났을 때의 방식. -1 이면 치중대가 있으면 수레째, 없으면(빠른 기습) 일부만 챙김
 ## cavalry: 말을 태울 병사 수 (도시의 말 수까지. 백인단 단위로 태움)
 ## archers: 궁병 수 (백인단 단위. 기병이 아닌 뒤쪽 부대부터)
+## by_boat: 강을 따라 배로 감 (RiverMarch, 2026-12-25). 배가 모자라면 실패
 ## assault: true 면 적 성에 닿자마자 강습(공성전), false 면 먼저 성을 둘러싸 포위 (2026-12-19 포위전, Blockades)
 static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1,
-		cavalry: int = 0, archers: int = 0, assault: bool = false) -> Army:
+		cavalry: int = 0, archers: int = 0, assault: bool = false, by_boat: bool = false) -> Army:
 	if problem(world, from_city, count, target, cavalry, archers) != "":
 		return null
+	if by_boat and RiverMarch.problem(world, from_city, target, count, cavalry, with_train) != "":
+		return null
+	var river := RiverMarch.plan(world, from_city, target, with_train) if by_boat else {}
 	var city := world.cities[from_city]
 	# 동맹 중인 세력의 도시로 출정 = 배신 (신의가 크게 깎이고 상대는 원한을 품음, Phase 4-⑥)
 	if world.diplomacy.allied(city.realm, world.cities[target].realm):
@@ -91,7 +95,7 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	army.target_city = target
 	army.assault_on_arrival = assault  # 도착하면 포위 대신 바로 강습 (2026-12-19 포위전)
 	army.units = units
-	army.path = Realms.find_path(world, from_city, target)
+	army.path = river.path if by_boat else Realms.find_path(world, from_city, target)
 	army.prev_road_t = army.road_t()
 	army.label = "%s %s 출진" % [Realms.realm_name(world, city.realm), city.name]
 	var n := army.alive_count()
@@ -105,13 +109,20 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	# 출정 비용 (채비 값, 군주 비축 식량): 성마다 제 병사 몫
 	var fee := n_units * GameConfig.DISPATCH_FOOD_PER_SOLDIER + n_cav * GameConfig.CAVALRY_FOOD_EXTRA + n_arc * GameConfig.ARCHER_FOOD_EXTRA
 	_pay(world, members, came, n, fee)
-	if with_train:
-		_attach_trains(world, army, members, came, n)
+	var need := RiverMarch.needs(river, n, n_cav, with_train) if by_boat else {}
+	if by_boat:
+		if need.carts > 0:
+			_attach_trains(world, army, members, came, n, need.carts)
+		RiverMarch.attach(world, army, river, need.boats)
+	elif with_train:
+		_attach_trains(world, army, members, came, n, Supply.carts_needed(n, Supply.train_days_for(army.path, world)))
+	# 군량을 실을 자리 (수레 몇 대 몫인지): 치중대 수레 + 군량 배
+	var loads := army.carts + (roundi(need.food_boats * GameConfig.BOAT_CAPACITY / GameConfig.CART_CAPACITY) if by_boat else 0)
 	army.raid_policy = raid_policy if raid_policy >= 0 else (Army.RaidPolicy.HAUL if army.carts > 0 else Army.RaidPolicy.SKIM)
 	# 군량: 성마다 제 병사 휴대분과 제 수레만큼 (Supply.starting_food). 수레 몫은 병사 수에 비례해 어림
 	for c in members:
 		var src := world.cities[c]
-		var food := Supply.starting_food(came[c], roundi(float(army.carts) * came[c] / n), src.food)
+		var food := Supply.starting_food(came[c], roundi(float(loads) * came[c] / n), src.food)
 		src.food -= food
 		army.food += food
 		# 도시 인구 조사 숫자에서 바로 빼 둠 (다음 달 인구 조사 때 다시 정확히 셈)
@@ -120,13 +131,14 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 		src.census.soldiers -= came[c]
 	war.armies.append(army)
 	Muster.begin(world, army, came)
-	var days := ceili(Realms.path_days(world, army.path) / army.speed_factor())
+	var days := ceili(river.days) if by_boat else ceili(Realms.path_days(world, army.path) / army.speed_factor())
 	var horse_text := (", 기병 %d" % army.cavalry_count()) if army.horses() > 0 else ""
 	horse_text += (", 궁병 %d" % n_arc) if n_arc > 0 else ""
-	var gather_text := (", 현 %d곳에서 %d일 동안 모인 뒤" % [army.contingents.size(), army.muster_until - world.today]) \
+	var gather_text := (", 현 %d곳의 병사와 배가 %d일 동안 모인 뒤" % [army.contingents.size(), army.muster_until - world.today]) \
 			if army.state == Army.State.MUSTER else ""
-	war.add_log(world, "%s에서 %s %d명%s 출진 → %s (식량 %d%s, 약 %d일, 수레 %d대·수송인 %d명, 군량 %d일분)" % [city.name,
-			Realms.realm_name(world, city.realm), n, horse_text, world.cities[target].name, int(fee), gather_text, days, army.carts, army.crew.size(), int(army.food_days())])
+	war.add_log(world, "%s에서 %s %d명%s 출진 → %s (식량 %d%s, 약 %d일, %s·수송인 %d명, 군량 %d일분)" % [city.name,
+			Realms.realm_name(world, city.realm), n, horse_text, world.cities[target].name, int(fee), gather_text, days,
+			("배 %d척" % army.boats) + (", 수레 %d대" % army.carts if army.carts > 0 else "") if by_boat else "수레 %d대" % army.carts, army.crew.size(), int(army.food_days())])
 	return army
 
 
@@ -144,8 +156,7 @@ static func _pay(world: World, members: PackedInt32Array, came: Dictionary, n: i
 
 
 ## 치중대: 성마다 제 병사 몫의 수레를 붙이고, 짐꾼이 모자란 성의 몫은 다른 성이 메움
-static func _attach_trains(world: World, army: Army, members: PackedInt32Array, came: Dictionary, n: int) -> void:
-	var want := Supply.carts_needed(n, Supply.train_days_for(army.path, world))
+static func _attach_trains(world: World, army: Army, members: PackedInt32Array, came: Dictionary, n: int, want: int) -> void:
 	var left := want
 	for c in members:
 		left -= Supply.attach_train(world, army, c, mini(left, ceili(float(want) * came[c] / n)))

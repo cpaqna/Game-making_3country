@@ -54,7 +54,8 @@ static func _send(world: World, realm: RealmData, b: Blockade) -> bool:
 		var count: int = item[1]
 		var cavalry := int(count * GameConfig.AI_CAVALRY_SHARE)
 		var archers := roundi(count * GameConfig.AI_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE
-		var army := Expedition.dispatch(world, item[0], count, b.city, true, -1, cavalry, archers)
+		var army := Expedition.dispatch(world, item[0], count, b.city, true, -1, cavalry, archers, false,
+				RiverMarch.worth(world, item[0], b.city, count, cavalry))
 		if army != null:
 			army.label = "%s %s 구원군" % [Realms.realm_name(world, realm.id), world.cities[item[0]].name]
 	world.war.add_log(world, "%s, 포위된 %s에 구원군 %d명을 보냄 (포위군 %d명)" % [realm.name, city.name, total, b.soldiers()])
