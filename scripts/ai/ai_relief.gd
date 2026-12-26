@@ -42,6 +42,7 @@ static func _send(world: World, realm: RealmData, b: Blockade) -> bool:
 		var c: int = s[1]
 		# 포위당한 성을 구하는 일은 급하니, 이웃의 위협이 있어도 평소 남길 비율(AI_GARRISON_KEEP)만 남김
 		var count := Supply.reach_count(world, c, b.city, int(Commandery.soldiers(world, c) * (1.0 - GameConfig.AI_GARRISON_KEEP)))
+		count = mini(count, Commandery.soldiers(world, c) - KeyPorts.group_garrison(world, c))  # 요충지 나루의 수비대는 남김
 		count = mini(count, AiWar.affordable(world, c, GameConfig.AI_RELIEF_RESERVE_DAYS))
 		count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 		if count < GameConfig.EXPEDITION_STEP:

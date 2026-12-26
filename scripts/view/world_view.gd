@@ -256,6 +256,8 @@ func _draw() -> void:
 			_draw_city_detail(city)
 		else:
 			CityIconPainter.draw_far(self, world, city, city.id == selected_city, city.id == _hover_city)
+	if zoom >= COUNTY_LABEL_ZOOM and not detailed:
+		ArmyPainter.draw_key_ports(self, world)
 	# 군대·영채·전투: 내 편이거나 내 시야 안에 있는 것만 (Vision, 전장의 안개)
 	var me := world.player_realm
 	for depot in world.war.depots:

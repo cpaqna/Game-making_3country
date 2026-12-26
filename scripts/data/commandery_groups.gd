@@ -9,7 +9,11 @@ var day := -1
 var base_of := PackedInt32Array()
 ## 집결지 → 묶음의 성 번호들
 var members := {}
+## 세력 번호 → 요충지 나루들 (KeyPorts). 달마다, 또는 성의 주인이 바뀌면 다시 셈
+var key_ports := {}
+var ports_month := -1
 
 
 func clear() -> void:
 	day = -1
+	ports_month = -1
