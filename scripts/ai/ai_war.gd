@@ -37,7 +37,7 @@ static func plan(world: World, realm: RealmData) -> void:
 			continue
 		var have := Commandery.soldiers(world, src)
 		var keep := GameConfig.AI_GARRISON_KEEP_THREAT if threat_to(world, src) > have else GameConfig.AI_GARRISON_KEEP
-		var count := mini(int(have * (1.0 - keep)), affordable(world, src, GameConfig.AI_WAR_RESERVE_DAYS))
+		var count := mini(mini(int(have * (1.0 - keep)), have - KeyPorts.group_garrison(world, src)), affordable(world, src, GameConfig.AI_WAR_RESERVE_DAYS))
 		count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 		if count >= GameConfig.EXPEDITION_STEP:
 			spare[src] = count
@@ -277,7 +277,10 @@ static func threat_to(world: World, city_id: int) -> float:
 	var mine := Commandery.group(world, city_id)
 	var counted := {}
 	for c in mine:
-		for n in world.cities[c].neighbors:
+		var near: Array[int] = world.cities[c].neighbors.duplicate()
+		if not KeyPorts.info(world, c).is_empty():
+			near.append_array(Waterways.neighbors(world, c))  # 요충지 나루는 배로 올 적도 셈 (2026-12-26)
+		for n in near:
 			var other := world.cities[n]
 			# 동맹의 국경은 위협으로 보지 않음 → 그 도시 병력을 다른 전선에 씀 (Phase 4-⑥)
 			if world.diplomacy.friendly(other.realm, city.realm) or other.realm == RealmData.NONE:
