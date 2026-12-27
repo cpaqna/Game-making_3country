@@ -56,7 +56,7 @@ func sync(b: SiegeBattle) -> void:
 				lift = IsoBuildingArt.WALL_Z + (center_y - foot.y)
 				foot.y = center_y
 			if u.climb > 0:  # 사다리를 오르는 중: 오른 만큼 올려 그림
-				lift = IsoBuildingArt.WALL_Z * clampf(float(u.climb) / GameConfig.LADDER_CLIMB_TICKS, 0.0, 1.0)
+				lift = IsoBuildingArt.WALL_Z * clampf(float(u.climb) / b.siege.ladder_ticks, 0.0, 1.0)
 			t.position = foot
 			t.lift = lift
 			t.highlighted = u == hovered
@@ -119,7 +119,7 @@ static func patch_cells(b: SiegeBattle, ground: TileMapLayer, objects: TileMapLa
 		var c := Vector2i(i % m.width, i / m.width)
 		ground.set_cell(c, 0, IsoAtlas.atlas_coords(IsoSprites.K.WATER_0))
 	for i in sm.moat_fill:
-		if sm.moat_fill[i] >= GameConfig.MOAT_FILL_WORK:
+		if sm.moat_fill[i] >= sm.moat_work:
 			var c := Vector2i(i % m.width, i / m.width)
 			ground.set_cell(c, 0, IsoAtlas.atlas_coords(IsoSprites.K.MOAT_FILLED))
 			objects.erase_cell(c)
@@ -136,7 +136,7 @@ static func patch_cells(b: SiegeBattle, ground: TileMapLayer, objects: TileMapLa
 static func patch_key(b: SiegeBattle) -> int:
 	var filled := 0
 	for i in b.siege.moat_fill:
-		if b.siege.moat_fill[i] >= GameConfig.MOAT_FILL_WORK:
+		if b.siege.moat_fill[i] >= b.siege.moat_work:
 			filled += 1
 	var broken := 0
 	for g in b.siege.gates:
@@ -167,10 +167,10 @@ func _draw() -> void:
 		if f.breached:
 			continue
 		if not f.moat_filled:
-			var fill: float = b.siege.moat_fill.get(m.index(f.moat.x, f.moat.y), 0.0) / GameConfig.MOAT_FILL_WORK
+			var fill: float = b.siege.moat_fill.get(m.index(f.moat.x, f.moat.y), 0.0) / b.siege.moat_work
 			_bar(layer.map_to_local(f.moat) + Vector2(0, -30), clampf(fill, 0.0, 1.0), Color(0.85, 0.75, 0.35), "매립")
 			continue
-		var hp: float = b.siege.gate_hp.get(m.index(f.gate.x, f.gate.y), 0.0) / GameConfig.GATE_HP
+		var hp: float = b.siege.gate_hp.get(m.index(f.gate.x, f.gate.y), 0.0) / b.siege.gate_full
 		_bar(layer.map_to_local(f.gate) + Vector2(0, -IsoBuildingArt.WALL_Z - 50), clampf(hp, 0.0, 1.0), Color(0.9, 0.3, 0.2), "성문")
 		for l in f.ladders:
 			_ladder(layer.map_to_local(SiegeFront.ladder_base(f, l)), layer.map_to_local(l) + Vector2(0, -IsoBuildingArt.WALL_Z))

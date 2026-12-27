@@ -1,29 +1,36 @@
 class_name IsoCityView
 extends Control
-## 이 파일이 하는 일: 도시 하나를 비스듬히 내려다보는(아이소메트릭) 입체 화면으로 보여 주는 시험판 창입니다. (2026-12-16)
+## 이 파일이 하는 일: 도시 하나를 비스듬히 내려다보는(아이소메트릭) 입체 성 화면. (2026-12-16 시험판,
+## 2026-12-27 사용자 결정으로 도시의 기본 화면. 전국 지도와 오가는 일은 MapStage 가 맡음)
 ##
 ## 지금의 위에서 내려다보는 도시 지도(CityMap)를 그대로 읽어, 칸마다 땅 그림과 건물 그림을 마름모 칸에 붙입니다.
 ## Godot 의 TileMapLayer 두 겹을 씁니다: 땅 층(아래) + 물건 층(위, 화면 아래쪽 것이 앞에 오도록 Y 정렬).
-## 마우스 휠로 확대·축소, 끌어서 이동, Esc 나 [닫기]로 닫습니다. 시간은 멈추지 않습니다.
+## 마우스 휠로 확대·축소, 끌어서 이동, 끝까지 축소하거나 Esc·[전국 지도로]를 누르면 전국 지도로 나갑니다. 시간은 멈추지 않습니다.
 ## 지도가 바뀌면(새 건물·성벽 공사) 1초마다 알아보고 다시 깝니다.
 ## 건설 (2026-12-18): 아래쪽 건설 도구 모음(BuildPalette)에서 건물을 고르고 칸을 누르면 착공·취소·철거.
 ##   도구를 든 동안은 시간이 멈추고(건설 모드), 마우스 아래 칸이 초록(지을 수 있음)·빨강(못 지음)으로 보입니다.
 ##   공사 현장은 거푸집·도랑 그림과 진행 막대(IsoOverlay)로 보입니다.
 ## 공성전 (2026-12-18): 이 도시에서 공성전이 벌어지면 백인단이 병사 무리로 보이고(IsoBattleLayer·IsoTroop),
 ##   화살·전령·불길·매립/성문 막대, 메운 해자·부서진 성문·불탄 자리가 그려집니다. 위쪽에 전투 한 줄 요약.
-##   부대에 마우스를 올리면 병력·사기·상태가 보입니다. 명령은 지금처럼 옆 패널 전쟁 탭에서 내립니다.
+##   부대에 마우스를 올리면 병력·사기·상태가 보입니다. 명령은 함께 보이는 옆 패널 전쟁 탭에서 내립니다.
+##   남의 전투는 내 시야 안일 때만 보입니다 (Vision). 포위 중이면 위쪽에 포위 한 줄.
 ## 화면만 다루고 데이터는 바꾸지 않습니다. 누른 칸은 tile_clicked 신호로 알리고, 처리는 Dashboard 가 BuildActions 로 합니다.
 
 ## 건설 도구를 든 채 칸을 눌렀을 때
 signal tile_clicked(city_id: int, x: int, y: int)
+## 전국 지도로 나가 달라는 요청 / 위에서 내려다본 평면 지도로 보여 달라는 요청
+signal leave_requested
+signal flat_requested(city_id: int)
 
-## 확대 한계 (1 = 그림 원래 크기)
+## 확대 한계 (1 = 그림 원래 크기). 도시 지도 전체가 보이는 크기보다 더 축소하면 전국 지도로 나감
 const ZOOM_MIN := 0.08
 const ZOOM_MAX := 2.0
 ## 휠 한 번에 확대되는 배율
 const ZOOM_STEP := 1.15
 ## 지도가 바뀌었는지 알아보는 간격 (초)
 const REFRESH_SECONDS := 1.0
+## 처음 열 때 성벽 바깥으로 이만큼(칸)까지 보이게
+const OPEN_MARGIN := 9
 ## 바탕 색 (지도 바깥)
 const BACKGROUND := Color(0.10, 0.11, 0.10)
 
@@ -88,14 +95,11 @@ func _init() -> void:
 	_title.add_theme_font_size_override("font_size", 22)
 	bar.add_child(_title)
 	var hint := Label.new()
-	hint.text = "   휠: 확대·축소   끌기: 이동 (건설 중엔 오른쪽 버튼)   Esc: 닫기"
+	hint.text = "   휠: 확대·축소   끌기: 이동 (건설 중엔 오른쪽 버튼)   끝까지 축소: 전국 지도   "
 	hint.modulate = Color(1, 1, 1, 0.7)
 	bar.add_child(hint)
-	var close := Button.new()
-	close.text = "닫기"
-	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(close_view)
-	bar.add_child(close)
+	bar.add_child(_bar_button("전국 지도로", func() -> void: leave_requested.emit()))
+	bar.add_child(_bar_button("평면 보기", func() -> void: flat_requested.emit(_city_id)))
 	# 공성전 한 줄 요약 (전투가 있을 때만)
 	_battle_label = Label.new()
 	_battle_label.position = Vector2(12, 46)
@@ -111,6 +115,14 @@ func _init() -> void:
 	_atlas = IsoAtlas.new()
 	_atlas.ready_to_use.connect(_on_atlas_ready)
 	add_child(_atlas)
+
+
+func _bar_button(text: String, on_pressed: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(on_pressed)
+	return b
 
 
 ## 아래쪽: 마우스 아래 칸 정보 + 공사 현황 + 건설 도구 모음
@@ -154,6 +166,9 @@ func open(world: World, city_id: int) -> void:
 	_overlay.map = world.cities[city_id].map
 	_overlay.hover = Vector2i(-1, -1)
 	_build_message = ""
+	_siege = null  # 다른 성에서 바로 넘어왔으면 그 성의 공성전 흔적을 버림
+	_battle_layer.clear_troops()
+	_dragging = false
 	visible = true
 	_update_title()
 	_update_status()
@@ -180,17 +195,18 @@ func show_build_message(message: String) -> void:
 
 func _update_title() -> void:
 	var city := _world.cities[_city_id]
-	_title.text = "%s — 입체 보기 (시험판)   %s" % [city.name, _world.date_text()]
+	_title.text = "%s (%s)   %s" % [city.name, Realms.realm_name(_world, city.realm), _world.date_text()]
 
 
 func _update_status() -> void:
 	if _world == null or palette.time == null:
 		return
 	var city := _world.cities[_city_id]
-	var help := "건물 버튼을 고른 뒤 칸을 누르면 착공 (건설 모드 동안 일시정지)"
-	if city.realm != _world.player_realm:
-		help = "내 세력 도시가 아니라 둘러보기만 할 수 있습니다"
-	var text := BuildActions.status_text(city, palette.tool, _build_message, help)
+	# 남의 성이면 건설 도구와 공사 현황(남의 식량·일손)을 숨김
+	var mine := city.realm == _world.player_realm
+	palette.visible = mine
+	var text := BuildActions.status_text(city, palette.tool, _build_message, "건물 버튼을 고른 뒤 칸을 누르면 착공 (건설 모드 동안 일시정지)") if mine \
+			else "내 세력 도시가 아니라 둘러보기만 할 수 있습니다"
 	_status.text = text
 	_status.tooltip_text = text
 
@@ -219,21 +235,31 @@ func _update_hover(screen_pos: Vector2) -> void:
 		_hover_label.text = BuildActions.tile_text(_world, _city_id, cell.x, cell.y)
 
 
+## 이 도시에서 벌어지는 공성전 (내 시야 안의 것만, 없으면 null)
+func _find_siege() -> WarBattle:
+	for wb in _world.war.battles:
+		if wb.kind == WarBattle.Kind.SIEGE and wb.city == _city_id and not wb.battle.finished \
+				and Vision.sees_battle(_world, _world.player_realm, wb):
+			return wb
+	return null
+
+
+## 내 세력이 싸우는 공성전 (없으면 null)
+func my_siege() -> WarBattle:
+	var wb := _find_siege()
+	return wb if wb != null and wb.involves_realm(_world, _world.player_realm) else null
+
+
 ## 매 프레임: 이 도시의 공성전을 찾아 병사 무리를 맞추고 요약 줄을 씀. 전투가 생기거나 끝나면 칸을 다시 깖
 func _update_battle() -> void:
-	var found: WarBattle = null
-	for wb in _world.war.battles:
-		if wb.kind == WarBattle.Kind.SIEGE and wb.city == _city_id and not wb.battle.finished:
-			found = wb
-			break
+	var found := _find_siege()
 	if found != _siege:
 		_siege = found
 		_siege_key = -1
 		_lay_tiles()  # 공성전 흔적을 붙이거나 떼어냄
 	_battle_layer.sync(_siege.battle as SiegeBattle if _siege != null else null)
-	_battle_label.visible = _siege != null
-	if _siege != null:
-		_battle_label.text = IsoBattleLayer.battle_text(_world, _siege)
+	_battle_label.text = IsoBattleLayer.battle_text(_world, _siege) if _siege != null else BlockadeReport.line(_world, _city_id)
+	_battle_label.visible = _battle_label.text != ""
 	# 부대가 움직이므로 마우스 아래 부대를 매 프레임 다시 봄
 	if _mouse.x >= 0 and _siege != null:
 		var u := _battle_layer.unit_at(_screen_to_stage(_mouse))
@@ -282,15 +308,20 @@ func _key(map: CityMap) -> int:
 	return hash(map.structure) ^ hash(map.site_structure) ^ map.width
 
 
-## 도시 전체가 화면에 들어오게
+## 도시 지도 전체가 화면에 들어오는 크기 (이보다 더 축소하면 전국 지도로)
+func _whole_zoom() -> float:
+	return _zoom_for(_world.cities[_city_id].map.width)
+
+
+## 한 변이 tiles 칸인 네모 땅이 화면에 꽉 차는 크기
+func _zoom_for(tiles: int) -> float:
+	var span := Vector2(tiles * IsoDraw.W, tiles * IsoDraw.H)
+	return clampf(minf(size.x / span.x, size.y / span.y), ZOOM_MIN, ZOOM_MAX)
+
+
+## 처음 열 때: 성과 그 둘레가 화면에 들어오게
 func _fit() -> void:
-	var map: CityMap = _world.cities[_city_id].map
-	var span := Vector2((map.width + map.height) * IsoDraw.W * 0.5, (map.width + map.height) * IsoDraw.H * 0.5)
-	var z := clampf(minf(size.x / span.x, size.y / span.y) * 0.95, ZOOM_MIN, ZOOM_MAX)
-	_stage.scale = Vector2(z, z)
-	# 지도 가운데 칸이 화면 가운데에 오게
-	var mid := _ground.map_to_local(Vector2i(map.width / 2, map.height / 2))
-	_stage.position = size * 0.5 - mid * z
+	focus_center(_zoom_for(2 * (_world.cities[_city_id].map.wall_radius + OPEN_MARGIN)))
 
 
 ## 지도 칸 cell 을 화면 가운데에 두고 zoom 배로 보기 (스크린숏·점검용)
@@ -349,13 +380,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if palette.tool != BuildPalette.NO_TOOL:
 			palette.select_tool(BuildPalette.NO_TOOL)
 		else:
-			close_view()
+			leave_requested.emit()
 		get_viewport().set_input_as_handled()
 
 
 func _zoom_at(screen_pos: Vector2, factor: float) -> void:
 	var old := _stage.scale.x
-	var z := clampf(old * factor, ZOOM_MIN, ZOOM_MAX)
+	var whole := _whole_zoom()
+	if factor < 1.0 and old <= whole * 1.001:  # 저장된 배율은 소수점 끝자리가 잘려 있어 조금 넉넉히
+		leave_requested.emit()  # 이미 도시 전체가 보이는데 더 축소함
+		return
+	var z := clampf(old * factor, whole, ZOOM_MAX)
 	# 마우스 아래 지점이 그대로 있게
 	_stage.position = screen_pos - (screen_pos - _stage.position) * (z / old)
 	_stage.scale = Vector2(z, z)

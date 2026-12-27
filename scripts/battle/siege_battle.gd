@@ -26,8 +26,7 @@ var out_dir := Vector2i.ZERO
 ## 어느 면이든 성문이 뚫렸는지 / 해자를 메웠는지
 var breached := false
 var moat_filled := false
-## 결과: 사다리가 밀려 넘어진 횟수, 약탈한 양
-var ladder_falls := 0
+var ladder_falls := 0  # 사다리가 밀려 넘어진 횟수
 ## 성 밖 방화(청야): 했는지, 불탄 건물 칸 수, 불이 남은 틱, 불 난 칸
 var burned := false
 var burned_tiles := 0
@@ -35,6 +34,7 @@ var fire_left := 0
 var fire_tiles := {}
 var plunder := {"food": 0.0}
 var intruders: Array[BattleUnit] = []  # 이번 틱 성안에 들어온 공격측 십 (SiegeWallPosts.find_intruders)
+var ground_clear := false  # 싸울 수비가 성벽 위에만 남았는지 (거점을 잡던 십도 계단으로 올라감)
 
 
 static func create_siege(p_world: World, attacker: int, a_count: int, defender: int) -> SiegeBattle:
@@ -52,7 +52,7 @@ static func create_siege_from_units(p_world: World, attacker_home: int, a_units:
 	b.siege = SiegeMap.new(map)
 	# 낡은 성문은 빨리 부서짐 (Walls: 평시 군역 관리)
 	for gi in b.siege.gate_hp:
-		b.siege.gate_hp[gi] = GameConfig.GATE_HP * Walls.gate_hp_share(p_world.cities[defender])
+		b.siege.gate_hp[gi] = b.siege.gate_full * Walls.gate_hp_share(p_world.cities[defender])
 	b.width = map.width
 	b.height = map.height
 	for u in a_units:
@@ -84,7 +84,6 @@ static func create_siege_from_units(p_world: World, attacker_home: int, a_units:
 
 static func center_of(t: Vector2i) -> Vector2:
 	return Vector2(t) + Vector2(0.5, 0.5)
-
 
 static func tile_of(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x), floori(p.y))
@@ -211,11 +210,11 @@ func _siege_move(u: BattleUnit) -> void:
 		u.state = State.HOLD
 		return
 	if u.side == 0 and u.on_wall:
-		_wall_attacker(u, f, speed)
+		_wall_attacker(u, speed)
 		return
 	# 전진: 공격측은 맡은 일대로(돌파한 면·성안이면 싸우러), 수비측은 성문 안쪽에서 대기(들어온 적은 막음)
 	var e: BattleUnit = null
-	if u.side == 0 and f.breached and (u.task == Task.MASS or u.task == Task.GATEHOLD):
+	if u.side == 0 and f.breached and (u.task == Task.MASS or (u.task == Task.GATEHOLD and not ground_clear)):
 		e = grid.nearest(u.pos, 0, GameConfig.ENGAGE_RANGE + GameConfig.HOLD_REACH, reach_filter(u))
 		if e == null:  # 막아서는 적이 없으면 모이는 자리·거점으로
 			_walk(u, SiegeAssault.spot(self, f, u), speed)
@@ -241,6 +240,8 @@ func _siege_move(u: BattleUnit) -> void:
 		if e == null:
 			e = nearest_enemy(u, false)
 	if e == null:
+		if u.side == 0 and breached:
+			SiegeWallPosts.storm_stairs(self, u, speed)  # 성벽 위에만 남은 수비를 계단으로 올라가 침
 		return
 	if u.pos.distance_to(e.pos) <= GameConfig.ENGAGE_RANGE:
 		u.state = State.ENGAGED
@@ -255,7 +256,7 @@ func _leave(u: BattleUnit, f: SiegeFront) -> void:
 	var speed := GameConfig.ROUT_SPEED if u.state == State.ROUT else GameConfig.RETREAT_SPEED
 	if u.on_wall:
 		u.on_wall = false  # 성벽 위에서 무너지면 안쪽 계단으로 내려옴
-		u.pos = center_of(tile_of(u.pos) - f.out) if u.side == 1 else center_of(tile_of(u.pos) + f.out)
+		u.pos = SiegeWallPosts.foot_of(self, u.pos, u.side == 1)
 	if u.side == 1:
 		_walk(u, siege.map.center, speed)
 		return
@@ -273,7 +274,7 @@ func _leave(u: BattleUnit, f: SiegeFront) -> void:
 
 
 ## 성벽 위의 공격측 십: 둘레 성벽 위 수비와 싸우고, 없으면 성안으로 내려가 성문을 열러 감
-func _wall_attacker(u: BattleUnit, f: SiegeFront, speed: float) -> void:
+func _wall_attacker(u: BattleUnit, speed: float) -> void:
 	var e := SiegeWallPosts.wall_enemy(self, u)
 	if e != null and u.pos.distance_to(e.pos) <= GameConfig.WALL_CLEAR_RANGE + GameConfig.ENGAGE_RANGE:
 		u.facing = (e.pos - u.pos).normalized()
@@ -286,7 +287,7 @@ func _wall_attacker(u: BattleUnit, f: SiegeFront, speed: float) -> void:
 	# 둘레가 비었음: 안쪽 계단으로 내려감
 	u.on_wall = false
 	u.task = Task.INSIDE
-	u.pos = center_of(tile_of(u.pos) - f.out)
+	u.pos = SiegeWallPosts.foot_of(self, u.pos, true)
 
 
 ## 칼을 맞댈 적: 성벽 위와 아래, 사다리를 오르는 중인 십은 서로 닿지 않음 (SiegeWallPosts)
@@ -362,8 +363,7 @@ func burn_outside() -> void:
 func finish() -> void:
 	super.finish()
 	siege.apply_to_city_map()
-	if winner == 0:
-		# 함락: 이긴 쪽이 군주 식량 일부를 빼앗음
+	if winner == 0:  # 함락: 이긴 쪽이 군주 식량 일부를 빼앗음
 		var loser := world.cities[side_city[1]]
 		var taker := world.cities[side_city[0]]
 		for key in ["food"]:

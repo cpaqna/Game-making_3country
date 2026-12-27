@@ -3,7 +3,7 @@ extends RefCounted
 ## 이 파일이 하는 일: 현(縣)의 도시 지도를 미리 만든 틀에서 베껴 빠르게 만듭니다. (2026-12-23)
 ##
 ## 성마다 지형을 새로 그리면 수백 곳을 만드는 데 30초 가까이 걸립니다. 현은 크기가 비슷하므로
-## "성벽 크기 × 강이 흐르는 쪽 × 모양 번호"마다 지형·성벽·해자·길만 그린 틀을 하나씩 만들어 기억해 두고,
+## "현성 등급(대·중·소, CastleClass) × 강이 흐르는 쪽 × 모양 번호"마다 지형·성벽·해자·길만 그린 틀을 하나씩 만들어 기억해 두고,
 ## 현마다 그 틀을 베낀 뒤 건물·농지만 그 현 인구에 맞춰 놓습니다. (치소가 옛 18개 성이면 예전처럼 MapGenerator 가 새로 그림)
 ## 틀은 정해진 번호(seed)로 그리므로 언제나 같고, 틀 고르기와 건물 자리만 world.rng 를 씁니다.
 
@@ -26,12 +26,14 @@ static func fits(city: CityData) -> bool:
 
 func make(rng: RandomNumberGenerator, city: CityData, summary: Dictionary) -> CityMap:
 	var r := WallSize.radius(city, int(summary.total))
-	var t := _template(r, str(city.map_settings.get("river", "none")), rng.randi() % GameConfig.COUNTY_MAP_VARIANTS)
+	var castle := int(city.map_settings.get("castle", CastleClass.LARGE))
+	var t := _template(r, castle, str(city.map_settings.get("river", "none")), rng.randi() % GameConfig.COUNTY_MAP_VARIANTS)
 	var m := CityMap.new()
 	m.width = t.map.width
 	m.height = t.map.height
 	m.center = t.map.center
 	m.wall_radius = r
+	m.castle = castle
 	# 배열은 반드시 duplicate: 그냥 넘기면 현마다 같은 배열을 함께 고치게 됨
 	m.terrain = t.map.terrain.duplicate()
 	m.structure = t.map.structure.duplicate()
@@ -43,15 +45,15 @@ func make(rng: RandomNumberGenerator, city: CityData, summary: Dictionary) -> Ci
 	return m
 
 
-func _template(r: int, river: String, variant: int) -> Template:
-	var key := "%d:%s:%d" % [r, river, variant]
+func _template(r: int, castle: int, river: String, variant: int) -> Template:
+	var key := "%d:%d:%s:%d" % [r, castle, river, variant]
 	if _cache.has(key):
 		return _cache[key]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key)
 	var size := 2 * (r + GameConfig.CITY_MAP_MARGIN)
 	var t := Template.new()
-	t.map = MapGenerator.draw_land(rng, size, r, river)
+	t.map = MapGenerator.draw_land(rng, size, r, river, castle)
 	t.inside = MapGenerator.near_free_tiles(t.map, true)
 	t.outside = MapGenerator.near_free_tiles(t.map, false)
 	_cache[key] = t

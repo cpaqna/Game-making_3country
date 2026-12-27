@@ -94,7 +94,7 @@ func status_text(sm: SiegeMap) -> String:
 	if breached:
 		return "돌파!"
 	if not moat_filled:
-		var fill: float = sm.moat_fill.get(sm.map.index(moat.x, moat.y), 0.0) / GameConfig.MOAT_FILL_WORK
+		var fill: float = sm.moat_fill.get(sm.map.index(moat.x, moat.y), 0.0) / sm.moat_work
 		return "해자 %d%%" % int(clampf(fill, 0.0, 1.0) * 100)
-	var hp: float = sm.gate_hp.get(sm.map.index(gate.x, gate.y), 0.0) / GameConfig.GATE_HP
+	var hp: float = sm.gate_hp.get(sm.map.index(gate.x, gate.y), 0.0) / sm.gate_full
 	return "성문 %d%% · 사다리 %d" % [int(hp * 100), climbers.size()]

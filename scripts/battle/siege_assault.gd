@@ -238,7 +238,7 @@ static func _ladders(b: SiegeBattle, f: SiegeFront) -> void:
 		c.climb += 1
 		c.opponent = null
 		c.state = State.ADVANCE
-		c.pos = base.lerp(top, clampf(float(c.climb) / GameConfig.LADDER_CLIMB_TICKS, 0.0, 1.0) * 0.6)
+		c.pos = base.lerp(top, clampf(float(c.climb) / b.siege.ladder_ticks, 0.0, 1.0) * 0.6)
 		c.facing = -Vector2(f.out)
 		var pushers := 0
 		for d: BattleUnit in b.grid.query(top, 1.3):
@@ -247,7 +247,7 @@ static func _ladders(b: SiegeBattle, f: SiegeFront) -> void:
 		pushers = mini(pushers, GameConfig.LADDER_PUSHERS_MAX)  # 사다리 끝에 붙을 수 있는 십은 몇 안 됨
 		if pushers > 0 and b.world.rng.randf() < 1.0 - pow(1.0 - GameConfig.LADDER_PUSH_CHANCE, pushers):
 			_fall(b, f, c, base)
-		elif c.climb >= GameConfig.LADDER_CLIMB_TICKS:
+		elif c.climb >= b.siege.ladder_ticks:
 			f.climbers.erase(l)
 			c.climb = 0
 			c.on_wall = true  # 성벽 위로 올라섬
@@ -270,7 +270,7 @@ static func _fall(b: SiegeBattle, f: SiegeFront, c: BattleUnit, base: Vector2) -
 			if c.hp[i] <= 0.0:
 				b.kill_member(c, i)
 	c.morale -= GameConfig.LADDER_FALL_MORALE
-	c.climb = -GameConfig.LADDER_CLIMB_TICKS  # 다시 오르기까지 기다림 (그동안 줄의 다음 십이 오름)
+	c.climb = -b.siege.ladder_ticks  # 다시 오르기까지 기다림 (그동안 줄의 다음 십이 오름)
 	c.pos = base + Vector2(f.out) * 0.3
 
 

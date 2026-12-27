@@ -35,13 +35,15 @@ static func generate(rng: RandomNumberGenerator, city: CityData, summary: Dictio
 
 
 ## 건물 없이 지형·성벽·해자·길만 그린 지도 (MapTemplates 의 틀도 이것으로 만듦)
-static func draw_land(rng: RandomNumberGenerator, size: int, r: int, river: String) -> CityMap:
+static func draw_land(rng: RandomNumberGenerator, size: int, r: int, river: String, castle := CastleClass.LARGE) -> CityMap:
 	var m := CityMap.new(size, size)
 	m.center = Vector2i(size / 2, size / 2)
 	m.wall_radius = r
+	m.castle = castle
 	_make_terrain(rng, m, river)
-	_make_walls(m)
-	_make_roads(m)
+	var gates := CastleClass.gate_dirs(castle, river)
+	_make_walls(m, gates)
+	_make_roads(m, gates)
 	return m
 
 
@@ -96,7 +98,7 @@ static func _make_river(rng: RandomNumberGenerator, m: CityMap, side: String) ->
 # 2. 성벽·성문·해자
 # ─────────────────────────────────────────────
 
-static func _make_walls(m: CityMap) -> void:
+static func _make_walls(m: CityMap, gates: Array[Vector2i]) -> void:
 	var r := m.wall_radius
 	var moat_r := r + GameConfig.MOAT_GAP + 1
 	for y in m.height:
@@ -108,8 +110,8 @@ static func _make_walls(m: CityMap) -> void:
 				m.set_structure(x, y, S.WALL)
 			elif d == moat_r and m.get_terrain(x, y) != T.RIVER:
 				m.set_structure(x, y, S.MOAT)
-	# 동서남북 성문, 그 바깥 해자 칸은 다리(길)
-	for dir in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+	# 성문(대·중은 동서남북, 소는 두 곳), 그 바깥 해자 칸은 다리(길)
+	for dir in gates:
 		var gate: Vector2i = m.center + dir * r
 		m.set_structure(gate.x, gate.y, S.GATE)
 		var bridge: Vector2i = m.center + dir * moat_r
@@ -120,13 +122,15 @@ static func _make_walls(m: CityMap) -> void:
 # 3. 길
 # ─────────────────────────────────────────────
 
-## 성문에서 지도 끝까지 큰길 + 성안 십자 대로. 강은 건너뛰지 않고 그 칸만 비워 둠 (다리는 나중 단계)
-static func _make_roads(m: CityMap) -> void:
+## 성문에서 지도 끝까지 큰길 + 성안 십자 대로 (성문이 두 곳이면 한 줄). 강은 건너뛰지 않고 그 칸만 비워 둠 (다리는 나중 단계)
+static func _make_roads(m: CityMap, gates: Array[Vector2i]) -> void:
 	var c := m.center
-	for x in m.width:
-		_road(m, x, c.y)
-	for y in m.height:
-		_road(m, c.x, y)
+	if Vector2i(1, 0) in gates:
+		for x in m.width:
+			_road(m, x, c.y)
+	if Vector2i(0, 1) in gates:
+		for y in m.height:
+			_road(m, c.x, y)
 
 
 static func _road(m: CityMap, x: int, y: int) -> void:

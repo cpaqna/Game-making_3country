@@ -158,9 +158,9 @@ static func draw_siege_overlay(ci: CanvasItem, b: SiegeBattle, tile: float, orig
 		if f.breached:
 			continue
 		if not f.moat_filled:
-			var fill: float = sm.moat_fill.get(m.index(f.moat.x, f.moat.y), 0.0) / GameConfig.MOAT_FILL_WORK
+			var fill: float = sm.moat_fill.get(m.index(f.moat.x, f.moat.y), 0.0) / sm.moat_work
 			_bar(ci, origin + Vector2(f.moat) * tile, tile, clampf(fill, 0.0, 1.0), Color(0.85, 0.75, 0.35))
-		var hp: float = sm.gate_hp.get(m.index(f.gate.x, f.gate.y), 0.0) / GameConfig.GATE_HP
+		var hp: float = sm.gate_hp.get(m.index(f.gate.x, f.gate.y), 0.0) / sm.gate_full
 		_bar(ci, origin + Vector2(f.gate) * tile, tile, clampf(hp, 0.0, 1.0), Color(0.9, 0.3, 0.2))
 		if f.moat_filled:
 			for l in f.ladders:
