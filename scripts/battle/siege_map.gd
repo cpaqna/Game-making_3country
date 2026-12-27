@@ -13,13 +13,17 @@ const T := CityMap.Terrain
 
 var map: CityMap
 var astar := AStarGrid2D.new()
-## 칸 번호 → 매립 진행량 (MOAT_FILL_WORK 가 되면 메워짐)
+## 칸 번호 → 매립 진행량 (moat_work 가 되면 메워짐)
 var moat_fill := {}
 ## 칸 번호 → 성문 내구도
 var gate_hp := {}
 ## 다리였던 칸 (공성전 동안 해자)
 var raised_bridges: Array[int] = []
-## 성문 4개의 칸 위치와 바깥 방향
+## 성 등급(대·중·소)에 따른 해자 한 칸 매립량, 온전한 성문 내구도, 사다리를 오르는 틱 (CastleClass)
+var moat_work := 0.0
+var gate_full := 0.0
+var ladder_ticks := 0
+## 성문(4곳, 소성은 2곳)의 칸 위치와 바깥 방향
 var gates: Array[Vector2i] = []
 var gate_dirs: Array[Vector2i] = []
 ## 막힌 칸이 바뀔 때마다 1씩 커짐 (해자 메움·성문 부서짐 → 부대들이 기억한 길을 다시 찾음)
@@ -28,6 +32,9 @@ var version := 0
 
 func _init(p_map: CityMap) -> void:
 	map = p_map
+	moat_work = CastleClass.moat_work(map.castle)
+	gate_full = CastleClass.gate_hp(map.castle)
+	ladder_ticks = CastleClass.ladder_ticks(map.castle)
 	var c := map.center
 	var r := map.wall_radius
 	var moat_r := r + GameConfig.MOAT_GAP + 1
@@ -36,7 +43,7 @@ func _init(p_map: CityMap) -> void:
 		if map.in_bounds(g.x, g.y) and map.get_structure(g.x, g.y) == S.GATE:
 			gates.append(g)
 			gate_dirs.append(dir)
-			gate_hp[map.index(g.x, g.y)] = GameConfig.GATE_HP
+			gate_hp[map.index(g.x, g.y)] = gate_full
 			var bridge: Vector2i = c + dir * moat_r
 			if map.in_bounds(bridge.x, bridge.y) and map.get_structure(bridge.x, bridge.y) == S.ROAD:
 				raised_bridges.append(map.index(bridge.x, bridge.y))
@@ -50,7 +57,7 @@ func _init(p_map: CityMap) -> void:
 
 func is_moat(p: Vector2i) -> bool:
 	var i := map.index(p.x, p.y)
-	if moat_fill.get(i, 0.0) >= GameConfig.MOAT_FILL_WORK:
+	if moat_fill.get(i, 0.0) >= moat_work:
 		return false
 	return map.structure[i] == S.MOAT or i in raised_bridges
 
@@ -78,7 +85,7 @@ func is_inside(p: Vector2i) -> bool:
 func add_fill(p: Vector2i, amount: float) -> bool:
 	var i := map.index(p.x, p.y)
 	moat_fill[i] = moat_fill.get(i, 0.0) + amount
-	if moat_fill[i] >= GameConfig.MOAT_FILL_WORK:
+	if moat_fill[i] >= moat_work:
 		astar.set_point_solid(p, false)
 		version += 1
 		return true
@@ -107,7 +114,7 @@ func path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 func apply_to_city_map() -> int:
 	var filled := 0
 	for i in moat_fill:
-		if moat_fill[i] >= GameConfig.MOAT_FILL_WORK:
+		if moat_fill[i] >= moat_work:
 			if map.structure[i] == S.MOAT:
 				map.structure[i] = S.NONE
 				filled += 1

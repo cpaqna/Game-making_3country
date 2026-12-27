@@ -105,10 +105,11 @@ static func _overview(world: World, city: CityData, first := false) -> String:
 			pairs.append(["출정 묶음", "현 %d곳 · 병사 %s명 %s" % [Commandery.group(world, city.id).size(),
 				comma(Commandery.soldiers(world, city.id)), S.dim("(집결지 %s)" % world.cities[b].name)]])
 	if city.map != null:
-		# 성 크기는 누구나 앎. 고증 = 실제 성벽 크기, 인구 = 인구로 어림 (WallSize)
+		# 성 크기는 누구나 앎. 고증 = 실제 성벽 크기, 인구 = 인구로 어림, 등급 = 현성 대·중·소 (WallSize)
 		var side_km := (city.map.wall_radius * 2 + 1) * GameConfig.CITY_TILE_METERS / 1000.0
 		pairs.append(["성 크기", "한 변 약 %.1fkm %s" % [side_km, S.dim("(%s)" % {"고증": "실제 성벽 고증", "인구": "인구로 어림",
-			"지정": "시험장 지정"}[WallSize.source(city)])]])
+			"지정": "시험장 지정", "등급": "%s · 성문 %d곳" % [
+			"%s성" % CastleClass.NAMES[city.map.castle], GameConfig.CASTLE_GATES[city.map.castle]]}[WallSize.source(city)])]])
 	if Intel.knows_city(world, world.player_realm, city.id):
 		pairs.append([Governors.title(city), GovernorWindow.governor_text(world, city)])
 		pairs.append(["호구 장부", "백성의 %d%% %s" % [roundi(city.registered * 100), S.dim("(문관 자리 %d/%d · 걷힌 세금 %d%%)" % [

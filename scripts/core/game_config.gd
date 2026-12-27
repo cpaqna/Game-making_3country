@@ -1471,6 +1471,18 @@ const COUNTY_GARRISON_MAX := 400
 const AI_SIBLING_HELP_SHARE := 0.5
 ## AI "큰 먹잇감" 인구 기준 (AI_PRIZE_POPULATION)을 현에 쓸 때의 값 (군치소쯤 되는 현)
 const AI_PRIZE_POPULATION_COUNTY := 3000
+## 현성 대·중·소 등급 (CastleClass, 2026-12-27). 배열은 [소, 중, 대] 순서. 등급이 없는 옛 성은 대와 같은 값으로 싸움
+## 등급 기준: 140년 인구가 CASTLE_LARGE_PEOPLE 이상이거나 인구 CASTLE_LARGE_COMMANDERY 이상인 군의 치소 = 대
+const CASTLE_LARGE_PEOPLE := 100000
+const CASTLE_LARGE_COMMANDERY := 500000
+const CASTLE_MEDIUM_PEOPLE := 50000
+## 성벽 반지름(칸): 한 변 7·11·17칸 = 약 610m·960m·1,490m
+const CASTLE_RADIUS := [3, 5, 8]
+const CASTLE_GATES := [2, 4, 4]
+## 해자 매립 작업량(MOAT_FILL_WORK)·성문 내구도(GATE_HP) 배율, 사다리를 오르는 틱
+const CASTLE_MOAT_SHARE := [0.4, 0.7, 1.0]
+const CASTLE_GATE_SHARE := [0.5, 0.75, 1.0]
+const CASTLE_LADDER_TICKS := [4, 5, LADDER_CLIMB_TICKS]
 ## 현 지도 틀(MapTemplates)을 같은 크기·같은 강 방향마다 몇 가지 모양으로 만들지
 const COUNTY_MAP_VARIANTS := 3
 ## AI 가 현을 치러 갈 때 최소 병력 (군을 나누지 않은 성은 AI_MIN_ARMY)

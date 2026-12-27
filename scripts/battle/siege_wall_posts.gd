@@ -74,6 +74,24 @@ static func _step_down(b: SiegeBattle, f: SiegeFront, u: BattleUnit) -> void:
 	u.wall_post = NO_POST
 
 
+## 성벽 위 pos 에서 내려설 자리: 가장 가까운 성안(inside) 또는 성 밖 땅. 성벽을 따라 다른 면으로 달려간 십도 있어
+## 맡은 면의 방향으로만 내리면 성벽 칸 속에 갇혔음 (2026-12-27 공성 시험에서 찾음)
+static func foot_of(b: SiegeBattle, pos: Vector2, inside: bool) -> Vector2:
+	var t := SiegeBattle.tile_of(pos)
+	var best := SiegeBattle.center_of(t)
+	var best_d := INF
+	for dy in [0, -1, 1]:
+		for dx in [0, -1, 1]:
+			var p := t + Vector2i(dx, dy)
+			if b.siege.is_solid(p) or b.siege.is_inside(p) != inside:
+				continue
+			var d := pos.distance_squared_to(SiegeBattle.center_of(p))
+			if d < best_d:
+				best_d = d
+				best = SiegeBattle.center_of(p)
+	return best
+
+
 ## 수비 십의 이동. 성벽 자리를 맡았으면 그리로 가서 올라서고(성벽 위 적과 싸우고) true
 static func move(b: SiegeBattle, u: BattleUnit, speed: float) -> bool:
 	if u.wall_post == NO_POST:
@@ -102,6 +120,20 @@ static func move(b: SiegeBattle, u: BattleUnit, speed: float) -> bool:
 	else:
 		b._walk(u, foot, speed)
 	return true
+
+
+## 땅에는 칼을 맞댈 적이 없고 성벽 위 수비만 남았을 때: 뚫린 성문으로 들어온 공격측 십이 안쪽 계단으로 올라가 침
+## (2026-12-27 공성 시험에서 찾은 문제: 남은 수비가 안 뚫린 면의 성벽 위에만 있으면 서로 닿지 않아 무승부가 났음)
+static func storm_stairs(b: SiegeBattle, u: BattleUnit, speed: float) -> void:
+	var e := b.find_enemy(u, func(x: BattleUnit) -> bool: return x.on_wall and x.is_fighting() and x.wall_post != NO_POST)
+	if e == null:
+		return
+	var foot := e.wall_post - b.fronts[e.front].out
+	if u.pos.distance_to(SiegeBattle.center_of(foot)) > CLIMB_REACH:
+		b._walk(u, foot, speed)
+		return
+	u.on_wall = true  # 계단으로 올라섬 (다음 틱부터 _wall_attacker 가 싸움)
+	u.pos = SiegeBattle.center_of(e.wall_post)
 
 
 ## 성벽 위에서 WALL_FIGHT_RANGE 안의 적 십 (성벽 위에 올라선 것만)
@@ -153,7 +185,10 @@ static func intruder(b: SiegeBattle, u: BattleUnit) -> BattleUnit:
 ## 이번 틱 성안에 들어온 공격측 십 (성벽 위·사다리 위 제외) → b.intruders
 static func find_intruders(b: SiegeBattle) -> void:
 	b.intruders.clear()
+	b.ground_clear = true
 	for e in b.units:
+		if e.side == 1 and e.is_fighting() and not e.on_wall:
+			b.ground_clear = false
 		if e.side == 0 and not e.on_wall and e.climb <= 0 and e.is_on_field() and b.siege.is_inside(SiegeBattle.tile_of(e.pos)):
 			b.intruders.append(e)
 

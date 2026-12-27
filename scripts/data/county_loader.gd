@@ -43,7 +43,8 @@ static func _make_county(d: Dictionary, com: Dictionary, like: CityData, scale: 
 		"historical_population": d.population, "counties": 1, "loss_190": com.loss_190,
 		"security": like.security, "education": like.education * GameConfig.COUNTY_EDUCATION_SHARE,
 		"agri": like.agri, "horse_breed": like.horse_breed, "role_ratio": ratio,
-		"map": {"river": d.river, "manors": int(d.id) % 2},
+		"map": {"river": d.river, "manors": int(d.id) % 2, "castle": CastleClass.of_county(
+			int(d.id) == int(com.seat), d.key_point, int(d.population), int(com.population))},
 	}, scale)
 	c.hanja = str(d.hanja)
 	c.seat = int(com.seat)

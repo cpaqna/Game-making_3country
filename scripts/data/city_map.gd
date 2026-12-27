@@ -48,6 +48,8 @@ var site_queue: Array[int] = []
 ## 성의 중심 칸과 내성 반지름 (성벽은 중심에서 이 거리의 네모 테두리)
 var center := Vector2i.ZERO
 var wall_radius := 0
+## 현성 등급 (CastleClass). 공성전의 해자·성문·성벽 높이가 이 등급을 따름
+var castle := CastleClass.LARGE
 
 
 func _init(p_width: int = 0, p_height: int = 0) -> void:
