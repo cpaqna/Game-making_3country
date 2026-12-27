@@ -8,12 +8,17 @@ extends Control
 ## 좌표: 전국 지도 좌표(1칸 = 1.4km, 크기는 world_map.json 의 size). 도시 지도는 도시 위치를 가운데로 하여
 ##       칸 하나 = GameConfig.CITY_TILE_WORLD_UNITS 크기로 놓입니다.
 ## 조작: 휠 = 확대/축소(마우스 위치 기준), 오른쪽·가운데 버튼 끌기 = 이동,
-##       왼쪽 클릭 = 도시 고르기 / 확대된 도시 칸 누르기(건설), 두 번 클릭 = 그 도시로 날아가기
+##       왼쪽 클릭 = 도시 고르기 / 확대된 도시 칸 누르기(건설),
+##       성 위에서 더 확대하거나 두 번 클릭 = 입체 성 화면으로 (MapStage, 2026-12-27)
 ## 군대(Phase 4-③): 길 위의 세력 색 깃발 + 인원. 전투: 멀리서는 ⚔ 표시, 가까이서는 백인단 블록(BattlePainter)
-## 이 화면은 World 를 읽기만 하고, 누른 것은 신호로만 알립니다.
+## World 를 읽기만 하고, 누른 것은 신호로만 알립니다.
 
 ## 도시(동그라미 또는 도시 안 칸)를 눌렀을 때
 signal city_clicked(city_id: int)
+## 성 위에서 충분히 확대했거나 성으로 날아가 닿았을 때 (입체 성 화면으로, MapStage)
+signal city_entered(city_id: int)
+## 확대했다가 도시 격자가 안 보일 만큼 물러났을 때
+signal zoomed_out
 ## 확대된 도시의 칸을 눌렀을 때 (건설용)
 signal tile_clicked(city_id: int, x: int, y: int)
 ## 마우스 아래 도시·칸이 바뀌었을 때 (도시 없음 = -1, 칸 없음 = -1,-1)
@@ -27,8 +32,6 @@ signal point_picked(world_pos: Vector2)
 
 ## 지도 바깥(빈 곳) 색: 바다 색과 비슷하게
 const SEA_COLOR := Color(0.14, 0.22, 0.34)
-const ROAD_COLOR := Color(0.80, 0.75, 0.62, 0.7)
-const LABEL_COLOR := Color(0.95, 0.92, 0.8, 0.85)
 const PLAYER_RING_COLOR := Color(1.0, 0.82, 0.2)
 ## 멀리서 볼 때 도시 동그라미 반지름(픽셀): 기본 + sqrt(인구) × 배율
 const CITY_RADIUS_BASE := 6.0
@@ -38,6 +41,7 @@ const COUNTY_RADIUS_PER_ZOOM := 1.6
 const COUNTY_RADIUS_MIN := 2.5
 const COUNTY_RADIUS_MAX := 9.0
 const COUNTY_LABEL_ZOOM := 2.4
+const _BATTLE_ICON_OFFSET := Vector2(0, -26)
 
 var world: World
 var selected_city := 0
@@ -58,6 +62,8 @@ var _hover_cell := Vector2i(-1, -1)
 var hover_world := Vector2.ZERO
 ## 사용자가 확대·이동을 한 번이라도 했는지 (하기 전에는 창 크기가 바뀔 때마다 전국에 맞춤)
 var _user_moved := false
+## 날아가는 중인 움직임 (새로 움직이면 멈춤)
+var _fly: Tween
 ## true 면 다음 왼쪽 클릭이 도시 고르기 대신 point_picked 를 보냄 (척후 자리 고르기)
 var pick_point_mode := false
 
@@ -129,30 +135,53 @@ func fit_all() -> void:
 ## 마우스 위치를 기준으로 확대/축소 (마우스 아래 땅이 제자리에 있도록)
 func zoom_at(screen_pos: Vector2, factor: float) -> void:
 	_user_moved = true
+	_stop_flying()
 	var anchor := to_world(screen_pos)
 	zoom = clampf(zoom * factor, _min_zoom(), GameConfig.WORLD_ZOOM_MAX)
 	origin = screen_pos - anchor * zoom
 	queue_redraw()
+	if factor < 1.0 and not is_detailed():
+		zoomed_out.emit()
+	elif factor > 1.0 and tile_px() >= GameConfig.ISO_ENTER_TILE_PX and field_battle_at(anchor) == null:
+		var c := nearest_city(anchor)  # 야전이 벌어지는 자리면 그대로 전국 지도에서 봄
+		if c >= 0:
+			city_entered.emit(c)
 
 
 ## 도시로 부드럽게 날아가기 (그 도시가 화면 가운데, 도시 칸이 FLY_TO_TILE_PX 크기)
 func fly_to(city_id: int) -> void:
-	fly_to_point(world.cities[city_id].world_pos)
+	fly_to_point(world.cities[city_id].world_pos).finished.connect(func() -> void: city_entered.emit(city_id))
+
+
+## 이 성을 가운데에 두고 봄 (날아가지 않고 바로). 기본은 입체로 넘어가기 직전 크기
+func look_at_city(city_id: int, px := GameConfig.ISO_LEAVE_TILE_PX) -> void:
+	_user_moved = true
+	_stop_flying()
+	zoom = px / GameConfig.CITY_TILE_WORLD_UNITS
+	origin = size / 2.0 - world.cities[city_id].world_pos * zoom
+	queue_redraw()
+
+
+func _stop_flying() -> void:
+	if _fly != null and _fly.is_valid():
+		_fly.kill()
 
 
 ## 지도 위 한 점으로 날아가기 (전투 자리 등)
-func fly_to_point(center: Vector2) -> void:
+func fly_to_point(center: Vector2) -> Tween:
 	_user_moved = true
+	_stop_flying()
 	var target_zoom := GameConfig.FLY_TO_TILE_PX / GameConfig.CITY_TILE_WORLD_UNITS
 	var start_zoom := zoom
 	var start_center := to_world(size / 2.0)
-	var tween := create_tween()
-	tween.tween_method(func(t: float) -> void:
+	_fly = create_tween()
+	_fly.tween_method(func(t: float) -> void:
 		# 확대는 곱셈으로 바뀌므로 로그 공간에서 섞어야 속도가 고르게 보임
 		zoom = exp(lerpf(log(start_zoom), log(target_zoom), t))
 		var c := start_center.lerp(center, t)
 		origin = size / 2.0 - c * zoom
 		queue_redraw(), 0.0, 1.0, GameConfig.FLY_TO_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	return _fly
 
 
 # ─────────────────────────────────────────────
@@ -164,6 +193,18 @@ func city_radius(city: CityData) -> float:
 	if Governors.is_county(city):
 		return clampf(zoom * COUNTY_RADIUS_PER_ZOOM, COUNTY_RADIUS_MIN, COUNTY_RADIUS_MAX)
 	return CITY_RADIUS_BASE + sqrt(maxf(city.census.population, 0)) * CITY_RADIUS_PER_SQRT_POP
+
+
+## 지도 좌표 p 를 도시 지도 안에 품은 성 (이웃 성끼리 땅이 겹치면 더 가까운 성, 없으면 -1)
+func nearest_city(p: Vector2) -> int:
+	var best := -1
+	var best_d := INF
+	for city in world.cities:
+		var d := p.distance_squared_to(city.world_pos)
+		if d < best_d and Rect2(city_map_origin(city), Vector2(city.map.width, city.map.height) * GameConfig.CITY_TILE_WORLD_UNITS).has_point(p):
+			best = city.id
+			best_d = d
+	return best
 
 
 ## 화면 위치의 도시와 칸. 반환: Vector3i(도시, x, y), 없으면 도시 = -1, 칸 = -1
@@ -194,6 +235,7 @@ func _gui_input(event: InputEvent) -> void:
 			zoom_at(mb.position, 1.0 / GameConfig.WORLD_ZOOM_STEP)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
 			_dragging = mb.pressed
+			_stop_flying()
 		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and pick_point_mode:
 			pick_point_mode = false
 			point_picked.emit(to_world(mb.position))
@@ -202,12 +244,15 @@ func _gui_input(event: InputEvent) -> void:
 			if wb != null:
 				battle_clicked.emit(wb)
 				if mb.double_click:
-					fly_to_point(wb.world_pos)
+					if wb.kind == WarBattle.Kind.SIEGE:
+						fly_to(wb.city)
+					else:
+						fly_to_point(wb.world_pos)
 				accept_event()
 				return
 			var hit := pick(mb.position)
 			if hit.x >= 0:
-				if mb.double_click and hit.y < 0:
+				if mb.double_click:
 					fly_to(hit.x)
 				city_clicked.emit(hit.x)
 				if hit.y >= 0:
@@ -247,7 +292,7 @@ func _draw() -> void:
 	_terrain.draw(self, origin, zoom, size, get_theme_default_font())
 	if world == null:
 		return
-	_draw_roads()
+	RoadPainter.draw(self, world)
 	if zoom >= COUNTY_LABEL_ZOOM:
 		ArmyPainter.draw_waterways(self, world)
 	var detailed := is_detailed()
@@ -280,22 +325,6 @@ func _draw() -> void:
 			ArmyPainter.draw_report(self, world, r)
 
 
-## 길: 선 + 가운데 행군 일수 (도시 안이 보일 만큼 확대하면 숫자는 숨김)
-func _draw_roads() -> void:
-	var font := get_theme_default_font()
-	var show_days := not is_detailed()
-	var show_county := zoom >= COUNTY_LABEL_ZOOM
-	var width := clampf(zoom * 0.05, 2.0, 12.0)
-	for road in world.roads:
-		var a := to_screen(world.cities[road.x].world_pos)
-		var b := to_screen(world.cities[road.y].world_pos)
-		var small := world.cities[road.x].seat >= 0 and world.cities[road.y].seat >= 0  # 현과 현을 잇는 길
-		draw_line(a, b, ROAD_COLOR, width * (1.0 if show_county or not small else 0.5), true)
-		if show_days and (show_county or not small):
-			draw_string(font, (a + b) / 2.0 + Vector2(-8, 4), "%d일" % Realms.travel_days(world, road.x, road.y),
-					HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LABEL_COLOR)
-
-
 ## 가까이서: 도시 격자 지도 + 세력 색 테두리 + 위쪽에 이름
 func _draw_city_detail(city: CityData) -> void:
 	var tile := tile_px()
@@ -312,18 +341,13 @@ func _draw_city_detail(city: CityData) -> void:
 	if city.id == _hover_city and city.map.in_bounds(_hover_tile.x, _hover_tile.y):
 		draw_rect(Rect2(top_left + Vector2(_hover_tile) * tile, Vector2.ONE * tile), Color.WHITE, false, 2.0)
 	var title := "%s (%s) 인구 %s명" % [city.name, Realms.realm_name(world, city.realm), CityReport.comma(city.census.population)]
-	_label(rect.position + Vector2(4, -8), title, 18, Color.WHITE)
+	draw_label(rect.position + Vector2(4, -8), title, 18, Color.WHITE)
 
 
 func draw_label(pos: Vector2, text: String, font_size: int, color: Color) -> void:
-	_label(pos, text, font_size, color)
-
-
-func _label(pos: Vector2, text: String, font_size: int, color: Color) -> void:
 	var font := get_theme_default_font()
 	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0, 0, 0, 0.8))
 	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
-
 
 
 # ─────────────────────────────────────────────
@@ -369,17 +393,8 @@ func field_battle_at(w: Vector2) -> WarBattle:
 	return null
 
 
-const _BATTLE_ICON_OFFSET := Vector2(0, -26)
-
-
 func _draw_battle(wb: WarBattle, detailed: bool) -> void:
 	if detailed:
 		BattlePainter.draw_battle(self, wb.battle, to_screen(battle_origin(wb)), tile_px())
 		return
-	# 멀리서: 빨간 동그라미 + ⚔ (끝난 전투는 회색)
-	var p := to_screen(wb.world_pos) + _BATTLE_ICON_OFFSET
-	var color := Color(0.85, 0.2, 0.15) if not wb.battle.finished else Color(0.5, 0.5, 0.5)
-	draw_circle(p, 12.0, color)
-	draw_arc(p, 12.0, 0, TAU, 24, Color.WHITE, 2.0, true)
-	draw_string(get_theme_default_font(), p + Vector2(-8, 6), "⚔", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
-	_label(p + Vector2(15, 5), wb.title(world), 13, Color(1, 0.85, 0.8))
+	ArmyPainter.draw_battle_icon(self, world, wb, to_screen(wb.world_pos) + _BATTLE_ICON_OFFSET)

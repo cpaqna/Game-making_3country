@@ -9,6 +9,22 @@ extends RefCounted
 const _S := preload("res://scripts/view/report_style.gd")
 
 
+## 이 포위를 내가 알 수 있는지: 내가 둘러쌌거나, 내 성이거나, 시야 안의 군대
+static func seen(world: World, b: Blockade) -> bool:
+	var me := world.player_realm
+	return b.realm == me or world.cities[b.city].realm == me \
+			or b.armies.any(func(a: Army) -> bool: return Vision.sees_army(world, me, a))
+
+
+## 입체 성 화면 위쪽의 포위 한 줄 (포위가 없거나 모르면 빈 글)
+static func line(world: World, city_id: int) -> String:
+	var b := world.war.blockade_at(city_id)
+	if b == null or not seen(world, b):
+		return ""
+	return "포위 중 — %s %d명이 둘러쌈 · %d일째 · 함락 압력 %d%%" % [Realms.realm_name(world, b.realm), b.soldiers(),
+		b.days(world), int(b.pressure * 100.0)]
+
+
 static func text(world: World) -> String:
 	var me := world.player_realm
 	var t := _S.section("포위 중인 성", true)
@@ -17,13 +33,7 @@ static func text(world: World) -> String:
 		var city := world.cities[b.city]
 		var mine := b.realm == me
 		var theirs := city.realm == me
-		var seen := mine or theirs
-		if not seen:
-			for a in b.armies:
-				if Vision.sees_army(world, me, a):
-					seen = true
-					break
-		if not seen:
+		if not seen(world, b):
 			continue
 		any = true
 		var mark := "[color=#%s]■[/color]" % Realms.realm_color(world, b.realm).to_html(false)

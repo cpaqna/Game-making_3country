@@ -592,6 +592,9 @@ const WORLD_ZOOM_STEP := 1.25
 const CITY_DETAIL_MIN_TILE_PX := 1.5
 ## 이 픽셀 이상이면 지도 칸을 눌러 건설할 수 있음
 const BUILD_MIN_TILE_PX := 6.0
+## 성 위에서 확대해 도시 칸이 이 픽셀보다 커지면 입체 성 화면으로 들어감 / 나올 때의 칸 크기 (2026-12-27: 입체가 기본)
+const ISO_ENTER_TILE_PX := 4.0
+const ISO_LEAVE_TILE_PX := 2.4
 ## 도시로 날아가기(두 번 클릭) 할 때 도시 칸 하나의 화면 크기와 걸리는 시간(초)
 const FLY_TO_TILE_PX := 12.0
 const FLY_TO_SECONDS := 0.6

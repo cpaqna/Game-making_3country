@@ -139,3 +139,12 @@ static func draw_report(v: WorldView, world: World, report: Dictionary) -> void:
 	v.draw_label(p + Vector2(-3, 5), "!", 15, Color.WHITE)
 	var ago := world.today - int(report.seen_day)
 	v.draw_label(p + Vector2(12, 4), "적 목격 (%s)" % ("오늘" if ago <= 0 else "%d일 전" % ago), 11, Color(1, 0.8, 0.8))
+
+
+## 멀리서 본 전투: 빨간 동그라미 + ⚔ (끝난 전투는 회색)
+static func draw_battle_icon(v: WorldView, world: World, wb: WarBattle, p: Vector2) -> void:
+	var color := Color(0.85, 0.2, 0.15) if not wb.battle.finished else Color(0.5, 0.5, 0.5)
+	v.draw_circle(p, 12.0, color)
+	v.draw_arc(p, 12.0, 0, TAU, 24, Color.WHITE, 2.0, true)
+	v.draw_string(v.get_theme_default_font(), p + Vector2(-8, 6), "⚔", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+	v.draw_label(p + Vector2(15, 5), wb.title(world), 13, Color(1, 0.85, 0.8))
