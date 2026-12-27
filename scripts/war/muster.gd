@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## "평소에는 현에 흩어져 있고, 출정할 때는 끌어모아서 출정해야 할 거 같아"
 ##
-## 1. 출정을 명하면(Expedition.dispatch) 묶음(Commandery.group)의 현마다 가진 병사 수에 비례해 뽑음 (shares)
+## 1. 출정을 명하면(Expedition.dispatch) 묶음(Commandery.group)의 현마다 가진 병사 수에 비례해 뽑음 (shares, 요충지 나루의 수비대는 마지막에)
 ##    → 그날로 현 수비가 줄어듦. 출정 비용·군량·짐꾼·말도 현마다 제 몫을 냄
 ## 2. 현마다 집결지까지 내 땅 길로 걸어옴. 가장 먼 현의 병사가 닿을 때까지 군대는 집결지에서 기다림 (Army.State.MUSTER)
 ## 3. 다 모이면 떠남 (daily)
@@ -13,24 +13,44 @@ extends RefCounted
 
 
 ## 병사 count 명을 현마다 몇 명씩 뽑을지: 가진 병사 수에 비례. 결과: 성 번호 → 인원
+## 요충지 나루의 수비대(KeyPorts)는 다른 병사로 모자랄 때만 뽑음 (2026-12-26)
 static func shares(world: World, members: PackedInt32Array, count: int) -> Dictionary:
+	var free := {}  # 성 번호 → 뽑아도 되는 병사
+	var held := {}  # 성 번호 → 요충지에 남길 병사
+	for c in members:
+		var have := int(world.cities[c].census.soldiers)
+		held[c] = mini(KeyPorts.garrison(world, c), have)
+		free[c] = have - held[c]
+	var out := _split(members, free, count)
+	var n := 0
+	for c in out:
+		n += out[c]
+	if n < count:
+		var more := _split(members, held, count - n)
+		for c in more:
+			out[c] = int(out.get(c, 0)) + more[c]
+	return out
+
+
+## count 명을 have(성 번호 → 병사 수)에 비례해 나눔
+static func _split(members: PackedInt32Array, have: Dictionary, count: int) -> Dictionary:
 	var total := 0
 	for c in members:
-		total += int(world.cities[c].census.soldiers)
+		total += int(have[c])
 	var out := {}
 	if total <= 0:
 		return out
 	count = mini(count, total)
 	var given := 0
 	for c in members:
-		var n := int(float(count) * int(world.cities[c].census.soldiers) / total)
+		var n := int(float(count) * int(have[c]) / total)
 		out[c] = n
 		given += n
 	# 나눗셈에서 버린 몫은 앞쪽 현부터 한 명씩
 	while given < count:
 		var before := given
 		for c in members:
-			if given < count and int(out[c]) < int(world.cities[c].census.soldiers):
+			if given < count and int(out[c]) < int(have[c]):
 				out[c] += 1
 				given += 1
 		if given == before:

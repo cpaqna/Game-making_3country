@@ -7,7 +7,7 @@ extends RefCounted
 ##   - 국경 성 = 우리 편이 아닌 성과 길로 이어진 성, 안쪽 성 = 나머지
 ##   - 보내는 성: 출정 중이 아닌 안쪽 성 중 병사가 가장 많은 성. 병사의 AI_INTERIOR_KEEP 만 남기고 나머지를 보냄
 ##     (AI_MIN_ARMY 보다 적으면 보내지 않음)
-##   - 받는 성: 포위되지 않은 국경 성 중 "위협(AiWar.threat_to) - 병사" 가 가장 큰 성 (모두 넉넉하면 병사가 가장 적은 성)
+##   - 받는 성: 포위되지 않은 국경 성 중 "위협(AiWar.threat_to) + 요충지 나루 수비대(KeyPorts) - 병사" 가 가장 큰 성 (모두 넉넉하면 병사가 가장 적은 성)
 ##   - 내 땅만 지나는 길로 실제로 걸어가 그 성에 들어감 (Expedition.dispatch, 출정 비용 금은 똑같이 듦)
 ##   - 출정 준비 (2026-12-21): 위협에 모자란 국경 성이 없으면 대신 AiWar 가 고른 "다음에 칠 성 앞의 내 성"
 ##     (RealmData.ai_stage_city, 모든 세력; 2026-12-22 전에는 지력이 있는 세력만)으로 보냄 (수레는 옮기지 않음: 수레 재고 없음)
@@ -48,7 +48,7 @@ static func plan(world: World, realm: RealmData) -> void:
 	for c in frontier:
 		if world.war.besieged(c) or reach[c] >= RouteFinder.FAR or room(world, realm, c) < GameConfig.AI_MIN_ARMY:
 			continue
-		var gap: float = AiWar.threat_to(world, c) - Commandery.soldiers(world, c)
+		var gap: float = AiWar.threat_to(world, c) + KeyPorts.group_garrison(world, c) - Commandery.soldiers(world, c)
 		if gap > best_gap:
 			best_gap = gap
 			best = c
@@ -114,4 +114,6 @@ static func is_frontier(world: World, city_id: int) -> bool:
 		for n in world.cities[c].neighbors:
 			if not world.diplomacy.friendly(world.cities[n].realm, city.realm):
 				return true
+		if not KeyPorts.info(world, c).is_empty():
+			return true  # 적이 배로 올 수 있는 요충지 나루 (2026-12-26)
 	return false

@@ -134,6 +134,13 @@ static func _overview(world: World, city: CityData, first := false) -> String:
 		ways.append("[url=%d]%s[/url] %s" % [n, world.cities[n].name, S.dim("%d일" % ceili(Waterways.days(world, city.id, n)))])
 	if not ways.is_empty():
 		pairs.append(["뱃길", ", ".join(ways)])
+	var key := KeyPorts.info(world, city.id)  # 빼앗기면 보급로가 끊기는 나루 (2026-12-26)
+	if not key.is_empty():
+		var why := PackedStringArray()
+		if key.cut > 0.0:
+			why.append("%s명이 사는 뱃길이 끊김" % comma(int(key.cut)))
+		why.append("적의 배가 %s명이 사는 곳까지 들어옴" % comma(int(key.open / GameConfig.KEY_PORT_OPEN_SHARE)))
+		pairs.append(["요충지 나루", "빼앗기면 %s%s" % [", ".join(why), S.dim(" (그래서 병사 %d명을 먼저 둠)" % key.garrison) if city.realm == world.player_realm else ""]])
 	return t + S.kv(pairs, 1)
 
 

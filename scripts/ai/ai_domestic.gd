@@ -34,6 +34,8 @@ static func _plan_soldiers(world: World, realm: RealmData, city: CityData) -> vo
 	var soldier := float(start.get("soldier", 0.07)) + realm.aggression * GameConfig.AI_SOLDIER_AGGRESSION_BONUS
 	if AiWar.threat_to(world, city.id) > have:
 		soldier += GameConfig.AI_SOLDIER_THREAT_BONUS
+	if KeyPorts.group_garrison(world, city.id) > 0:
+		soldier += GameConfig.AI_SOLDIER_KEY_PORT_BONUS  # 빼앗기면 뱃길 보급로가 끊기는 나루가 있음 (2026-12-26)
 	# 쌓인 재력이 넉넉하면 녹봉을 후하게 주고 병사를 더 모음 (사용자 결정 2026-12-24, Recruitment)
 	var wealth := Recruitment.wealth(world, Commandery.group(world, city.id))
 	soldier += wealth * GameConfig.AI_SOLDIER_WEALTH_BONUS

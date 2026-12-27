@@ -1453,6 +1453,16 @@ const OWNERLESS_SEAT_SOLDIERS := 0.03
 ## 매달 병사를 현마다 나눌 때, 제 몫과 이 비율(과 최소 인원) 넘게 차이 나는 현만 옮김
 const SPREAD_TOLERANCE := 0.1
 const SPREAD_MIN_MOVE := 5
+
+## 요충지 나루 (KeyPorts, 사용자 요청 2026-12-26: 빼앗기면 보급로가 끊기는 나루에는 병력을 늘려 둠). 숫자는 모두 어림
+const KEY_PORT_REACH := 4  # 적이 이 나루 수 안에 있으면 위험하다고 보고, 빼앗기면 이만큼 안쪽까지 뱃길이 열린다고 봄 (AI_OP_MAX_PORTS 와 같은 눈)
+const KEY_PORT_OPEN_SHARE := 0.5  # 적에게 뱃길이 열리는 사람은 우리 뱃길이 끊기는 사람의 반만큼 침
+const KEY_PORT_MIN_PEOPLE := 5000.0  # 걸린 사람이 이보다 적으면 요충지로 보지 않음
+const KEY_PORT_GARRISON_SHARE := 0.02  # 걸린 사람 50명에 수비병 1명
+const KEY_PORT_GARRISON_MAX := 500
+const KEY_PORT_REALM_SHARE := 0.25  # 세력 병사 가운데 요충지에 붙박아 두는 한도
+const KEY_PORT_GROUP_SHARE := 0.5  # 그 군(묶음) 병사 가운데 한도
+const AI_SOLDIER_KEY_PORT_BONUS := 0.03  # 요충지가 있는 군은 병사 비율을 이만큼 더 둠
 ## 현을 점령한 군대가 남기는 수비대 (그 현 성인 중 비율, 최소 백인단 하나). 나머지는 고향으로 돌아감
 const COUNTY_GARRISON_SHARE := 0.3
 ## 큰 현이라도 이보다 많이 남기지는 않음 (2026-12-24: 외진 큰 현 하나에 원정군이 통째로 눌러앉던 문제)

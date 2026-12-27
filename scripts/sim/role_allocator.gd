@@ -56,7 +56,7 @@ static func set_target(world: World, city_id: int, key: String, ratio: float) ->
 static func needs_rebalance(world: World, city: CityData) -> bool:
 	var adults: int = city.census.adults
 	for key in RULES:
-		var target: float = city.role_targets.get(key, 0.0) * adults
+		var target := _target(world, city, key, adults)
 		var current: int = city.census.get(CENSUS_KEYS[key], 0)
 		var margin := maxf(target * REBALANCE_TOLERANCE, 3.0)
 		if (current - target > margin and not _keeps_soldiers(world, city, key)) or (current < draft_target(city, key, target) - margin):
@@ -74,6 +74,15 @@ static func _keeps_soldiers(world: World, city: CityData, key: String) -> bool:
 ## 이미 있는 병사는 장부율이 낮아도 돌려보내지 않음. 문관은 과거로만 채우므로 목표 그대로
 static func draft_target(city: CityData, key: String, target: float) -> float:
 	return target * Recruitment.draft_share(city) if key == "soldier" else target
+
+
+## 목표 인원 = 비율 × 일하는 성인. 요충지 나루가 있는 묶음은 병사를 그 나루에 더 두므로 현마다 몫이 다름 (Commandery.want, 2026-12-26)
+static func _target(world: World, city: CityData, key: String, workers: int) -> float:
+	var ratio: float = city.role_targets.get(key, 0.0)
+	var adults := int(city.census.get("adults", 0))
+	if key != "soldier" or adults <= 0 or city.seat < 0 or city.realm == RealmData.NONE or KeyPorts.group_garrison(world, city.id) <= 0:
+		return ratio * workers
+	return minf(Commandery.want(world, city.id, ratio * Commandery.adults(world, city.id)) / adults, MAX_TOTAL_RATIO) * workers
 
 
 ## 도시 하나의 직업 인원을 목표에 맞춥니다.
@@ -123,7 +132,7 @@ static func _rebalance(world: World, city: CityData, by_role: Dictionary, by_com
 		if not by_command and _keeps_soldiers(world, city, key):
 			continue
 		var role: int = RULES[key].role
-		var target := int(round(city.role_targets.get(key, 0.0) * workers))
+		var target := int(round(_target(world, city, key, workers)))
 		var excess: int = by_role[role].size() - target
 		if excess > 0:
 			var ranked := _rank_by_fit(world, by_role[role], key)  # 잘 맞는 순
@@ -137,7 +146,7 @@ static func _rebalance(world: World, city: CityData, by_role: Dictionary, by_com
 		var rule: Dictionary = RULES[key]
 		if rule.get("exam_only", false):
 			continue  # 문관 빈자리는 과거·특채로만 채움 (Talent)
-		var target := int(round(draft_target(city, key, city.role_targets.get(key, 0.0) * workers)))
+		var target := int(round(draft_target(city, key, _target(world, city, key, workers))))
 		var lack: int = target - by_role[rule.role].size()
 		if rule.role == Role.SOLDIER:
 			lack -= just_left(world, city.id)

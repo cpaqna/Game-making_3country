@@ -74,6 +74,18 @@ static func draw_waterways(v: WorldView, world: World) -> void:
 					3.0 if mine else 1.5, 7.0)
 
 
+## 요충지 나루: 빼앗기면 보급로가 끊기거나 적의 배가 깊이 들어오는 곳에 금빛 마름모 (KeyPorts, 2026-12-26)
+static func draw_key_ports(v: WorldView, world: World) -> void:
+	var view := Rect2(Vector2.ZERO, v.size).grow(20.0)
+	for r in world.realms:
+		for c: int in KeyPorts.of_realm(world, r.id):
+			var p := v.to_screen(world.cities[c].world_pos)
+			if view.has_point(p):
+				var m := 21.0
+				v.draw_polyline(PackedVector2Array([p + Vector2(0, -m), p + Vector2(m, 0), p + Vector2(0, m), p + Vector2(-m, 0), p + Vector2(0, -m)]),
+						Color(1.0, 0.72, 0.15), 3.0)
+
+
 ## 집결 중 (Muster): 현마다 집결지로 걸어오는 병사를 작은 깃발로. 돌려주는 값 = 집결지 깃발 글자 "모인 수/전체 (집결 n일 남음)"
 static func _draw_muster(v: WorldView, world: World, army: Army, color: Color) -> String:
 	var coming := 0
