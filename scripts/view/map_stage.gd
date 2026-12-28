@@ -1,13 +1,13 @@
 class_name MapStage
 extends Control
-## 이 파일이 하는 일: 화면 왼쪽의 "지도 자리". 전국 지도(WorldView)와 입체 성 화면(IsoCityView)을 겹쳐 두고 오갑니다.
-## (사용자 결정 2026-12-27: 비스듬히 내려다보는 입체가 도시의 기본 화면)
+## 이 파일이 하는 일: 화면 왼쪽의 "지도 자리". 전국 지도(WorldView)와 입체 성 화면(IsoCityView)·
+## 입체 들판 전투 화면(IsoFieldView)을 겹쳐 두고 오갑니다. (사용자 결정 2026-12-27: 입체가 도시의 기본 화면, 2026-12-28: 들판 전투도)
 ##
 ##   전국 지도 → 입체: 성 위에서 휠로 확대하거나, 성을 두 번 누르거나, 옆 패널의 도시 이름·공성전을 누름
+##                    들판 전투도 똑같이: 그 자리에서 확대, ⚔ 를 두 번 누르기, 옆 패널의 전투 이름
 ##   입체 → 전국 지도: 휠로 끝까지 축소, Esc, [전국 지도로]
 ##   [평면 보기]: 예전처럼 위에서 내려다본 격자 지도 (멀리 물러나면 풀리고, 다시 확대하면 입체)
 ## 옆 패널과 시간 막대는 그대로 보이므로, 입체 화면을 보면서 전쟁 탭에서 전령 명령을 내릴 수 있습니다.
-## 야전은 전국 지도 위 그 자리에서 봅니다 (성이 아니므로 입체 화면이 없음).
 ## 화면만 다루고 데이터는 바꾸지 않습니다. 건설은 BuildActions 에 요청만 합니다.
 
 ## 도시를 골랐을 때 / 전투를 골랐을 때
@@ -20,6 +20,7 @@ const SAME_PLACE := 0.01
 var world: World
 var world_view: WorldView
 var iso_view: IsoCityView
+var field_view: IsoFieldView
 ## 백성의 보고 팝업 (지도 왼쪽 위, 어느 화면에서나 보임)
 var report_toast: ReportToast
 ## 평면 지도의 건설 도구와 공사 현황 줄, 마우스 아래 정보
@@ -45,6 +46,7 @@ func setup(game: GameLoop) -> void:
 	world_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	world_view.city_clicked.connect(func(c: int) -> void: city_picked.emit(c))
 	world_view.city_entered.connect(_on_city_entered)
+	world_view.battle_entered.connect(_on_battle_entered)
 	world_view.tile_clicked.connect(_on_tile_clicked)
 	world_view.hover_changed.connect(_on_hover_changed)
 	world_view.field_hovered.connect(_on_field_hovered)
@@ -80,8 +82,12 @@ func setup(game: GameLoop) -> void:
 	add_child(iso_view)
 	iso_view.setup(game.time)
 	iso_view.tile_clicked.connect(_on_iso_tile_clicked)
-	iso_view.leave_requested.connect(leave_city)
-	iso_view.flat_requested.connect(_show_flat)
+	iso_view.leave_requested.connect(leave_iso)
+	iso_view.flat_requested.connect(func(c: int) -> void: _show_flat(world.cities[c].world_pos))
+	field_view = IsoFieldView.new()
+	add_child(field_view)
+	field_view.leave_requested.connect(leave_iso)
+	field_view.flat_requested.connect(func(wb: WarBattle) -> void: _show_flat(wb.world_pos))
 	report_toast = ReportToast.new()
 	report_toast.fly_requested.connect(go_to_point)
 	add_child(report_toast)
@@ -91,7 +97,7 @@ func setup(game: GameLoop) -> void:
 func show_world(p_world: World) -> void:
 	world = p_world
 	flat_mode = false
-	leave_city()
+	leave_iso()
 	world_view.show_world(world)
 	world_view.fit_all()
 	report_toast.reset(world)
@@ -106,42 +112,57 @@ func select_city(city_id: int) -> void:
 
 
 # ─────────────────────────────────────────────
-# 전국 지도 ↔ 입체 성 화면
+# 전국 지도 ↔ 입체 화면 (성, 들판 전투)
 # ─────────────────────────────────────────────
 
 ## 이 도시로: 전국 지도에서는 날아간 뒤 입체로, 이미 입체 화면이면 바로 그 도시로
 func go_to_city(city_id: int) -> void:
 	flat_mode = false
-	if iso_view.visible:
+	if in_iso():
 		enter_city(city_id)
 	else:
 		world_view.fly_to(city_id)
 
 
-## 지도 위 한 점으로: 공성전이 벌어지는 성이면 입체로, 아니면(군대·야전·척후) 전국 지도에서 그 자리로
+## 지도 위 한 점으로: 전투가 벌어지는 자리면 입체로, 아니면(군대·척후) 전국 지도에서 그 자리로
 func go_to_point(p: Vector2) -> void:
 	for wb in world.war.battles:
-		if wb.kind == WarBattle.Kind.SIEGE and wb.world_pos.distance_to(p) < SAME_PLACE:
+		if wb.world_pos.distance_to(p) >= SAME_PLACE:
+			continue
+		if wb.kind == WarBattle.Kind.SIEGE:
 			go_to_city(wb.city)
 			return
-	leave_city()
+		if IsoFieldView.can_show(world, wb):
+			flat_mode = false
+			if in_iso():
+				enter_battle(wb)
+			else:
+				world_view.fly_to_battle(wb)
+			return
+	leave_iso()
 	world_view.fly_to_point(p)
 
 
 func show_country() -> void:
-	leave_city()
+	leave_iso()
 	world_view.fit_all()
 
 
 ## 척후 보낼 자리 고르기: 전국 지도에서 고름
 func pick_point() -> void:
-	leave_city()
+	leave_iso()
 	world_view.pick_point_mode = true
+
+
+## 입체 화면(성 또는 들판 전투)을 보는 중인지
+func in_iso() -> bool:
+	return iso_view.visible or field_view.visible
 
 
 ## 입체 성 화면을 엶
 func enter_city(city_id: int) -> void:
 	drop_tools()
+	field_view.close_view()
 	world_view.look_at_city(city_id)  # 나올 때 이 성이 가운데에 보이게
 	_flat.visible = false
 	iso_view.open(world, city_id)
@@ -151,11 +172,22 @@ func enter_city(city_id: int) -> void:
 		battle_picked.emit(wb)  # 내 공성전이면 옆 패널에 전령 명령을 바로 보여 줌
 
 
+## 입체 들판 전투 화면을 열고, 옆 패널에 그 전투(내 전투면 전령 명령도)를 보여 줌
+func enter_battle(wb: WarBattle) -> void:
+	drop_tools()
+	iso_view.close_view()
+	world_view.look_at_point(wb.world_pos)  # 나올 때 이 전장이 가운데에 보이게
+	_flat.visible = false
+	field_view.open(world, wb)
+	battle_picked.emit(wb)
+
+
 ## 전국 지도로 돌아감 (입체 화면이 아니면 아무 일 없음)
-func leave_city() -> void:
-	if not iso_view.visible:
+func leave_iso() -> void:
+	if not in_iso():
 		return
 	iso_view.close_view()
+	field_view.close_view()
 	_flat.visible = true
 	_update_rows()
 	world_view.queue_redraw()
@@ -163,15 +195,21 @@ func leave_city() -> void:
 
 ## 성 위에서 확대했거나 성으로 날아가 닿음
 func _on_city_entered(city_id: int) -> void:
-	if not flat_mode and not iso_view.visible:
+	if not flat_mode and not in_iso():
 		enter_city(city_id)
 
 
+## 들판 전투 자리에서 확대했거나 그 전투로 날아가 닿음 (날아가는 사이 끝나 사라졌으면 그대로 전국 지도)
+func _on_battle_entered(wb: WarBattle) -> void:
+	if not flat_mode and not in_iso() and world.war.battles.has(wb) and IsoFieldView.can_show(world, wb):
+		enter_battle(wb)
+
+
 ## 입체 화면의 [평면 보기]
-func _show_flat(city_id: int) -> void:
+func _show_flat(at: Vector2) -> void:
 	flat_mode = true
-	leave_city()
-	world_view.look_at_city(city_id, GameConfig.FLY_TO_TILE_PX)
+	leave_iso()
+	world_view.look_at_point(at, GameConfig.FLY_TO_TILE_PX)
 
 
 ## 건설 도구·범례·공사 줄은 평면 지도로 성을 볼 때만 (전국 지도를 넓게)
@@ -226,13 +264,7 @@ func update_build_label() -> void:
 func _on_field_hovered(cell: Vector2i) -> void:
 	var wb := world_view.field_battle_at(world_view.hover_world)
 	if wb != null:
-		var t := world_view.field_battle_tile(world_view.hover_world)
-		var fm := wb.battle.field_map
-		var pos := Vector2(t) + Vector2(0.5, 0.5)
-		var k := fm.kind_at(pos)
-		_set_hover("%s 전장 (%d, %d) · %s%s · 이동 %d%% · 받는 피해 %d%%%s" % [wb.title(world), t.x, t.y,
-			WorldTerrain.NAMES[k], " (길)" if fm.is_road(pos) else "", roundi(fm.speed_mult(pos, false) * 100),
-			roundi(GameConfig.FIELD_TILE_DEFENSE[k] * 100), "" if fm.cavalry_ground(pos) else " · 기병 돌격 불가"])
+		_set_hover(IsoFieldLayer.tile_text(world, wb, world_view.field_battle_tile(world_view.hover_world)))
 		return
 	var p := Vector2(cell) + Vector2(0.5, 0.5)
 	if cell.x < 0 or cell.y < 0 or cell.x >= WorldTerrain.WIDTH or cell.y >= WorldTerrain.HEIGHT:

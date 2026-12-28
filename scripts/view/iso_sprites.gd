@@ -5,7 +5,7 @@ extends RefCounted
 ## 칸 하나에 그림 두 장을 겹칩니다.
 ##   1. 땅 그림(풀·흙·물·밭·길): 바닥 층에 깔림
 ##   2. 물건 그림(집·관청·성벽·나무 등): 위 층에 깔리고, 화면 아래쪽(앞)에 있는 것이 나중에 그려져 뒤의 것을 가림
-## 그림 종류(K)마다 한 번만 아틀라스(IsoAtlas)에 그려 두고 칸마다 붙입니다. 그림은 IsoGroundArt·IsoBuildingArt 가 그립니다.
+## 그림 종류(K)마다 한 번만 아틀라스(IsoAtlas)에 그려 두고 칸마다 붙입니다. 그림은 IsoGroundArt·IsoBuildingArt·IsoSiteArt·IsoFieldArt 가 그립니다.
 ## 나중에 진짜 그림 파일이 생기면 아틀라스만 그림 파일로 바꾸면 됩니다.
 ## 지도를 읽기만 하고 데이터는 바꾸지 않습니다.
 
@@ -24,6 +24,8 @@ enum K {
 	SITE_MOAT, SITE_WALL_U, SITE_WALL_V,
 	# 공성전 흔적 (2026-12-18): 메운 해자(땅), 부서진 성문·불탄 자리(물건). IsoBattleLayer.patch_cells 가 바꿔 끼움
 	MOAT_FILLED, GATE_BROKEN_U, GATE_BROKEN_V, RUINS,
+	# 들판 전투 (2026-12-28, IsoFieldArt): 색을 입힐 흰 땅·물 바탕, 무늬 없는 흰 칸, 바위·갈대, 양쪽 병사 그림 묶음
+	FIELD_LAND_0, FIELD_LAND_1, FIELD_WATER, FIELD_PLAIN, ROCKS_0, ROCKS_1, REEDS, TROOPS_0, TROOPS_1,
 	COUNT,
 }
 
@@ -122,6 +124,8 @@ static func object_kind(map: CityMap, x: int, y: int) -> int:
 static func draw_kind(ci: CanvasItem, k: int, o: Vector2) -> void:
 	if k < K.TREES_0:
 		IsoGroundArt.draw(ci, k, o)
+	elif k >= K.FIELD_LAND_0:
+		IsoFieldArt.draw(ci, k, o)
 	elif k >= K.SITE_MOAT:
 		IsoSiteArt.draw(ci, k, o)
 	else:

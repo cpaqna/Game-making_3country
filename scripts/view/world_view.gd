@@ -9,14 +9,16 @@ extends Control
 ##       칸 하나 = GameConfig.CITY_TILE_WORLD_UNITS 크기로 놓입니다.
 ## 조작: 휠 = 확대/축소(마우스 위치 기준), 오른쪽·가운데 버튼 끌기 = 이동,
 ##       왼쪽 클릭 = 도시 고르기 / 확대된 도시 칸 누르기(건설),
-##       성 위에서 더 확대하거나 두 번 클릭 = 입체 성 화면으로 (MapStage, 2026-12-27)
-## 군대(Phase 4-③): 길 위의 세력 색 깃발 + 인원. 전투: 멀리서는 ⚔ 표시, 가까이서는 백인단 블록(BattlePainter)
+##       성 위에서 더 확대하거나 두 번 클릭 = 입체 성 화면으로, 들판 전투도 같음 (MapStage)
+## 군대(Phase 4-③): 길 위의 세력 색 깃발 + 인원. 전투: 멀리서는 ⚔ 표시, 가까이서는 입체 화면, [평면 보기]면 블록(BattlePainter)
 ## World 를 읽기만 하고, 누른 것은 신호로만 알립니다.
 
 ## 도시(동그라미 또는 도시 안 칸)를 눌렀을 때
 signal city_clicked(city_id: int)
 ## 성 위에서 충분히 확대했거나 성으로 날아가 닿았을 때 (입체 성 화면으로, MapStage)
 signal city_entered(city_id: int)
+## 들판 전투 자리에서 충분히 확대했거나 그 전투로 날아가 닿았을 때 (입체 들판 화면으로, MapStage)
+signal battle_entered(wb: WarBattle)
 ## 확대했다가 도시 격자가 안 보일 만큼 물러났을 때
 signal zoomed_out
 ## 확대된 도시의 칸을 눌렀을 때 (건설용)
@@ -33,13 +35,7 @@ signal point_picked(world_pos: Vector2)
 ## 지도 바깥(빈 곳) 색: 바다 색과 비슷하게
 const SEA_COLOR := Color(0.14, 0.22, 0.34)
 const PLAYER_RING_COLOR := Color(1.0, 0.82, 0.2)
-## 멀리서 볼 때 도시 동그라미 반지름(픽셀): 기본 + sqrt(인구) × 배율
-const CITY_RADIUS_BASE := 6.0
-const CITY_RADIUS_PER_SQRT_POP := 0.07
-## 딸린 현의 반지름(픽셀)과, 현 이름·현 사이 길 일수를 보이기 시작하는 확대 정도 (전국을 볼 때 글자가 겹치지 않게)
-const COUNTY_RADIUS_PER_ZOOM := 1.6
-const COUNTY_RADIUS_MIN := 2.5
-const COUNTY_RADIUS_MAX := 9.0
+## 현 이름·현 사이 길 일수를 보이기 시작하는 확대 정도 (전국을 볼 때 글자가 겹치지 않게)
 const COUNTY_LABEL_ZOOM := 2.4
 const _BATTLE_ICON_OFFSET := Vector2(0, -26)
 
@@ -101,7 +97,6 @@ func show_world(p_world: World) -> void:
 func to_screen(p: Vector2) -> Vector2:
 	return origin + p * zoom
 
-
 func to_world(screen: Vector2) -> Vector2:
 	return (screen - origin) / zoom
 
@@ -124,7 +119,6 @@ func is_detailed() -> bool:
 func _min_zoom() -> float:
 	return minf(size.x / map_size.x, size.y / map_size.y) * 0.9
 
-
 ## 전국이 한눈에 보이게
 func fit_all() -> void:
 	zoom = minf(size.x / map_size.x, size.y / map_size.y)
@@ -142,9 +136,12 @@ func zoom_at(screen_pos: Vector2, factor: float) -> void:
 	queue_redraw()
 	if factor < 1.0 and not is_detailed():
 		zoomed_out.emit()
-	elif factor > 1.0 and tile_px() >= GameConfig.ISO_ENTER_TILE_PX and field_battle_at(anchor) == null:
-		var c := nearest_city(anchor)  # 야전이 벌어지는 자리면 그대로 전국 지도에서 봄
-		if c >= 0:
+	elif factor > 1.0 and tile_px() >= GameConfig.ISO_ENTER_TILE_PX:
+		var wb := field_battle_at(anchor)
+		var c := nearest_city(anchor)
+		if wb != null:  # 성 바로 앞에서 벌어지는 들판 전투면 전투가 먼저
+			battle_entered.emit(wb)
+		elif c >= 0:
 			city_entered.emit(c)
 
 
@@ -153,12 +150,20 @@ func fly_to(city_id: int) -> void:
 	fly_to_point(world.cities[city_id].world_pos).finished.connect(func() -> void: city_entered.emit(city_id))
 
 
+func fly_to_battle(wb: WarBattle) -> void:
+	fly_to_point(wb.world_pos).finished.connect(func() -> void: battle_entered.emit(wb))
+
+
 ## 이 성을 가운데에 두고 봄 (날아가지 않고 바로). 기본은 입체로 넘어가기 직전 크기
 func look_at_city(city_id: int, px := GameConfig.ISO_LEAVE_TILE_PX) -> void:
+	look_at_point(world.cities[city_id].world_pos, px)
+
+
+func look_at_point(p: Vector2, px := GameConfig.ISO_LEAVE_TILE_PX) -> void:
 	_user_moved = true
 	_stop_flying()
 	zoom = px / GameConfig.CITY_TILE_WORLD_UNITS
-	origin = size / 2.0 - world.cities[city_id].world_pos * zoom
+	origin = size / 2.0 - p * zoom
 	queue_redraw()
 
 
@@ -188,13 +193,6 @@ func fly_to_point(center: Vector2) -> Tween:
 # 마우스 아래 찾기
 # ─────────────────────────────────────────────
 
-func city_radius(city: CityData) -> float:
-	# 딸린 현은 작게 (2026-12-23). 멀리서는 점, 조금 확대하면 작은 성곽
-	if Governors.is_county(city):
-		return clampf(zoom * COUNTY_RADIUS_PER_ZOOM, COUNTY_RADIUS_MIN, COUNTY_RADIUS_MAX)
-	return CITY_RADIUS_BASE + sqrt(maxf(city.census.population, 0)) * CITY_RADIUS_PER_SQRT_POP
-
-
 ## 지도 좌표 p 를 도시 지도 안에 품은 성 (이웃 성끼리 땅이 겹치면 더 가까운 성, 없으면 -1)
 func nearest_city(p: Vector2) -> int:
 	var best := -1
@@ -219,7 +217,7 @@ func pick(screen_pos: Vector2) -> Vector3i:
 				return Vector3i(city.id, int(t.x), int(t.y))
 		return Vector3i(-1, -1, -1)
 	for city in world.cities:
-		if screen_pos.distance_to(to_screen(city.world_pos)) <= city_radius(city) + 4.0:
+		if screen_pos.distance_to(to_screen(city.world_pos)) <= CityIconPainter.radius(zoom, city) + 4.0:
 			return Vector3i(city.id, -1, -1)
 	return Vector3i(-1, -1, -1)
 
@@ -247,7 +245,7 @@ func _gui_input(event: InputEvent) -> void:
 					if wb.kind == WarBattle.Kind.SIEGE:
 						fly_to(wb.city)
 					else:
-						fly_to_point(wb.world_pos)
+						fly_to_battle(wb)
 				accept_event()
 				return
 			var hit := pick(mb.position)
@@ -380,12 +378,12 @@ func field_battle_tile(w: Vector2) -> Vector2i:
 	return Vector2i(int(local.x), int(local.y))
 
 
-## 지도 좌표 아래 야전 (없으면 null)
+## 지도 좌표 아래 야전 (내 시야 안의 것만, 없으면 null)
 func field_battle_at(w: Vector2) -> WarBattle:
 	if world == null or not is_detailed():
 		return null
 	for wb in world.war.battles:
-		if wb.kind != WarBattle.Kind.FIELD or wb.battle.field_map == null:
+		if not IsoFieldView.can_show(world, wb):
 			continue
 		var local := (w - battle_origin(wb)) / GameConfig.CITY_TILE_WORLD_UNITS
 		if local.x >= 0 and local.y >= 0 and local.x < wb.battle.width and local.y < wb.battle.height:
@@ -395,6 +393,8 @@ func field_battle_at(w: Vector2) -> WarBattle:
 
 func _draw_battle(wb: WarBattle, detailed: bool) -> void:
 	if detailed:
-		BattlePainter.draw_battle(self, wb.battle, to_screen(battle_origin(wb)), tile_px())
+		var top_left := to_screen(battle_origin(wb))  # 화면 밖 전투는 그리지 않음 (좌표가 너무 커서 작은 도형이 깨짐)
+		if Rect2(top_left, Vector2(wb.battle.width, wb.battle.height) * tile_px()).intersects(Rect2(Vector2.ZERO, size)):
+			BattlePainter.draw_battle(self, wb.battle, top_left, tile_px())
 		return
 	ArmyPainter.draw_battle_icon(self, world, wb, to_screen(wb.world_pos) + _BATTLE_ICON_OFFSET)

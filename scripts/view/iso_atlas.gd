@@ -19,6 +19,8 @@ const SUPERSAMPLE := 2
 
 ## 완성된 타일셋 (없으면 null). 그림 칸 좌표 = (종류 % COLUMNS, 종류 / COLUMNS)
 static var tile_set: TileSet = null
+## 그림 묶음 텍스처 (들판 지형·병사 무리는 타일셋 없이 이 그림에서 바로 오려 씀)
+static var texture: Texture2D = null
 
 ## 준비되면 알림
 signal ready_to_use
@@ -54,18 +56,19 @@ func build() -> void:
 	image.resize(image.get_width() / SUPERSAMPLE, image.get_height() / SUPERSAMPLE, Image.INTERPOLATE_LANCZOS)
 	image.fix_alpha_edges()
 	image.generate_mipmaps()  # 멀리서 볼 때 자글거리지 않게
-	tile_set = make_tile_set(ImageTexture.create_from_image(image))
+	texture = ImageTexture.create_from_image(image)
+	tile_set = make_tile_set(texture)
 	ready_to_use.emit()
 
 
 ## 그림 묶음 텍스처로 아이소메트릭 타일셋을 만듦
-static func make_tile_set(texture: Texture2D) -> TileSet:
+static func make_tile_set(atlas_texture: Texture2D) -> TileSet:
 	var ts := TileSet.new()
 	ts.tile_shape = TileSet.TILE_SHAPE_ISOMETRIC
 	ts.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN  # 지도 x → 오른쪽 아래, y → 왼쪽 아래
 	ts.tile_size = Vector2i(int(IsoDraw.W), int(IsoDraw.H))
 	var src := TileSetAtlasSource.new()
-	src.texture = texture
+	src.texture = atlas_texture
 	src.texture_region_size = CELL
 	src.separation = Vector2i(SEP, SEP)
 	ts.add_source(src, 0)
@@ -81,3 +84,8 @@ static func make_tile_set(texture: Texture2D) -> TileSet:
 ## 그림 종류 → 타일셋 안 칸 좌표
 static func atlas_coords(k: int) -> Vector2i:
 	return Vector2i(k % COLUMNS, floori(float(k) / COLUMNS))
+
+
+## 그림 종류 → 텍스처 안 그림 칸 네모 (픽셀)
+static func region(k: int) -> Rect2:
+	return Rect2(Vector2(atlas_coords(k) * (CELL + Vector2i(SEP, SEP))), Vector2(CELL))

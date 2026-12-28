@@ -1313,9 +1313,10 @@ const FIELD_TILE_SPEED := [0.2, 1.0, 0.8, 0.5, 0.7, 0.5, 0.35]
 const FIELD_TILE_DEFENSE := [1.2, 1.0, 0.9, 0.8, 0.9, 1.1, 1.2]
 ## 그 칸에 선 부대가 주는 피해 배율 (발이 빠지는 늪·물속에서는 제대로 못 침)
 const FIELD_TILE_ATTACK := [0.7, 1.0, 1.0, 0.9, 0.9, 0.8, 0.7]
-## 낮은 곳에서 높은 곳(구릉·산)의 적을 칠 때 피해 배율 (높은 곳이 유리)
+## 낮은 곳에서 높은 곳의 적을 칠 때 피해 배율 (높은 곳이 유리). FIELD_UPHILL_FULL m 넘게 높으면 이만큼, 그 아래는 비례
 const FIELD_UPHILL_MULT := 0.8
-## 기병이 빨리 달리고 돌격할 수 있는 칸 (평지와 길뿐. 숲·늪·구릉에서는 보병처럼 움직이고 돌격 못 함)
+const FIELD_UPHILL_FULL := 10.0
+## 기병이 빨리 달리고 돌격할 수 있는 칸 (평지와 길뿐. 숲·늪·구릉에서는 보병처럼 움직임. 돌격은 구릉·산도 내리막이면 됨)
 const FIELD_CAVALRY_KINDS := [1]
 ## 큰 지형 칸 경계를 이만큼(지도 칸) 구불구불하게 흐트림, 흐트림 무늬의 촘촘함 (전장 칸 기준)
 const FIELD_WARP := 0.45
@@ -1329,6 +1330,44 @@ const FIELD_STREAM_WIDTH := 0.12
 const FIELD_STREAM_FREQ := 0.04
 ## 길 폭 (전장 칸)
 const FIELD_ROAD_HALF_WIDTH := 0.7
+
+## 전장의 땅 높이와 절벽 (사용자 요청 2026-12-28: 산·언덕 근처는 큰 경사, 험지는 절벽. FieldRelief)
+## 지형별 바탕 높이(m)와 험한 정도(0~1, 지형 순서는 위와 같음). 이웃으로 번지게 하는 횟수가 많을수록 비탈이 길어짐
+const FIELD_KIND_HEIGHT := [-12.0, 0.0, 45.0, 130.0, 8.0, -5.0, -12.0]
+const FIELD_KIND_ROUGH := [0.0, 0.05, 0.45, 1.0, 0.18, 0.0, 0.0]
+const FIELD_RELIEF_BLUR := 5
+## 험한 곳에 얹는 산줄기 높이(m)와 촘촘함, 잔 굴곡의 촘촘함
+const FIELD_RIDGE_HEIGHT := 330.0
+const FIELD_RIDGE_FREQ := 0.03
+const FIELD_BUMP_FREQ := 0.16
+## 층층이 끊기: 한 층 높이(m), 험한 정도가 [0] 부터 끊기 시작해 [1] 에서 다 끊김
+const FIELD_TERRACE_STEP := 120.0
+const FIELD_TERRACE_ROUGH := [0.30, 0.55]
+## 한 칸(87m)에 오르내리는 높이(m) 한도: 뒤쪽 비탈, 걸을 수 있는 앞쪽 비탈, 절벽. 이보다 더 떨어지는 칸이 절벽
+const FIELD_BACK_SLOPE_MAX := 22.0
+const FIELD_SLOPE_MAX := 34.0
+const FIELD_CLIFF_MAX := 150.0
+const FIELD_CLIFF_DROP := 40.0
+## 길이 지나는 골짜기: 폭(칸), 바닥 높이 비율, 길 높이를 고르는 횟수, 길 둘레·진 치는 양 끝에 절벽을 두지 않는 폭(칸)
+const FIELD_VALLEY_WIDTH := 6.0
+const FIELD_VALLEY_FLOOR := 0.45
+const FIELD_ROAD_BLUR := 12
+const FIELD_ROAD_CLEAR := 1.8
+const FIELD_CAMP_WIDTH := 12
+## 높은 데서 쏘기 (사용자 결정 2026-12-28): 이만큼(m) 높을 때마다 사거리 +1칸, 늘고 줄어드는 한도(칸)
+const FIELD_SHOT_METERS_PER_TILE := 40.0
+const FIELD_SHOT_BONUS_MAX := 2.5
+const FIELD_SHOT_LOSS_MAX := 1.0
+## 내리막 기병 돌격 (사용자 결정 2026-12-28): 달려온 거리(칸) 동안 내려온 높이만큼 돌격 덤이 커짐
+## (FIELD_CHARGE_DROP_FULL m 내려오면 덤 +100%, 올라가면 줄어듦, 배율 한도). 구릉·산비탈에서는 이만큼(m) 넘게 내려올 때만 돌격
+const FIELD_CHARGE_RUN := 3.0
+const FIELD_CHARGE_DROP_FULL := 40.0
+const FIELD_CHARGE_MIN := 0.3
+const FIELD_CHARGE_MAX := 2.5
+const FIELD_CHARGE_HILL_DROP := 10.0
+## 가장 가파른 오르막에서 느려지는 정도, 절벽에 막혔는지 살피는 간격(칸)
+const FIELD_CLIMB_SLOW := 0.35
+const FIELD_LINE_STEP := 0.4
 
 # ─────────────────────────────────────────────
 # 병종: 창병·궁병·기병 (사용자 결정 2026-12-13: 병종을 나눔)
@@ -1492,3 +1531,57 @@ const COUNTY_MAP_VARIANTS := 3
 const AI_MIN_ARMY_COUNTY := 100
 ## 현의 특채 확률 = 보통 확률 × 인구 ÷ 이 값 (최대 1배). 옛 18개 성의 평균 인구쯤
 const RECOMMEND_COUNTY_POP_REF := 15000.0
+
+
+# ─────────────────────────────────────────────
+# 들판 대열과 기병 우회 (사용자 요청 2026-12-28: 통솔·훈련에 따라 진 유지, 망치와 모루. BattleLine·BattleCavalry)
+# ─────────────────────────────────────────────
+
+## 진 유지력(0~1): 지휘관 통솔과 훈련도(부대 평균 무력)를 [0점, 만점] 사이로 재서 LINE_LEAD_SHARE : 나머지로 더함
+const LINE_LEAD_RANGE := [20.0, 85.0]
+const LINE_DRILL_RANGE := [20.0, 60.0]
+const LINE_LEAD_SHARE := 0.6
+## 사기가 이보다 낮으면 그만큼 진 유지력도 떨어짐. 진 유지력이 LINE_BROKEN 보다 낮으면 저마다 돌격
+const LINE_FULL_MORALE := 70.0
+const LINE_BROKEN := 0.12
+## 맡을 적을 다시 고르는 간격(틱). 옆으로 벗어난 적을 꺼리는 정도, 아군 하나가 이미 붙은 적을 꺼리는 거리(칸), 맡은 적을 지키는 정도(칸), 기병을 쫓지 않는 정도(칸)
+const LINE_REPLAN_TICKS := 8
+const LINE_LANE_WEIGHT := 1.0
+const LINE_CROWD := 4.0
+const LINE_STICK := 2.0
+const LINE_AVOID_CAVALRY := 6.0
+## 한 틱에 대열을 돌리는 각도(라디안): 보통 / 맞붙은 뒤
+const LINE_TURN := 0.12
+const LINE_TURN_ENGAGED := 0.02
+## 줄 맞추기: 평균보다 이만큼(칸) 앞서면 거의 멈춤. 적이 LINE_RUSH_RANGE 칸 안이면 맞추지 않고 달려듦. 궁병은 창병보다 이만큼 뒤
+const LINE_WAIT_TILES := 1.5
+const LINE_RUSH_RANGE := 3.0
+const LINE_ARCHER_BEHIND := 1.8
+## 십들이 대열 중심에서 이만큼 뒤처지면 기다림, 맞붙은 뒤 밀고 나가는 속도 배율, 제자리로 돌아가는 십의 속도 배율
+const LINE_LAG := 1.2
+const LINE_PUSH_SPEED := 0.3
+const LINE_CATCH_UP := 1.25
+## 십이 제자리를 떠나 적에게 달려드는 거리(칸): 진 유지력 0 / 1. 진 유지력이 낮을 때 제자리에서 벗어나는 정도(칸)
+const LINE_LEASH := [7.0, 1.4]
+const LINE_RAGGED := 1.6
+## 제자리(LINE_COVER_TILES 칸 안)를 지키는 십이 정면에서 덜 맞는 정도 (진 유지력 1일 때)
+const LINE_COVER := 0.25
+const LINE_COVER_TILES := 0.8
+## 에워싸기: 아군이 정면을 붙든 적 백인단의 가운데에서 옆으로 이만큼(칸) 떨어진 곳으로 돌아 들어감
+const LINE_WRAP_TILES := 3.0
+## 방진: 적이 이 거리(칸) 안이면 멈춰 섬. 제자리를 지키는 십이 사방에서 덜 맞는 정도 (진 유지력 1일 때)
+const SQUARE_STAND_RANGE := 8.0
+const SQUARE_COVER := 0.6
+## 기병: 진 유지력이 이보다 높아야 돌아서 뒤를 침. 적 기병이 이 거리(칸) 안이면 달려듦
+const CAVALRY_SWING_KEEP := 0.3
+const CAVALRY_MEET_RANGE := 8.0
+## 기다리는 동안 보병 대열보다 이만큼(칸) 뒤에 있다가, 보병과 적의 거리가 이만큼(칸)이 되면 돌기 시작
+const CAVALRY_WAIT_BEHIND := 2.5
+const CAVALRY_GO_RANGE := 12.0
+## 적 대열 끝에서 이만큼 바깥으로, 이만큼 뒤로 돌고, 모퉁이에 이만큼 가까우면 들이침 (칸)
+const CAVALRY_SWING_WIDE := 5.0
+const CAVALRY_SWING_DEEP := 3.0
+const CAVALRY_SWING_NEAR := 1.5
+## 들이칠 상대를 고를 때 궁병·맞붙은 창병을 이만큼(칸) 가깝게 침
+const CAVALRY_WANT_ARCHER := 5.0
+const CAVALRY_WANT_PINNED := 4.0

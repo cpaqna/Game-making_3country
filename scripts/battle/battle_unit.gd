@@ -97,6 +97,19 @@ var front := 0
 var task := 0
 var ladder := NO_POST
 var climb := 0
+## 들판 대열 (BattleLine, 2026-12-28). 백인단: 대열 중심, 대열이 보는 각도, 맡은 적 백인단, 진 유지력(0~1), 맞붙은 십 수,
+## 기병 단계(BattleCavalry.Stage)와 돌아가는 모퉁이, 맞붙은 뒤 지난 틱
+var anchor := Vector2.ZERO
+var line_angle := 0.0
+var foe: BattleUnit = null
+var keep := 0.0
+var contact := 0
+var swing := 0
+var way := Vector2.ZERO
+## 보병이 적의 옆구리 바깥(way)으로 돌아가는 중인지 (BattleLine 에워싸기)
+var wrapping := false
+## 십: 대열 안의 제자리 (x = 앞, y = 옆)
+var place := Vector2.ZERO
 var task_slot := 0  # 같은 일을 맡은 십 중 몇 번째 (설 자리 나누기)
 
 
@@ -110,6 +123,14 @@ func kind_name() -> String:
 ## 아직 쏠 화살이 있는 궁병인지
 func can_shoot() -> bool:
 	return archer and volleys > 0
+
+
+## 백인단에 쏠 화살이 남은 십이 있는지
+func volleys_left() -> bool:
+	for sq: BattleUnit in squads:
+		if sq.is_fighting() and sq.can_shoot():
+			return true
+	return false
 
 
 func is_fighting() -> bool:

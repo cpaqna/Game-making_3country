@@ -1,30 +1,44 @@
 class_name IsoTroop
 extends Node2D
-## 이 파일이 하는 일: 입체 성 화면에서 전투 중인 백인단 하나를 작은 병사 무리로 그립니다. (입체 화면 공성전 2026-12-18)
+## 이 파일이 하는 일: 입체 화면에서 전투 중인 십(10명) 하나를 병사 무리로 그립니다. (공성전 2026-12-18, 들판 2026-12-28)
 ##
-## 노드 위치 = 부대 발밑(땅 위 점). 물건 층(Y 정렬)의 자식이라 성벽·집과 앞뒤가 맞게 가려집니다.
-## 병사 10명 = 사람 하나 (최대 20), 바라보는 방향으로 대열을 짭니다. 남은 병사가 줄면 사람도 줄어듭니다.
+## 노드 위치 = 부대 발밑(땅 위 점). Y 정렬 층의 자식이라 성벽·집·나무와 앞뒤가 맞게 가려집니다.
+## 살아 있는 병사 한 명 = 사람 하나 (이 게임의 병사는 모두 실제 사람). 바라보는 방향으로 대열을 짜고, 쓰러지면 줄어듭니다.
 ##   빨강 = 공격(0쪽), 파랑 = 수비(1쪽). 후퇴 중이면 옅게, 패주 중이면 회색.
-##   기병 = 말 탄 사람, 궁병 = 활, 창병 = 긴 창. 지휘관이 살아 있으면 뒤쪽에 깃발. 머리 위 막대 = 사기
-## 성벽·성문 위에 선 부대는 성벽 높이(lift)만큼 올려 그립니다.
-## 그리기만 하고 전투 데이터는 바꾸지 않습니다.
+##   창병 = 긴 창, 궁병 = 활, 기병 = 말. 움직이면 걷고, 맞붙으면 창을 내지르고, 쏠 때는 시위를 당김
+## 성벽 위·언덕 위 부대는 그 높이(lift)만큼 올려 그립니다. 깃발과 사기 막대는 IsoTroopLayer 가 백인단마다 그립니다.
+## 사람 그림은 미리 그려 둔 묶음(IsoFieldArt)을 붙이고, 모습이 바뀔 때만 다시 그립니다. 전투 데이터는 바꾸지 않습니다.
 
-const SIDE_COLORS := [Color(0.80, 0.22, 0.18), Color(0.20, 0.38, 0.80)]
-const SKIN := Color(0.86, 0.70, 0.52)
-const SPEAR := Color(0.35, 0.26, 0.16)
-const HORSE := Color(0.42, 0.30, 0.20)
-## 사람 하나가 나타내는 병사 수, 최대 사람 수
-const SOLDIERS_PER_FIGURE := 10
-const MAX_FIGURES := 20
-## 대열 크기 (칸 단위, BattlePainter 와 같음): 옆으로 반폭, 앞뒤 반폭
-const HALF_ACROSS := 0.6
-const HALF_DEPTH := 0.3
+## 대열 크기 (칸 단위): 횡진의 옆 반폭·앞뒤 반폭, 방진의 반폭, 한 줄 사람 수
+const HALF_ACROSS := 0.19
+const HALF_DEPTH := 0.09
+const HALF_SQUARE := 0.15
+const PER_ROW := 5
+const PER_ROW_SQUARE := 4
+## 기병은 말 길이만큼 앞뒤로 더 벌려 섬
+const CAVALRY_DEPTH := 1.8
+## 봉시진 앞줄이 좁아지는 정도, 줄이 조금 흐트러지는 정도(그림 픽셀)
+const WEDGE_NARROW := 0.7
+const JITTER := 1.4
+## 발밑 편 색의 진하기
+const FOOTPRINT_ALPHA := 0.38
+## 바라보는 방향을 이만큼으로 나눠 봄 (조금 돌 때마다 다시 그리지 않게)
+const FACING_STEPS := 16.0
+## 쏜 뒤 시위를 당긴 모습으로 있는 걸음 수 (걸음 = IsoTroopLayer.STEPS_PER_SECOND)
+const SHOOT_STEPS := 3
 
 var unit: BattleUnit
-## 성벽 위면 들어 올리는 높이 (그림 픽셀)
+## 성벽·언덕 위면 들어 올리는 높이 (그림 픽셀)
 var lift := 0.0
+## 전장을 180도 돌려 보여 주는지 (IsoFieldTerrain.turned)
+var turned := false
 ## 마우스가 올라가 있으면 노란 테두리
 var highlighted := false
+## 지금 걷는 중인지, 움직임 번호 (IsoTroopLayer 가 전투가 흐를 때만 늘림)
+var moving := false
+var beat := 0
+var _shoot_until := -1
+var _key := 0
 
 
 ## 지도 방향(칸 단위 du, dv) → 그림 좌표 차이
@@ -32,97 +46,90 @@ static func iso_vec(du: float, dv: float) -> Vector2:
 	return Vector2((du - dv) * IsoDraw.W * 0.5, (du + dv) * IsoDraw.H * 0.5)
 
 
+## 모습이 바뀌었으면 다시 그림 (매 프레임 IsoTroopLayer 가 부름)
+func refresh() -> void:
+	if unit.shot_target != null:
+		_shoot_until = beat + SHOOT_STEPS
+	var animated := beat if moving or unit.state == BattleUnit.State.ENGAGED or beat <= _shoot_until else -1
+	var key := hash([unit.alive_count, unit.state, unit.formation, _facing_step(), animated, highlighted, int(lift)])
+	if key != _key:
+		_key = key
+		queue_redraw()
+
+
+func _facing_step() -> int:
+	return roundi((unit.facing.angle() + (PI if turned else 0.0)) / TAU * FACING_STEPS)
+
+
 func _draw() -> void:
-	if unit == null or not unit.is_on_field():
+	if unit == null or not unit.is_on_field() or IsoAtlas.texture == null:
 		return
 	var u := unit
-	var color: Color = SIDE_COLORS[u.side]
+	var tint := Color.WHITE
 	match u.state:
 		BattleUnit.State.RETREAT:
-			color = color.lerp(Color.WHITE, 0.35)
+			tint = Color(1.0, 1.0, 1.0, 0.75)
 		BattleUnit.State.ROUT:
-			color = color.lerp(Color(0.5, 0.5, 0.5), 0.7)
+			tint = Color(0.62, 0.62, 0.62)
+	var f := Vector2.from_angle(_facing_step() / FACING_STEPS * TAU)
 	var up := Vector2(0, -lift)
-	var ratio := sqrt(float(u.alive_count) / maxi(u.start_count, 1))
-	var f := u.facing.normalized() if u.facing.length() > 0.01 else Vector2.RIGHT
+	_footprint(up, f)
+	var arm := IsoFieldArt.Arm.CAVALRY if u.cavalry else (IsoFieldArt.Arm.ARCHER if u.archer else IsoFieldArt.Arm.SPEAR)
+	var flip := iso_vec(f.x, f.y).x < 0.0
+	var size := IsoFieldArt.SLOT / IsoFieldArt.SCALE
+	var foot := IsoFieldArt.FOOT / IsoFieldArt.SCALE
+	if flip:
+		foot.x = size.x - foot.x
+	# 뒤(화면 위)에 선 사람부터 그려야 앞사람이 뒷사람을 가림
+	var spots := _spots(u, f)
+	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y < b.y)
+	for s in spots:
+		var rect := Rect2(up + Vector2(s.x, s.y) - foot, Vector2(-size.x if flip else size.x, size.y))
+		draw_texture_rect_region(IsoAtlas.texture, rect, IsoFieldArt.troop_region(u.side, arm, _pose(int(s.z))), tint)
+
+
+## 사람마다 발 위치 (x, y = 노드 기준 그림 좌표, z = 몇 번째 사람)
+func _spots(u: BattleUnit, f: Vector2) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var n := u.alive_count
+	var square := u.formation == BattleFormation.Kind.SQUARE
+	var per_row := PER_ROW_SQUARE if square else PER_ROW
+	var half_w := HALF_SQUARE if square else HALF_ACROSS
+	var half_d := HALF_SQUARE if square else HALF_DEPTH * (CAVALRY_DEPTH if u.cavalry else 1.0)
+	var rows := ceili(float(n) / per_row)
 	var across := f.orthogonal()
-	var half_w := HALF_ACROSS * maxf(ratio, 0.35)
-	var half_d := HALF_DEPTH * maxf(ratio, 0.5)
-	if u.formation == BattleFormation.Kind.SQUARE:
-		half_w = 0.42 * maxf(ratio, 0.35)
-		half_d = half_w
-	# 그림자 (대열 바닥)
-	var shadow := PackedVector2Array()
-	for c in [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]:
-		var m: Vector2 = across * half_w * c.x + f * half_d * c.y
-		shadow.append(up + iso_vec(m.x, m.y))
-	draw_colored_polygon(shadow, Color(0, 0, 0, 0.25))
-	if highlighted:
-		draw_polyline(shadow + PackedVector2Array([shadow[0]]), Color.YELLOW, 2.0, true)
-	# 사람들: 뒤(화면 위)부터 그려야 앞사람이 뒷사람을 가림
-	var figures := _figure_spots(u, f, across, half_w, half_d)
-	figures.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y < b.y)
-	var screen_f := iso_vec(f.x, f.y).normalized()
-	for p in figures:
-		_figure(up + p, color, screen_f)
-	if u.commander >= 0:
-		var back := iso_vec(-f.x * half_d, -f.y * half_d)
-		_banner(up + back, color)
-	_morale_bar(up + Vector2(0, -34), u.morale)
-
-
-## 사람 하나하나의 발 위치 (노드 기준 그림 좌표)
-func _figure_spots(u: BattleUnit, f: Vector2, across: Vector2, half_w: float, half_d: float) -> Array[Vector2]:
-	var n := clampi(ceili(float(u.alive_count) / SOLDIERS_PER_FIGURE), 0, MAX_FIGURES)
-	var spots: Array[Vector2] = []
-	if n == 0:
-		return spots
-	var cols := mini(n, 5)
-	var rows := ceili(float(n) / cols)
 	for k in n:
-		var cx := (k % cols + 0.5) / cols * 2.0 - 1.0
-		var cy := (floori(float(k) / cols) + 0.5) / rows * 2.0 - 1.0
+		var row := k / per_row
+		var in_row := mini(per_row, n - row * per_row)
+		var cx := ((k % per_row) + 0.5 - in_row * 0.5) / per_row * 2.0
+		var cy := 1.0 - (row + 0.5) / rows * 2.0  # 1 = 앞줄
 		if u.formation == BattleFormation.Kind.WEDGE:
-			cx *= 1.0 - (1.0 - cy) * 0.35  # 앞줄일수록 좁게 (쐐기)
-		var m: Vector2 = across * half_w * cx - f * half_d * cy
-		spots.append(iso_vec(m.x, m.y))
-	return spots
+			cx *= 1.0 - (cy + 1.0) * 0.5 * WEDGE_NARROW
+		var m := across * half_w * cx + f * half_d * cy
+		var p := iso_vec(m.x, m.y) + Vector2(IsoSprites.tile_hash(k, 3) - 0.5, IsoSprites.tile_hash(k, 8) - 0.5) * JITTER
+		out.append(Vector3(p.x, p.y, k))
+	return out
 
 
-## 사람 하나 (foot = 발). 기병은 말을 탐, 궁병은 활, 창병은 창
-func _figure(foot: Vector2, color: Color, screen_f: Vector2) -> void:
-	var body := foot
-	if unit.cavalry:
-		# 말: 바라보는 쪽으로 긴 몸통 + 다리
-		var a := foot - screen_f * 5.0 + Vector2(0, -5)
-		var b := foot + screen_f * 5.0 + Vector2(0, -5)
-		draw_line(a, b, HORSE, 5.0, true)
-		draw_line(a, a + Vector2(0, 5), HORSE, 1.5)
-		draw_line(b, b + Vector2(0, 5), HORSE, 1.5)
-		draw_circle(b + screen_f * 2.0 + Vector2(0, -2), 2.0, HORSE)
-		body = foot + Vector2(0, -6)
-	draw_line(body, body + Vector2(0, -8), color.darkened(0.2), 4.0, true)
-	draw_circle(body + Vector2(0, -10), 2.2, SKIN)
-	if unit.archer:
-		var c := body + Vector2(0, -6) + screen_f * 3.0
-		draw_arc(c, 4.0, screen_f.angle() - 1.2, screen_f.angle() + 1.2, 6, SPEAR, 1.2)
-	elif not unit.cavalry:
-		draw_line(body + Vector2(2, 1), body + Vector2(2, -14) + screen_f * 3.0, SPEAR, 1.2, true)
+## k 번째 사람의 자세 (사람마다 박자를 어긋나게)
+func _pose(k: int) -> int:
+	if beat <= _shoot_until:
+		return IsoFieldArt.Pose.STRIKE
+	if unit.state == BattleUnit.State.ENGAGED:
+		return IsoFieldArt.Pose.STRIKE if posmod(beat + k * 3, 4) < 2 else IsoFieldArt.Pose.STAND
+	if moving:
+		return IsoFieldArt.Pose.STEP_A if posmod(beat + k, 2) == 0 else IsoFieldArt.Pose.STEP_B
+	return IsoFieldArt.Pose.STAND
 
 
-## 지휘관 깃발
-func _banner(foot: Vector2, color: Color) -> void:
-	var top := foot + Vector2(0, -26)
-	draw_line(foot, top, SPEAR, 1.5, true)
-	var flag := PackedVector2Array([top, top + Vector2(10, 2), top + Vector2(9, 7), top + Vector2(0, 7)])
-	draw_colored_polygon(flag, color.lightened(0.15))
-	draw_polyline(flag + PackedVector2Array([top]), Color(1, 1, 1, 0.6), 1.0)
-
-
-## 사기 막대 (초록 → 빨강)
-func _morale_bar(center: Vector2, morale: float) -> void:
-	var w := 26.0
-	var pos := center - Vector2(w * 0.5, 0)
-	draw_rect(Rect2(pos, Vector2(w, 3.5)), Color(0, 0, 0, 0.6))
-	var m := clampf(morale / 100.0, 0.0, 1.0)
-	draw_rect(Rect2(pos, Vector2(w * m, 3.5)), Color.RED.lerp(Color.GREEN, m))
+## 발밑에 깔린 편 색 (멀리서도 어느 편인지 보이게), 고른 부대는 노란 테두리
+func _footprint(up: Vector2, f: Vector2) -> void:
+	var across := f.orthogonal()
+	var pts := PackedVector2Array()
+	for c: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+		var m := across * (HALF_ACROSS + 0.03) * c.x + f * (HALF_SQUARE + 0.03) * c.y
+		pts.append(up + iso_vec(m.x, m.y))
+	var fill: Color = IsoFieldArt.SIDE_COLORS[unit.side] if unit.state != BattleUnit.State.ROUT else Color(0.4, 0.4, 0.4)
+	draw_colored_polygon(pts, Color(fill, FOOTPRINT_ALPHA))
+	if highlighted:
+		draw_polyline(pts + PackedVector2Array([pts[0]]), Color.YELLOW, 2.0, true)

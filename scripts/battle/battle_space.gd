@@ -93,4 +93,4 @@ static func separate(b: Battle) -> void:
 	for u in b.units:
 		var q := u.pos + shift[u.slot]
 		q.y = clampf(q.y, 0.5, bottom)
-		u.pos = q
+		u.pos = q if b.field_map == null else b.field_map.slide(u.pos, q)  # 절벽으로는 밀려나지 않음

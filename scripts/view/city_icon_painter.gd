@@ -3,7 +3,7 @@ extends RefCounted
 ## 이 파일이 하는 일: 전국 지도를 멀리서 볼 때 도시 하나를 "작은 성곽" 모양으로 그립니다. (그래픽 개선 2026-12-15)
 ##
 ## 세력 색 네모 성벽 + 네 귀퉁이 망루 + 가운데 지붕 하나 + 그림자.
-## 크기는 WorldView.city_radius() 를 그대로 써서 클릭 판정과 맞습니다.
+## 크기(radius)는 WorldView 의 클릭 판정에도 그대로 씁니다.
 ## 내 세력 도시는 금빛 테두리. 그리기만 하고 데이터는 바꾸지 않습니다.
 
 const SHADOW := Color(0, 0, 0, 0.35)
@@ -14,6 +14,19 @@ const ROOF := Color(0.16, 0.16, 0.18)
 
 ## 딸린 현이 이 반지름(픽셀)보다 작게 보이면 성곽 대신 세력 색 점
 const COUNTY_ICON_MIN := 4.5
+## 도시 반지름(픽셀): 기본 + sqrt(인구) × 배율. 딸린 현은 확대 정도에 따라
+const CITY_RADIUS_BASE := 6.0
+const CITY_RADIUS_PER_SQRT_POP := 0.07
+const COUNTY_RADIUS_PER_ZOOM := 1.6
+const COUNTY_RADIUS_MIN := 2.5
+const COUNTY_RADIUS_MAX := 9.0
+
+
+## 이 도시의 화면 반지름. 딸린 현은 작게 (2026-12-23): 멀리서는 점, 조금 확대하면 작은 성곽
+static func radius(zoom: float, city: CityData) -> float:
+	if Governors.is_county(city):
+		return clampf(zoom * COUNTY_RADIUS_PER_ZOOM, COUNTY_RADIUS_MIN, COUNTY_RADIUS_MAX)
+	return CITY_RADIUS_BASE + sqrt(maxf(city.census.population, 0)) * CITY_RADIUS_PER_SQRT_POP
 
 
 ## 멀리서 본 도시 하나: 성곽 모양 + 고른 도시 표시 + 이름·인구.
@@ -22,7 +35,7 @@ static func draw_far(v: WorldView, world: World, city: CityData, selected: bool,
 	var p := v.to_screen(city.world_pos)
 	if not Rect2(Vector2.ZERO, v.size).grow(120.0).has_point(p):
 		return
-	var r := v.city_radius(city)
+	var r := radius(v.zoom, city)
 	var mine := city.realm == world.player_realm
 	var county := Governors.is_county(city)
 	if county and r < COUNTY_ICON_MIN:
