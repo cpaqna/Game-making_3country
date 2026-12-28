@@ -89,7 +89,7 @@ func _fit() -> void:
 			first = false
 	if first:
 		var fm := shown.battle.field_map
-		focus_stage(IsoFieldTerrain.flat_pos(Vector2(fm.width, fm.height) * 0.5), _whole_zoom())
+		focus_stage(_terrain.flat_pos(Vector2(fm.width, fm.height) * 0.5), _whole_zoom())
 		return
 	box = box.grow_individual(OPEN_MARGIN * IsoDraw.W, OPEN_MARGIN * IsoDraw.H, OPEN_MARGIN * IsoDraw.W, OPEN_MARGIN * IsoDraw.H)
 	var zoom := minf(size.x / box.size.x, size.y / box.size.y)

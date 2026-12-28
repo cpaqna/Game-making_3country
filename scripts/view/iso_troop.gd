@@ -30,6 +30,8 @@ const SHOOT_STEPS := 3
 var unit: BattleUnit
 ## 성벽·언덕 위면 들어 올리는 높이 (그림 픽셀)
 var lift := 0.0
+## 전장을 180도 돌려 보여 주는지 (IsoFieldTerrain.turned)
+var turned := false
 ## 마우스가 올라가 있으면 노란 테두리
 var highlighted := false
 ## 지금 걷는 중인지, 움직임 번호 (IsoTroopLayer 가 전투가 흐를 때만 늘림)
@@ -56,7 +58,7 @@ func refresh() -> void:
 
 
 func _facing_step() -> int:
-	return roundi(unit.facing.angle() / TAU * FACING_STEPS)
+	return roundi((unit.facing.angle() + (PI if turned else 0.0)) / TAU * FACING_STEPS)
 
 
 func _draw() -> void:

@@ -188,11 +188,13 @@ func _check_field() -> void:
 	for y in range(1, fm.height, 3):
 		for x in range(1, fm.width, 3):
 			var p := Vector2(x + 0.5, y + 0.5)
+			if fm.is_cliff(p):
+				continue
 			worst = maxf(worst, field._terrain.field_at(field._terrain.ground_pos(p)).distance_to(p))
-			for d: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
-				steep = maxf(steep, absf(field._terrain.height_at(Vector2(x, y) + d) - field._terrain.height_at(Vector2(x, y))))
+			for d: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:  # 화면 앞쪽(front)으로 갈수록 오르는 비탈
+				steep = maxf(steep, (fm.height_at(Vector2(x, y) + d) - fm.height_at(Vector2(x, y))) * fm.front)
 	_expect("마우스 아래 전장 칸을 맞게 찾음", worst < 0.3, "가장 크게 %.2f칸 어긋남" % worst)
-	_expect("비탈이 뒤쪽 땅을 가릴 만큼 가파르지 않음", steep <= IsoFieldTerrain.MAX_STEP + 0.01, "%.1f" % steep)
+	_expect("비탈이 뒤쪽 땅을 가릴 만큼 가파르지 않음", steep <= GameConfig.FIELD_BACK_SLOPE_MAX + 0.1, "%.1f" % steep)
 	field.flat_requested.emit(wb)
 	await _frames(3)
 	_expect("평면 보기로 바뀜", not field.visible and view.is_detailed() and view.field_battle_at(wb.world_pos) == wb, "")

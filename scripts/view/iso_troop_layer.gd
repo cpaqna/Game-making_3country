@@ -86,7 +86,7 @@ func clear_troops() -> void:
 ## 걷는 중인지: 전진·후퇴·패주 (쏘려고 멈춘 궁병은 서 있음)
 func _walks(u: BattleUnit) -> bool:
 	if u.state == BattleUnit.State.ADVANCE:
-		return not (u.can_shoot() and u.aim != null and u.pos.distance_to(u.aim.pos) <= battle.archer_range())
+		return not (u.can_shoot() and u.aim != null and u.pos.distance_to(u.aim.pos) <= battle.shot_range(u, u.aim))
 	return u.state == BattleUnit.State.RETREAT or u.state == BattleUnit.State.ROUT
 
 

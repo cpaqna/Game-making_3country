@@ -2,37 +2,41 @@ class_name IsoFieldTerrain
 extends Node2D
 ## 이 파일이 하는 일: 들판 전투 자리(FieldMap)의 땅을 높낮이가 있는 입체 지형으로 그립니다. (2026-12-28)
 ##
-##   - 칸 모서리마다 높이를 정함: 구릉은 조금, 산은 높게, 물은 낮게. 이웃끼리 평균을 내 부드러운 비탈로 만들고
-##     비탈 기울기를 MAX_STEP 으로 막음 → 산 뒤의 땅이 산에 가려지지 않아, 땅은 한 장으로 깔고 부대는 그 위에 그리면 됨
+##   - 높이는 전투 계산과 같은 FieldMap.heights (1m = 그림 1픽셀쯤). 산 옆의 큰 비탈, 험지의 절벽(바위 벽)
+##   - 땅은 늘 가파른 쪽(FieldMap.front)이 앞을 보게 놓음: 그 쪽이 왼쪽 위면 전장을 180도 돌려 그림(turned).
+##     그러면 뒤로 가는 비탈은 완만해(FIELD_BACK_SLOPE_MAX) 산에 가려지는 땅이 없고, 절벽은 늘 벽면이 보임
+##     → 땅은 한 장으로 깔고 부대는 그 위에 그리면 됨
 ##   - 모서리 색 = 둘레 네 칸 지형 색의 평균 × 빛(왼쪽 위에서 비춤) → 지형끼리 자연스럽게 이어짐
 ##   - 길은 땅을 따라 구부러지는 띠, 물 위에서는 나무 다리. 앞쪽 가장자리는 흙이 잘린 단면 (모형 전장처럼)
 ##   - 나무·바위·갈대는 props 노드(Y 정렬) 안에 세워, 부대와 앞뒤가 맞게 가려짐
-## 전투가 열릴 때 한 번만 만들고, 그 뒤에는 그대로 다시 씁니다. 높이는 화면용일 뿐 전투 계산(FieldMap.damage_mult)과 무관합니다.
+## 전투가 열릴 때 한 번만 만들고, 그 뒤에는 그대로 다시 씁니다. 읽기만 하고 전장 데이터는 바꾸지 않습니다.
+## 이 파일 안의 _kinds·_road·_cliff·_heights 는 돌려 놓은(화면 방향) 배열이고, 밖에서 부르는 함수는 모두 전장 좌표를 받습니다.
 
 const Kind := WorldTerrain.Kind
 const K := IsoSprites.K
 
-## 지형별 높이 (그림 픽셀, WorldTerrain.Kind 순서: 바다, 평지, 구릉, 산, 숲, 늪, 강·호수)와 칸마다 들쭉날쭉한 정도
-const HEIGHTS := [-16.0, 0.0, 34.0, 96.0, 3.0, -5.0, -14.0]
-const ROUGH := [0.0, 3.0, 12.0, 40.0, 4.0, 1.0, 0.0]
-## 길이 산을 지날 때의 가장 높은 높이 (고갯길), 높이를 부드럽게 하는 횟수
-const ROAD_MAX_HEIGHT := 26.0
-const SMOOTH_PASSES := 2
-## 이웃 모서리끼리 가장 큰 높이 차이 (마름모 반 높이 32 보다 작아야 뒤 비탈이 가려지지 않음)
-const MAX_STEP := 25.0
 ## 지형별 색 (같은 순서), 바위가 드러난 높은 곳 색과 그 높이
 const COLORS := [Color(0.16, 0.33, 0.48), Color(0.46, 0.58, 0.30), Color(0.56, 0.55, 0.33), Color(0.56, 0.51, 0.42),
 	Color(0.31, 0.43, 0.22), Color(0.36, 0.45, 0.31), Color(0.22, 0.43, 0.57)]
 const PEAK_COLOR := Color(0.70, 0.67, 0.61)
-const PEAK_HEIGHT := 150.0
+const PEAK_HEIGHT := 260.0
 const ROAD := Color(0.66, 0.54, 0.37)
 const PLANK := Color(0.54, 0.38, 0.22)
 const CUT := Color(0.44, 0.33, 0.22)
-## 앞쪽 단면이 내려가는 바닥 높이
-const BASE_Z := -52.0
+## 앞쪽 단면이 가장 낮은 땅보다 이만큼 더 내려감
+const BASE_DEPTH := 52.0
 ## 비탈 밝기: u 쪽(오른쪽 아래)으로 올라가는 비탈은 밝고 내려가는 비탈은 어두움
 const LIGHT_U := 0.95
 const LIGHT_V := 0.40
+## 절벽: 바위 색, 세로로 갈라진 기둥 수(칸마다), 위에서 아래로 나눈 띠, 지층 한 켜의 두께(m)
+const CLIFF := Color(0.60, 0.53, 0.45)
+const CLIFF_COLUMNS := 6
+const CLIFF_BANDS := 9
+const CLIFF_STRATA := 11.0
+const CLIFF_JAG := 5.0
+## 절벽 칸의 단면: 앞쪽으로 이만큼(칸)은 윗땅이 이어지고, 여기서 뚝 떨어져 여기부터는 아랫땅 (비탈이 아니라 벽으로 보이게)
+const CLIFF_EDGE := 0.42
+const CLIFF_FOOT := 0.80
 ## 길 띠의 가로 단면: [가운데에서 거리(칸), 밝기, 불투명도] — 가장자리는 옅게, 바퀴 자국은 어둡게
 const ROAD_PROFILE := [[-0.36, 1.0, 0.0], [-0.25, 1.0, 1.0], [-0.14, 1.0, 1.0], [-0.10, 0.82, 1.0], [-0.06, 1.0, 1.0],
 	[0.06, 1.0, 1.0], [0.10, 0.82, 1.0], [0.14, 1.0, 1.0], [0.25, 1.0, 1.0], [0.36, 1.0, 0.0]]
@@ -41,12 +45,23 @@ const ROAD_STEP := 0.25
 const UV_INSET := 0.06
 ## 부대가 선 숲은 이만큼 비쳐 보임
 const PROP_FADE := 0.45
+## 마우스 아래 땅을 찾을 때 훑는 간격 (칸)
+const PICK_STEP := 0.06
 const PROP_JITTER := 0.4
+## 산과 들의 나무가 무리 지어 자라는 무늬의 촘촘함
+const GROVE_FREQ := 0.09
 
 var fm: FieldMap
 ## 나무·바위를 넣을 Y 정렬 노드 (부대와 같은 부모)
 var prop_parent: Node2D
+## 전장을 180도 돌려 그리는지 (IsoTroop 이 바라보는 방향도 돌림)
+var turned := false
 var _heights := PackedFloat32Array()  # 모서리 (가로+1)×(세로+1)
+var _kinds := PackedByteArray()
+var _road := PackedByteArray()
+var _cliff := PackedByteArray()
+var _base_z := 0.0
+var _top_z := 0.0
 var _mesh: ArrayMesh
 var _props := {}  # 칸 번호 → Sprite2D
 var _faded := {}
@@ -61,7 +76,21 @@ var _index := PackedInt32Array()
 func build(p_fm: FieldMap) -> void:
 	clear()
 	fm = p_fm
-	_make_heights()
+	turned = fm.front < 0
+	_heights = fm.heights.duplicate()
+	_kinds = fm.kinds.duplicate()
+	_road = fm.road.duplicate()
+	_cliff = fm.cliff.duplicate()
+	if turned:
+		_heights.reverse()
+		_kinds.reverse()
+		_road.reverse()
+		_cliff.reverse()
+	_base_z = -BASE_DEPTH
+	_top_z = 0.0
+	for z in _heights:
+		_base_z = minf(_base_z, z - BASE_DEPTH)
+		_top_z = maxf(_top_z, z)
 	_verts.clear()
 	_uvs.clear()
 	_colors.clear()
@@ -101,21 +130,23 @@ func _draw() -> void:
 # 좌표
 # ─────────────────────────────────────────────
 
+## 전장 좌표 ↔ 화면 방향으로 돌려 놓은 좌표 (돌리기는 두 번 하면 제자리라 같은 함수)
+func turn(p: Vector2) -> Vector2:
+	return Vector2(fm.width, fm.height) - p if turned else p
+
+
 ## 전장 좌표(칸 단위) → 높이를 뺀 그림 좌표 (Y 정렬에 쓰는 발밑 자리)
-static func flat_pos(p: Vector2) -> Vector2:
-	return IsoTroop.iso_vec(p.x, p.y)
+func flat_pos(p: Vector2) -> Vector2:
+	return _flat(turn(p))
 
 
-## 전장 좌표의 땅 높이 (모서리 네 개 사이를 이음)
+static func _flat(v: Vector2) -> Vector2:
+	return IsoTroop.iso_vec(v.x, v.y)
+
+
+## 전장 좌표의 땅 높이
 func height_at(p: Vector2) -> float:
-	if fm == null:
-		return 0.0
-	var x := clampf(p.x, 0.0, fm.width - 0.001)
-	var y := clampf(p.y, 0.0, fm.height - 0.001)
-	var i := int(y) * (fm.width + 1) + int(x)
-	var fx := x - int(x)
-	var fy := y - int(y)
-	return lerpf(lerpf(_heights[i], _heights[i + 1], fx), lerpf(_heights[i + fm.width + 1], _heights[i + fm.width + 2], fx), fy)
+	return fm.height_at(p) if fm != null else 0.0
 
 
 ## 땅 위 한 점의 그림 좌표
@@ -125,59 +156,21 @@ func ground_pos(p: Vector2) -> Vector2:
 
 ## 그림 좌표 → 전장 좌표 (높이를 몇 번 고쳐 가며 찾음)
 func field_at(stage_pt: Vector2) -> Vector2:
-	var p := Vector2.ZERO
-	var h := 0.0
-	for i in 8:
-		var a := stage_pt.x / (IsoDraw.W * 0.5)
-		var b := (stage_pt.y + h) / (IsoDraw.H * 0.5)
-		p = Vector2((a + b) * 0.5, (b - a) * 0.5)
-		h = lerpf(h, height_at(p), 0.7)
-	return p
+	# 앞(높은 b)에서 뒤로 훑어, 땅이 그 점을 처음으로 가리는 자리 = 눈에 보이는 땅 (비탈·절벽에서도 맞음)
+	var a := stage_pt.x / (IsoDraw.W * 0.5)
+	var b0 := stage_pt.y / (IsoDraw.H * 0.5)
+	var b := b0 + _top_z / (IsoDraw.H * 0.5)
+	while b > b0 + _base_z / (IsoDraw.H * 0.5):
+		var p := turn(Vector2((a + b) * 0.5, (b - a) * 0.5))
+		if b * IsoDraw.H * 0.5 - height_at(p) <= stage_pt.y:
+			return p
+		b -= PICK_STEP
+	return turn(Vector2((a + b0) * 0.5, (b0 - a) * 0.5))
 
 
 # ─────────────────────────────────────────────
-# 높이
+# 땅 그물 (여기부터는 돌려 놓은 좌표)
 # ─────────────────────────────────────────────
-
-func _make_heights() -> void:
-	var w := fm.width + 1
-	var h := fm.height + 1
-	_heights.resize(w * h)
-	for y in h:
-		for x in w:
-			var total := 0.0
-			for c in _around(x, y):
-				total += _tile_height(c)
-			_heights[y * w + x] = total / 4.0
-	for n in SMOOTH_PASSES:
-		var old := _heights.duplicate()
-		for y in h:
-			for x in w:
-				var side := old[y * w + maxi(x - 1, 0)] + old[y * w + mini(x + 1, w - 1)] \
-						+ old[maxi(y - 1, 0) * w + x] + old[mini(y + 1, h - 1) * w + x]
-				_heights[y * w + x] = old[y * w + x] * 0.5 + side * 0.125
-	# 기울기 막기: 낮은 이웃보다 MAX_STEP 넘게 높으면 깎음 (앞에서 뒤로, 뒤에서 앞으로 한 번씩이면 모두 지켜짐)
-	for y in h:
-		for x in w:
-			var i := y * w + x
-			if x > 0:
-				_heights[i] = minf(_heights[i], _heights[i - 1] + MAX_STEP)
-			if y > 0:
-				_heights[i] = minf(_heights[i], _heights[i - w] + MAX_STEP)
-	for y in range(h - 1, -1, -1):
-		for x in range(w - 1, -1, -1):
-			var i := y * w + x
-			if x < w - 1:
-				_heights[i] = minf(_heights[i], _heights[i + 1] + MAX_STEP)
-			if y < h - 1:
-				_heights[i] = minf(_heights[i], _heights[i + w] + MAX_STEP)
-
-
-func _tile_height(i: int) -> float:
-	var k := fm.kinds[i]
-	var z: float = HEIGHTS[k] + (IsoSprites.tile_hash(i % fm.width, i / fm.width) - 0.5) * 2.0 * ROUGH[k]
-	return minf(z, ROAD_MAX_HEIGHT) if fm.road[i] == 1 else z
-
 
 ## 모서리 (x, y) 를 둘러싼 네 칸 번호 (가장자리에서는 안쪽 칸을 거듭 셈)
 func _around(x: int, y: int) -> Array[int]:
@@ -187,20 +180,15 @@ func _around(x: int, y: int) -> Array[int]:
 	var y1 := clampi(y, 0, fm.height - 1)
 	return [y0 * fm.width + x0, y0 * fm.width + x1, y1 * fm.width + x0, y1 * fm.width + x1]
 
-
-# ─────────────────────────────────────────────
-# 땅 그물
-# ─────────────────────────────────────────────
-
 func _corner(x: int, y: int) -> Vector2:
-	return flat_pos(Vector2(x, y)) + Vector2(0, -_heights[y * (fm.width + 1) + x])
+	return _flat(Vector2(x, y)) + Vector2(0, -_heights[y * (fm.width + 1) + x])
 
 
 ## 모서리 색: 둘레 지형 색 평균 × 비탈 밝기
 func _corner_color(x: int, y: int) -> Color:
 	var c := Color(0, 0, 0)
 	for i in _around(x, y):
-		c += COLORS[fm.kinds[i]]
+		c += COLORS[_kinds[i]]
 	c /= 4.0
 	var w := fm.width + 1
 	c = c.lerp(PEAK_COLOR, clampf(_heights[y * w + x] / PEAK_HEIGHT, 0.0, 1.0) * 0.6)
@@ -216,7 +204,10 @@ func _add_ground() -> void:
 	var tex := IsoAtlas.texture.get_size()
 	for y in fm.height:
 		for x in fm.width:
-			var k := fm.kinds[y * fm.width + x]
+			var k := _kinds[y * fm.width + x]
+			if _cliff[y * fm.width + x] == 1:
+				_add_cliff(x, y)
+				continue
 			var wet := k == Kind.WATER or k == Kind.SEA
 			var art := K.FIELD_WATER if wet else (K.FIELD_LAND_0 if IsoSprites.tile_hash(x, y) < 0.5 else K.FIELD_LAND_1)
 			var o := IsoAtlas.region(art).position + IsoDraw.GROUND_CENTER
@@ -233,6 +224,58 @@ func _add_ground() -> void:
 				_index.append_array([at + j, at + (j + 1) % 4, at + 4])
 
 
+## 절벽 칸: 윗땅이 조금 이어지다 뚝 떨어지는 바위 벽. 세로로 갈라진 기둥 × 높이마다 색이 다른 지층(이웃 절벽과 이어짐)
+func _add_cliff(x: int, y: int) -> void:
+	var w := fm.width + 1
+	var c := y * w + x
+	var fall_x := _heights[c] + _heights[c + w] - _heights[c + 1] - _heights[c + w + 1]
+	var fall_y := _heights[c] + _heights[c + 1] - _heights[c + w] - _heights[c + w + 1]
+	var along_x := fall_y >= fall_x  # 절벽 줄이 x 방향으로 뻗음 (앞 = y 쪽)
+	var light := 0.98 if along_x else 0.70  # 왼쪽 아래를 보는 벽은 밝고 오른쪽 아래를 보는 벽은 어두움
+	# 바탕을 먼저 깔아 옆 칸과의 틈을 막음
+	var base := IsoDraw.shade(CLIFF, light * 0.7)
+	_plain_quad([_corner(x, y), _corner(x + 1, y), _corner(x + 1, y + 1), _corner(x, y + 1)], [base, base, base, base])
+	var quad: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]
+	var back := _corner_color(x, y).lerp(_corner_color(x + 1, y) if along_x else _corner_color(x, y + 1), 0.5)
+	var fore := _corner_color(x, y + 1).lerp(_corner_color(x + 1, y + 1), 0.5) if along_x else _corner_color(x + 1, y).lerp(_corner_color(x + 1, y + 1), 0.5)
+	var strip := CLIFF_BANDS + 2  # 윗땅 한 줄 + 벽 + 아랫땅 한 줄
+	for i in CLIFF_COLUMNS:
+		var col := IsoSprites.tile_hash(x * CLIFF_COLUMNS + i + (0 if along_x else 977), y * CLIFF_COLUMNS + (0 if along_x else i))
+		for j in strip:
+			var pts := []
+			var colors := []
+			for q in quad:
+				var s := float(i + q.x) / CLIFF_COLUMNS
+				var row := j + q.y
+				var t := 0.0 if row == 0 else (1.0 if row == strip else lerpf(CLIFF_EDGE, CLIFF_FOOT, float(row - 1) / CLIFF_BANDS))
+				var p := _cliff_point(x, y, s, t, along_x)
+				pts.append(Vector2(p.x, p.y))
+				if j == 0:
+					colors.append(back.lightened(0.06 * q.y))
+				elif j == strip - 1:
+					colors.append(IsoDraw.shade(fore, 0.78 if q.y == 0 else 1.0))  # 벽 바로 밑은 그늘
+				else:
+					var layer := IsoSprites.tile_hash(floori(p.z / CLIFF_STRATA), 41)
+					var c1 := IsoDraw.shade(CLIFF, light * (0.78 + 0.20 * layer + 0.24 * col) * lerpf(1.10, 0.80, float(j) / strip))
+					colors.append(c1)
+			_plain_quad(pts, colors)
+
+
+## 절벽 칸의 한 점 (s = 옆으로, t = 위에서 아래로, 0~1) → (그림 x, 그림 y, 땅 높이).
+## 위아래 가장자리는 이웃 땅과 꼭 맞고, 옆 가장자리는 이웃 절벽 칸과 같은 단면이라 이어짐
+func _cliff_point(x: int, y: int, s: float, t: float, along_x: bool) -> Vector3:
+	var w := fm.width + 1
+	var c := y * w + x
+	var top := lerpf(_heights[c], _heights[c + 1] if along_x else _heights[c + w], s)
+	var low := lerpf(_heights[c + w] if along_x else _heights[c + 1], _heights[c + w + 1], s)
+	var z := lerpf(top, low, clampf((t - CLIFF_EDGE) / (CLIFF_FOOT - CLIFF_EDGE), 0.0, 1.0))
+	var g := Vector2(x + s, y + t) if along_x else Vector2(x + t, y + s)
+	var p := _flat(g) + Vector2(0, -z)
+	if t > 0.0 and t < 1.0:
+		p += Vector2(0.4, 1.0) * (IsoSprites.tile_hash(roundi(g.x * 24.0), roundi(g.y * 24.0)) - 0.5) * CLIFF_JAG
+	return Vector3(p.x, p.y, z)
+
+
 ## 앞쪽 두 가장자리의 흙 단면
 func _add_cut() -> void:
 	for x in fm.width:
@@ -244,7 +287,7 @@ func _add_cut() -> void:
 func _cut_quad(a: Vector2i, b: Vector2i, light: float) -> void:
 	var top := IsoDraw.shade(CUT, light)
 	var low := IsoDraw.shade(CUT, light * 0.6)
-	_plain_quad([_corner(a.x, a.y), _corner(b.x, b.y), flat_pos(b) + Vector2(0, -BASE_Z), flat_pos(a) + Vector2(0, -BASE_Z)], [top, top, low, low])
+	_plain_quad([_corner(a.x, a.y), _corner(b.x, b.y), _flat(b) + Vector2(0, -_base_z), _flat(a) + Vector2(0, -_base_z)], [top, top, low, low])
 
 
 ## 무늬 없는 네모 하나
@@ -270,7 +313,7 @@ func _add_road() -> void:
 		var b := a + dir * ROAD_STEP
 		if not (area.grow(-0.3).has_point(a) and area.grow(-0.3).has_point(b)):
 			continue
-		var k := fm.kind_at(a)
+		var k := fm.kind_at(turn(a))
 		var bridge := k == Kind.WATER or k == Kind.SEA
 		var base := PLANK if bridge else ROAD
 		if bridge and posmod(i, 2) == 0:
@@ -287,7 +330,8 @@ func _add_road() -> void:
 
 
 func _road_pos(p: Vector2, bridge: bool) -> Vector2:
-	return flat_pos(p) + Vector2(0, -maxf(height_at(p), 0.0)) if bridge else ground_pos(p)
+	var z := height_at(turn(p))
+	return _flat(p) + Vector2(0, -maxf(z, -2.0) if bridge else -z)
 
 
 # ─────────────────────────────────────────────
@@ -295,10 +339,14 @@ func _road_pos(p: Vector2, bridge: bool) -> Vector2:
 # ─────────────────────────────────────────────
 
 func _add_props() -> void:
-	for i in fm.kinds.size():
+	var grove := FastNoiseLite.new()
+	grove.seed = int(fm.origin.x * 31.0 + fm.origin.y * 17.0)
+	grove.frequency = GROVE_FREQ
+	for i in _kinds.size():
 		var x := i % fm.width
 		var y := i / fm.width
-		var art := _prop_kind(fm.kinds[i], IsoSprites.tile_hash(x, y)) if fm.road[i] == 0 else -1
+		var art := _prop_kind(_kinds[i], IsoSprites.tile_hash(x, y), grove.get_noise_2d(x, y),
+				(x > 0 and _cliff[i - 1] == 1) or (y > 0 and _cliff[i - fm.width] == 1)) if _road[i] == 0 and _cliff[i] == 0 else -1
 		if art < 0:
 			continue
 		var s := Sprite2D.new()
@@ -309,23 +357,27 @@ func _add_props() -> void:
 		s.flip_h = IsoSprites.tile_hash(x + 7, y + 3) < 0.5
 		# 칸마다 자리를 조금 흩뜨려 줄 맞춘 것처럼 보이지 않게
 		var c := Vector2(x + 0.5, y + 0.5) + Vector2(IsoSprites.tile_hash(x + 5, y) - 0.5, IsoSprites.tile_hash(x, y + 5) - 0.5) * PROP_JITTER
-		s.position = flat_pos(c)
-		s.offset = -IsoDraw.GROUND_CENTER + Vector2(0, -height_at(c))
+		s.position = _flat(c)
+		s.offset = -IsoDraw.GROUND_CENTER + Vector2(0, -height_at(turn(c)))
 		prop_parent.add_child(s)
-		_props[i] = s
+		_props[_kinds.size() - 1 - i if turned else i] = s  # 전장 칸 번호로 기억
 
 
-## 지형 → 그 위에 세울 물건 (없으면 -1). h = 칸마다 늘 같은 0~1 값
-static func _prop_kind(kind: int, h: float) -> int:
+## 지형 → 그 위에 세울 물건 (없으면 -1). h = 칸마다 늘 같은 0~1 값, grove = 나무가 모여 자라는 무늬 (-1~1), foot = 절벽 바로 밑
+static func _prop_kind(kind: int, h: float, grove: float, foot: bool) -> int:
+	if foot:
+		return K.ROCKS_1 if h < 0.55 else (K.ROCKS_0 if h < 0.8 else -1)  # 벽에서 굴러떨어진 바위
 	match kind:
 		Kind.FOREST:
 			return K.TREES_0 + mini(int(h * 3.0), 2)
 		Kind.PLAIN:
-			return K.TREES_3 if h > 0.95 else -1
+			return K.TREES_3 if h > 0.97 or (grove > 0.35 and h > 0.75) else -1
 		Kind.HILLS:
-			return K.ROCKS_0 if h < 0.10 else (K.TREES_3 if h > 0.80 else -1)
+			return K.ROCKS_0 if h < 0.05 else (K.TREES_3 if grove > 0.15 and h > 0.45 else -1)
 		Kind.MOUNTAIN:
-			return K.ROCKS_0 if h < 0.25 else (K.ROCKS_1 if h < 0.45 else (K.TREES_1 if h > 0.80 else -1))
+			if grove > 0.08:
+				return K.TREES_0 + mini(int(h * 4.0), 1) if h < 0.75 else -1
+			return K.ROCKS_0 if h < 0.10 else (K.ROCKS_1 if h < 0.17 else -1)
 		Kind.MARSH:
 			return K.REEDS if h < 0.6 else -1
 	return -1

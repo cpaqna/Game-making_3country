@@ -8,6 +8,7 @@ extends RefCounted
 ##     사거리 끝으로 갈수록 ARCHER_FAR_HIT 배까지 줄어듦
 ##   - 맞으면 피해 = ARCHER_DAMAGE × 2 × 쏜 사람 실력 ÷ (쏜 사람 + 맞은 사람 실력) × 무작위(0.5~1.5)
 ##     × 지형(맞은 쪽이 숲·언덕이면 덜, 늪·물속이면 더) × 진형 사수 배율
+##   - 높은 데서 쏘면 사거리가 늘고 올려 쏘면 줄어듦 (Battle.shot_range, 사용자 결정 2026-12-28)
 ##   - 화살은 대열 누구에게나 떨어짐 (전열만이 아님)
 ##   - 맞붙어 싸우는 중(교전)·후퇴·패주 중인 궁병은 쏘지 않음
 ## 공성전 (2026-12-15): 공격측 궁병만 여기서 쏨 (사거리 SIEGE_ARCHER_RANGE). 성문이 뚫리기 전 성벽 뒤 수비병은
@@ -39,10 +40,13 @@ static func shoot(battle: Battle, only_side: int = -1) -> void:
 		_volley(battle, u, target)
 
 
-## 사거리 안에서 가장 가까운 적 부대 (없으면 null)
 ## 사거리 안에서 가장 가까운 적 부대 (없으면 null). 앞줄 아군 머리 위로 난전 중인 적에게도 쏨
 static func target_of(battle: Battle, u: BattleUnit) -> BattleUnit:
-	return battle.grid.nearest(u.pos, u.side, battle.archer_range())
+	if battle.field_map == null:
+		return battle.grid.nearest(u.pos, u.side, battle.archer_range())
+	# 들판: 적마다 높이 차이로 사거리가 다름
+	return battle.grid.nearest(u.pos, u.side, battle.archer_range() + GameConfig.FIELD_SHOT_BONUS_MAX,
+			func(e: BattleUnit) -> bool: return u.pos.distance_to(e.pos) <= battle.shot_range(u, e))
 
 
 ## 같은 백인단의 십이 교전 중인지
@@ -69,7 +73,7 @@ static func _volley(battle: Battle, u: BattleUnit, target: BattleUnit) -> void:
 	var rng := battle.world.rng
 	var today := battle.world.today
 	var dist := u.pos.distance_to(target.pos)
-	var chance := GameConfig.ARCHER_HIT_CHANCE * lerpf(1.0, GameConfig.ARCHER_FAR_HIT, clampf(dist / battle.archer_range(), 0.0, 1.0))
+	var chance := GameConfig.ARCHER_HIT_CHANCE * lerpf(1.0, GameConfig.ARCHER_FAR_HIT, clampf(dist / battle.shot_range(u, target), 0.0, 1.0))
 	chance *= Weather.archer_mult(battle.weather)  # 비 오는 날: 젖은 활시위·화살깃
 	if _in_melee(battle, target):
 		chance *= GameConfig.ARCHER_INTO_MELEE  # 아군과 맞붙은 적: 아군을 피해 조심스레 쏨 (2026-12-18 십 단위)

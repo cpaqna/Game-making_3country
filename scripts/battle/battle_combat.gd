@@ -6,7 +6,8 @@ extends RefCounted
 ##   피해 = HIT_DAMAGE × 2 × 내 실력 ÷ (내 실력 + 상대 실력) × 충돌 각도 배율 × 무작위(0.5~1.5)
 ##   실력 = 실전 무력(나이·성별 보정) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
 ##   기병 돌격: 기병이 교전을 시작한 뒤 CAVALRY_CHARGE_TICKS 틱 동안 피해 × CAVALRY_CHARGE_MULT
-##     (들판 전투만. 진형 사수 중인 상대에게는 돌격이 먹히지 않음 = 창벽. 평지·길에서만)
+##     (들판 전투만. 진형 사수 중인 상대에게는 돌격이 먹히지 않음 = 창벽. 평지·길에서, 또는 비탈을 달려 내려올 때.
+##     내리막이면 돌격 덤이 커지고 오르막이면 작아짐: FieldMap.charge_impact, 사용자 결정 2026-12-28)
 ## 병종 (사용자 결정 2026-12-13): 창병의 정면에는 기병 돌격이 안 먹히고 창병은 기병을 SPEAR_VS_CAVALRY 배로 침.
 ##   궁병은 들판에서 맞붙으면 실력 ARCHER_MELEE_MULT 배 (화살은 BattleArchery. 공성전에서는 아직 보병과 같음)
 ##   지형 (야전 상세 격자 FieldMap): 맞는 쪽 발밑 방어 × 치는 쪽 발밑 × 오르막 배율
@@ -90,9 +91,9 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 		cut = 1.0 - GameConfig.RETREAT_DAMAGE_CUT * lead / 100.0
 	if def.state == State.HOLD:
 		cut *= GameConfig.HOLD_DAMAGE_TAKEN  # 진형 사수: 대열을 굳게 지켜 덜 맞음
-	elif atk.is_charging() and not (battle is SiegeBattle) and charge_works(def, broken) \
-			and (battle.field_map == null or battle.field_map.cavalry_ground(atk.pos)):
-		cut *= 1.0 + (GameConfig.CAVALRY_CHARGE_MULT - 1.0) * Weather.charge_mult(battle.weather)  # 기병 돌격 (진창이면 덜) (사수 중인 창벽, 창병 정면, 숲·늪·구릉에서는 먹히지 않음)
+	elif atk.is_charging() and not (battle is SiegeBattle) and charge_works(def, broken):
+		var impact := 1.0 if battle.field_map == null else battle.field_map.charge_impact(atk.pos, def.pos)  # 0 = 돌격할 수 없는 땅
+		cut *= 1.0 + (GameConfig.CAVALRY_CHARGE_MULT - 1.0) * Weather.charge_mult(battle.weather) * impact  # 기병 돌격 (진창이면 덜) (사수 중인 창벽, 창병 정면, 숲·늪·구릉에서는 먹히지 않음)
 	if def.cavalry and not atk.cavalry and not atk.archer:
 		cut *= GameConfig.SPEAR_VS_CAVALRY  # 창병이 기병을 침 (긴 창으로 말을 찌름)
 	if battle.field_map != null:

@@ -25,6 +25,9 @@ const BANNER_MIN_PX := 14.0
 const BLOCK_MIN_PX := 8.0
 const FIELD_ICON_MIN_PX := 12.0
 const SOLDIERS_PER_DOT := 10
+## 야전 평면 그림: 절벽 색, 가장 밝게 그릴 높이(m)
+const CLIFF_COLOR := Color(0.24, 0.20, 0.17)
+const HIGH_GROUND := 250.0
 
 
 ## 전투 하나를 그림. origin = 전장 (0,0) 칸의 화면 위치, tile = 전장 한 칸의 화면 크기
@@ -55,9 +58,13 @@ static func draw_field_map(ci: CanvasItem, fm: FieldMap, origin: Vector2, tile: 
 			# 칸마다 살짝 다른 색 → 바둑판처럼 보이지 않게 (같은 칸은 늘 같은 색)
 			var h := CityTilePainter.hash01(x, y)
 			color = color.lightened((h - 0.5) * 0.12) if h >= 0.5 else color.darkened((0.5 - h) * 0.12)
+			if fm.cliff[i] == 1:
+				color = CLIFF_COLOR.darkened(h * 0.2)
+			else:  # 높을수록 밝게 (2026-12-28)
+				color = color.lightened(clampf(fm.height_at(Vector2(x + 0.5, y + 0.5)) / HIGH_GROUND, 0.0, 1.0) * 0.35)
 			var rect := Rect2(origin + Vector2(x, y) * tile, cell + Vector2(0.5, 0.5))
 			ci.draw_rect(rect, Color(color, 0.95))
-			if tile >= FIELD_ICON_MIN_PX and fm.road[i] == 0:
+			if tile >= FIELD_ICON_MIN_PX and fm.road[i] == 0 and fm.cliff[i] == 0:
 				_draw_field_mark(ci, fm.kinds[i], rect, h)
 	if tile >= GameConfig.TERRAIN_GRID_PX:
 		var size := Vector2(fm.width, fm.height) * tile

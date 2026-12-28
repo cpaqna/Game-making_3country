@@ -234,10 +234,10 @@ func _move(u: BattleUnit) -> void:
 				u.state = State.ENGAGED
 				u.opponent = target
 				u.charge_ok = u.runup >= GameConfig.CAVALRY_CHARGE_RUNUP  # 충분히 달려와야 돌격
-			elif _keeps_range(u, d.length()):
+			elif _keeps_range(u, target):
 				pass  # 궁병: 사거리 안이면 멈춰 서서 쏨 (BattleArchery)
 			else:
-				u.pos += u.facing * minf(GameConfig.MOVE_SPEED * _speed_mult(u), d.length() - GameConfig.ENGAGE_RANGE * 0.9)
+				FieldWalk.go(self, u, target.pos, minf(GameConfig.MOVE_SPEED * _speed_mult(u), d.length() - GameConfig.ENGAGE_RANGE * 0.9))
 		State.ENGAGED:
 			if u.opponent != null:
 				u.facing = (u.opponent.pos - u.pos).normalized()
@@ -247,11 +247,11 @@ func _move(u: BattleUnit) -> void:
 			var enemy := nearest_enemy(u, true)
 			if enemy != null:
 				u.facing = (enemy.pos - u.pos).normalized()
-			u.pos += home * GameConfig.RETREAT_SPEED * _speed_mult(u)
+			FieldWalk.go(self, u, u.pos + home * width, GameConfig.RETREAT_SPEED * _speed_mult(u))
 		State.ROUT:
 			var home2 := _home_dir(u)
 			u.facing = home2  # 등을 보이고 달아남
-			u.pos += home2 * GameConfig.ROUT_SPEED * _speed_mult(u)
+			FieldWalk.go(self, u, u.pos + home2 * width, GameConfig.ROUT_SPEED * _speed_mult(u))
 	if u.state == State.RETREAT or u.state == State.ROUT:
 		if u.pos.x < 0.0 or u.pos.x > width:
 			if u.state == State.ROUT:
@@ -271,13 +271,15 @@ func _speed_mult(u: BattleUnit) -> float:
 ## 궁병 사거리와 화살에 맞는 배율 (들판. SiegeBattle 은 사거리가 길고 성벽 뒤 수비병을 가림)
 func archer_range() -> float:
 	return GameConfig.ARCHER_RANGE
+func shot_range(u: BattleUnit, e: BattleUnit) -> float:  # 높은 데서 쏘면 더 멀리 (FieldMap.shot_bonus)
+	return archer_range() + (field_map.shot_bonus(u.pos, e.pos) if field_map != null else 0.0)
 func cover_mult(_target: BattleUnit) -> float:
 	return 1.0
 
 
 ## 화살이 남은 궁병은 적이 사거리(조금 안쪽) 안에 들어오면 더 다가가지 않음. 전군 돌격 명령을 받으면 그대로 달려듦
-func _keeps_range(u: BattleUnit, dist: float) -> bool:
-	return u.can_shoot() and u.order != BattleOrders.Order.CHARGE and dist <= GameConfig.ARCHER_RANGE * 0.9
+func _keeps_range(u: BattleUnit, e: BattleUnit) -> bool:
+	return u.can_shoot() and u.order != BattleOrders.Order.CHARGE and u.pos.distance_to(e.pos) <= shot_range(u, e) * 0.9
 
 
 ## 진형 사수: 움직이지 않고, 교전 거리 안의 적이 있으면 그쪽을 바라보고 맞섬

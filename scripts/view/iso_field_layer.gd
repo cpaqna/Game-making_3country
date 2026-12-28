@@ -22,7 +22,8 @@ func _place(u: BattleUnit, t: IsoTroop, fresh: bool, delta: float) -> void:
 	if not fresh and _at.has(u) and _at[u].distance_to(u.pos) < SNAP_TILES:
 		p = _at[u].lerp(u.pos, 1.0 - exp(-FOLLOW * delta))
 	_at[u] = p
-	t.position = IsoFieldTerrain.flat_pos(p)
+	t.position = terrain.flat_pos(p)
+	t.turned = terrain.turned
 	t.lift = terrain.height_at(p)
 
 
@@ -41,9 +42,9 @@ func sync(b: Battle, delta: float) -> void:
 ## 부대 한 줄 정보 (마우스 아래)
 static func unit_text(world: World, wb: WarBattle, u: BattleUnit) -> String:
 	var fm := wb.battle.field_map
-	return "[%s] %s %s · %d/%d명 · 사기 %d · %s · %s · %s 위" % [Realms.realm_name(world, wb.armies[u.side].realm), u.kind_name(), u.label,
+	return "[%s] %s %s · %d/%d명 · 사기 %d · %s · %s · %s 위 (높이 %dm)" % [Realms.realm_name(world, wb.armies[u.side].realm), u.kind_name(), u.label,
 		u.alive_count, u.start_count, roundi(u.morale), BattleUnit.STATE_NAMES[u.state], BattleFormation.NAMES[u.formation],
-		"길" if fm.is_road(u.pos) else WorldTerrain.NAMES[fm.kind_at(u.pos)]]
+		"길" if fm.is_road(u.pos) else WorldTerrain.NAMES[fm.kind_at(u.pos)], roundi(fm.height_at(u.pos))]
 
 
 ## 전장 칸 한 줄 정보: 지형과 그 효과 (평면 보기와 함께 씀)
@@ -51,9 +52,11 @@ static func tile_text(world: World, wb: WarBattle, cell: Vector2i) -> String:
 	var fm := wb.battle.field_map
 	var pos := Vector2(cell) + Vector2(0.5, 0.5)
 	var k := fm.kind_at(pos)
-	return "%s 전장 (%d, %d) · %s%s · 이동 %d%% · 받는 피해 %d%%%s" % [wb.title(world), cell.x, cell.y,
-		WorldTerrain.NAMES[k], " (길)" if fm.is_road(pos) else "", roundi(fm.speed_mult(pos, false) * 100),
-		roundi(GameConfig.FIELD_TILE_DEFENSE[k] * 100), "" if fm.cavalry_ground(pos) else " · 기병 돌격 불가"]
+	if fm.is_cliff(pos):
+		return "%s 전장 (%d, %d) · 절벽 (지나갈 수 없음)" % [wb.title(world), cell.x, cell.y]
+	return "%s 전장 (%d, %d) · %s%s · 높이 %dm · 이동 %d%% · 받는 피해 %d%%%s" % [wb.title(world), cell.x, cell.y,
+		WorldTerrain.NAMES[k], " (길)" if fm.is_road(pos) else "", roundi(fm.height_at(pos)), roundi(fm.speed_mult(pos, false) * 100),
+		roundi(GameConfig.FIELD_TILE_DEFENSE[k] * 100), "" if fm.cavalry_ground(pos) else (" · 기병은 내리막 돌격만" if k == WorldTerrain.Kind.HILLS or k == WorldTerrain.Kind.MOUNTAIN else " · 기병 돌격 불가")]
 
 
 ## 전투 한 줄 요약 (화면 위쪽)
