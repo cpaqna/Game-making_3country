@@ -6,7 +6,7 @@ extends RefCounted
 ## 전장의 부대(units)는 십(10명)이고, 백인단(companies)은 지휘관·전령·사기 연대를 묶는 지휘 단위 (BattleSquads)
 ## 한 틱의 순서:
 ##   1. 전령 명령, 부대마다 상태 판단 (패주·질서 후퇴 여부)
-##   2. 이동: 전진 부대는 노릴 적에게(BattleTactics), 후퇴·패주 부대는 자기 진영 쪽으로
+##   2. 이동: 백인단 대열을 지키며 나아가고(BattleLine·BattleCavalry), 적이 가까우면 노릴 적에게(BattleTactics), 후퇴·패주 부대는 자기 진영 쪽으로
 ##   3. 화살(BattleArchery), 교전: 붙어 있는 적끼리 서로 침 (BattleCombat)
 ##   4. 사기 갱신 (십마다, 백인단 연대: BattleSquads.update_morale)
 ##   5. 끝났는지 확인: 한쪽에 싸울 수 있는 부대가 없으면 끝
@@ -51,8 +51,8 @@ static func create_field(p_world: World, attacker: int, a_count: int, defender: 
 	b.side_city = [attacker, defender]
 	var a_units := ArmyBuilder.build(p_world, attacker, a_count, 0)
 	var d_units := ArmyBuilder.build(p_world, defender, d_count, 1)
-	b._deploy(a_units, 8.0, Vector2.RIGHT)
-	b._deploy(d_units, b.width - 8.0, Vector2.LEFT)
+	BattleDeploy.side(b, a_units, 8.0, Vector2.RIGHT)
+	BattleDeploy.side(b, d_units, b.width - 8.0, Vector2.LEFT)
 	b.compute_hq()
 	return b
 
@@ -67,8 +67,8 @@ static func create_from_units(p_world: World, side_cities: Array, a_units: Array
 		prepare_unit(u, 0)
 	for u in d_units:
 		prepare_unit(u, 1)
-	b._deploy(a_units, 8.0, Vector2.RIGHT)
-	b._deploy(d_units, b.width - 8.0, Vector2.LEFT)
+	BattleDeploy.side(b, a_units, 8.0, Vector2.RIGHT)
+	BattleDeploy.side(b, d_units, b.width - 8.0, Vector2.LEFT)
 	b.compute_hq()
 	return b
 
@@ -105,40 +105,6 @@ func compute_hq() -> void:
 		hq[side] = total / maxi(n, 1)
 
 
-## 백인단들을 x 위치에 세로 줄로 세움 (한 줄 최대 10부대, 2칸 간격, 줄 사이 2칸). 백인단마다 십으로 나눠 그 자리에 섬
-## 창병·기병이 앞줄, 궁병은 그 뒤 줄에 섬
-func _deploy(all: Array[BattleUnit], x: float, face: Vector2) -> void:
-	var melee: Array[BattleUnit] = []
-	var archers: Array[BattleUnit] = []
-	for u in all:
-		if u.archer:
-			archers.append(u)
-		else:
-			melee.append(u)
-	# 앞줄은 궁병 줄만큼 넓게 벌려 섬 (2026-12-18 십 단위: 좁은 앞줄은 넓은 적 대열에 양옆을 감싸임)
-	var width := mini(maxi(melee.size(), archers.size()), 10)
-	var lines := _deploy_lines(melee, x, face, 0, width)
-	_deploy_lines(archers, x, face, lines, width)
-
-
-## list 를 first_line 번째 줄부터 세움 (한 줄 width 자리 너비에 고루). 쓴 줄 수를 돌려줌
-func _deploy_lines(list: Array[BattleUnit], x: float, face: Vector2, first_line: int, width: int) -> int:
-	var per_line := 10
-	for i in list.size():
-		var line := i / per_line
-		var slot := i % per_line
-		var in_line := mini(per_line, list.size() - line * per_line)
-		var gap := 2.0 * maxf(float(width) / in_line, 1.0) if in_line > 1 else 2.0
-		var y := height / 2.0 + (slot - (in_line - 1) / 2.0) * minf(gap, 3.0)
-		companies.append(list[i])
-		var sqs := BattleSquads.split([list[i]] as Array[BattleUnit])
-		BattleSquads.place(list[i], Vector2(x - face.x * (first_line + line) * 2.0, y), face)
-		for sq in sqs:  # 조금씩 흐트러지게 (두 편이 완전히 거울처럼 서면 거리 같음 판정이 목록 순서로 갈려 한쪽이 유리)
-			sq.pos += Vector2(world.rng.randf_range(-0.05, 0.05), world.rng.randf_range(-0.05, 0.05))
-		units.append_array(sqs)
-	return ceili(list.size() / float(per_line))
-
-
 # ─────────────────────────────────────────────
 # 한 틱
 # ─────────────────────────────────────────────
@@ -150,6 +116,8 @@ func step() -> void:
 	BattleSquads.sync_companies(self)  # 전령이 찾아갈 백인단 위치
 	grid.rebuild(units)
 	BattleOrders.update(self)
+	BattleLine.update(self)  # 백인단마다 맡을 적과 대열 중심
+	BattleCavalry.update(self)
 	var order := turn_order()
 	for u in order:
 		u.flanked_this_tick = false
@@ -216,6 +184,8 @@ func _move(u: BattleUnit) -> void:
 		State.HOLD:
 			_hold(u)
 		State.ADVANCE:
+			if grid.nearest(u.pos, u.side, GameConfig.ENGAGE_RANGE, reach_filter(u)) == null and BattleLine.follow(self, u):
+				return  # 대열의 제자리를 지키며 나아감 (공성전은 SiegeBattle._siege_move)
 			var target := u.aim
 			if target == null or not target.is_on_field() or (tick + u.slot) % GameConfig.RETARGET_TICKS == 0:
 				target = BattleTactics.pick_target(self, u)  # 통솔이 높을수록 상대를 골라 침

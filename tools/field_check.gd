@@ -236,9 +236,11 @@ func _check_charge() -> void:
 			var b := _duel(false, true, 300 + seed)
 			for u in b.units:
 				u.pos.x = 18.0 + u.pos.x * 0.1 if u.side == 0 else 30.0 + (u.pos.x - 52.0) * 0.1
+			for c in b.companies:  # 대열 중심도 같이 옮김
+				c.anchor.x = 18.0 if c.side == 0 else 30.0
 			for i in b.field_map.heights.size():
 				b.field_map.heights[i] = z * (1.0 - clampf((i % (W + 1) - 18.0) / 12.0, 0.0, 1.0))
-			for n in 60:
+			for n in 20:  # 맞부딪친 직후만 (더 가면 어느 쪽이든 궁병이 거의 전멸해 차이가 묻힘)
 				b.step()
 			total += b.killed[1]
 		dead.append(total)

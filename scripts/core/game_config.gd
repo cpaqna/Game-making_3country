@@ -1531,3 +1531,57 @@ const COUNTY_MAP_VARIANTS := 3
 const AI_MIN_ARMY_COUNTY := 100
 ## 현의 특채 확률 = 보통 확률 × 인구 ÷ 이 값 (최대 1배). 옛 18개 성의 평균 인구쯤
 const RECOMMEND_COUNTY_POP_REF := 15000.0
+
+
+# ─────────────────────────────────────────────
+# 들판 대열과 기병 우회 (사용자 요청 2026-12-28: 통솔·훈련에 따라 진 유지, 망치와 모루. BattleLine·BattleCavalry)
+# ─────────────────────────────────────────────
+
+## 진 유지력(0~1): 지휘관 통솔과 훈련도(부대 평균 무력)를 [0점, 만점] 사이로 재서 LINE_LEAD_SHARE : 나머지로 더함
+const LINE_LEAD_RANGE := [20.0, 85.0]
+const LINE_DRILL_RANGE := [20.0, 60.0]
+const LINE_LEAD_SHARE := 0.6
+## 사기가 이보다 낮으면 그만큼 진 유지력도 떨어짐. 진 유지력이 LINE_BROKEN 보다 낮으면 저마다 돌격
+const LINE_FULL_MORALE := 70.0
+const LINE_BROKEN := 0.12
+## 맡을 적을 다시 고르는 간격(틱). 옆으로 벗어난 적을 꺼리는 정도, 아군 하나가 이미 붙은 적을 꺼리는 거리(칸), 맡은 적을 지키는 정도(칸), 기병을 쫓지 않는 정도(칸)
+const LINE_REPLAN_TICKS := 8
+const LINE_LANE_WEIGHT := 1.0
+const LINE_CROWD := 4.0
+const LINE_STICK := 2.0
+const LINE_AVOID_CAVALRY := 6.0
+## 한 틱에 대열을 돌리는 각도(라디안): 보통 / 맞붙은 뒤
+const LINE_TURN := 0.12
+const LINE_TURN_ENGAGED := 0.02
+## 줄 맞추기: 평균보다 이만큼(칸) 앞서면 거의 멈춤. 적이 LINE_RUSH_RANGE 칸 안이면 맞추지 않고 달려듦. 궁병은 창병보다 이만큼 뒤
+const LINE_WAIT_TILES := 1.5
+const LINE_RUSH_RANGE := 3.0
+const LINE_ARCHER_BEHIND := 1.8
+## 십들이 대열 중심에서 이만큼 뒤처지면 기다림, 맞붙은 뒤 밀고 나가는 속도 배율, 제자리로 돌아가는 십의 속도 배율
+const LINE_LAG := 1.2
+const LINE_PUSH_SPEED := 0.3
+const LINE_CATCH_UP := 1.25
+## 십이 제자리를 떠나 적에게 달려드는 거리(칸): 진 유지력 0 / 1. 진 유지력이 낮을 때 제자리에서 벗어나는 정도(칸)
+const LINE_LEASH := [7.0, 1.4]
+const LINE_RAGGED := 1.6
+## 제자리(LINE_COVER_TILES 칸 안)를 지키는 십이 정면에서 덜 맞는 정도 (진 유지력 1일 때)
+const LINE_COVER := 0.25
+const LINE_COVER_TILES := 0.8
+## 에워싸기: 아군이 정면을 붙든 적 백인단의 가운데에서 옆으로 이만큼(칸) 떨어진 곳으로 돌아 들어감
+const LINE_WRAP_TILES := 3.0
+## 방진: 적이 이 거리(칸) 안이면 멈춰 섬. 제자리를 지키는 십이 사방에서 덜 맞는 정도 (진 유지력 1일 때)
+const SQUARE_STAND_RANGE := 8.0
+const SQUARE_COVER := 0.6
+## 기병: 진 유지력이 이보다 높아야 돌아서 뒤를 침. 적 기병이 이 거리(칸) 안이면 달려듦
+const CAVALRY_SWING_KEEP := 0.3
+const CAVALRY_MEET_RANGE := 8.0
+## 기다리는 동안 보병 대열보다 이만큼(칸) 뒤에 있다가, 보병과 적의 거리가 이만큼(칸)이 되면 돌기 시작
+const CAVALRY_WAIT_BEHIND := 2.5
+const CAVALRY_GO_RANGE := 12.0
+## 적 대열 끝에서 이만큼 바깥으로, 이만큼 뒤로 돌고, 모퉁이에 이만큼 가까우면 들이침 (칸)
+const CAVALRY_SWING_WIDE := 5.0
+const CAVALRY_SWING_DEEP := 3.0
+const CAVALRY_SWING_NEAR := 1.5
+## 들이칠 상대를 고를 때 궁병·맞붙은 창병을 이만큼(칸) 가깝게 침
+const CAVALRY_WANT_ARCHER := 5.0
+const CAVALRY_WANT_PINNED := 4.0

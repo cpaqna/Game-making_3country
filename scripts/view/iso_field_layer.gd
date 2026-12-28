@@ -42,9 +42,19 @@ func sync(b: Battle, delta: float) -> void:
 ## 부대 한 줄 정보 (마우스 아래)
 static func unit_text(world: World, wb: WarBattle, u: BattleUnit) -> String:
 	var fm := wb.battle.field_map
-	return "[%s] %s %s · %d/%d명 · 사기 %d · %s · %s · %s 위 (높이 %dm)" % [Realms.realm_name(world, wb.armies[u.side].realm), u.kind_name(), u.label,
-		u.alive_count, u.start_count, roundi(u.morale), BattleUnit.STATE_NAMES[u.state], BattleFormation.NAMES[u.formation],
+	var line := "" if u.parent == null else " · 진 유지력 %d%s" % [roundi(BattleLine.keep_now(u.parent, u) * 100), _doing(u.parent)]
+	return "[%s] %s %s · %d/%d명 · 사기 %d%s · %s · %s · %s 위 (높이 %dm)" % [Realms.realm_name(world, wb.armies[u.side].realm), u.kind_name(), u.label,
+		u.alive_count, u.start_count, roundi(u.morale), line, BattleUnit.STATE_NAMES[u.state], BattleFormation.NAMES[u.formation],
 		"길" if fm.is_road(u.pos) else WorldTerrain.NAMES[fm.kind_at(u.pos)], roundi(fm.height_at(u.pos))]
+
+
+## 백인단이 지금 하는 기동 (에워싸는 중·돌아가는 중)
+static func _doing(c: BattleUnit) -> String:
+	if c.state != BattleUnit.State.ADVANCE:
+		return ""
+	if c.wrapping:
+		return " · 적 옆으로 도는 중"
+	return " · 적 뒤로 도는 중" if c.cavalry and c.swing == BattleCavalry.Stage.SWING else ""
 
 
 ## 전장 칸 한 줄 정보: 지형과 그 효과 (평면 보기와 함께 씀)

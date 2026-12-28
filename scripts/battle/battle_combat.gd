@@ -97,8 +97,9 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 	if def.cavalry and not atk.cavalry and not atk.archer:
 		cut *= GameConfig.SPEAR_VS_CAVALRY  # 창병이 기병을 침 (긴 창으로 말을 찌름)
 	if battle.field_map != null:
-		cut *= battle.field_map.damage_mult(atk.pos, def.pos)
-	cut *= BattleFormation.attack_mult(atk)  # 진형: 봉시진은 세게, 방진은 약하게 침  # 지형: 높은 곳·숲은 덜 맞고 늪·물속은 더 맞음
+		cut *= battle.field_map.damage_mult(atk.pos, def.pos)  # 지형: 높은 곳·숲은 덜 맞고 늪·물속은 더 맞음
+	cut *= BattleLine.taken_mult(battle, def, broken)  # 대열의 제자리를 지키는 십은 정면에서 덜 맞음
+	cut *= BattleFormation.attack_mult(atk)  # 진형: 봉시진은 세게, 방진은 약하게 침
 	var field := not (battle is SiegeBattle)
 	for ai in atk_front:
 		if def.alive_count == 0:
