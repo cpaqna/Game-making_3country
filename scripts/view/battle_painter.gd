@@ -21,6 +21,8 @@ const ROAD_COLOR := Color(0.78, 0.68, 0.48)
 ## 확대하면 블록 안에 병사 점(10명 = 점 하나), 지휘관 깃발을 그림 (그래픽 개선 2026-12-15)
 const SOLDIER_DOT_MIN_PX := 22.0
 const BANNER_MIN_PX := 14.0
+## 칸이 이보다 작으면 부대를 점으로만 그림 (아주 작은 다각형은 엔진이 그리지 못하고 오류를 냄)
+const BLOCK_MIN_PX := 8.0
 const FIELD_ICON_MIN_PX := 12.0
 const SOLDIERS_PER_DOT := 10
 
@@ -176,7 +178,12 @@ static func _bar(ci: CanvasItem, top_left: Vector2, tile: float, ratio: float, c
 
 
 static func draw_unit(ci: CanvasItem, u: BattleUnit, tile: float, origin: Vector2, hovered: BattleUnit = null) -> void:
+	if u.alive_count == 0:
+		return  # 막 전멸한 십 (다음 틱에 전장에서 빠짐)
 	var center := origin + u.pos * tile
+	if tile < BLOCK_MIN_PX:
+		ci.draw_circle(center, maxf(tile * 0.3, 1.0), SIDE_COLORS[u.side])
+		return
 	var ratio := sqrt(float(u.alive_count) / maxi(u.start_count, 1))
 	var across := u.facing.orthogonal()
 	var half_w := 0.6 * tile * ratio   # 옆으로 넓은 대열 (횡진)

@@ -11,7 +11,7 @@ extends RefCounted
 ## 쓰임 (Battle):
 ##   - 이동 속도: 칸 지형마다 다름 (speed_mult). 기병은 평지·길에서만 빨리 달리고 돌격함
 ##   - 피해: 구릉·산·숲에 선 부대는 덜 맞고, 늪·물속은 더 맞음. 낮은 곳에서 높은 곳을 치면 손해
-## 그리기는 BattlePainter 가 합니다. 무작위는 world.rng 에서 씨앗 하나만 받아 씁니다.
+## 그리기는 IsoFieldTerrain(입체)과 BattlePainter(평면 보기)가 합니다. 무작위는 world.rng 에서 씨앗 하나만 받아 씁니다.
 
 const Kind := WorldTerrain.Kind
 
@@ -20,6 +20,8 @@ var height := 0
 ## 칸마다 지형 종류 (WorldTerrain.Kind), 길 칸 표시 (1 = 길)
 var kinds := PackedByteArray()
 var road := PackedByteArray()
+## 길 방향 (길이 없으면 ZERO). 길은 전장 가운데를 이 방향으로 지남 (화면이 매끄러운 띠로 그릴 때 씀)
+var road_dir := Vector2.ZERO
 ## 전장 (0,0) 칸의 전국 지도 좌표
 var origin := Vector2.ZERO
 
@@ -52,7 +54,8 @@ static func generate(center: Vector2, w: int, h: int, road_dir: Vector2, seed_va
 				k = _riverside(stream.get_noise_2d(x, y), detail.get_noise_2d(x, y))
 			m.kinds[y * w + x] = _add_detail(k, detail.get_noise_2d(x, y))
 	if road_dir != Vector2.ZERO:
-		m._draw_road(road_dir.normalized())
+		m.road_dir = road_dir.normalized()
+		m._draw_road(m.road_dir)
 	return m
 
 

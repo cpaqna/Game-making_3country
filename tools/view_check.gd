@@ -1,6 +1,6 @@
 extends SceneTree
-## 화면 오가기 점검: 전국 지도 ↔ 입체 성 화면 (MapStage, 2026-12-27). 진짜 첫 화면(main.tscn)을 띄우고
-## 마우스 휠·두 번 클릭·Esc 를 흉내 냅니다. 약 40초. 실패 시 종료코드 1
+## 화면 오가기 점검: 전국 지도 ↔ 입체 성 화면·입체 들판 전투 (MapStage, 2026-12-27, 2026-12-28). 진짜 첫 화면(main.tscn)을 띄우고
+## 마우스 휠·두 번 클릭·Esc 를 흉내 냅니다. 약 50초. 실패 시 종료코드 1
 ## 실행: xvfb-run godot --path . --rendering-driver opengl3 --script res://tools/view_check.gd
 ##       (그림 묶음을 실제로 그려야 하므로 --headless 로는 안 됨. 환경 변수 SHOT_DIR 을 주면 화면을 그 폴더에 저장)
 
@@ -36,6 +36,7 @@ func _run() -> void:
 	await _check_flat()
 	await _check_build()
 	await _check_siege()
+	await _check_field()
 	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -149,6 +150,121 @@ func _check_siege() -> void:
 	await _snap("4-siege")
 	iso.focus_center(0.5)
 	await _snap("5-siege-near")
+
+
+## 들판 전투: 확대·전투 이름으로 들어가기, 병사 수, 명령, 지형 높이, 평면 보기, 시야, 끝난 뒤
+func _check_field() -> void:
+	stage.show_country()
+	var wb := _start_field()
+	if wb == null:
+		_expect("들판 전투 시험 군대", false, "")
+		return
+	var field := stage.field_view
+	view.look_at_point(wb.world_pos)
+	await _frames(2)
+	var steps := 0
+	while not field.visible and not iso.visible and steps < 30:
+		await _wheel(view, view.size / 2.0, MOUSE_BUTTON_WHEEL_UP)
+		steps += 1
+	await _frames(5)
+	_expect("들판 전투 자리에서 확대하면 입체 들판으로", field.visible and field.shown == wb and not view.is_visible_in_tree(), "%d번 굴림" % steps)
+	_expect("전쟁 탭에 그 전투와 명령 버튼", board.side_panel.war_panel.selected == wb and board.side_panel.war_panel.order_buttons.get_child_count() > 0, "")
+	await _snap("6-field-start")
+	while not wb.battle.finished and wb.battle.killed[0] + wb.battle.killed[1] < 60:
+		wb.battle.step()
+	board.side_panel.refresh_war()
+	await _frames(20)
+	var on_field := 0
+	for u in wb.battle.units:
+		on_field += 1 if u.is_on_field() and u.alive_count > 0 else 0
+	_expect("전장의 십마다 병사 무리 하나", field._layer._troops.size() == on_field and on_field > 0, "%d무리" % on_field)
+	await _snap("7-field-fight")
+	field.focus_field(_fight_center(wb), 1.3)
+	await _snap("8-field-near")
+	# 땅 좌표 ↔ 그림 좌표: 높낮이가 있어도 마우스 아래 칸을 맞게 찾음
+	var worst := 0.0
+	var steep := 0.0
+	var fm := wb.battle.field_map
+	for y in range(1, fm.height, 3):
+		for x in range(1, fm.width, 3):
+			var p := Vector2(x + 0.5, y + 0.5)
+			worst = maxf(worst, field._terrain.field_at(field._terrain.ground_pos(p)).distance_to(p))
+			for d: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+				steep = maxf(steep, absf(field._terrain.height_at(Vector2(x, y) + d) - field._terrain.height_at(Vector2(x, y))))
+	_expect("마우스 아래 전장 칸을 맞게 찾음", worst < 0.3, "가장 크게 %.2f칸 어긋남" % worst)
+	_expect("비탈이 뒤쪽 땅을 가릴 만큼 가파르지 않음", steep <= IsoFieldTerrain.MAX_STEP + 0.01, "%.1f" % steep)
+	field.flat_requested.emit(wb)
+	await _frames(3)
+	_expect("평면 보기로 바뀜", not field.visible and view.is_detailed() and view.field_battle_at(wb.world_pos) == wb, "")
+	board.side_panel.war_panel.fly_requested.emit(wb.world_pos)
+	await _wait(GameConfig.FLY_TO_SECONDS + 0.3)
+	_expect("전투 이름을 누르면 다시 입체로", field.visible and field.shown == wb, "")
+	stage.go_to_city(3)
+	await _frames(3)
+	_expect("들판에서 도시 이름을 누르면 그 성으로", iso.visible and not field.visible, "")
+	stage.go_to_point(wb.world_pos)
+	await _frames(3)
+	_expect("성에서 전투 이름을 누르면 바로 들판으로", field.visible and not iso.visible, "")
+	# 끝난 전투는 결과를 보여 주고 그대로 남음
+	wb.battle.run_to_end()
+	await _frames(5)
+	_expect("끝나면 결과를 보여 줌", field.visible and field._battle_label.text.contains("전투 끝"), field._battle_label.text)
+	await _snap("9-field-end")
+	await _wheel(field, field.size / 2.0, MOUSE_BUTTON_WHEEL_DOWN)
+	steps = 0
+	while field.visible and steps < 40:
+		await _wheel(field, field.size / 2.0, MOUSE_BUTTON_WHEEL_DOWN)
+		steps += 1
+	_expect("끝까지 축소하면 전국 지도로", not field.visible and view.is_visible_in_tree(), "")
+	# 남의 전투가 내 시야 밖이면 입체로 못 들어감
+	var other := WarBattle.new()
+	other.armies = wb.armies
+	other.battle = wb.battle
+	other.world_pos = Vector2(1, 1)
+	var me := world.player_realm
+	for r in world.realms.size():
+		if r != wb.armies[0].realm and r != wb.armies[1].realm:
+			world.player_realm = r
+	_expect("시야 밖 남의 전투는 안 보임", not IsoFieldView.can_show(world, other), "")
+	world.player_realm = me
+
+
+## 내 군대와 이웃 세력 군대를 들판에서 맞붙임 (내 병사가 넉넉한 성은 공성전 점검에서 골라 둔 세력)
+func _start_field() -> WarBattle:
+	var mine: CityData = null
+	var foe: CityData = null
+	for c in world.cities:
+		if c.realm == world.player_realm and (mine == null or c.census.soldiers > mine.census.soldiers):
+			mine = c
+		elif c.realm >= 0 and c.realm != world.player_realm and (foe == null or c.census.soldiers > foe.census.soldiers):
+			foe = c
+	if mine == null or foe == null:
+		return null
+	var armies: Array[Army] = []
+	for c: CityData in [mine, foe]:
+		var men := mini(int(Commandery.soldiers(world, c.id)), 800)
+		var target: int = c.neighbors[0]
+		for id: int in c.neighbors:
+			if world.cities[id].realm != c.realm:
+				target = id
+		var a := Expedition.dispatch(world, c.id, men, target)
+		if a == null:
+			print("   ", Expedition.problem(world, c.id, men, target))
+			return null
+		armies.append(a)
+	WarSystem.start_field(world, armies[0], armies[1])
+	return world.war.battles.back()
+
+
+## 맞붙어 싸우는 부대들의 가운데
+func _fight_center(wb: WarBattle) -> Vector2:
+	var total := Vector2.ZERO
+	var n := 0
+	for u in wb.battle.units:
+		if u.state == BattleUnit.State.ENGAGED:
+			total += u.pos
+			n += 1
+	return total / maxi(n, 1)
 
 
 # ─────────────────────────────────────────────
