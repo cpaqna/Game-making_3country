@@ -126,13 +126,6 @@ static func head_cell(l: Label) -> void:
 	l.add_theme_font_size_override("font_size", 15)
 
 
-## 창 속 표의 값 칸 (옅은 칸 + 밑줄)
-static func value_cell(l: Label) -> void:
-	l.add_theme_stylebox_override("normal", B.make(B.Kind.FIELD, Vector2(12, 5)))
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.size_flags_vertical = Control.SIZE_FILL
-
-
 ## 붉은 띠 제목 한 줄
 static func ribbon_label(text: String, font_size := FONT_SECTION) -> Label:
 	var l := Label.new()
@@ -144,6 +137,46 @@ static func ribbon_label(text: String, font_size := FONT_SECTION) -> Label:
 	band.content_margin_bottom = 2.0
 	l.add_theme_stylebox_override("normal", band)
 	return l
+
+
+## 창 안의 한 묶음: 붉은 띠 제목 + 옅은 바탕. 돌려받은 상자에 내용을 넣음
+static func block(parent: Container, title: String, gap := 12) -> VBoxContainer:
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 0)
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(outer)
+	outer.add_child(ribbon_label(title))
+	var back := PanelContainer.new()
+	back.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	back.add_theme_stylebox_override("panel", B.make(B.Kind.FIELD, Vector2(18, 14)))
+	outer.add_child(back)
+	var inside := VBoxContainer.new()
+	inside.add_theme_constant_override("separation", gap)
+	back.add_child(inside)
+	return inside
+
+
+## 길면 스크롤되는 고르는 패(PickCard) 기둥
+static func card_list(parent: Container, width: float, height: float) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(width, height)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_theme_constant_override("margin_right", 8)
+	scroll.add_child(pad)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 6)
+	pad.add_child(list)
+	return list
+
+
+## 상자를 바로 비움 (같은 틀에서 다시 채울 수 있게)
+static func clear(box: Node) -> void:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
 
 
 ## 네모 상자 하나 만들기 (bg = 바탕색, border = 테두리색, bw = 테두리 두께)

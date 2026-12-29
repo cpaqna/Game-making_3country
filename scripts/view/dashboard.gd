@@ -29,7 +29,6 @@ var world_view: WorldView
 var side_panel: SidePanel
 var admin_window: PausingWindow
 var admin_panel: AdminPanel
-var horse_panel: HorsePanel
 var expedition_window: PausingWindow
 var expedition_panel: ExpeditionPanel
 ## 과거 창 (사용자 결정 2026-12-13: 후보 2배수 중 최종 급제자는 플레이어가 고름)
@@ -132,14 +131,12 @@ func _build_ui() -> void:
 	admin_panel = AdminPanel.new()
 	admin_panel.setup(game)
 	admin_window.body.add_child(admin_panel)
-	horse_panel = HorsePanel.new()
-	horse_panel.setup(game)
-	admin_panel.add_page("말과 배", horse_panel)
 
 	# 출정 창 (Phase 4-③: 군대가 길을 따라 실시간으로 행군)
 	expedition_window = PausingWindow.new()
 	add_child(expedition_window)
 	expedition_window.setup(game.time, "출정")
+	expedition_window.add_text("성에 닿으면 둘러싸 굶기고, '바로 강습'을 고르면 곧바로 공격합니다. 지키는 병사가 없으면 백성이 민병으로 맞서지만 우리가 압도적이면 항복합니다. 길에서 적군을 만나면 그 자리에서 싸웁니다. 군량이 %d일분 아래로 줄면 가까운 내 성에서 수송대가 찾아갑니다." % GameConfig.SUPPLY_REORDER_DAYS)
 	expedition_panel = ExpeditionPanel.new()
 	expedition_panel.setup(game)
 	expedition_panel.dispatched.connect(_on_army_dispatched)
@@ -189,7 +186,6 @@ func _on_world_created() -> void:
 	world = game.world
 	selected_city = mini(selected_city, world.cities.size() - 1)
 	admin_panel.rebuild()
-	horse_panel.rebuild()
 	expedition_panel.rebuild()
 	stage.show_world(world)
 	side_panel.rebuild()
@@ -223,7 +219,6 @@ func _on_admin_pressed() -> void:
 	admin_window.toggle_window()
 	if admin_window.visible:
 		admin_panel.refresh()
-		horse_panel.refresh()
 	else:
 		_refresh_all()  # 창을 닫으면 바뀐 직업 인원을 바로 반영
 
@@ -272,7 +267,6 @@ func _on_ticks_advanced() -> void:
 ## 내 세력이 바뀌면 내정·말·출정 창의 도시 목록을 다시 만듦
 func _on_player_realm_changed() -> void:
 	admin_panel.rebuild()
-	horse_panel.rebuild()
 	expedition_panel.rebuild()
 	world_view.queue_redraw()
 

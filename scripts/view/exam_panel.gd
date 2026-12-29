@@ -2,19 +2,19 @@ class_name ExamPanel
 extends VBoxContainer
 ## 과거 창: 내 성의 과거 후보(정원의 2배수) 중에서 최종 급제자를 고름 (사용자 결정 2026-12-13)
 ##
-## 성마다 문과·무과 두 칸. 후보마다 체크 상자(석차, 이름, 나이, 출신지, 아버지). 처음엔 석차 순으로 정원만큼 체크해 둠.
+## 성마다 문과·무과 두 칸. 후보마다 고르는 패(석차, 이름, 나이, 출신지, 아버지). 처음엔 석차 순으로 정원만큼 골라 둠.
 ## 정원보다 많이는 고를 수 없음. [급제 확정]을 누르면 Talent.confirm_exam 으로 임명하고 그 성 칸이 사라짐.
 ## 능력치 숫자와 잠재력은 보이지 않음 — 석차와 집안·나이만 보고 고름 (급제 뒤엔 인재 탭에서 능력치가 보임).
 
 signal confirmed
 
 var game: GameLoop
-## 도시ID → {"civil": [CheckBox], "military": [CheckBox], "civil_count": Label, "military_count": Label}
+## 도시ID → {"civil": [PickCard], "military": [PickCard], "civil_count": Label, "military_count": Label}
 var _boxes := {}
 
 ## 후보 목록 칸의 높이 (후보가 많으면 스크롤)
-const LIST_HEIGHT := 230
-const ROW_HEIGHT := 29
+const LIST_HEIGHT := 380
+const ROW_HEIGHT := 62
 const COLUMN_WIDTH := 430
 ## 과거 창 전체 높이 (넘치면 스크롤)
 const WINDOW_HEIGHT := 620
@@ -75,22 +75,17 @@ func _add_city(city: CityData) -> void:
 	for kind in ["civil", "military"]:
 		var col := VBoxContainer.new()
 		col.custom_minimum_size.x = COLUMN_WIDTH
+		col.visible = not e[kind].is_empty()  # 후보가 없는 과거는 빈 기둥을 두지 않음
 		row.add_child(col)
 		var count := Label.new()
 		UiTheme.head_cell(count)
 		col.add_child(count)
-		var scroll := ScrollContainer.new()
-		scroll.custom_minimum_size = Vector2(COLUMN_WIDTH, mini(LIST_HEIGHT, ROW_HEIGHT * maxi(e.civil.size(), e.military.size())))
-		col.add_child(scroll)
-		var list := VBoxContainer.new()
-		scroll.add_child(list)
+		var list := UiTheme.card_list(col, COLUMN_WIDTH, mini(LIST_HEIGHT, ROW_HEIGHT * maxi(e.civil.size(), e.military.size())))
 		var ids: PackedInt32Array = e[kind]
 		var seats: int = e[kind + "_seats"]
 		var boxes := []
 		for i in ids.size():
-			var cb := CheckBox.new()
-			cb.focus_mode = Control.FOCUS_NONE
-			cb.text = _candidate_text(ids[i], i + 1)
+			var cb := _candidate_card(ids[i], i + 1)
 			cb.button_pressed = i < seats
 			cb.set_meta("id", ids[i])
 			cb.toggled.connect(func(_on: bool) -> void: _on_toggled(city.id, kind, cb))
@@ -118,9 +113,9 @@ func _add_city(city: CityData) -> void:
 	_update_counts(city.id)
 
 
-## "1등 손영언(46세) · 진류 출신 · 아버지 손덕(백성)" (사용자 결정 2026-12-13: 이름·나이·출신지·아버지만 보고 고름)
+## 후보 패: 석차 동그라미, 이름, 출신지와 아버지, 나이 (사용자 결정 2026-12-13: 이것만 보고 고름)
 ## 석차는 시험 점수순 (후보 명단 순서). 능력치 숫자는 보이지 않음
-func _candidate_text(id: int, place: int) -> String:
+func _candidate_card(id: int, place: int) -> PickCard:
 	var s := game.world.store
 	var world := game.world
 	var father := s.father_id[id]
@@ -129,15 +124,18 @@ func _candidate_text(id: int, place: int) -> String:
 		var status: String = "작고" if s.alive[father] == 0 else (PopulationStore.RANK_NAMES[s.rank[father]]
 				if s.rank[father] != PopulationStore.Rank.COMMONER else PopulationStore.ROLE_NAMES[s.role[father]])
 		father_text = "아버지 %s(%s)" % [s.names[father], status]
-	return "%d등 %s(%d세) · %s 출신 · %s" % [place, s.names[id], s.get_age(id, world.today),
-		world.cities[s.home_city[id]].name, father_text]
+	var card := PickCard.make(s.names[id], "%s 출신 · %s" % [world.cities[s.home_city[id]].name, father_text],
+			[["나이", str(s.get_age(id, world.today))]])
+	card.badge = str(place)
+	return card
 
 
 ## 정원보다 많이 고르면 방금 누른 것을 되돌림
-func _on_toggled(city_id: int, kind: String, cb: CheckBox) -> void:
+func _on_toggled(city_id: int, kind: String, cb: PickCard) -> void:
 	var seats: int = game.world.cities[city_id].exam_pending.get(kind + "_seats", 0)
 	if cb.button_pressed and _chosen(city_id, kind).size() > seats:
 		cb.set_pressed_no_signal(false)
+		cb.queue_redraw()
 	_update_counts(city_id)
 
 

@@ -129,6 +129,7 @@ func setup(p_game: GameLoop) -> void:
 	sheet = InfoSheet.new()
 	var scroll := sheet.scrolled()
 	scroll.custom_minimum_size = Vector2(560, 520)
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	add_child(scroll)
 
 
@@ -193,13 +194,13 @@ func _open_better(now: float, open: Dictionary) -> bool:
 func _supply_row(world: World, a: int, t: int, count: int) -> Dictionary:
 	var now := Supply.flow_soldiers(world, a, t)
 	var open := Supply.open_flow(world, a, t)
-	var sub := "수송대가 도착한 뒤에도 계속 먹일 수 있는 병사"
+	var sub := ""
 	if not open.blocks.is_empty() and open.fed > maxf(now, 0.0):
 		var names := PackedStringArray()
 		for c in open.blocks:
 			names.append(world.cities[c].name)
 		sub = "나루 %s을(를) 차지하면 뱃길로 약 %s명까지%s" % [", ".join(names), S.comma(int(open.fed)), " (추천)" if _open_better(now, open) else ""]
-	return S.row("보급로", "너무 멀어 닿지 못함" if now < 0.0 else "약 %s명" % S.comma(int(now)), sub, {"tone": "bad" if now < count else ""})
+	return S.row("보급로", "너무 멀어 닿지 못함" if now < 0.0 else "약 %s명" % S.comma(int(now)), sub, {"tone": "bad" if now < count else "", "tip": "수송대가 도착한 뒤에도 계속 먹일 수 있는 병사"})
 
 
 func _update_info() -> void:
@@ -272,20 +273,18 @@ func _update_info() -> void:
 		out.append(S.row("목표", "내 성으로 병력 이동"))
 	else:
 		out.append(S.row("%s의 수비" % target.name, "병사 약 %s명" % S.comma(roundi(Intel.believed_soldiers(world, world.player_realm, t))),
-			"병사가 모자라면 백성이 민병으로 맞서고, 우리가 압도적이면 항복합니다"))
+			"", {"tip": "병사가 모자라면 백성이 민병으로 맞서고, 우리가 압도적이면 항복합니다"}))
 	if by_boat and force:
 		out.append(_blocks_row(world, blocks))
 	out.append(S.row("길", " → ".join(names)))
 	if members.size() > 1:  # 흩어진 현 병사를 모으는 데 걸리는 날과, 그동안 현에 남는 병사
-		out.append(S.row("모이는 데", "약 %d일" % Muster.days(world, a, members), "현 %d곳에서 %s로 모이고, 현에는 모두 합쳐 %s명만 남습니다" % [
-			members.size(), src.name, S.comma(maxi(_soldiers(a) - count, 0))]))
+		out.append(S.row("모이는 데", "약 %d일" % Muster.days(world, a, members), "", {"tip": "현 %d곳에서 %s로 모이고, 현에는 모두 합쳐 %s명만 남습니다" % [
+			members.size(), src.name, S.comma(maxi(_soldiers(a) - count, 0))]}))
 	out.append(_supply_row(world, a, t, count))
 	out.append(_transport_row(world, river, need, carts, porters, by_boat))
 	out.append(S.row("병종", "창병 %d · 궁병 %d · 기병 %d" % [count - cav - arc, arc, cav], "", {"tip":
 		"창병: 기병 돌격을 정면에서 막습니다\n궁병: 뒷줄에서 약 %dm 안의 적을 쏘고, 붙으면 약합니다\n기병: 들판에서 빠르고 돌격 피해가 %.1f배입니다. 공성전에서는 보병과 같습니다" % [
 			int(GameConfig.ARCHER_RANGE * 87), GameConfig.CAVALRY_CHARGE_MULT]}))
-	out.append(S.note("%s에 말 %d필이 있습니다. 군량이 %d일분 아래로 줄면 가까운 내 성에서 수송대가 찾아갑니다. 길에서 적군을 만나면 그 자리에서 싸웁니다." % [
-		src.name, horses, GameConfig.SUPPLY_REORDER_DAYS]))
 	sheet.set_blocks(out)
 
 
@@ -300,7 +299,7 @@ func _transport_row(world: World, river: Dictionary, need: Dictionary, carts: in
 		sub += "물러날 때도 배가 빠르면 배로 옵니다" if river.all_boat else "내리면 배가 돌아가 물러날 때는 걸어옵니다"
 		return S.row("배", "%d척 · 사공 %d명" % [need.boats, need.boats * GameConfig.BOAT_CREW], sub)
 	if carts > 0:
-		return S.row("치중대", "수레 %d대 · 수송인 %d명" % [carts, carts * GameConfig.CART_CREW], "짐꾼으로 꾸릴 수 있는 수레는 %d대" % porters)
+		return S.row("치중대", "수레 %d대 · 수송인 %d명" % [carts, carts * GameConfig.CART_CREW], "", {"tip": "짐꾼으로 꾸릴 수 있는 수레는 %d대" % porters})
 	return S.row("치중대", "없음", "병사가 들고 가는 %d일분뿐이라 오래 버티지 못합니다" % GameConfig.SOLDIER_CARRY_DAYS, {"tone": "warn"})
 
 
