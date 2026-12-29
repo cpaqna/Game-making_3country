@@ -5,7 +5,7 @@ extends PanelContainer
 ## 위: 고른 도시 요약 (이름·세력, 큰 숫자 넷, 경고) 과 [성 안 보기]·[전국 지도] 버튼
 ## 아래 탭: 도시(다스림·군사·곡식·인구) / 세력(거느린 성·세력 비교) / 인재 / 전쟁(WarPanel) / 외교(DiplomacyPanel)
 ## 내용 조각은 CityReport·RealmReport 가 만들고 InfoSheet 가 그립니다. 이 창은 보여 주기만 합니다.
-## 내 세력 고르기(player_pick)는 여기서 만들지만 Dashboard 가 위쪽 막대에 놓습니다.
+## 내 세력 고르기(player_pick)는 여기서 만들지만 Dashboard 가 군주 명패(TimeBar)에 놓습니다.
 ## 무거운 통계(도시, 인재)는 그 탭이 열려 있을 때만 계산합니다.
 
 ## 도시 이름을 눌렀을 때
@@ -37,11 +37,14 @@ var selected_city := 0
 
 func setup(p_game: GameLoop) -> void:
 	game = p_game
-	theme = UiTheme.paper()
 	custom_minimum_size.x = WIDTH
+	var edge := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		edge.add_theme_constant_override("margin_" + side, 6)
+	add_child(edge)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
-	add_child(box)
+	edge.add_child(box)
 	player_pick = OptionButton.new()
 	player_pick.focus_mode = Control.FOCUS_NONE
 	player_pick.tooltip_text = "내가 다스릴 세력"
@@ -55,7 +58,7 @@ func setup(p_game: GameLoop) -> void:
 	buttons.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE)
 	buttons.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	buttons.offset_right = -InfoSheet.PAD
-	buttons.offset_top = 14
+	buttons.offset_top = 18
 	brief.add_child(buttons)
 	buttons.add_child(_button("성 안 보기", func() -> void: fly_requested.emit(selected_city)))
 	buttons.add_child(_button("전국 지도", func() -> void: fit_requested.emit()))
@@ -92,7 +95,7 @@ func _button(text: String, on_pressed: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 15)
+	b.add_theme_font_size_override("font_size", 17)
 	b.pressed.connect(on_pressed)
 	return b
 

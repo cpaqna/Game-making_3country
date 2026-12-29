@@ -1,6 +1,7 @@
 class_name TimeBar
-extends HBoxContainer
-## 화면 맨 위의 "시간 막대"입니다. 날짜, 일시정지 버튼, 배속 버튼을 보여 줍니다.
+extends Control
+## 지도 왼쪽 위의 "군주 명패"입니다. 군주의 성씨, 날짜, 내 세력 합계와 시간 단추(멈춤·배속)를 한데 모았습니다.
+## 배치는 코에이 삼국지 14편의 왼쪽 위 명패를 참고했습니다 (2026-12-29). 초상화 대신 세력 색 원판에 성씨 한자를 씁니다.
 ##
 ## 키보드:
 ##   스페이스바 = 일시정지 / 다시 흐르기
@@ -13,46 +14,70 @@ extends HBoxContainer
 ## 건설 모드 때문에 멈춘 상태에서 다시 흐르기를 눌렀을 때 (Dashboard 가 건설 도구를 내려놓음)
 signal build_mode_exit_requested
 
+## 명패가 차지하는 크기와 글자가 시작하는 자리 (입체 화면의 제목은 WIDTH 오른쪽에 놓임)
+const WIDTH := 500.0
+const HEIGHT := 192.0
+const TEXT_X := 160.0
+
 var time: TimeManager
 var date_label: Label
 var pause_button: Button
 var status_label: Label
+## 내 세력 합계 (인구·병사·군량)
+var totals_label: Label
+var _face := Color.GRAY
+var _mark := ""
 var speed_buttons: Array[Button] = []
 ## 내 세력의 전투가 벌어져 세상 전체가 느려진 상태인지
 var battle_mode := false
 
 
-## 시간 관리자를 연결하고 버튼들을 만듭니다. 처음 한 번만 부릅니다.
+## 시간 관리자를 연결하고 단추들을 만듭니다. 처음 한 번만 부릅니다.
 func setup(p_time: TimeManager) -> void:
 	time = p_time
-	add_theme_constant_override("separation", 6)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	custom_minimum_size = Vector2(WIDTH, HEIGHT)
+	size = custom_minimum_size
 
-	date_label = Label.new()
-	date_label.add_theme_font_size_override("font_size", 25)
-	date_label.add_theme_font_override("font", UiTheme.serif())
-	date_label.custom_minimum_size.x = 196
-	var lower := StyleBoxEmpty.new()  # 명조 글꼴은 위로 붙어 보여 조금 내림
-	lower.content_margin_top = 6
-	date_label.add_theme_stylebox_override("normal", lower)
-	add_child(date_label)
+	date_label = _text(Vector2(TEXT_X, 13), 25, UiTheme.serif(), UiTheme.TEXT)
+	totals_label = _text(Vector2(TEXT_X, 79), 16, UiTheme.body(), UiTheme.TEXT)
+	totals_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	totals_label.tooltip_text = "내 세력 모두를 더한 숫자"
+	status_label = _text(Vector2(278, 121), 15, UiTheme.body(), UiTheme.GOLD)
+	status_label.add_theme_constant_override("outline_size", 5)
+	status_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 
 	pause_button = _make_button("", _on_pause_pressed)
-	pause_button.custom_minimum_size.x = 104
+	pause_button.position = Vector2(4, 104)
+	pause_button.size = Vector2(84, 84)
+	for st in ["normal", "hover", "pressed"]:
+		pause_button.add_theme_stylebox_override(st, BronzeBox.make(BronzeBox.Kind.ROUND, Vector2.ZERO))
+	pause_button.add_theme_color_override("font_pressed_color", UiTheme.PLATE_INK)
+	pause_button.add_theme_color_override("font_hover_color", Color("a33a12"))
+	pause_button.add_theme_font_size_override("font_size", 21)
 
-	for s in GameConfig.SPEED_LEVELS:
+	for i in GameConfig.SPEED_LEVELS.size():
+		var s: int = GameConfig.SPEED_LEVELS[i]
 		var b := _make_button("%d배" % s, _on_speed_pressed.bind(s))
 		b.toggle_mode = true
+		b.position = Vector2(100 + i * 57, 118)
+		b.size = Vector2(54, 30)
+		b.add_theme_font_size_override("font_size", 17)
 		speed_buttons.append(b)
-
-	status_label = Label.new()
-	status_label.add_theme_color_override("font_color", UiTheme.LACQUER_DIM)
-	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	status_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(status_label)
 
 	time.state_changed.connect(refresh_controls)
 	refresh_controls()
+
+
+func _text(pos: Vector2, font_size: int, font: Font, color: Color) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	return l
 
 
 func _make_button(text: String, on_pressed: Callable) -> Button:
@@ -64,6 +89,49 @@ func _make_button(text: String, on_pressed: Callable) -> Button:
 	return b
 
 
+## 내 세력 고르기 목록을 군주 이름 자리에 끼워 넣음 (누르면 다른 세력으로 바꿀 수 있음)
+func place_realm_pick(pick: OptionButton) -> void:
+	pick.position = Vector2(TEXT_X - 10, 45)
+	for st in ["normal", "hover", "pressed"]:
+		pick.add_theme_stylebox_override(st, UiTheme.box(Color(1, 0.8, 0.4, 0.12) if st == "hover" else Color.TRANSPARENT, Color.TRANSPARENT, 0, Vector2(10, 2)))
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		pick.add_theme_color_override(c, UiTheme.GOLD)
+	pick.add_theme_font_size_override("font_size", 21)
+	add_child(pick)
+
+
+## 명패의 세력 색·성씨와 세력 합계
+func show_realm(world: World) -> void:
+	_face = Realms.realm_color(world, world.player_realm)
+	_mark = Realms.realm_mark(world, world.player_realm)
+	var mine := Realms.totals(world, world.player_realm)
+	totals_label.text = "인구 %s   병사 %s   군량 %s" % [ReportStyle.short(mine.population), ReportStyle.comma(mine.soldiers), ReportStyle.short(mine.food)]
+	queue_redraw()
+
+
+## 옻칠 띠 + 군주 성씨를 새긴 둥근 명패
+func _draw() -> void:
+	var ci := get_canvas_item()
+	var band := Rect2(66, 10, WIDTH - 96, 98)
+	var end := Vector2(band.end.x, band.get_center().y)
+	var half := band.size.y / 2.0
+	RenderingServer.canvas_item_add_circle(ci, end + Vector2(1, 3), half, Color(0, 0, 0, 0.35), true)
+	draw_circle(end, half, BronzeBox.GOLD, true, -1.0, true)
+	draw_circle(end, half - 1.5, BronzeBox.MAROON_DEEP, true, -1.0, true)
+	BronzeBox.fade_h(ci, band, BronzeBox.MAROON, BronzeBox.MAROON_DEEP)
+	for y: float in [band.position.y, band.end.y - 1.5]:
+		draw_rect(Rect2(band.position.x, y, band.size.x, 1.5), BronzeBox.GOLD)
+	for y: float in [band.position.y + 4.0, band.end.y - 5.0]:
+		draw_rect(Rect2(band.position.x, y, band.size.x, 1.0), Color(BronzeBox.GOLD, 0.3))
+	BronzeBox.meander(ci, Vector2(band.end.x + 6, band.position.y + 24), 20.0, 1, Color(BronzeBox.GOLD, 0.55))
+	BronzeBox.meander(ci, Vector2(band.end.x + 6, band.position.y + 53), 20.0, 1, Color(BronzeBox.GOLD, 0.55))
+	var c := Vector2(78, 76)
+	BronzeBox.medal(ci, c, 70.0, _face)
+	var font := UiTheme.hanja()
+	var w := UiTheme.text_w(_mark, font, 62)
+	draw_string(font, c + Vector2(-w / 2.0, 20), _mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 62, BronzeBox.on_color(_face))
+
+
 ## 날짜 글자만 바꿉니다. (하루 지날 때마다 호출)
 func set_date_text(text: String) -> void:
 	date_label.text = text
@@ -71,7 +139,7 @@ func set_date_text(text: String) -> void:
 
 ## 버튼 모양과 상태 글자를 현재 시간 상태에 맞춥니다.
 func refresh_controls() -> void:
-	pause_button.text = "계속" if time.is_paused() else "멈춤"
+	pause_button.text = "진행" if time.is_paused() else "멈춤"
 	pause_button.tooltip_text = "스페이스바"
 	for i in speed_buttons.size():
 		speed_buttons[i].button_pressed = GameConfig.SPEED_LEVELS[i] == time.speed

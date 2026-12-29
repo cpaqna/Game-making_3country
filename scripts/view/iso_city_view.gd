@@ -62,7 +62,7 @@ func _init() -> void:
 	# 아래쪽: 공사 현황 + 건설 도구 모음
 	_status = Label.new()
 	_status.clip_text = true
-	_status.add_theme_stylebox_override("normal", dark_box())
+	_status.add_theme_stylebox_override("normal", UiTheme.float_box())
 	_status.mouse_filter = Control.MOUSE_FILTER_PASS
 	_bottom.add_child(_status)
 	palette = BuildPalette.new()

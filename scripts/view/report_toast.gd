@@ -1,6 +1,6 @@
 class_name ReportToast
 extends PanelContainer
-## 백성의 보고 팝업 (Phase 4-⑥). 지도 왼쪽 위에 잠깐 떴다가 사라집니다. 시간을 멈추지 않습니다.
+## 백성의 보고 팝업 (Phase 4-⑥). 지도 위쪽에 잠깐 떴다가 사라집니다. 시간을 멈추지 않습니다.
 ## 새 보고가 왔는지는 WarState.report_serial 이 늘었는지로 알아봅니다. (데이터는 읽기만 함)
 ## [그 자리로]를 누르면 보고받은 자리로 지도가 날아갑니다.
 
@@ -19,8 +19,8 @@ var _pos := Vector2.ZERO
 func _init() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	position = Vector2(12, 12)
-	add_theme_stylebox_override("panel", UiTheme.box(UiTheme.RED, Color.TRANSPARENT, 0, Vector2(16, 12)))
+	position = Vector2(TimeBar.WIDTH - 20, 112)
+	add_theme_stylebox_override("panel", BronzeBox.make(BronzeBox.Kind.PANEL, Vector2(18, 12)))
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	add_child(box)

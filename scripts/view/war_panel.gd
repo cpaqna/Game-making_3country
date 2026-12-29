@@ -103,7 +103,7 @@ func refresh() -> void:
 	var out := _group("벌어지는 전투", _battles()) + _group("포위 중인 성", BlockadeReport.cards(world)) + _group("움직이는 군대", _armies()) \
 			+ _group("영채", _depots()) + _group("척후", _scouts())
 	if out.is_empty():
-		out = [_S.note("지금 보이는 싸움이나 군대가 없습니다. 위쪽 [출정]으로 군대를 보내거나, 척후를 보내 둘레를 살필 수 있습니다.")]
+		out = [_S.note("지금 보이는 싸움이나 군대가 없습니다. 왼쪽 [출정]으로 군대를 보내거나, 척후를 보내 둘레를 살필 수 있습니다.")]
 	sheet.set_blocks(out + _group("최근 소식", _news()))
 
 
@@ -248,7 +248,7 @@ func _battles() -> Array:
 			if b is SiegeBattle:
 				lines.append((b as SiegeBattle).fronts_text())  # 북문·남문·동문·서문 매립·성문·사다리
 		out.append(_S.card(Realms.realm_color(world, wb.armies[0].realm) if not wb.armies.is_empty() else UiTheme.RED,
-			wb.title(world), value, lines, {"link": "b%d" % i, "on": wb == selected}))
+			wb.title(world), value, lines, {"link": "b%d" % i, "on": wb == selected, "mark": "" if wb.armies.is_empty() else Realms.realm_mark(world, wb.armies[0].realm)}))
 	return out
 
 
@@ -286,7 +286,7 @@ func _armies() -> Array:
 		if own and a == selected_army and a.mission == Army.Mission.ATTACK and a.is_on_road() and a.state != Army.State.BATTLE:
 			opt["actions"] = [{"t": "영채 세우기", "link": "u",
 				"tip": "그 자리에 군량 기지를 세웁니다. 백인단 일부가 수비대로 남고, 치중대는 고향으로 돌아갑니다"}]
-		(mine if own else others).append(_S.card(Realms.realm_color(world, a.realm), a.label, value, lines, opt))
+		(mine if own else others).append(_S.card(Realms.realm_color(world, a.realm), a.label, value, lines, opt.merged({"mark": Realms.realm_mark(world, a.realm)})))
 		if own and a == selected_army:
 			mine.append_array(_units(a))
 	return mine + others  # 내 군대 먼저

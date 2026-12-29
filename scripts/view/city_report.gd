@@ -13,7 +13,7 @@ const S := preload("res://scripts/view/report_style.gd")
 static func city_brief(world: World, city_id: int) -> Array:
 	var city := world.cities[city_id]
 	var out := [S.title(city.name, city.hanja, Realms.realm_color(world, city.realm),
-		Realms.realm_name(world, city.realm), city.description)]
+		Realms.realm_mark(world, city.realm), Realms.realm_name(world, city.realm), city.description)]
 	if not Intel.knows_city(world, world.player_realm, city_id):
 		# 정보망 밖: 누구나 아는 것(주인·대략 인구)만 (Phase 4-⑥)
 		out.append(S.stats([S.stat("인구", Intel.rough_count(city.census.population), "어림")]))

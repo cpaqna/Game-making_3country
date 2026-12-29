@@ -52,6 +52,11 @@ static func realm_name(world: World, realm_id: int) -> String:
 	return world.realms[realm_id].name
 
 
+## 깃발에 쓰는 성씨 한자. 주인 없는 성은 빈 글자
+static func realm_mark(world: World, realm_id: int) -> String:
+	return "" if realm_id < 0 or realm_id >= world.realms.size() else world.realms[realm_id].mark
+
+
 ## 세력 색. 주인 없는 도시는 회색
 static func realm_color(world: World, realm_id: int) -> Color:
 	if realm_id < 0 or realm_id >= world.realms.size():

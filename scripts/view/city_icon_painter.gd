@@ -1,15 +1,14 @@
 class_name CityIconPainter
 extends RefCounted
-## 이 파일이 하는 일: 전국 지도를 멀리서 볼 때 도시 하나를 "작은 성곽" 모양으로 그립니다. (그래픽 개선 2026-12-15)
+## 이 파일이 하는 일: 전국 지도를 멀리서 볼 때 도시 하나를 세력 색 방패 문장(성씨 한자) + 뾰족한 이름표로 그립니다.
+## (코에이 삼국지 14편의 지도 표시 참고, 2026-12-29. 전에는 작은 성곽 모양)
 ##
-## 세력 색 네모 성벽 + 네 귀퉁이 망루 + 가운데 지붕 하나 + 그림자.
 ## 크기(radius)는 WorldView 의 클릭 판정에도 그대로 씁니다.
-## 내 세력 도시는 금빛 테두리. 그리기만 하고 데이터는 바꾸지 않습니다.
+## 내 세력 도시는 금빛 빛무리. 그리기만 하고 데이터는 바꾸지 않습니다.
 
-const SHADOW := Color(0, 0, 0, 0.35)
-const OUTLINE := Color(0.08, 0.07, 0.06, 0.85)
+## 주인 없는 성의 빈 문장
+const FREE_FACE := Color("9d9583")
 const PLAYER_OUTLINE := Color(1.0, 0.82, 0.2)
-const ROOF := Color(0.16, 0.16, 0.18)
 
 
 ## 딸린 현이 이 반지름(픽셀)보다 작게 보이면 성곽 대신 세력 색 점
@@ -31,7 +30,7 @@ static func radius(zoom: float, city: CityData) -> float:
 	return CITY_RADIUS_BASE + sqrt(maxf(city.census.population, 0)) * CITY_RADIUS_PER_SQRT_POP
 
 
-## 멀리서 본 도시 하나: 성곽 모양 + 고른 도시 표시. 이름은 draw_labels.
+## 멀리서 본 도시 하나: 문장 + 고른 도시 표시. 이름은 draw_labels.
 ## 군에 딸린 현(2026-12-23)은 작게 그리고, 이름은 조금 확대했을 때(WorldView.COUNTY_LABEL_ZOOM)나 고른 현만 보임
 static func draw_far(v: WorldView, world: World, city: CityData, selected: bool, hovered: bool) -> void:
 	var p := v.to_screen(city.world_pos)
@@ -44,16 +43,14 @@ static func draw_far(v: WorldView, world: World, city: CityData, selected: bool,
 		v.draw_circle(p, r + 1.0, PLAYER_OUTLINE if mine else Color(0, 0, 0, 0.6))
 		v.draw_circle(p, r, Realms.realm_color(world, city.realm))
 	else:
-		draw(v, p, r, Realms.realm_color(world, city.realm), mine)
+		draw(v, p, r, Realms.realm_color(world, city.realm) if city.realm >= 0 else FREE_FACE, Realms.realm_mark(world, city.realm), mine)
 	if selected:
 		v.draw_arc(p, r * 1.3 + 4.0, 0, TAU, 32, Color.WHITE, 2.0, true)
 	elif hovered:
 		v.draw_arc(p, r * 1.3 + 3.0, 0, TAU, 32, Color(1, 1, 1, 0.5), 1.5, true)
-	if not (county and v.zoom < WorldView.COUNTY_LABEL_ZOOM) and not mine and not Intel.knows_city(world, world.player_realm, city.id):
-		v.draw_label(p + Vector2(-4, 5), "?", 14, Color(1, 1, 1, 0.8))  # 정보망 밖 (Phase 4-⑥)
 
 
-## 도시 이름 (사용자 요청 2026-12-29 가독성): 겹치면 오른쪽 → 왼쪽 → 아래 → 위 순으로 빈 자리를 찾고, 없으면 쓰지 않음.
+## 도시 이름 (사용자 요청 2026-12-29 가독성): 문장 오른쪽, 겹치면 왼쪽에 이름표를 달 만한 빈 자리를 찾고, 없으면 쓰지 않음.
 ## 고른 도시 → 내 도시 → 큰 도시 순으로 먼저 자리를 잡음. 안 보이는 이름은 확대하거나 마우스를 올리면 나옴
 static func draw_labels(v: WorldView, world: World, selected: int, hovered: int) -> void:
 	var view := Rect2(Vector2.ZERO, v.size)
@@ -75,26 +72,40 @@ static func draw_labels(v: WorldView, world: World, selected: int, hovered: int)
 		order.append(Vector2i(rank, city.id))
 	order.sort()
 	order.reverse()
-	var font := v.get_theme_default_font()
+	var font := UiTheme.serif()
 	for entry in order:
 		var city := world.cities[entry.y]
 		var p := v.to_screen(city.world_pos)
-		var r := radius(v.zoom, city) + 4.0
+		var r := radius(v.zoom, city) * 0.9
 		var big := not Governors.is_county(city)
-		var fs := 16 if big else 14
-		var people := "%.1f만" % (city.census.population / 10000.0) if big else "%d명" % int(city.census.population)
-		var two := v.zoom >= WorldView.COUNTY_LABEL_ZOOM * 0.5 or city.seat < 0  # 전국을 볼 때는 이름만
-		var box := Vector2(font.get_string_size(city.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, fs + (14.0 if two else 2.0))
-		for corner: Vector2 in [p + Vector2(r, -box.y / 2.0), p + Vector2(-r - box.x, -box.y / 2.0),
-				p + Vector2(-box.x / 2.0, r), p + Vector2(-box.x / 2.0, -r - box.y)]:
-			var rect := Rect2(corner, box)
+		var fs := 17 if big else 14
+		var known := city.realm == world.player_realm or Intel.knows_city(world, world.player_realm, city.id)
+		var tall := fs + 6.0
+		var w := UiTheme.text_w(city.name, font, fs) + 20.0
+		# 이름표 아래 병사 수: 조금 확대했을 때, 아는 성만
+		var two: bool = known and city.census.soldiers > 0 and v.zoom >= WorldView.COUNTY_LABEL_ZOOM * 0.5
+		var box := Vector2(w, tall + (15.0 if two else 0.0))
+		for way: float in [1.0, -1.0]:
+			var rect := Rect2(p + Vector2(r if way > 0.0 else -r - w, -tall / 2.0), box)
 			if entry.x < 100000000 and not _cells(rect, taken, false):
 				continue
 			_cells(rect, taken, true)
-			v.draw_label(corner + Vector2(0, fs - 1.0), city.name, fs, Color.WHITE)
+			_name_plate(v, Rect2(rect.position, Vector2(w, tall)), way)
+			var x := rect.position.x + (7.0 if way > 0.0 else 13.0)
+			v.draw_string(font, Vector2(x, rect.position.y + fs + 0.5), city.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.TEXT)
 			if two:
-				v.draw_label(corner + Vector2(0, fs + 12.0), people, 12, Color(0.9, 0.9, 0.9))
+				v.draw_label(Vector2(x + 2.0, rect.position.y + tall + 12.0), ReportStyle.comma(int(city.census.soldiers)), 13, Color("ffe9a8"))
 			break
+
+
+## 끝이 뾰족하게 빠지는 검은 이름표 (way = 뾰족한 쪽: 1 오른쪽, -1 왼쪽)
+static func _name_plate(v: CanvasItem, r: Rect2, way: float) -> void:
+	var near := r.position.x if way > 0.0 else r.end.x
+	var far := r.end.x if way > 0.0 else r.position.x
+	var solid := Color(0.09, 0.065, 0.045, 0.9)
+	var faint := Color(0.09, 0.065, 0.045, 0.62)
+	v.draw_polygon(PackedVector2Array([Vector2(near, r.position.y), Vector2(far - way * 8.0, r.position.y), Vector2(far, r.get_center().y),
+		Vector2(far - way * 8.0, r.end.y), Vector2(near, r.end.y)]), PackedColorArray([solid, faint, faint, faint, solid]))
 
 
 ## 네모가 덮는 칸들이 비어 있는지 (mark = 비었는지 묻지 않고 차지함)
@@ -108,28 +119,11 @@ static func _cells(rect: Rect2, taken: Dictionary, mark: bool) -> bool:
 	return true
 
 
-## p = 도시 화면 위치, r = 반지름(픽셀), color = 세력 색, mine = 내 세력 도시인지
-static func draw(ci: CanvasItem, p: Vector2, r: float, color: Color, mine: bool) -> void:
-	var half := r * 0.85
-	var body := Rect2(p - Vector2(half, half), Vector2(half, half) * 2.0)
-	ci.draw_rect(Rect2(body.position + Vector2(2, 3), body.size), SHADOW)
-	# 성벽 (안쪽은 조금 밝은 마당)
-	ci.draw_rect(body, color.darkened(0.15))
-	var yard := body.grow(-maxf(r * 0.22, 2.0))
-	ci.draw_rect(yard, color.lightened(0.25))
-	# 망루 네 개
-	var tw := maxf(r * 0.42, 3.0)
-	for corner in [body.position, Vector2(body.end.x, body.position.y), Vector2(body.position.x, body.end.y), body.end]:
-		var tower := Rect2(corner - Vector2(tw, tw) / 2.0, Vector2(tw, tw))
-		ci.draw_rect(tower, color.darkened(0.3))
-		ci.draw_rect(tower, OUTLINE, false, 1.0)
-	# 가운데 관청 지붕
-	var rw := yard.size.x * 0.42
-	ci.draw_colored_polygon(PackedVector2Array([
-		p + Vector2(-rw, rw * 0.35), p + Vector2(rw, rw * 0.35),
-		p + Vector2(rw * 0.6, -rw * 0.45), p + Vector2(-rw * 0.6, -rw * 0.45)]), ROOF)
-	# 테두리 (내 도시는 금빛 두 줄)
+## p = 도시 화면 위치, r = 반지름(픽셀), color = 세력 색, mark = 성씨 한자, mine = 내 세력 도시인지 (금빛 빛무리)
+static func draw(ci: CanvasItem, p: Vector2, r: float, color: Color, mark: String, mine: bool) -> void:
 	if mine:
-		ci.draw_rect(body.grow(2.0), PLAYER_OUTLINE, false, 3.0)
+		ci.draw_circle(p, r * 1.35, Color(PLAYER_OUTLINE, 0.35), true, -1.0, true)
+	if mark == "":  # 주인 없는 성은 작고 흐리게 (군웅의 깃발이 먼저 보이게)
+		BronzeBox.shield(ci.get_canvas_item(), p, r * 1.6, color, Color("3a3122"))
 	else:
-		ci.draw_rect(body, OUTLINE, false, 1.5)
+		SheetCanvas.draw_shield(ci, p, r * 2.3, color, mark)

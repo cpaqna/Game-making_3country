@@ -33,9 +33,7 @@ func build(p_game: GameLoop) -> void:
 	_auto.toggled.connect(func(on: bool) -> void: game.world.realms[game.world.player_realm].auto_governor = on)
 	body.add_child(_auto)
 	_city_grid = _scroll_grid(8, CITY_LIST_HEIGHT)
-	_people_title = Label.new()
-	_people_title.add_theme_font_size_override("font_size", UiTheme.FONT_SECTION)
-	_people_title.add_theme_font_override("font", UiTheme.serif())
+	_people_title = UiTheme.ribbon_label("")
 	body.add_child(_people_title)
 	_people_grid = _scroll_grid(8, PEOPLE_LIST_HEIGHT)
 
@@ -149,8 +147,8 @@ func _scroll_grid(columns: int, height: int) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = columns
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 18)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
 	scroll.add_child(grid)
 	return grid
 
@@ -162,13 +160,13 @@ func _fill(grid: GridContainer, headers: Array) -> void:
 		child.queue_free()
 	for h in headers:
 		var label := _cell(grid, h)
-		label.add_theme_color_override("font_color", UiTheme.INK_DIM)
-		label.add_theme_font_size_override("font_size", 15)
+		UiTheme.head_cell(label)
 
 
 func _cell(grid: GridContainer, text: String) -> Label:
 	var label := Label.new()
 	label.text = text
+	UiTheme.value_cell(label)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(label)
 	return label

@@ -1,11 +1,13 @@
 extends Control
 ## 게임의 바탕 화면 (View). Phase 4-② 부터 화면이 하나입니다.
 ##
-##   ┌ 날짜·속도 | 내 세력 숫자 | [내정] [태수] [출정] [과거] [메뉴] ┐
-##   │ 지도 자리 (MapStage)                 │ 옆 패널      │
-##   │  멀리 = 전국 지도 (WorldView)        │ (SidePanel)  │
-##   │  확대 = 입체 성 화면 (IsoCityView)   │              │
-##   └──────────────────────────────────────────────┘
+##   ┌──────────────────────────────┬──────────┐
+##   │ 군주 명패 (TimeBar)           │ 정보창    │
+##   │ 명령 단추 줄 (CommandRail)    │ (SidePanel)│
+##   │ 지도 자리 (MapStage):         │          │
+##   │  멀리 = 전국, 확대 = 입체 화면 │          │
+##   └──────────────────────────────┴──────────┘
+## 배치는 코에이 삼국지 14편을 참고함 (사용자 요청 2026-12-29): 위쪽 막대 없이 지도가 화면을 채우고 명패와 단추가 그 위에 얹힘
 ## "지금 보는 도시"(selected_city)는 지도에서 누른 도시이며, 옆 패널과 건설 현황이 이 도시를 보여 줍니다.
 ## 이 파일은 화면을 엮기만 합니다. 계산은 sim 폴더 코드가 하고, 착공·취소는 ConstructionSystem 에 요청만 합니다.
 ## 무거운 통계는 GameConfig.DASHBOARD_REFRESH_INTERVAL 보다 자주 다시 그리지 않습니다.
@@ -16,9 +18,11 @@ var world_seed := 190
 var game: GameLoop
 var world: World
 var time_bar: TimeBar
-## 위쪽 막대의 내 세력 숫자 (인구·병사·군량)
-var realm_label: Label
-var menu_button: MenuButton
+## 지도 왼쪽의 명령 단추 줄
+var rail: CommandRail
+var _menu: PopupMenu
+## 정보창을 접고 펴는 손잡이
+var _fold: Button
 ## 지도 자리: 전국 지도와 입체 성 화면 (2026-12-27: 입체가 도시의 기본 화면)
 var stage: MapStage
 var world_view: WorldView
@@ -54,7 +58,7 @@ func _ready() -> void:
 	_generate_world()
 
 
-## 화면 뼈대: 시간 막대 + 정보줄 + (지도 + 건설 줄 | 옆 패널) + (숨겨진) 내정·출정 창
+## 화면 뼈대: 지도(그 위에 명패·명령 단추) | 정보창, 그리고 숨겨 둔 내정·태수·출정·과거 창
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var root := VBoxContainer.new()
@@ -62,38 +66,8 @@ func _build_ui() -> void:
 	root.add_theme_constant_override("separation", 0)
 	add_child(root)
 
-	var bar := MarginContainer.new()
-	for side in ["left", "right"]:
-		bar.add_theme_constant_override("margin_" + side, 16)
-	for side in ["top", "bottom"]:
-		bar.add_theme_constant_override("margin_" + side, 8)
-	root.add_child(bar)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 6)
-	bar.add_child(top)
-	time_bar = TimeBar.new()
-	time_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(time_bar)
-	time_bar.setup(game.time)
 	side_panel = SidePanel.new()
 	side_panel.setup(game)
-	top.add_child(side_panel.player_pick)
-	realm_label = Label.new()
-	realm_label.add_theme_font_override("font", UiTheme.strong())
-	realm_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	realm_label.tooltip_text = "내 세력 모두를 더한 숫자"
-	top.add_child(realm_label)
-	top.add_child(VSeparator.new())
-	top.add_child(_make_button("내정", _on_admin_pressed))
-	top.add_child(_make_button("태수", func() -> void: governor_window.toggle_window()))
-	top.add_child(_make_button("출정", _on_expedition_pressed))
-	top.add_child(_make_button("과거", _on_exam_pressed))
-	menu_button = MenuButton.new()
-	menu_button.text = "메뉴"
-	menu_button.flat = false
-	menu_button.get_popup().id_pressed.connect(func(_id: int) -> void: _on_regenerate_pressed())
-	top.add_child(menu_button)
-
 	var main := HBoxContainer.new()
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	main.add_theme_constant_override("separation", 0)
@@ -104,6 +78,32 @@ func _build_ui() -> void:
 	main.add_child(stage)
 	stage.setup(game)
 	world_view = stage.world_view
+	# 지도 위에 얹는 것: 군주 명패(날짜·시간), 명령 단추 줄, 정보창 접기
+	time_bar = TimeBar.new()
+	stage.add_child(time_bar)
+	time_bar.setup(game.time)
+	time_bar.place_realm_pick(side_panel.player_pick)
+	rail = CommandRail.new()
+	rail.position = Vector2(0, TimeBar.HEIGHT + 8)
+	stage.add_child(rail)
+	rail.add_command("내정", "병사와 문관, 세금, 성벽, 말과 배", _on_admin_pressed)
+	rail.add_command("태수", "성을 맡을 사람 임명", func() -> void: governor_window.toggle_window())
+	rail.add_command("출정", "군대 보내기", _on_expedition_pressed)
+	rail.add_command("과거", "급제자 고르기", _on_exam_pressed)
+	rail.add_command("기능", "새 천하 만들기, 조작법", func() -> void:
+		_menu.position = Vector2i(rail.get_screen_position() + Vector2(CommandRail.WIDTH, rail.size.y - 200))
+		_menu.popup())
+	_menu = PopupMenu.new()
+	_menu.id_pressed.connect(func(_id: int) -> void: _on_regenerate_pressed())
+	add_child(_menu)
+	_fold = _make_button("▶", _on_fold_pressed)
+	_fold.tooltip_text = "정보창 접기 / 펴기"
+	_fold.custom_minimum_size = Vector2(24, 72)
+	_fold.add_theme_stylebox_override("normal", BronzeBox.make(BronzeBox.Kind.PLATE, Vector2(3, 4)))
+	_fold.add_theme_stylebox_override("hover", BronzeBox.make(BronzeBox.Kind.HOVER, Vector2(3, 4)))
+	_fold.add_theme_font_size_override("font_size", 14)
+	stage.add_child(_fold)
+	_fold.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 	stage.city_picked.connect(select_city)
 	stage.battle_picked.connect(func(wb: WarBattle) -> void: side_panel.show_battle(wb))
 	world_view.point_picked.connect(func(p: Vector2) -> void: side_panel.war_panel.send_scout(p))
@@ -277,9 +277,15 @@ func _on_player_realm_changed() -> void:
 	world_view.queue_redraw()
 
 
-## [메뉴]: 다시 만들기 + 조작법 (전에는 화면 위에 늘 떠 있던 긴 안내 줄)
+## 정보창을 접으면 지도가 화면을 다 씀
+func _on_fold_pressed() -> void:
+	side_panel.visible = not side_panel.visible
+	_fold.text = "▶" if side_panel.visible else "◀"
+
+
+## [기능]: 다시 만들기 + 조작법 (전에는 화면 위에 늘 떠 있던 긴 안내 줄)
 func _rebuild_menu() -> void:
-	var popup := menu_button.get_popup()
+	var popup := _menu
 	popup.clear()
 	popup.add_item("새 천하 만들기")
 	popup.add_separator("조작법")
@@ -295,13 +301,13 @@ func _on_regenerate_pressed() -> void:
 	_generate_world()
 
 
-## 위쪽 막대·옆 패널·건설 현황을 최신 데이터로 다시 씀
+## 명패·정보창·건설 현황을 최신 데이터로 다시 씀
 func _refresh_all() -> void:
 	_needs_refresh = false
 	_since_refresh = 0.0
 	time_bar.set_date_text(world.date_text())
-	var mine := Realms.totals(world, world.player_realm)
-	realm_label.text = " 인구 %s   병사 %s   군량 %s  " % [ReportStyle.short(mine.population), ReportStyle.comma(mine.soldiers), ReportStyle.short(mine.food)]
+	time_bar.show_realm(world)
+	rail.set_alert("과거", ExamPanel.has_pending(world))
 	side_panel.refresh()
 	world_view.queue_redraw()
 	stage.update_build_label()

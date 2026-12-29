@@ -47,8 +47,8 @@ func add_page(title: String, content: Control) -> Control:
 func _grid(columns: int) -> GridContainer:
 	var g := GridContainer.new()
 	g.columns = columns
-	g.add_theme_constant_override("h_separation", 36)
-	g.add_theme_constant_override("v_separation", 12)
+	g.add_theme_constant_override("h_separation", 6)
+	g.add_theme_constant_override("v_separation", 6)
 	return g
 
 
@@ -65,7 +65,7 @@ func rebuild() -> void:
 		_cells[id] = {}
 		for g: GridContainer in [_people, _tax, _wall]:
 			var name_label := _label(Commandery.label(game.world, id))
-			name_label.add_theme_font_override("font", UiTheme.strong())
+			UiTheme.value_cell(name_label)
 			g.add_child(name_label)
 		_add_people(id)
 		_add_tax(id)
@@ -82,6 +82,7 @@ func _add_people(id: int) -> void:
 		Recruitment.set_pay(game.world, id, game.world.cities[id].soldier_pay + way * GameConfig.SOLDIER_PAY_STEP)))
 	_cells[id].pay.tooltip_text = "후하게 주면 유민과 장부에 없는 백성도 지원하고 덜 도망갑니다. 대신 날마다 군주 식량이 더 나갑니다"
 	_cells[id].farmer = _label("")
+	UiTheme.value_cell(_cells[id].farmer)
 	_people.add_child(_cells[id].farmer)
 
 
@@ -91,6 +92,7 @@ func _add_tax(id: int) -> void:
 			PopulationPolicy.set_tax(city, city.tax_rate + way * GameConfig.TAX_STEP)))
 	_cells[id].tax.tooltip_text = "낮추면 아이와 유민이 늘고 백성 곡식이 쌓입니다. 높이면 비축이 늘지만 백성이 굶고 떠납니다"
 	_cells[id].civil = _label("")
+	UiTheme.value_cell(_cells[id].civil)
 	_tax.add_child(_cells[id].civil)
 	# 백성 곡식 징발·풀기 (2026-12-22): 백성이 CIVIL_TRANSFER_DAYS 일 먹을 만큼씩
 	var move := HBoxContainer.new()
@@ -111,6 +113,7 @@ func _add_tax(id: int) -> void:
 func _add_wall(id: int) -> void:
 	for key in ["wall", "upkeep"]:
 		_cells[id][key] = _label("")
+		UiTheme.value_cell(_cells[id][key])
 		_wall.add_child(_cells[id][key])
 	_cells[id].wall_food = _check("식량으로 관리", "노역이 모자라거나 공사 중일 때, 모자란 만큼 일꾼을 사서 군주 식량으로 품삯을 줍니다", func(on: bool) -> void:
 		for c in _group(id):
@@ -139,7 +142,7 @@ func refresh() -> void:
 		cell.pay.text = "%.1f배" % city.soldier_pay
 		cell.farmer.text = "%s명 (노역 %s명)" % [ReportStyle.comma(counts[PopulationStore.Role.FARMER]), ReportStyle.comma(counts["corvee"])]
 		cell.tax.text = "%d%% (먹고살 %d%%)" % [roundi(city.tax_rate * 100), roundi(city.subsistence_tax * 100)]
-		cell.tax.add_theme_color_override("font_color", UiTheme.RED if city.tax_rate > city.subsistence_tax + 0.005 else UiTheme.INK)
+		cell.tax.add_theme_color_override("font_color", UiTheme.RED if city.tax_rate > city.subsistence_tax + 0.005 else UiTheme.TEXT)
 		cell.civil.text = "%d일분" % int(CivilGranary.days(city))
 		cell.relief.set_pressed_no_signal(PopulationPolicy.is_on(city, "relief"))
 		cell.accept_refugees.set_pressed_no_signal(PopulationPolicy.accepts_refugees(city))
@@ -175,7 +178,7 @@ func _stepper(id: int, key: String, width: int, change: Callable) -> HBoxContain
 	var value := _label("")
 	value.custom_minimum_size.x = width
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	value.add_theme_font_override("font", UiTheme.strong())
+	UiTheme.value_cell(value)
 	value.mouse_filter = Control.MOUSE_FILTER_PASS
 	for way: float in [-1.0, 1.0]:
 		box.add_child(_button("−" if way < 0 else "+", func() -> void:
@@ -190,8 +193,7 @@ func _stepper(id: int, key: String, width: int, change: Callable) -> HBoxContain
 func _headers(g: GridContainer, names: Array) -> void:
 	for n: String in names:
 		var l := _label(n)
-		l.add_theme_font_size_override("font_size", 15)
-		l.add_theme_color_override("font_color", UiTheme.INK_DIM)
+		UiTheme.head_cell(l)
 		g.add_child(l)
 
 

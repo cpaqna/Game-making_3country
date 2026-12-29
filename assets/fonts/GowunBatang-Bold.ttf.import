@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dw588xuer0cki"
-path="res://.godot/imported/Pretendard-Regular.otf-375f78108183715aa325a9c9dc71177f.fontdata"
+uid="uid://cc7lxplbicuuy"
+path="res://.godot/imported/GowunBatang-Bold.ttf-143e622ba272997f64286fce77c68152.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Pretendard-Regular.otf"
-dest_files=["res://.godot/imported/Pretendard-Regular.otf-375f78108183715aa325a9c9dc71177f.fontdata"]
+source_file="res://assets/fonts/GowunBatang-Bold.ttf"
+dest_files=["res://.godot/imported/GowunBatang-Bold.ttf-143e622ba272997f64286fce77c68152.fontdata"]
 
 [params]
 

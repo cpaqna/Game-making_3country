@@ -96,7 +96,6 @@ func show_world(p_world: World) -> void:
 
 func to_screen(p: Vector2) -> Vector2:
 	return origin + p * zoom
-
 func to_world(screen: Vector2) -> Vector2:
 	return (screen - origin) / zoom
 
@@ -284,7 +283,8 @@ func _gui_input(event: InputEvent) -> void:
 # ── 그리기 ──────────────────────────────────
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), SEA_COLOR)
+	draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BG)
+	draw_rect(Rect2(origin.x, 0, size.x - origin.x, size.y), SEA_COLOR)  # 지도 동쪽 밖은 바다
 	_terrain.draw(self, origin, zoom, size, get_theme_default_font())
 	if world == null:
 		return

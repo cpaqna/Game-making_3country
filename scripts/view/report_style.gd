@@ -8,12 +8,12 @@ extends RefCounted
 ##   - 한 줄에 값 하나. 값 옆 괄호 대신 sub(작은 글씨 아랫줄)나 tip(마우스 올리면 뜨는 설명)을 씀
 ##   - 비교하는 숫자는 table (숫자는 오른쪽 맞춤), 한계가 있는 값은 ratio 막대
 ##   - 자주 안 보는 묶음은 section(..., true) 로 접어 둠. 비어 있는 묶음은 아예 넣지 않음
-## tone(색): "" 보통, "bad" 붉은색, "warn" 누런색, "good" 풀색, "dim" 흐림
+## tone(색): "" 보통, "bad" 붉은색, "warn" 누런색, "good" 하늘색, "dim" 흐림
 
 
-## 성 이름 같은 큰 제목. chip = 세력 색 네모
-static func title(text: String, small: String, chip: Color, chip_text: String, desc := "") -> Dictionary:
-	return {"k": "title", "text": text, "small": small, "chip": chip, "chip_text": chip_text, "desc": desc}
+## 성 이름 같은 큰 제목. chip = 세력 색, mark = 깃발의 성씨 한자
+static func title(text: String, small: String, chip: Color, mark: String, chip_text: String, desc := "") -> Dictionary:
+	return {"k": "title", "text": text, "small": small, "chip": chip, "mark": mark, "chip_text": chip_text, "desc": desc}
 
 
 ## 묶음 제목. 누르면 접고 펼침. folded = 처음에 접혀 있을지
@@ -40,7 +40,7 @@ static func table(headers: Array, rows: Array) -> Dictionary:
 	return {"k": "table", "headers": headers, "rows": rows}
 
 
-## 표 한 줄. cells 의 칸은 글자나 [글자, tone]. opt: link(줄 전체를 누름), on(고른 줄), chip(색 네모), strong(합계 줄)
+## 표 한 줄. cells 의 칸은 글자나 [글자, tone]. opt: link(줄 전체를 누름), on(고른 줄), chip(세력 색 깃발)·mark(깃발 한자), strong(합계 줄)
 static func line(cells: Array, opt := {}) -> Dictionary:
 	return {"cells": cells}.merged(opt)
 

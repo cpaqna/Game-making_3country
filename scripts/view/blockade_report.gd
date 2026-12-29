@@ -46,5 +46,5 @@ static func cards(world: World) -> Array:
 			opt["actions"] = [{"t": "강습", "link": "k%d" % b.city}, {"t": "포위 풀기", "link": "l%d" % b.city}]
 		elif theirs:
 			opt["actions"] = [{"t": "출격", "link": "o%d" % b.city, "tip": "성안 병사 %d%%가 나가 싸웁니다" % int(GameConfig.SALLY_SHARE * 100.0)}]
-		out.append(S.card(Realms.realm_color(world, b.realm), city.name, "압력 %d%%" % int(b.pressure * 100.0), lines, opt))
+		out.append(S.card(Realms.realm_color(world, b.realm), city.name, "압력 %d%%" % int(b.pressure * 100.0), lines, opt.merged({"mark": Realms.realm_mark(world, b.realm)})))
 	return out

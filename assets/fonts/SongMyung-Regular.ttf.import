@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cey0tle81qqhx"
-path="res://.godot/imported/Pretendard-SemiBold.otf-b18e006bb23af1cf92c966e372cc15da.fontdata"
+uid="uid://d2bmfneowi81c"
+path="res://.godot/imported/SongMyung-Regular.ttf-273a659b0395938238c38ac5d56fb9c1.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Pretendard-SemiBold.otf"
-dest_files=["res://.godot/imported/Pretendard-SemiBold.otf-b18e006bb23af1cf92c966e372cc15da.fontdata"]
+source_file="res://assets/fonts/SongMyung-Regular.ttf"
+dest_files=["res://.godot/imported/SongMyung-Regular.ttf-273a659b0395938238c38ac5d56fb9c1.fontdata"]
 
 [params]
 

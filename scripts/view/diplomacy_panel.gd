@@ -146,7 +146,7 @@ func _relations(world: World, me: int) -> Array:
 			continue
 		var rel := _relation(world, me, r.id)
 		rows.append(_S.line([r.name, [rel[0], rel[1]], int(r.trust), Prisoners.held(world, me, r.id).size(),
-			Prisoners.held(world, r.id, me).size()], {"chip": r.color, "link": str(r.id), "on": r.id == _picked_realm}))
+			Prisoners.held(world, r.id, me).size()], {"chip": r.color, "mark": r.mark, "link": str(r.id), "on": r.id == _picked_realm}))
 	return [_S.section("세력별 관계", false, "누르면 상대로 고름"), _S.table(["세력", "관계", "신의", "잡은 포로", "잡혀 감"], rows)]
 
 

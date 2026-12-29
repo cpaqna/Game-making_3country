@@ -61,16 +61,12 @@ func rebuild() -> void:
 
 
 func _add_city(city: CityData) -> void:
-	add_child(HSeparator.new())
 	var e := city.exam_pending
-	var title := Label.new()
-	title.text = "%s %d년 과거" % [city.name, int(e.year)]
-	title.add_theme_font_size_override("font_size", UiTheme.FONT_SECTION)
-	title.add_theme_font_override("font", UiTheme.serif())
+	var title := UiTheme.ribbon_label("%s %d년 과거" % [city.name, int(e.year)])
 	add_child(title)
 	var left := Label.new()
 	left.text = "%d일 안에 고르지 않으면 시험관이 석차순으로 뽑습니다" % maxi(GameConfig.EXAM_DECIDE_DAYS - (game.world.today - int(e.day)), 0)
-	left.add_theme_color_override("font_color", UiTheme.INK_DIM)
+	left.add_theme_color_override("font_color", UiTheme.DIM)
 	add_child(left)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
@@ -81,7 +77,7 @@ func _add_city(city: CityData) -> void:
 		col.custom_minimum_size.x = COLUMN_WIDTH
 		row.add_child(col)
 		var count := Label.new()
-		count.add_theme_font_override("font", UiTheme.strong())
+		UiTheme.head_cell(count)
 		col.add_child(count)
 		var scroll := ScrollContainer.new()
 		scroll.custom_minimum_size = Vector2(COLUMN_WIDTH, mini(LIST_HEIGHT, ROW_HEIGHT * maxi(e.civil.size(), e.military.size())))

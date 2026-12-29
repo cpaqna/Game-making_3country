@@ -16,8 +16,8 @@ const HORSE_BUY_STEP := 10
 func setup(p_game: GameLoop) -> void:
 	game = p_game
 	columns = 6
-	add_theme_constant_override("h_separation", 36)
-	add_theme_constant_override("v_separation", 8)
+	add_theme_constant_override("h_separation", 6)
+	add_theme_constant_override("v_separation", 5)
 
 
 func rebuild() -> void:
@@ -35,6 +35,7 @@ func rebuild() -> void:
 		var labels := []
 		for i in 3:
 			var l := _label("", UiTheme.FONT_BASE)
+			UiTheme.value_cell(l)
 			add_child(l)
 			labels.append(l)
 		var buy := Button.new()
@@ -92,5 +93,5 @@ func _label(text: String, font_size: int) -> Label:
 
 func _header(text: String) -> Label:
 	var l := _label(text, 15)
-	l.add_theme_color_override("font_color", UiTheme.INK_DIM)
+	UiTheme.head_cell(l)
 	return l

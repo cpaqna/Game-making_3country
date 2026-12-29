@@ -8,7 +8,7 @@ extends Control
 ##
 ## 창이 열리면 뒤 화면을 어둡게 덮어서, 창을 닫기 전에는 뒤쪽 버튼이 눌리지 않게 합니다.
 ##
-## 긴 설명은 add_text() 로 넣으면 평소엔 숨어 있고, 창 위쪽 [설명] 버튼을 누를 때만 내용 자리에 보입니다. (새 디자인 2026-12-29)
+## 긴 설명은 add_text() 로 넣으면 평소엔 숨어 있고, 창 아래 [설명] 버튼을 누를 때만 내용 자리에 보입니다. (새 디자인 2026-12-29)
 
 var time: TimeManager
 ## 일시정지 사유 이름. 창마다 달라야 합니다. 예) "내정창"
@@ -40,36 +40,17 @@ func setup(p_time: TimeManager, title: String) -> void:
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(460, 240)
-	panel.theme = UiTheme.paper()
-	panel.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.PAPER, Color.TRANSPARENT, 0, Vector2(28, 22)))
+	panel.add_theme_stylebox_override("panel", BronzeBox.make(BronzeBox.Kind.PANEL, Vector2(24, 20)))
 	center.add_child(panel)
 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 16)
 	panel.add_child(box)
-	var header := HBoxContainer.new()
-	box.add_child(header)
-	_title_label = Label.new()
-	_title_label.text = title
-	_title_label.add_theme_font_size_override("font_size", UiTheme.FONT_WINDOW)
-	_title_label.add_theme_font_override("font", UiTheme.serif())
-	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(_title_label)
-	_help_button = Button.new()
-	_help_button.text = "설명"
-	_help_button.toggle_mode = true
-	_help_button.focus_mode = Control.FOCUS_NONE
-	_help_button.visible = false
-	_help_button.toggled.connect(_show_help)
-	header.add_child(_help_button)
-	var close := Button.new()
-	close.text = "닫기"
-	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(close_window)
-	header.add_child(close)
+	_title_label = UiTheme.ribbon_label(title, UiTheme.FONT_WINDOW)
+	box.add_child(_title_label)
 
 	_help = PanelContainer.new()
-	_help.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.PAPER_CARD, Color.TRANSPARENT, 0, Vector2(18, 14)))
+	_help.add_theme_stylebox_override("panel", BronzeBox.make(BronzeBox.Kind.FIELD, Vector2(18, 14)))
 	_help.visible = false
 	box.add_child(_help)
 	_help_text = VBoxContainer.new()
@@ -79,6 +60,24 @@ func setup(p_time: TimeManager, title: String) -> void:
 	body = VBoxContainer.new()
 	body.add_theme_constant_override("separation", 12)
 	box.add_child(body)
+
+	# 아래 가운데: [설명] [돌아가기] (코에이처럼 창을 닫는 단추는 늘 같은 자리에)
+	var footer := HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	footer.add_theme_constant_override("separation", 10)
+	box.add_child(footer)
+	_help_button = Button.new()
+	_help_button.text = "설명"
+	_help_button.toggle_mode = true
+	_help_button.visible = false
+	_help_button.toggled.connect(_show_help)
+	var close := Button.new()
+	close.text = "돌아가기"
+	close.pressed.connect(close_window)
+	for b: Button in [_help_button, close]:
+		b.custom_minimum_size = Vector2(130, 38)
+		b.focus_mode = Control.FOCUS_NONE
+		footer.add_child(b)
 
 
 ## 설명은 창 내용과 자리를 바꿔 보여 줌 (둘 다 펼치면 창이 화면을 넘음)

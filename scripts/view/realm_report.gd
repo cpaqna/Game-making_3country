@@ -60,7 +60,7 @@ static func realm_table(world: World) -> Array:
 	for r in world.realms:
 		var s := Realms.totals(world, r.id)
 		var name := r.name + (" (나)" if r.id == world.player_realm else "")
-		var opt := {"chip": r.color, "on": r.id == world.player_realm, "n": s.cities}
+		var opt := {"chip": r.color, "mark": r.mark, "on": r.id == world.player_realm, "n": s.cities}
 		if Intel.knows_realm(world, world.player_realm, r.id):
 			rows.append(S.line([name, s.cities, S.short(s.population), S.comma(s.soldiers), S.short(s.food)], opt))
 		else:  # 정보망 밖 도시가 있으면 도시 수·대략 인구만
