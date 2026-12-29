@@ -1,5 +1,5 @@
 class_name ExpeditionPanel
-extends VBoxContainer
+extends HBoxContainer
 ## 출정 창의 내용: 내 도시의 병사 몇 명을 어느 도시로 보낼지 고릅니다. (Phase 4-③)
 ##
 ## [출정!] 을 누르면 군대가 만들어져 길을 따라 실시간으로 행군합니다. (Expedition.dispatch)
@@ -9,6 +9,8 @@ extends VBoxContainer
 ##     (병사가 없으면 싸우지 않고 점령)
 ##   - 이기면 도시를 차지하고 성안에 주둔, 지면 고향으로 퇴각
 ## 이 패널은 고르고 요청만 합니다. 계산은 Expedition / WarSystem 이 합니다.
+
+const S := preload("res://scripts/view/report_style.gd")
 
 ## 군대가 떠났을 때 (대시보드가 창을 닫고 지도를 그쪽으로 옮김)
 signal dispatched(army: Army)
@@ -27,31 +29,36 @@ var raid_pick: OptionButton
 var boat_check: CheckBox
 ## 막는 남의 나루를 싸워 차지하며 갈지 (사용자 요청 2026-12-26)
 var force_check: CheckBox
-var info_label: Label
+var sheet: InfoSheet
 var go_button: Button
 
 
 func setup(p_game: GameLoop) -> void:
 	game = p_game
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 28)
+	# 왼쪽 = 고르는 칸, 오른쪽 = 고른 대로 보냈을 때 어떻게 되는지 (새 디자인 2026-12-29)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 20)
+	add_child(left)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 12)
-	add_child(grid)
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 12)
+	left.add_child(grid)
 
-	grid.add_child(_label("출정할 내 도시"))
+	grid.add_child(_label("떠나는 성"))
 	attacker_pick = OptionButton.new()
 	attacker_pick.item_selected.connect(func(_i: int) -> void:
 		refresh()
 		_recommend())
 	grid.add_child(attacker_pick)
 
-	grid.add_child(_label("목표 도시"))
+	grid.add_child(_label("목표"))
 	target_pick = OptionButton.new()
 	target_pick.item_selected.connect(func(_i: int) -> void: _recommend())
 	grid.add_child(target_pick)
 
-	grid.add_child(_label("보낼 병사 수"))
+	grid.add_child(_label("병사"))
 	count_box = SpinBox.new()
 	count_box.step = GameConfig.EXPEDITION_STEP
 	count_box.min_value = GameConfig.EXPEDITION_STEP
@@ -59,7 +66,7 @@ func setup(p_game: GameLoop) -> void:
 	count_box.value_changed.connect(func(_v: float) -> void: _update_info())
 	grid.add_child(count_box)
 
-	grid.add_child(_label("그중 기병 (말)"))
+	grid.add_child(_label("그중 기병"))
 	cavalry_box = SpinBox.new()
 	cavalry_box.step = GameConfig.UNIT_SIZE  # 백인단 단위로 말을 태움
 	cavalry_box.min_value = 0
@@ -75,9 +82,10 @@ func setup(p_game: GameLoop) -> void:
 	archer_box.value_changed.connect(func(_v: float) -> void: _update_info())
 	grid.add_child(archer_box)
 
-	grid.add_child(_label("치중대 (소 수레)"))
+	grid.add_child(_label("치중대"))
 	train_check = CheckBox.new()
-	train_check.text = "함께 감 (군량 넉넉, 대신 수레 속도로 느림)"
+	train_check.text = "수레와 함께 감"
+	train_check.tooltip_text = "군량이 넉넉해지지만 수레 속도로 느려집니다"
 	train_check.button_pressed = true
 	train_check.focus_mode = Control.FOCUS_NONE
 	train_check.toggled.connect(func(_on: bool) -> void: _update_info())
@@ -91,36 +99,37 @@ func setup(p_game: GameLoop) -> void:
 	force_check = CheckBox.new()
 	force_check.focus_mode = Control.FOCUS_NONE
 	force_check.toggled.connect(func(_on: bool) -> void: _update_info())
-	var boat_row := HBoxContainer.new()
+	var boat_row := VBoxContainer.new()
 	boat_row.add_child(boat_check)
 	boat_row.add_child(force_check)
 	grid.add_child(boat_row)
 
 	grid.add_child(_label("성에 닿으면"))
 	assault_check = CheckBox.new()
-	assault_check.text = "바로 강습 (끄면 성을 둘러싸 굶김. 포위 중에도 전쟁 탭에서 강습 가능)"
+	assault_check.text = "바로 강습"
+	assault_check.tooltip_text = "끄면 성을 둘러싸 굶깁니다. 포위 중에도 전쟁 탭에서 강습할 수 있습니다"
 	assault_check.button_pressed = false
 	assault_check.focus_mode = Control.FOCUS_NONE
 	grid.add_child(assault_check)
 
-	grid.add_child(_label("적 수송대를 만나면"))
+	grid.add_child(_label("적 수송대"))
 	raid_pick = OptionButton.new()
 	raid_pick.focus_mode = Control.FOCUS_NONE
-	raid_pick.add_item("자동 (치중대가 있으면 수레째, 없으면 일부만)", 0)
+	raid_pick.add_item("알아서 (수레가 있으면 통째로)", 0)
 	for i in Army.RAID_POLICY_NAMES.size():
 		raid_pick.add_item(Army.RAID_POLICY_NAMES[i], i + 1)
 	grid.add_child(raid_pick)
 
-	info_label = Label.new()
-	info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info_label.custom_minimum_size.x = 560
-	add_child(info_label)
-
 	go_button = Button.new()
 	go_button.text = "출정!"
+	UiTheme.make_primary(go_button)
 	go_button.focus_mode = Control.FOCUS_NONE
 	go_button.pressed.connect(_on_go)
-	add_child(go_button)
+	left.add_child(go_button)
+	sheet = InfoSheet.new()
+	var scroll := sheet.scrolled()
+	scroll.custom_minimum_size = Vector2(560, 520)
+	add_child(scroll)
 
 
 ## 세계가 새로 만들어졌을 때(또는 내 세력이 바뀌었을 때) 도시 목록을 다시 채움
@@ -153,7 +162,7 @@ func rebuild() -> void:
 func refresh() -> void:
 	if attacker_pick.item_count == 0:
 		go_button.disabled = true
-		info_label.text = "출정할 내 도시가 없습니다."
+		sheet.set_blocks([S.alert("출정할 내 성이 없습니다", false)])
 		return
 	var soldiers := _soldiers(attacker_pick.get_selected_id())
 	count_box.max_value = maxi(soldiers, GameConfig.EXPEDITION_STEP)
@@ -181,16 +190,16 @@ func _open_better(now: float, open: Dictionary) -> bool:
 
 
 ## 도착한 뒤 계속 먹일 수 있는 병사 수: 지금 보급로와, 막는 나루를 차지했을 때
-func _supply_text(world: World, a: int, t: int) -> String:
+func _supply_row(world: World, a: int, t: int, count: int) -> Dictionary:
 	var now := Supply.flow_soldiers(world, a, t)
 	var open := Supply.open_flow(world, a, t)
-	var text := "보급로: 수송대가 %s." % ("너무 멀어 닿지 못함" if now < 0.0 else "병사 약 %d명을 계속 먹일 수 있음" % int(now))
+	var sub := "수송대가 도착한 뒤에도 계속 먹일 수 있는 병사"
 	if not open.blocks.is_empty() and open.fed > maxf(now, 0.0):
 		var names := PackedStringArray()
 		for c in open.blocks:
 			names.append(world.cities[c].name)
-		text += " 나루 %s을(를) 차지하면 뱃길로 약 %d명까지%s." % [", ".join(names), int(open.fed), " (추천)" if _open_better(now, open) else ""]
-	return text
+		sub = "나루 %s을(를) 차지하면 뱃길로 약 %s명까지%s" % [", ".join(names), S.comma(int(open.fed)), " (추천)" if _open_better(now, open) else ""]
+	return S.row("보급로", "너무 멀어 닿지 못함" if now < 0.0 else "약 %s명" % S.comma(int(now)), sub, {"tone": "bad" if now < count else ""})
 
 
 func _update_info() -> void:
@@ -219,7 +228,7 @@ func _update_info() -> void:
 		problem = RiverMarch.problem(world, a, t, count, mini(int(cavalry_box.value), count), train_check.button_pressed, force)
 	go_button.disabled = problem != ""
 	if problem != "":
-		info_label.text = problem
+		sheet.set_blocks([S.alert(problem, false)])
 		return
 	var path: Array[int] = river.path if by_boat else Realms.find_path(world, a, t)
 	var src := world.cities[a]
@@ -248,30 +257,51 @@ func _update_info() -> void:
 	var crew: int = carts * GameConfig.CART_CREW + (need.boats * GameConfig.BOAT_CREW if by_boat else 0)
 	var daily := GameConfig.FOOD_PER_PERSON_PER_DAY * (count * GameConfig.MARCH_FOOD_MULTIPLIER + crew * GameConfig.CREW_FOOD_MULTIPLIER) \
 			+ cav * GameConfig.HORSE_FOOD_PER_DAY
-	var horse := ("기병 %d명 (%s 말 %d필 중). 들판에서 빠르고 처음 부딪칠 때 돌격 피해 ×%.1f, 공성전에서는 보병과 같음.%s" % [cav, src.name,
-			horses, GameConfig.CAVALRY_CHARGE_MULT, " 모두 기병이라 행군이 빠름." if cav >= count and carts == 0 else ""]) \
-			if cav > 0 else "기병 없음 (%s 말 %d필)." % [src.name, horses]
-	horse += "\n창병 %d명. 창병은 기병 돌격을 정면에서 막음." % (count - cav) if arc == 0 else "\n궁병 %d명 · 창병 %d명. 궁병은 뒷줄에서 약 %d m 안의 적에게 %d번 일제 사격(화살값 1명당 식량 %.0f), 붙으면 약함. 창병은 기병 돌격을 정면에서 막음." % [
-			arc, count - cav - arc, int(GameConfig.ARCHER_RANGE * 87), GameConfig.ARCHER_VOLLEYS, GameConfig.ARCHER_FOOD_EXTRA]
+	var food_days := int(food / maxf(daily, 1.0))
 	var target := world.cities[t]
-	var what := "내 도시로 병력을 옮깁니다." if target.realm == world.player_realm else \
-			"%s 병사 약 %d명이 지킵니다. 병사가 없거나 모자라면 백성이 민병으로 맞서고, 우리가 압도적이면 항복합니다." % [
-				target.name, roundi(Intel.believed_soldiers(world, world.player_realm, t))]
-	var train := "치중대: 수레 %d대 · 수송인 %d명 (%s 짐꾼으로 꾸릴 수 있는 수레 %d대 중). 병사 휴대 %d일분 + 수레 %d일분." % [carts,
-			carts * GameConfig.CART_CREW, src.name, porters, GameConfig.SOLDIER_CARRY_DAYS, GameConfig.TRAIN_DAYS] if carts > 0 else \
-			"치중대 없이 빠르게 갑니다. 병사가 들고 가는 %d일분뿐이라 오래 버티지 못합니다." % GameConfig.SOLDIER_CARRY_DAYS
+	var mine := target.realm == world.player_realm
+	var out := [S.stats([
+		S.stat("떠나는 병사", S.comma(count), "모두 %s명 중" % S.comma(_soldiers(a))),
+		S.stat("걸리는 날", "%d일" % days, "모이는 날 빼고" if members.size() > 1 else ""),
+		S.stat("군량", "%d일분" % food_days, "떠날 때 %s" % S.comma(int(food)), {"tone": "bad" if food_days < days else ""}),
+		S.stat("비용", S.short(Expedition.cost_at(world, a, count, cav, arc)), "비축 %s에서" % S.short(stock)),
+	])]
+	if food_days < days:
+		out.append(S.alert("닿기 전에 군량이 떨어집니다"))
+	if mine:
+		out.append(S.row("목표", "내 성으로 병력 이동"))
+	else:
+		out.append(S.row("%s의 수비" % target.name, "병사 약 %s명" % S.comma(roundi(Intel.believed_soldiers(world, world.player_realm, t))),
+			"병사가 모자라면 백성이 민병으로 맞서고, 우리가 압도적이면 항복합니다"))
+	if by_boat and force:
+		out.append(_blocks_row(world, blocks))
+	out.append(S.row("길", " → ".join(names)))
+	if members.size() > 1:  # 흩어진 현 병사를 모으는 데 걸리는 날과, 그동안 현에 남는 병사
+		out.append(S.row("모이는 데", "약 %d일" % Muster.days(world, a, members), "현 %d곳에서 %s로 모이고, 현에는 모두 합쳐 %s명만 남습니다" % [
+			members.size(), src.name, S.comma(maxi(_soldiers(a) - count, 0))]))
+	out.append(_supply_row(world, a, t, count))
+	out.append(_transport_row(world, river, need, carts, porters, by_boat))
+	out.append(S.row("병종", "창병 %d · 궁병 %d · 기병 %d" % [count - cav - arc, arc, cav], "", {"tip":
+		"창병: 기병 돌격을 정면에서 막습니다\n궁병: 뒷줄에서 약 %dm 안의 적을 쏘고, 붙으면 약합니다\n기병: 들판에서 빠르고 돌격 피해가 %.1f배입니다. 공성전에서는 보병과 같습니다" % [
+			int(GameConfig.ARCHER_RANGE * 87), GameConfig.CAVALRY_CHARGE_MULT]}))
+	out.append(S.note("%s에 말 %d필이 있습니다. 군량이 %d일분 아래로 줄면 가까운 내 성에서 수송대가 찾아갑니다. 길에서 적군을 만나면 그 자리에서 싸웁니다." % [
+		src.name, horses, GameConfig.SUPPLY_REORDER_DAYS]))
+	sheet.set_blocks(out)
+
+
+## 짐을 무엇으로 나르는지: 배 / 수레 / 병사가 들고 감
+func _transport_row(world: World, river: Dictionary, need: Dictionary, carts: int, porters: int, by_boat: bool) -> Dictionary:
 	if by_boat:
-		train = "배 %d척 · 사공 %d명: %s 나루에서 탐. 배가 모이는 데 약 %d일.%s%s" % [need.boats, need.boats * GameConfig.BOAT_CREW,
-				world.cities[river.port].name, ceili(RiverMarch.gather_days(river, world, need.boats)),
-				" 군량은 그중 %d척에 싣습니다." % food_boats if food_boats > 0 else (" 수레 %d대를 싣고 가서 내린 뒤 끌고 갑니다." % carts if carts > 0 else ""),
-				" 물러날 때도 배가 빠르면 배로 돌아옵니다." if river.all_boat else " 내린 뒤에는 배가 돌아가므로 물러날 때는 걸어옵니다."]
-		if force:
-			train += _blocks_text(world, blocks)
-	info_label.text = ("%s 병사 %d명 중 %d명(백인단 %d개) 출정. 비용 식량 %d (%s 군주 식량 %d).\n길: %s (약 %d일)\n%s\n%s\n군량 %d (약 %d일분). 군량이 %d일분 아래로 줄면 가까운 내 도시에서 수송대가 찾아옵니다.\n%s\n" +
-			"가는 길에 다른 세력 군대와 마주치면 그 자리에서 야전. 이기면 도시를 차지하고 주둔, 지면 고향으로 퇴각합니다.") % [
-		src.name, _soldiers(a), count, ceili(count / float(GameConfig.UNIT_SIZE)),
-		int(Expedition.cost_at(world, a, count, cav, arc)), src.name, int(stock), " → ".join(names), days,
-		horse, _muster_text(world, a, count) + train, int(food), int(food / maxf(daily, 1.0)), GameConfig.SUPPLY_REORDER_DAYS, _supply_text(world, a, t) + "\n" + what]
+		var sub := "%s 나루에서 타고, 배가 모이는 데 약 %d일. " % [world.cities[river.port].name, ceili(RiverMarch.gather_days(river, world, need.boats))]
+		if need.food_boats > 0:
+			sub += "그중 %d척에 군량을 싣습니다. " % need.food_boats
+		elif carts > 0:
+			sub += "수레 %d대를 싣고 가 내린 뒤 끕니다. " % carts
+		sub += "물러날 때도 배가 빠르면 배로 옵니다" if river.all_boat else "내리면 배가 돌아가 물러날 때는 걸어옵니다"
+		return S.row("배", "%d척 · 사공 %d명" % [need.boats, need.boats * GameConfig.BOAT_CREW], sub)
+	if carts > 0:
+		return S.row("치중대", "수레 %d대 · 수송인 %d명" % [carts, carts * GameConfig.CART_CREW], "짐꾼으로 꾸릴 수 있는 수레는 %d대" % porters)
+	return S.row("치중대", "없음", "병사가 들고 가는 %d일분뿐이라 오래 버티지 못합니다" % GameConfig.SOLDIER_CARRY_DAYS, {"tone": "warn"})
 
 
 func _on_go() -> void:
@@ -281,30 +311,21 @@ func _on_go() -> void:
 	if army != null:
 		dispatched.emit(army)
 	else:
-		info_label.text = "출정하지 못했습니다."
+		sheet.set_blocks([S.alert("출정하지 못했습니다")])
 
 
 ## 싸워 차지할 나루 목록과 지키는 병사 어림
-func _blocks_text(world: World, blocks: Array) -> String:
+func _blocks_row(world: World, blocks: Array) -> Dictionary:
 	var parts := PackedStringArray()
 	for c in blocks:
 		var believed := Intel.believed_soldiers(world, world.player_realm, c)
-		parts.append("%s(약 %d명)" % [world.cities[c].name, roundi(believed + Militia.believed_extra(world.cities[c], believed))])
-	return "\n막는 나루: %s. 닿는 대로 %s해 차지하고, 저마다 수비대를 남긴 뒤 계속 갑니다. 싸우는 날은 위 일수에 안 들어 있습니다." % [", ".join(parts),
-			"강습" if assault_check.button_pressed else "포위"]
+		parts.append("%s 약 %d명" % [world.cities[c].name, roundi(believed + Militia.believed_extra(world.cities[c], believed))])
+	return S.row("막는 나루", ", ".join(parts), "닿는 대로 %s해 차지하고 수비대를 남긴 뒤 계속 갑니다. 싸우는 날은 걸리는 날에 안 들어 있습니다" % (
+			"강습" if assault_check.button_pressed else "포위"), {"tone": "warn"})
 
 
 func _soldiers(city_id: int) -> int:
 	return Commandery.soldiers(game.world, city_id)
-
-
-## 흩어진 현 병사를 모으는 데 걸리는 날과, 그동안 현에 남는 병사 (한 성이면 빈 글자)
-func _muster_text(world: World, base_id: int, count: int) -> String:
-	var members := Commandery.group(world, base_id)
-	if members.size() < 2:
-		return ""
-	return "집결: 병사가 현 %d곳에 흩어져 있어 %s에 모이는 데 약 %d일 걸립니다. 떠나면 현들에 모두 합쳐 %d명만 남습니다.\n" % [
-			members.size(), world.cities[base_id].name, Muster.days(world, base_id, members), maxi(_soldiers(base_id) - count, 0)]
 
 
 func _label(text: String) -> Label:

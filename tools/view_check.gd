@@ -32,6 +32,7 @@ func _run() -> void:
 	board.game.time.request_pause("점검")
 	await _frames(20)
 	await _check_wheel()
+	await _check_sheet()
 	await _check_double_click()
 	await _check_flat()
 	await _check_build()
@@ -65,6 +66,26 @@ func _check_wheel() -> void:
 	_expect("그 성이 화면 가운데", view.to_screen(c.world_pos).distance_to(view.size / 2.0) < 2.0, "")
 	_expect("한 번에 다시 들어가지 않을 만큼 물러남", view.tile_px() * GameConfig.WORLD_ZOOM_STEP < GameConfig.ISO_ENTER_TILE_PX, "")
 	await _snap("3-back")
+
+
+## 정보창(InfoSheet): 묶음 제목을 누르면 접히고, 세력 탭의 성 줄을 누르면 그 성으로 (2026-12-29)
+func _check_sheet() -> void:
+	var panel: SidePanel = board.side_panel
+	var sheet := panel.city_sheet
+	var tall := sheet.custom_minimum_size.y
+	var fold: Dictionary = sheet._hits.filter(func(h: Dictionary) -> bool: return h.link.begins_with(InfoSheet.FOLD))[0]
+	await _click(sheet, fold.rect.get_center(), false)
+	_expect("묶음 제목을 누르면 접힘", sheet.custom_minimum_size.y < tall, "%d → %d" % [tall, sheet.custom_minimum_size.y])
+	await _click(sheet, fold.rect.get_center(), false)
+	_expect("다시 누르면 펼쳐짐", sheet.custom_minimum_size.y == tall, "")
+	panel.tabs.current_tab = SidePanel.Tab.REALM
+	await _frames(3)
+	var rows := panel.realm_sheet._hits.filter(func(h: Dictionary) -> bool: return h.link.is_valid_int() and int(h.link) != board.selected_city)
+	await _click(panel.realm_sheet, rows[0].rect.get_center(), false)
+	_expect("성 줄을 누르면 그 성으로", board.selected_city == int(rows[0].link), "")
+	panel.tabs.current_tab = SidePanel.Tab.CITY
+	stage.show_country()
+	await _frames(3)
 
 
 ## 두 번 클릭하면 날아가서 입체로, 옆 패널 링크는 입체에서 바로 다른 성으로, Esc 로 나감

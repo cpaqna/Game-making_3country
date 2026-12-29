@@ -1,12 +1,12 @@
 class_name BlockadeReport
 extends RefCounted
-## 전쟁 탭의 "포위 중인 성" 글자 (2026-12-19 포위전). 화면 전용: World 를 읽기만 합니다.
+## 전쟁 탭의 "포위 중인 성" 내용 조각 (2026-12-19 포위전). 화면 전용: World 를 읽기만 합니다.
 ##
-## 한 줄 = 포위 하나: 둘러싼 세력·병력·며칠째, 성안 병사·남은 식량(아는 성만)·성이 떨어질 압력·구원군 소식.
-## 내가 둘러싼 포위에는 [강습]·[포위 풀기] 링크를 붙입니다 (누르면 WarPanel 이 Blockades 에 요청).
-##   링크 이름: "k도시ID" = 강습, "l도시ID" = 포위 풀기, "o도시ID" = 출격 (내 성이 포위당했을 때)
+## 카드 하나 = 포위 하나: 둘러싼 세력·병력·며칠째, 성안 병사·남은 식량(아는 성만)·성이 떨어질 압력·구원군 소식.
+## 내가 둘러싼 포위에는 [강습]·[포위 풀기] 버튼을 붙입니다 (누르면 WarPanel 이 Blockades 에 요청).
+##   버튼 이름: "k도시ID" = 강습, "l도시ID" = 포위 풀기, "o도시ID" = 출격 (내 성이 포위당했을 때)
 
-const _S := preload("res://scripts/view/report_style.gd")
+const S := preload("res://scripts/view/report_style.gd")
 
 
 ## 이 포위를 내가 알 수 있는지: 내가 둘러쌌거나, 내 성이거나, 시야 안의 군대
@@ -25,32 +25,26 @@ static func line(world: World, city_id: int) -> String:
 		b.days(world), int(b.pressure * 100.0)]
 
 
-static func text(world: World) -> String:
+## 포위 카드들 (없으면 빈 목록)
+static func cards(world: World) -> Array:
 	var me := world.player_realm
-	var t := _S.section("포위 중인 성", true)
-	var any := false
+	var out := []
 	for b in world.war.blockades:
-		var city := world.cities[b.city]
-		var mine := b.realm == me
-		var theirs := city.realm == me
 		if not seen(world, b):
 			continue
-		any = true
-		var mark := "[color=#%s]■[/color]" % Realms.realm_color(world, b.realm).to_html(false)
-		t += "　%s %s  %s %d명 · %d일째\n" % [mark, _S.gold(city.name), Realms.realm_name(world, b.realm), b.soldiers(), b.days(world)]
+		var city := world.cities[b.city]
+		var theirs := city.realm == me
 		var info := "성안 병사 %d명" % int(city.census.soldiers)
-		if theirs or Intel.knows_city(world, me, b.city):
-			info += " · 식량 %d일분" % int(city.food_reserve_days())
-		else:
-			info += " · 식량 " + _S.dim("모름")
-		info += " · 함락 압력 %d%%" % int(b.pressure * 100.0)
+		info += " · 식량 %d일분" % int(city.food_reserve_days()) if theirs or Intel.knows_city(world, me, b.city) else " · 식량은 모름"
+		var lines: Array = ["%s %d명이 둘러싼 지 %d일째" % [Realms.realm_name(world, b.realm), b.soldiers(), b.days(world)], info]
 		if Blockades.relief_coming(world, b.city):
-			info += " · 구원군 오는 중"
-		t += "　　%s\n" % info
+			lines.append(["구원군이 오고 있습니다", "good" if theirs else "warn"])
+		var opt := {"link": "c%d" % b.city, "tip": "함락 압력: 높을수록 성이 항복하거나 안에서 문을 열기 쉽습니다"}
 		if b.fighting():
-			t += "　　" + _S.alert("포위군이 야전 중 (구원군·출격대)", false)
-		elif mine:
-			t += "　　[url=k%d]▶ 강습[/url]   [url=l%d]▶ 포위 풀기[/url]\n" % [b.city, b.city]
+			lines.append(["포위군이 구원군·출격대와 야전 중입니다", "warn"])
+		elif b.realm == me:
+			opt["actions"] = [{"t": "강습", "link": "k%d" % b.city}, {"t": "포위 풀기", "link": "l%d" % b.city}]
 		elif theirs:
-			t += "　　[url=o%d]▶ 출격[/url] %s\n" % [b.city, _S.dim("(성안 병사 %d%%가 나가 싸움)" % int(GameConfig.SALLY_SHARE * 100.0))]
-	return t if any else t + _S.dim("없음") + "\n"
+			opt["actions"] = [{"t": "출격", "link": "o%d" % b.city, "tip": "성안 병사 %d%%가 나가 싸웁니다" % int(GameConfig.SALLY_SHARE * 100.0)}]
+		out.append(S.card(Realms.realm_color(world, b.realm), city.name, "압력 %d%%" % int(b.pressure * 100.0), lines, opt))
+	return out

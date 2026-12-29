@@ -20,6 +20,8 @@ const CITY_RADIUS_PER_SQRT_POP := 0.07
 const COUNTY_RADIUS_PER_ZOOM := 1.6
 const COUNTY_RADIUS_MIN := 2.5
 const COUNTY_RADIUS_MAX := 9.0
+## 이름이 겹치는지 볼 때 쓰는 칸 한 변 (픽셀)
+const LABEL_CELL := 6.0
 
 
 ## 이 도시의 화면 반지름. 딸린 현은 작게 (2026-12-23): 멀리서는 점, 조금 확대하면 작은 성곽
@@ -29,7 +31,7 @@ static func radius(zoom: float, city: CityData) -> float:
 	return CITY_RADIUS_BASE + sqrt(maxf(city.census.population, 0)) * CITY_RADIUS_PER_SQRT_POP
 
 
-## 멀리서 본 도시 하나: 성곽 모양 + 고른 도시 표시 + 이름·인구.
+## 멀리서 본 도시 하나: 성곽 모양 + 고른 도시 표시. 이름은 draw_labels.
 ## 군에 딸린 현(2026-12-23)은 작게 그리고, 이름은 조금 확대했을 때(WorldView.COUNTY_LABEL_ZOOM)나 고른 현만 보임
 static func draw_far(v: WorldView, world: World, city: CityData, selected: bool, hovered: bool) -> void:
 	var p := v.to_screen(city.world_pos)
@@ -47,17 +49,63 @@ static func draw_far(v: WorldView, world: World, city: CityData, selected: bool,
 		v.draw_arc(p, r * 1.3 + 4.0, 0, TAU, 32, Color.WHITE, 2.0, true)
 	elif hovered:
 		v.draw_arc(p, r * 1.3 + 3.0, 0, TAU, 32, Color(1, 1, 1, 0.5), 1.5, true)
-	if county:
-		if v.zoom < WorldView.COUNTY_LABEL_ZOOM and not selected and not hovered:
-			return
-		v.draw_label(p + Vector2(r + 3.0, -1), city.name, 13, Color.WHITE)
-		v.draw_label(p + Vector2(r + 3.0, 12), "%d명" % int(city.census.population), 11, Color(0.9, 0.9, 0.9))
-	else:
-		v.draw_label(p + Vector2(r + 4.0, -2), city.name, 16, Color.WHITE)
-		if v.zoom >= WorldView.COUNTY_LABEL_ZOOM * 0.5 or city.seat < 0:  # 전국을 볼 때 군치소끼리 글자가 겹치지 않게
-			v.draw_label(p + Vector2(r + 4.0, 14), "%.1f만" % (city.census.population / 10000.0), 12, Color(0.9, 0.9, 0.9))
-	if not mine and not Intel.knows_city(world, world.player_realm, city.id):
+	if not (county and v.zoom < WorldView.COUNTY_LABEL_ZOOM) and not mine and not Intel.knows_city(world, world.player_realm, city.id):
 		v.draw_label(p + Vector2(-4, 5), "?", 14, Color(1, 1, 1, 0.8))  # 정보망 밖 (Phase 4-⑥)
+
+
+## 도시 이름 (사용자 요청 2026-12-29 가독성): 겹치면 오른쪽 → 왼쪽 → 아래 → 위 순으로 빈 자리를 찾고, 없으면 쓰지 않음.
+## 고른 도시 → 내 도시 → 큰 도시 순으로 먼저 자리를 잡음. 안 보이는 이름은 확대하거나 마우스를 올리면 나옴
+static func draw_labels(v: WorldView, world: World, selected: int, hovered: int) -> void:
+	var view := Rect2(Vector2.ZERO, v.size)
+	var order: Array[Vector2i] = []
+	var taken := {}  # 이미 쓴 자리 (LABEL_CELL 픽셀 칸)
+	for city in world.cities:
+		var p := v.to_screen(city.world_pos)
+		if not view.has_point(p):
+			continue
+		var first := city.id == selected or city.id == hovered
+		var county := Governors.is_county(city)
+		if not county:
+			var r := radius(v.zoom, city) * 0.7
+			_cells(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), taken, true)
+		if county and v.zoom < WorldView.COUNTY_LABEL_ZOOM and not first:
+			continue
+		var rank := int(city.census.population) + (100000000 if first else 0) + (10000000 if city.realm == world.player_realm else 0) \
+				+ (0 if county else 1000000)
+		order.append(Vector2i(rank, city.id))
+	order.sort()
+	order.reverse()
+	var font := v.get_theme_default_font()
+	for entry in order:
+		var city := world.cities[entry.y]
+		var p := v.to_screen(city.world_pos)
+		var r := radius(v.zoom, city) + 4.0
+		var big := not Governors.is_county(city)
+		var fs := 16 if big else 14
+		var people := "%.1f만" % (city.census.population / 10000.0) if big else "%d명" % int(city.census.population)
+		var two := v.zoom >= WorldView.COUNTY_LABEL_ZOOM * 0.5 or city.seat < 0  # 전국을 볼 때는 이름만
+		var box := Vector2(font.get_string_size(city.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, fs + (14.0 if two else 2.0))
+		for corner: Vector2 in [p + Vector2(r, -box.y / 2.0), p + Vector2(-r - box.x, -box.y / 2.0),
+				p + Vector2(-box.x / 2.0, r), p + Vector2(-box.x / 2.0, -r - box.y)]:
+			var rect := Rect2(corner, box)
+			if entry.x < 100000000 and not _cells(rect, taken, false):
+				continue
+			_cells(rect, taken, true)
+			v.draw_label(corner + Vector2(0, fs - 1.0), city.name, fs, Color.WHITE)
+			if two:
+				v.draw_label(corner + Vector2(0, fs + 12.0), people, 12, Color(0.9, 0.9, 0.9))
+			break
+
+
+## 네모가 덮는 칸들이 비어 있는지 (mark = 비었는지 묻지 않고 차지함)
+static func _cells(rect: Rect2, taken: Dictionary, mark: bool) -> bool:
+	for y in range(floori(rect.position.y / LABEL_CELL), floori(rect.end.y / LABEL_CELL) + 1):
+		for x in range(floori(rect.position.x / LABEL_CELL), floori(rect.end.x / LABEL_CELL) + 1):
+			if mark:
+				taken[Vector2i(x, y)] = true
+			elif taken.has(Vector2i(x, y)):
+				return false
+	return true
 
 
 ## p = 도시 화면 위치, r = 반지름(픽셀), color = 세력 색, mine = 내 세력 도시인지

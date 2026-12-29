@@ -13,52 +13,71 @@ var game: GameLoop
 ## 옆 패널에서 고른 도시 (SidePanel 이 넣음)
 var city_id := 0
 var target_pick: OptionButton
-var info_label: RichTextLabel
 var result_label: Label
-var table_label: RichTextLabel
+var info: InfoSheet
+var table: InfoSheet
 var _picked_realm := -1
+## 잡은 포로·잡혀 간 우리 사람이 있을 때만 보이는 버튼들
+var _their_buttons: HFlowContainer
+var _our_buttons: HFlowContainer
+var _ally: Button
+var _break: Button
 
 
 func setup(p_game: GameLoop) -> void:
 	game = p_game
-	add_theme_constant_override("separation", 4)
-	var row := HBoxContainer.new()
-	add_child(row)
-	var l := Label.new()
-	l.text = "상대 세력"
-	row.add_child(l)
+	add_theme_constant_override("separation", 6)
 	target_pick = OptionButton.new()
 	target_pick.focus_mode = Control.FOCUS_NONE
-	target_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	target_pick.item_selected.connect(func(i: int) -> void:
 		_picked_realm = target_pick.get_item_id(i)
 		refresh())
-	row.add_child(target_pick)
-	info_label = RichTextLabel.new()
-	info_label.bbcode_enabled = true
-	info_label.fit_content = true
-	add_child(info_label)
+	_padded(target_pick, 12)
+	info = InfoSheet.new()
+	add_child(info)
 
-	var buttons := HFlowContainer.new()
-	add_child(buttons)
-	buttons.add_child(_button("동맹 제안", func() -> void: _act(Alliances.propose(game.world, _me(), _picked_realm))))
-	buttons.add_child(_button("동맹 파기 (신의 -%d)" % int(GameConfig.TRUST_BREAK_LOSS), _on_break))
-	buttons.add_child(_button("포로 맞교환", func() -> void: _act(Prisoners.swap(game.world, _me(), _picked_realm))))
-	buttons.add_child(_button("몸값 받고 풀어 주기", func() -> void: _act(Prisoners.ransom_out(game.world, _me(), _picked_realm))))
-	buttons.add_child(_button("몸값 내고 데려오기", func() -> void: _act(Prisoners.ransom_in(game.world, _me(), _picked_realm))))
+	var alliance := _flow()
+	_ally = _button("동맹 제안", func() -> void: _act(Alliances.propose(game.world, _me(), _picked_realm)))
+	alliance.add_child(_ally)
+	_break = _button("동맹 파기", _on_break, "신의 -%d" % int(GameConfig.TRUST_BREAK_LOSS))
+	alliance.add_child(_break)
 	# 포로 처분 (PrisonerFate): 풀어 주기·편입·처형
-	buttons.add_child(_button("그냥 풀어 주기 (신의 +%d)" % int(GameConfig.PRISONER_RELEASE_TRUST), func() -> void: _act(PrisonerFate.release(game.world, _me(), _picked_realm))))
-	buttons.add_child(_button("우리 병사로 편입", func() -> void: _act(PrisonerFate.enlist(game.world, _me(), _picked_realm))))
-	buttons.add_child(_button("처형 (신의 -%d, 원한)" % int(GameConfig.PRISONER_EXECUTE_TRUST), func() -> void: _act(PrisonerFate.execute(game.world, _me(), _picked_realm))))
+	_their_buttons = _flow()
+	_their_buttons.add_child(_button("몸값 받기", func() -> void: _act(Prisoners.ransom_out(game.world, _me(), _picked_realm)), "식량을 받고 풀어 줍니다"))
+	_their_buttons.add_child(_button("그냥 풀어 주기", func() -> void: _act(PrisonerFate.release(game.world, _me(), _picked_realm)), "신의 +%d" % int(GameConfig.PRISONER_RELEASE_TRUST)))
+	_their_buttons.add_child(_button("우리 병사로", func() -> void: _act(PrisonerFate.enlist(game.world, _me(), _picked_realm)), "붙잡힌 도시의 병사로 편입합니다"))
+	_their_buttons.add_child(_button("처형", func() -> void: _act(PrisonerFate.execute(game.world, _me(), _picked_realm)), "신의 -%d, 그 세력의 원한을 삽니다" % int(GameConfig.PRISONER_EXECUTE_TRUST)))
+	_our_buttons = _flow()
+	_our_buttons.add_child(_button("몸값 내고 데려오기", func() -> void: _act(Prisoners.ransom_in(game.world, _me(), _picked_realm))))
+	_our_buttons.add_child(_button("포로 맞교환", func() -> void: _act(Prisoners.swap(game.world, _me(), _picked_realm))))
 
 	result_label = Label.new()
 	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result_label.add_theme_color_override("font_color", Color(1, 0.9, 0.6))
-	add_child(result_label)
-	table_label = RichTextLabel.new()
-	table_label.bbcode_enabled = true
-	table_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(table_label)
+	result_label.add_theme_color_override("font_color", UiTheme.RED)
+	_padded(result_label, 0)
+	table = InfoSheet.new()
+	table.link_clicked.connect(func(key: String) -> void:
+		_picked_realm = int(key)
+		refresh())
+	add_child(table.scrolled())
+
+
+## 정보창 여백에 맞춰 넣기
+func _padded(c: Control, top: int) -> void:
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", int(InfoSheet.PAD))
+	m.add_theme_constant_override("margin_right", int(InfoSheet.PAD))
+	m.add_theme_constant_override("margin_top", top)
+	add_child(m)
+	m.add_child(c)
+
+
+func _flow() -> HFlowContainer:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 6)
+	f.add_theme_constant_override("v_separation", 6)
+	_padded(f, 0)
+	return f
 
 
 ## 지도에서 다른 세력 도시를 골랐을 때: 그 세력을 상대로 고름
@@ -79,46 +98,56 @@ func refresh() -> void:
 		if r.id != me:
 			target_pick.add_item(r.name, r.id)
 	target_pick.select(target_pick.get_item_index(_picked_realm))
-	info_label.text = _info_text(world, me, _picked_realm)
-	table_label.text = _table_text(world, me)
+	info.set_blocks(_info(world, me, _picked_realm))
+	table.set_blocks(_relations(world, me))
+	var allied := world.diplomacy.allied(me, _picked_realm)
+	_ally.visible = not allied
+	_break.visible = allied
+	_their_buttons.get_parent().visible = not Prisoners.held(world, me, _picked_realm).is_empty()
+	_our_buttons.get_parent().visible = not Prisoners.held(world, _picked_realm, me).is_empty()
+	result_label.get_parent().visible = result_label.text != ""
 
 
-func _info_text(world: World, me: int, other: int) -> String:
-	var d := world.diplomacy
-	var pairs := [
-		["내 신의", "%d / 100" % int(world.realms[me].trust)],
-		["관계", _relation(world, me, other)],
+func _info(world: World, me: int, other: int) -> Array:
+	var rel := _relation(world, me, other)
+	var out := [
+		_S.row("관계", rel[0], rel[2], {"tone": rel[1]}),
+		_S.row("내 신의", "%d / 100" % int(world.realms[me].trust), "", {"tip": "배신하면 -%d, 동맹을 끝까지 지키면 +%d" % [
+			int(GameConfig.TRUST_BETRAYAL_LOSS), int(GameConfig.TRUST_KEPT_BONUS)]}),
 	]
-	if not d.allied(me, other):
-		pairs.append(["동맹 제안", str(AiDiplomacy.ally_offer(world, me, other).text)])
+	if not world.diplomacy.allied(me, other):
+		out.append(_S.note("동맹을 제안하면: %s" % AiDiplomacy.ally_offer(world, me, other).text))
 	var theirs := Prisoners.held(world, me, other)
+	if not theirs.is_empty():
+		out.append(_S.row("우리가 잡은 포로", "%d명" % theirs.size(), "몸값으로 식량 약 %s" % _S.comma(int(Prisoners.value(theirs) * GameConfig.RANSOM_SHARE))))
 	var mine := Prisoners.held(world, other, me)
-	pairs.append(["우리가 잡은 포로", "%d명 %s" % [theirs.size(), _S.dim("(몸값 약 식량 %d)" % int(Prisoners.value(theirs) * GameConfig.RANSOM_SHARE))]])
-	pairs.append(["잡혀 간 우리 사람", "%d명 %s" % [mine.size(), _S.dim("(데려오기 식량 %d)" % int(Prisoners.ransom_in_price(world, me, other)))]])
-	return _S.kv(pairs, 1) + _S.dim("신의: 배신하면 -%d, 동맹을 끝까지 지키면 +%d" % [
-		int(GameConfig.TRUST_BETRAYAL_LOSS), int(GameConfig.TRUST_KEPT_BONUS)])
+	if not mine.is_empty():
+		out.append(_S.row("잡혀 간 우리 사람", "%d명" % mine.size(), "데려오는 데 식량 %s" % _S.comma(int(Prisoners.ransom_in_price(world, me, other)))))
+	return out
 
 
-func _relation(world: World, me: int, other: int) -> String:
+## [관계, 색, 설명]
+func _relation(world: World, me: int, other: int) -> Array:
 	var d := world.diplomacy
 	if d.allied(me, other):
-		return "[color=%s]동맹[/color] (%d일 남음)" % [_S.GOOD, Alliances.days_left(world, me, other)]
+		return ["동맹", "good", "%d일 남음" % Alliances.days_left(world, me, other)]
 	if d.has_grudge(other, me):
-		return "[color=#ff7777]원한[/color] (배신당함, 동맹·거래 거절)"
+		return ["원한", "bad", "우리에게 배신당해 동맹과 거래를 거절합니다"]
 	if AiDiplomacy.at_war(world, me, other):
-		return "[color=orange]교전 중[/color]"
-	return "없음"
+		return ["교전 중", "warn", ""]
+	return ["없음", "dim", ""]
 
 
-## 모든 세력과의 관계 한눈에
-func _table_text(world: World, me: int) -> String:
+## 모든 세력과의 관계 한눈에 (줄을 누르면 그 세력을 상대로)
+func _relations(world: World, me: int) -> Array:
 	var rows := []
 	for r in world.realms:
 		if r.id == me:
 			continue
-		rows.append(["[color=%s]■[/color] %s" % [_S.hex(r.color), r.name], _relation(world, me, r.id), int(r.trust),
-			"%d / %d" % [Prisoners.held(world, me, r.id).size(), Prisoners.held(world, r.id, me).size()]])
-	return _S.section("세력별 관계", true) + _S.table(["세력", "관계", "신의", "포로 (우리가 / 그들이)"], rows)
+		var rel := _relation(world, me, r.id)
+		rows.append(_S.line([r.name, [rel[0], rel[1]], int(r.trust), Prisoners.held(world, me, r.id).size(),
+			Prisoners.held(world, r.id, me).size()], {"chip": r.color, "link": str(r.id), "on": r.id == _picked_realm}))
+	return [_S.section("세력별 관계", false, "누르면 상대로 고름"), _S.table(["세력", "관계", "신의", "잡은 포로", "잡혀 감"], rows)]
 
 
 func _on_break() -> void:
@@ -138,9 +167,10 @@ func _me() -> int:
 	return game.world.player_realm
 
 
-func _button(text: String, on_pressed: Callable) -> Button:
+func _button(text: String, on_pressed: Callable, tip := "") -> Button:
 	var b := Button.new()
 	b.text = text
+	b.tooltip_text = tip
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(on_pressed)
 	return b

@@ -14,6 +14,7 @@ var _boxes := {}
 
 ## 후보 목록 칸의 높이 (후보가 많으면 스크롤)
 const LIST_HEIGHT := 230
+const ROW_HEIGHT := 29
 const COLUMN_WIDTH := 430
 ## 과거 창 전체 높이 (넘치면 스크롤)
 const WINDOW_HEIGHT := 620
@@ -42,7 +43,8 @@ func rebuild() -> void:
 	# 자동 선발: 켜 두면 다음 과거부터 시험관이 석차순으로 뽑고 이 창이 뜨지 않음
 	var auto := CheckBox.new()
 	auto.focus_mode = Control.FOCUS_NONE
-	auto.text = "자동 선발 (다음 과거부터 시험관이 석차순으로 뽑고 이 창을 띄우지 않음. [과거] 버튼으로 언제든 끌 수 있음)"
+	auto.text = "다음부터 시험관이 석차순으로 뽑기"
+	auto.tooltip_text = "켜 두면 이 창이 뜨지 않습니다. [과거] 버튼으로 언제든 끌 수 있습니다"
 	auto.button_pressed = world.realms[world.player_realm].auto_exam
 	auto.toggled.connect(func(on: bool) -> void: game.world.realms[game.world.player_realm].auto_exam = on)
 	add_child(auto)
@@ -59,13 +61,17 @@ func rebuild() -> void:
 
 
 func _add_city(city: CityData) -> void:
+	add_child(HSeparator.new())
 	var e := city.exam_pending
 	var title := Label.new()
-	title.text = "%s %d년 과거 — 문과 정원 %d명, 무과 정원 %d명 (%d일 안에 안 고르면 시험관이 석차순으로 뽑음)" % [
-		city.name, int(e.year), int(e.civil_seats), int(e.military_seats),
-		maxi(GameConfig.EXAM_DECIDE_DAYS - (game.world.today - int(e.day)), 0)]
-	title.add_theme_font_size_override("font_size", 16)
+	title.text = "%s %d년 과거" % [city.name, int(e.year)]
+	title.add_theme_font_size_override("font_size", UiTheme.FONT_SECTION)
+	title.add_theme_font_override("font", UiTheme.serif())
 	add_child(title)
+	var left := Label.new()
+	left.text = "%d일 안에 고르지 않으면 시험관이 석차순으로 뽑습니다" % maxi(GameConfig.EXAM_DECIDE_DAYS - (game.world.today - int(e.day)), 0)
+	left.add_theme_color_override("font_color", UiTheme.INK_DIM)
+	add_child(left)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	add_child(row)
@@ -75,9 +81,10 @@ func _add_city(city: CityData) -> void:
 		col.custom_minimum_size.x = COLUMN_WIDTH
 		row.add_child(col)
 		var count := Label.new()
+		count.add_theme_font_override("font", UiTheme.strong())
 		col.add_child(count)
 		var scroll := ScrollContainer.new()
-		scroll.custom_minimum_size = Vector2(COLUMN_WIDTH, LIST_HEIGHT)
+		scroll.custom_minimum_size = Vector2(COLUMN_WIDTH, mini(LIST_HEIGHT, ROW_HEIGHT * maxi(e.civil.size(), e.military.size())))
 		col.add_child(scroll)
 		var list := VBoxContainer.new()
 		scroll.add_child(list)
@@ -99,12 +106,13 @@ func _add_city(city: CityData) -> void:
 	var buttons := HBoxContainer.new()
 	add_child(buttons)
 	var confirm := Button.new()
-	confirm.text = "%s 급제 확정 (고른 사람)" % city.name
+	confirm.text = "%s 급제 확정" % city.name
+	UiTheme.make_primary(confirm)
 	confirm.focus_mode = Control.FOCUS_NONE
 	confirm.pressed.connect(func() -> void: _confirm(city.id))
 	buttons.add_child(confirm)
 	var auto_now := Button.new()
-	auto_now.text = "이번엔 시험관에게 맡김 (석차순)"
+	auto_now.text = "이번엔 시험관에게 맡기기"
 	auto_now.focus_mode = Control.FOCUS_NONE
 	auto_now.pressed.connect(func() -> void:
 		Talent.auto_confirm(game.world, game.world.cities[city.id])
@@ -148,8 +156,8 @@ func _chosen(city_id: int, kind: String) -> Array:
 func _update_counts(city_id: int) -> void:
 	var e := game.world.cities[city_id].exam_pending
 	var entry: Dictionary = _boxes[city_id]
-	entry.civil_count.text = "문과: %d / %d명 선택" % [_chosen(city_id, "civil").size(), int(e.civil_seats)]
-	entry.military_count.text = "무과: %d / %d명 선택" % [_chosen(city_id, "military").size(), int(e.military_seats)]
+	entry.civil_count.text = "문과 %d / %d명" % [_chosen(city_id, "civil").size(), int(e.civil_seats)]
+	entry.military_count.text = "무과 %d / %d명" % [_chosen(city_id, "military").size(), int(e.military_seats)]
 
 
 func _confirm(city_id: int) -> void:

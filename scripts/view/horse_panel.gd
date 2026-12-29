@@ -16,25 +16,25 @@ const HORSE_BUY_STEP := 10
 func setup(p_game: GameLoop) -> void:
 	game = p_game
 	columns = 6
-	add_theme_constant_override("h_separation", 16)
-	add_theme_constant_override("v_separation", 6)
+	add_theme_constant_override("h_separation", 36)
+	add_theme_constant_override("v_separation", 8)
 
 
 func rebuild() -> void:
 	for child in get_children():
 		child.queue_free()
 	_rows.clear()
-	for h in ["말", "가진 말", "하루 먹이 (식량)", "이번 달 살 수 있음", "말 사기", "배 (강가 성)"]:
-		add_child(_label(h, 16))
+	for h in ["성", "말", "하루 먹이", "이번 달에 더 살 수 있는 말", "말 사기", "배 만들기"]:
+		add_child(_header(h))
 	for city_id in Realms.cities_of(game.world, game.world.player_realm):
 		var city := game.world.cities[city_id]
 		# 딸린 현은 집결지 줄에 합침. 나루터가 있는 강가 현만 배를 만들 수 있게 따로 보임 (2026-12-23)
 		if Commandery.base(game.world, city_id) != city_id and Boats.monthly_limit(city) <= 0:
 			continue
-		add_child(_label(Commandery.label(game.world, city_id) if Commandery.base(game.world, city_id) == city_id else "  " + city.name, 16))
+		add_child(_label(Commandery.label(game.world, city_id) if Commandery.base(game.world, city_id) == city_id else "    " + city.name, UiTheme.FONT_BASE))
 		var labels := []
 		for i in 3:
-			var l := _label("", 14)
+			var l := _label("", UiTheme.FONT_BASE)
 			add_child(l)
 			labels.append(l)
 		var buy := Button.new()
@@ -69,16 +69,17 @@ func refresh() -> void:
 				horses += world.cities[c].horses
 		row[0].text = "%d필%s" % [horses, " (산지)" if city.horse_land else ""]
 		row[1].text = "%d" % int(city.horses * GameConfig.HORSE_FOOD_PER_DAY)
-		row[2].text = "%d필 (한 필 식량 %d, 산지의 %.1f배)" % [maxi(GameConfig.HORSE_BUY_PER_MONTH - city.horses_bought, 0), int(Horses.price(city)), city.horse_price_mult]
+		row[2].text = "%d필" % maxi(GameConfig.HORSE_BUY_PER_MONTH - city.horses_bought, 0)
 		var buy: Button = row[3]
-		buy.text = "%d필 (식량 %d)" % [HORSE_BUY_STEP, int(HORSE_BUY_STEP * Horses.price(city))]
+		buy.text = "%d필 사기 · 식량 %s" % [HORSE_BUY_STEP, ReportStyle.comma(int(HORSE_BUY_STEP * Horses.price(city)))]
+		buy.tooltip_text = "한 필에 식량 %s, 말 산지의 %.1f배 값" % [ReportStyle.comma(int(Horses.price(city))), city.horse_price_mult]
 		buy.disabled = Horses.can_buy(city) < HORSE_BUY_STEP
 		var boat: Button = row[4]
 		if Boats.monthly_limit(city) <= 0:
-			boat.text = "배 %d척 (나루터 없음)" % city.boats
+			boat.text = "나루터 없음"
 			boat.disabled = true
 		else:
-			boat.text = "배 %d척 · 1척 만들기 (식량 %d)" % [city.boats, int(GameConfig.BOAT_FOOD_COST)]
+			boat.text = "1척 만들기 · 식량 %s (지금 %d척)" % [ReportStyle.comma(int(GameConfig.BOAT_FOOD_COST)), city.boats]
 			boat.disabled = Boats.can_build(city) < 1
 
 
@@ -86,4 +87,10 @@ func _label(text: String, font_size: int) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", font_size)
+	return l
+
+
+func _header(text: String) -> Label:
+	var l := _label(text, 15)
+	l.add_theme_color_override("font_color", UiTheme.INK_DIM)
 	return l

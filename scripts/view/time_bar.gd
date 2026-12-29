@@ -6,7 +6,7 @@ extends HBoxContainer
 ##   스페이스바 = 일시정지 / 다시 흐르기
 ##   1, 2, 3   = 1배속, 2배속, 4배속
 ##
-## 건설 모드라 멈췄을 때 [▶ 다시 흐르기]·스페이스바를 누르면 건설 모드를 끝내 달라고 알림 (build_mode_exit_requested)
+## 건설 모드라 멈췄을 때 [계속]·스페이스바를 누르면 건설 모드를 끝내 달라고 알림 (build_mode_exit_requested)
 ## 버튼은 키보드 초점(focus)을 받지 않게 해 두었습니다.
 ## 그렇지 않으면 스페이스바가 "버튼 누르기"로 먹혀 버립니다.
 
@@ -25,22 +25,30 @@ var battle_mode := false
 ## 시간 관리자를 연결하고 버튼들을 만듭니다. 처음 한 번만 부릅니다.
 func setup(p_time: TimeManager) -> void:
 	time = p_time
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 6)
 
 	date_label = Label.new()
-	date_label.add_theme_font_size_override("font_size", 22)
-	date_label.custom_minimum_size.x = 230
+	date_label.add_theme_font_size_override("font_size", 25)
+	date_label.add_theme_font_override("font", UiTheme.serif())
+	date_label.custom_minimum_size.x = 196
+	var lower := StyleBoxEmpty.new()  # 명조 글꼴은 위로 붙어 보여 조금 내림
+	lower.content_margin_top = 6
+	date_label.add_theme_stylebox_override("normal", lower)
 	add_child(date_label)
 
 	pause_button = _make_button("", _on_pause_pressed)
-	pause_button.custom_minimum_size.x = 110
+	pause_button.custom_minimum_size.x = 104
 
 	for s in GameConfig.SPEED_LEVELS:
-		var b := _make_button("%d배속" % s, _on_speed_pressed.bind(s))
+		var b := _make_button("%d배" % s, _on_speed_pressed.bind(s))
 		b.toggle_mode = true
 		speed_buttons.append(b)
 
 	status_label = Label.new()
+	status_label.add_theme_color_override("font_color", UiTheme.LACQUER_DIM)
+	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	status_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(status_label)
 
 	time.state_changed.connect(refresh_controls)
@@ -63,17 +71,19 @@ func set_date_text(text: String) -> void:
 
 ## 버튼 모양과 상태 글자를 현재 시간 상태에 맞춥니다.
 func refresh_controls() -> void:
-	pause_button.text = "▶ 다시 흐르기" if time.is_paused() else "⏸ 일시정지"
+	pause_button.text = "계속" if time.is_paused() else "멈춤"
+	pause_button.tooltip_text = "스페이스바"
 	for i in speed_buttons.size():
 		speed_buttons[i].button_pressed = GameConfig.SPEED_LEVELS[i] == time.speed
 	if not time.is_paused():
-		status_label.text = "⚔ 내 전투 중: 온 세상이 전투 속도로 느려짐" if battle_mode else "진행 중 (스페이스바: 일시정지)"
+		status_label.text = "내 전투 중이라 천천히 흐름" if battle_mode else ""
 	elif time.is_manually_paused():
-		status_label.text = "일시정지됨 (스페이스바: 다시 흐르기)"
+		status_label.text = "멈춰 있음"
 	elif time.has_pause_reason(BuildPalette.PAUSE_REASON):
-		status_label.text = "건설 모드라 멈춤 (Esc·스페이스바·▶ 다시 흐르기로 해제)"
+		status_label.text = "건설 중이라 멈춤 (Esc)"
 	else:
-		status_label.text = "창이 열려 있어 일시정지됨 (창을 닫으면 다시 흐름)"
+		status_label.text = "창이 열려 있어 멈춤"
+	status_label.tooltip_text = status_label.text
 
 
 ## 전투 속도 표시를 켜고 끔 (바뀔 때만 글자를 다시 씀)

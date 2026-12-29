@@ -58,7 +58,6 @@ func _init() -> void:
 	_overlay.layer = _ground
 	_stage.add_child(_overlay)
 
-	_hint.text = "   휠: 확대·축소   끌기: 이동 (건설 중엔 오른쪽 버튼)   끝까지 축소: 전국 지도   "
 	add_bar_button("평면 보기", func() -> void: flat_requested.emit(_city_id))
 	# 아래쪽: 공사 현황 + 건설 도구 모음
 	_status = Label.new()
@@ -116,7 +115,7 @@ func show_build_message(message: String) -> void:
 
 func _update_title() -> void:
 	var city := _world.cities[_city_id]
-	_title.text = "%s (%s)   %s" % [city.name, Realms.realm_name(_world, city.realm), _world.date_text()]
+	_title.text = "%s · %s" % [city.name, Realms.realm_name(_world, city.realm)]
 
 
 func _update_status() -> void:

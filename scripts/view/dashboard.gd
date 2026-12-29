@@ -1,7 +1,7 @@
 extends Control
 ## 게임의 바탕 화면 (View). Phase 4-② 부터 화면이 하나입니다.
 ##
-##   ┌ 시간 막대 + [내정] [출정] [다시 생성] ──────────────┐
+##   ┌ 날짜·속도 | 내 세력 숫자 | [내정] [태수] [출정] [과거] [메뉴] ┐
 ##   │ 지도 자리 (MapStage)                 │ 옆 패널      │
 ##   │  멀리 = 전국 지도 (WorldView)        │ (SidePanel)  │
 ##   │  확대 = 입체 성 화면 (IsoCityView)   │              │
@@ -16,7 +16,9 @@ var world_seed := 190
 var game: GameLoop
 var world: World
 var time_bar: TimeBar
-var info_label: Label
+## 위쪽 막대의 내 세력 숫자 (인구·병사·군량)
+var realm_label: Label
+var menu_button: MenuButton
 ## 지도 자리: 전국 지도와 입체 성 화면 (2026-12-27: 입체가 도시의 기본 화면)
 var stage: MapStage
 var world_view: WorldView
@@ -37,8 +39,6 @@ var _exam_shown_day := -1
 var selected_city := 0
 ## 마지막으로 통계를 다시 그린 뒤 흐른 실제 시간(초)
 var _since_refresh := 0.0
-## 마지막 세계 생성에 걸린 시간(초)
-var _generation_seconds := 0.0
 ## 다시 그려야 할 변화가 있는지
 var _needs_refresh := false
 
@@ -59,31 +59,48 @@ func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 6)
+	root.add_theme_constant_override("separation", 0)
 	add_child(root)
 
+	var bar := MarginContainer.new()
+	for side in ["left", "right"]:
+		bar.add_theme_constant_override("margin_" + side, 16)
+	for side in ["top", "bottom"]:
+		bar.add_theme_constant_override("margin_" + side, 8)
+	root.add_child(bar)
 	var top := HBoxContainer.new()
-	root.add_child(top)
+	top.add_theme_constant_override("separation", 6)
+	bar.add_child(top)
 	time_bar = TimeBar.new()
 	time_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(time_bar)
 	time_bar.setup(game.time)
-	top.add_child(_make_button("내정 (창 열면 일시정지)", _on_admin_pressed))
+	side_panel = SidePanel.new()
+	side_panel.setup(game)
+	top.add_child(side_panel.player_pick)
+	realm_label = Label.new()
+	realm_label.add_theme_font_override("font", UiTheme.strong())
+	realm_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	realm_label.tooltip_text = "내 세력 모두를 더한 숫자"
+	top.add_child(realm_label)
+	top.add_child(VSeparator.new())
+	top.add_child(_make_button("내정", _on_admin_pressed))
 	top.add_child(_make_button("태수", func() -> void: governor_window.toggle_window()))
 	top.add_child(_make_button("출정", _on_expedition_pressed))
 	top.add_child(_make_button("과거", _on_exam_pressed))
-	top.add_child(_make_button("다시 생성", _on_regenerate_pressed))
-
-	info_label = Label.new()
-	root.add_child(info_label)
+	menu_button = MenuButton.new()
+	menu_button.text = "메뉴"
+	menu_button.flat = false
+	menu_button.get_popup().id_pressed.connect(func(_id: int) -> void: _on_regenerate_pressed())
+	top.add_child(menu_button)
 
 	var main := HBoxContainer.new()
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main.add_theme_constant_override("separation", 0)
 	root.add_child(main)
 
 	stage = MapStage.new()
 	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stage.size_flags_stretch_ratio = 2.4
 	main.add_child(stage)
 	stage.setup(game)
 	world_view = stage.world_view
@@ -92,10 +109,7 @@ func _build_ui() -> void:
 	world_view.point_picked.connect(func(p: Vector2) -> void: side_panel.war_panel.send_scout(p))
 	time_bar.build_mode_exit_requested.connect(func() -> void: stage.drop_tools())
 
-	side_panel = SidePanel.new()
-	side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main.add_child(side_panel)
-	side_panel.setup(game)
 	side_panel.city_link_clicked.connect(func(c: int) -> void:
 		select_city(c)
 		stage.go_to_city(c))
@@ -109,16 +123,18 @@ func _build_ui() -> void:
 	admin_window = PausingWindow.new()
 	add_child(admin_window)
 	admin_window.setup(game.time, "내정")
-	admin_window.add_text("내 세력 도시마다 성인 중 병사·문관 비율을 정합니다. 나머지는 백성입니다. 백성은 농사짓고, 휴농기(10~2월)엔 노역에 나갑니다. 노역은 방어건물 공사에 먼저 쓰고, 남으면 성벽을 관리합니다. 공사 중이거나 노역이 모자라면 성벽이 서서히 낡습니다(성문은 거의 안 낡음). [식량으로 관리]를 켜면 모자란 만큼 일꾼을 사서 군주 식량으로 품삯을 줍니다. 성벽 칸의 괄호 = 어제 관리된 비율.\n세율: 백성이 거둔 식량 중 성 비축(군주 식량)으로 걷는 몫입니다. 병사·문관의 식량과 봉록, 출정·말·배·성벽 값도 모두 군주 식량으로 냅니다. 괄호의 [먹고살] 세율보다 높으면 백성이 덜 먹어 치안·생산이 떨어지고 떠나며, 낮추면 출산이 늘고 유민이 몰려오며 백성 곡식(치안)이 쌓여 학당이 잘 생깁니다. [징발]은 백성 곡식을 군주 비축으로 가져오고 [풀기]는 비축을 백성에게 풉니다. [유민 받기]를 끄면 유민이 오지 않습니다.\n쌓인 곡식 쓰기: [구휼]을 켜면 군주 식량으로 유민을 먹이고 정착할 밑천을 주어, 소문을 듣고 먼 곳의 유민도 찾아옵니다. [병사 녹봉]을 올리면 유민과 장부에 없는 백성도 병사로 지원하지만 날마다 군주 식량이 더 나갑니다.\n바뀐 사람은 %d일 동안 적응 기간이라 효율이 절반입니다. 이 창이 열려 있는 동안 시간이 멈춥니다." % GameConfig.ROLE_ADAPT_DAYS)
+	admin_window.add_text("성인 가운데 병사와 문관의 비율을 정하면 나머지는 백성입니다. 새로 뽑힌 사람은 %d일 동안 서툴러 절반만 일합니다. 녹봉을 올리면 유민과 장부에 없는 백성도 병사로 지원하지만 날마다 군주 식량이 더 나갑니다." % GameConfig.ROLE_ADAPT_DAYS, "병사와 문관")
+	admin_window.add_text("세율은 백성이 거둔 식량 중 군주 비축으로 걷는 몫입니다. 병사의 밥, 봉록, 출정, 말, 배, 성벽 값이 모두 여기서 나갑니다. '먹고살 세율'보다 높이면 백성이 굶고 떠나며, 낮추면 아이가 늘고 유민이 모이고 백성 곡식(치안)이 쌓입니다. 구휼을 켜면 군주 식량으로 유민을 먹여 먼 곳의 유민도 찾아옵니다.", "세금과 백성")
+	admin_window.add_text("백성은 휴농기(10~2월)에 노역을 나와 공사를 먼저 하고, 남는 힘으로 성벽을 돌봅니다. 모자라면 성벽이 낡습니다. '식량으로 관리'를 켜면 모자란 만큼 일꾼을 삽니다.", "성벽")
+	admin_window.add_text("말은 기병에 쓰며 시장에서 삽니다. 산지(장안·북평)는 한 필에 식량 %d이고 멀수록 비쌉니다(최대 %.0f배, 한 달 %d필까지). 하루 식량 %.0f을 먹고 해마다 조금씩 늙어 빠집니다. 배는 나루터가 있는 강가 성에서 한 척에 식량 %s으로 만들고(나루터 한 칸에 한 달 %d척), 수레보다 훨씬 많이 나릅니다." % [
+		int(GameConfig.HORSE_FOOD_COST), GameConfig.HORSE_PRICE_MAX_MULT, GameConfig.HORSE_BUY_PER_MONTH, GameConfig.HORSE_FOOD_PER_DAY,
+		ReportStyle.comma(int(GameConfig.BOAT_FOOD_COST)), GameConfig.BOATS_PER_DOCK_PER_MONTH], "말과 배")
 	admin_panel = AdminPanel.new()
 	admin_panel.setup(game)
 	admin_window.body.add_child(admin_panel)
-	admin_window.add_text("\n말: 기병에 씁니다. 군주의 말은 새끼를 치지 않고 시장에서 사며, 산 말은 바로 그 성에 들어옵니다. 말 산지(장안·북평)는 한 필 식량 %d이고 산지에서 멀수록 비쌉니다 (최대 %.0f배, 한 달 %d필까지). 말은 하루 식량 %.0f을 먹고, 해마다 조금씩 늙어 빠집니다. 북쪽 성에서는 땅 없는 백성이 목축지에서 가축을 쳐 백성 곡식을 얻습니다.\n배: 강가 성(나루터)만 한 척에 식량 %d으로 만듭니다 (나루터 한 칸당 한 달 %d척). 물길 수송이 수레보다 훨씬 많이 빠르게 나릅니다." % [
-		int(GameConfig.HORSE_FOOD_COST), GameConfig.HORSE_PRICE_MAX_MULT, GameConfig.HORSE_BUY_PER_MONTH, GameConfig.HORSE_FOOD_PER_DAY,
-		int(GameConfig.BOAT_FOOD_COST), GameConfig.BOATS_PER_DOCK_PER_MONTH])
 	horse_panel = HorsePanel.new()
 	horse_panel.setup(game)
-	admin_window.body.add_child(horse_panel)
+	admin_panel.add_page("말과 배", horse_panel)
 
 	# 출정 창 (Phase 4-③: 군대가 길을 따라 실시간으로 행군)
 	expedition_window = PausingWindow.new()
@@ -137,7 +153,7 @@ func _build_ui() -> void:
 	exam_window = PausingWindow.new()
 	add_child(exam_window)
 	exam_window.setup(game.time, "과거 급제자 선발")
-	exam_window.add_text("시험 석차 순으로 정원의 %d배수를 후보로 올렸습니다. 석차와 나이·출신지·아버지를 보고 급제자를 고르세요 (능력치는 급제 뒤 인재 탭에서 보입니다). 문과 급제자는 문관, 무과 급제자는 백부장이 됩니다. %d일 안에 고르지 않으면 시험관이 석차순으로 뽑습니다." % [
+	exam_window.add_text("시험 석차 순으로 정원의 %d배수를 후보로 올렸습니다. 석차와 나이, 출신지, 아버지를 보고 급제자를 고르세요. 능력치는 급제 뒤 인재 탭에서 보입니다. 문과 급제자는 문관, 무과 급제자는 백부장이 됩니다. %d일 안에 고르지 않으면 시험관이 석차순으로 뽑습니다." % [
 		GameConfig.EXAM_SHORTLIST_FACTOR, GameConfig.EXAM_DECIDE_DAYS])
 	exam_panel = ExamPanel.new()
 	exam_panel.setup(game)
@@ -163,9 +179,7 @@ func _make_button(text: String, on_pressed: Callable) -> Button:
 
 func _generate_world() -> void:
 	var cover := await LoadingCover.show_over(self, game)  # 오래 걸리므로 먼저 "만드는 중" 화면을 그림
-	var started := Time.get_ticks_msec()
 	game.new_world(world_seed)
-	_generation_seconds = (Time.get_ticks_msec() - started) / 1000.0
 	cover.finish()
 	_refresh_all()
 
@@ -179,6 +193,7 @@ func _on_world_created() -> void:
 	expedition_panel.rebuild()
 	stage.show_world(world)
 	side_panel.rebuild()
+	_rebuild_menu()
 	select_city(selected_city)
 
 
@@ -262,18 +277,31 @@ func _on_player_realm_changed() -> void:
 	world_view.queue_redraw()
 
 
+## [메뉴]: 다시 만들기 + 조작법 (전에는 화면 위에 늘 떠 있던 긴 안내 줄)
+func _rebuild_menu() -> void:
+	var popup := menu_button.get_popup()
+	popup.clear()
+	popup.add_item("새 천하 만들기")
+	popup.add_separator("조작법")
+	for line in ["스페이스바: 멈춤 / 계속", "1 · 2 · 3: 빠르기", "휠: 확대 / 축소", "오른쪽 버튼 끌기: 지도 옮기기",
+			"성 두 번 누르기: 성 안 보기", "Esc: 전국 지도로"]:
+		popup.add_item(line)
+		popup.set_item_disabled(popup.item_count - 1, true)
+	popup.add_separator("이번 천하: %d번 · %s명" % [world_seed, ReportStyle.comma(world.store.alive_count)])
+
+
 func _on_regenerate_pressed() -> void:
 	world_seed += 1
 	_generate_world()
 
 
-## 정보줄·옆 패널·건설 현황을 최신 데이터로 다시 씀
+## 위쪽 막대·옆 패널·건설 현황을 최신 데이터로 다시 씀
 func _refresh_all() -> void:
 	_needs_refresh = false
 	_since_refresh = 0.0
 	time_bar.set_date_text(world.date_text())
-	info_label.text = "총 인구 %s명   |   생성 시간 %.1f초   |   seed %d   |   키보드: 스페이스바 일시정지, 1·2·3 배속   |   지도: 휠 확대/축소, 오른쪽 버튼 끌기 이동, 성 위에서 확대하거나 두 번 클릭 = 입체 성 화면" % [
-		CityReport.comma(world.store.alive_count), _generation_seconds, world_seed]
+	var mine := Realms.totals(world, world.player_realm)
+	realm_label.text = " 인구 %s   병사 %s   군량 %s  " % [ReportStyle.short(mine.population), ReportStyle.comma(mine.soldiers), ReportStyle.short(mine.food)]
 	side_panel.refresh()
 	world_view.queue_redraw()
 	stage.update_build_label()

@@ -1,15 +1,16 @@
 class_name SidePanel
-extends VBoxContainer
-## 하나로 이어진 지도 오른쪽의 정보 패널입니다. (Phase 4-②)
+extends PanelContainer
+## 하나로 이어진 지도 오른쪽의 정보창입니다. (Phase 4-②, 새 디자인 2026-12-29)
 ##
-## 위: [내 세력] 고르기, 고른 도시 짧은 요약, [이 도시로] [전국 보기] 버튼
-## 아래 탭: 도시 현황(자세한 인구 통계) / 세력(같은 세력 도시·세력 합계 표) / 인재 / 전쟁(WarPanel) / 외교(DiplomacyPanel)
-## 글자는 CityReport·RealmReport 가 만들고 (모양은 ReportStyle), 이 패널은 보여 주기만 합니다.
-## 무거운 통계(도시 현황, 인재)는 그 탭이 열려 있을 때만 계산합니다.
+## 위: 고른 도시 요약 (이름·세력, 큰 숫자 넷, 경고) 과 [성 안 보기]·[전국 지도] 버튼
+## 아래 탭: 도시(다스림·군사·곡식·인구) / 세력(거느린 성·세력 비교) / 인재 / 전쟁(WarPanel) / 외교(DiplomacyPanel)
+## 내용 조각은 CityReport·RealmReport 가 만들고 InfoSheet 가 그립니다. 이 창은 보여 주기만 합니다.
+## 내 세력 고르기(player_pick)는 여기서 만들지만 Dashboard 가 위쪽 막대에 놓습니다.
+## 무거운 통계(도시, 인재)는 그 탭이 열려 있을 때만 계산합니다.
 
-## 글자 속 도시 이름을 눌렀을 때
+## 도시 이름을 눌렀을 때
 signal city_link_clicked(city_id: int)
-## [이 도시로] / [전국 보기]
+## [성 안 보기] / [전국 지도]
 signal fly_requested(city_id: int)
 signal fit_requested
 ## 전쟁 탭에서 전투·군대를 눌렀을 때 (지도 좌표)
@@ -19,13 +20,16 @@ signal player_realm_changed
 
 enum Tab { CITY, REALM, TALENT, WAR, DIPLOMACY }
 
+## 정보창 너비 (픽셀). 표의 숫자 칸이 붙지 않을 만큼
+const WIDTH := 500
+
 var game: GameLoop
 var player_pick: OptionButton
-var brief_label: RichTextLabel
+var brief: InfoSheet
 var tabs: TabContainer
-var city_label: RichTextLabel
-var realm_label: RichTextLabel
-var talent_label: RichTextLabel
+var city_sheet: InfoSheet
+var realm_sheet: InfoSheet
+var talent_sheet: InfoSheet
 var war_panel: WarPanel
 var diplomacy_panel: DiplomacyPanel
 var selected_city := 0
@@ -33,44 +37,36 @@ var selected_city := 0
 
 func setup(p_game: GameLoop) -> void:
 	game = p_game
-	add_theme_constant_override("separation", 6)
-
-	var pick_row := HBoxContainer.new()
-	add_child(pick_row)
-	var pick_label := Label.new()
-	pick_label.text = "내 세력"
-	pick_row.add_child(pick_label)
+	theme = UiTheme.paper()
+	custom_minimum_size.x = WIDTH
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	add_child(box)
 	player_pick = OptionButton.new()
 	player_pick.focus_mode = Control.FOCUS_NONE
-	player_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	player_pick.tooltip_text = "내가 다스릴 세력"
 	player_pick.item_selected.connect(_on_player_picked)
-	pick_row.add_child(player_pick)
 
-	brief_label = _text_label()
-	brief_label.fit_content = true
-	brief_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	add_child(brief_label)
-
+	brief = InfoSheet.new()
+	box.add_child(brief)
+	# 버튼은 도시 이름 오른쪽 빈 자리에 겹쳐 놓음
 	var buttons := HBoxContainer.new()
-	add_child(buttons)
-	buttons.add_child(_button("이 도시로 (입체)", func() -> void: fly_requested.emit(selected_city)))
-	buttons.add_child(_button("전국 보기", func() -> void: fit_requested.emit()))
+	buttons.add_theme_constant_override("separation", 6)
+	buttons.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE)
+	buttons.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	buttons.offset_right = -InfoSheet.PAD
+	buttons.offset_top = 14
+	brief.add_child(buttons)
+	buttons.add_child(_button("성 안 보기", func() -> void: fly_requested.emit(selected_city)))
+	buttons.add_child(_button("전국 지도", func() -> void: fit_requested.emit()))
 
 	tabs = TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tabs.tab_changed.connect(func(_t: int) -> void: refresh())
-	add_child(tabs)
-	city_label = _text_label()
-	city_label.name = "도시 현황"
-	city_label.meta_clicked.connect(_on_link)  # 길 목록의 도시 이름
-	tabs.add_child(city_label)
-	realm_label = _text_label()
-	realm_label.name = "세력"
-	realm_label.meta_clicked.connect(_on_link)
-	tabs.add_child(realm_label)
-	talent_label = _text_label()
-	talent_label.name = "인재"
-	tabs.add_child(talent_label)
+	box.add_child(tabs)
+	city_sheet = _add_sheet("도시")
+	realm_sheet = _add_sheet("세력")
+	talent_sheet = _add_sheet("인재")
 	war_panel = WarPanel.new()
 	war_panel.name = "전쟁"
 	war_panel.setup(game)
@@ -82,18 +78,21 @@ func setup(p_game: GameLoop) -> void:
 	tabs.add_child(diplomacy_panel)
 
 
-func _text_label() -> RichTextLabel:
-	var l := RichTextLabel.new()
-	l.bbcode_enabled = true
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	return l
+## 종이 한 장짜리 탭
+func _add_sheet(tab_name: String) -> InfoSheet:
+	var sheet := InfoSheet.new()
+	sheet.link_clicked.connect(func(key: String) -> void: city_link_clicked.emit(int(key)))
+	var scroll := sheet.scrolled()
+	scroll.name = tab_name
+	tabs.add_child(scroll)
+	return sheet
 
 
 func _button(text: String, on_pressed: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 15)
 	b.pressed.connect(on_pressed)
 	return b
 
@@ -103,7 +102,7 @@ func rebuild() -> void:
 	var world := game.world
 	player_pick.clear()
 	for r in world.realms:
-		player_pick.add_item("%s (%s)" % [r.name, r.ruler_name], r.id)
+		player_pick.add_item(r.name, r.id)
 	player_pick.select(player_pick.get_item_index(world.player_realm))
 	selected_city = mini(selected_city, world.cities.size() - 1)
 	refresh()
@@ -121,16 +120,16 @@ func refresh() -> void:
 	var world := game.world
 	if world == null:
 		return
-	brief_label.text = CityReport.city_brief(world, selected_city)
+	brief.set_blocks(CityReport.city_brief(world, selected_city))
 	match tabs.current_tab:
 		Tab.CITY:
 			# 고른 도시 한 곳만 자세히 셈 (30만 명 전체 통계보다 훨씬 가벼움)
 			var summaries := PopulationStats.summarize(world, selected_city)
-			city_label.text = CityReport.city_text(world, world.cities[selected_city], summaries[selected_city])
+			city_sheet.set_blocks(CityReport.city_text(world, world.cities[selected_city], summaries[selected_city]))
 		Tab.REALM:
-			realm_label.text = RealmReport.realm_text(world, selected_city)
+			realm_sheet.set_blocks(RealmReport.realm_text(world, selected_city))
 		Tab.TALENT:
-			talent_label.text = RealmReport.talent_text(world, selected_city)
+			talent_sheet.set_blocks(RealmReport.talent_text(world, selected_city))
 		Tab.WAR:
 			war_panel.refresh()
 		Tab.DIPLOMACY:
@@ -147,11 +146,6 @@ func show_battle(wb: WarBattle) -> void:
 func refresh_war() -> void:
 	if tabs.current_tab == Tab.WAR:
 		war_panel.refresh()
-
-
-## 글자 속 [url=도시ID] 를 눌렀을 때
-func _on_link(meta: Variant) -> void:
-	city_link_clicked.emit(int(str(meta)))
 
 
 func _on_player_picked(index: int) -> void:

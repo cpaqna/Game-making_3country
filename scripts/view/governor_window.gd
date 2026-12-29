@@ -8,7 +8,9 @@ extends PausingWindow
 ## 임명 규칙은 Governors 에 있고, 이 창은 Governors.appoint 만 부릅니다.
 
 const WIDTH := 1000
+## 성 표는 줄 수만큼만, 많아도 이 높이까지
 const CITY_LIST_HEIGHT := 220
+const ROW_HEIGHT := 44
 const PEOPLE_LIST_HEIGHT := 300
 
 var game: GameLoop
@@ -25,13 +27,15 @@ func build(p_game: GameLoop) -> void:
 	setup(game.time, "태수")
 	add_text("태수의 용인술은 성 안 요직에 앉히는 사람, 과거 석차, 천거를 정합니다. 높으면 유능한 사람을, 낮으면 아첨꾼을 씁니다. 문관이 모자라거나 서툴면 백성이 호구 장부에서 빠져 세금과 징병이 줄어듭니다. 태수가 없는 성에 군주가 살면 군주가 직접 다스립니다. 군에 딸린 현의 현령은 저절로 임명됩니다.")
 	_auto = CheckBox.new()
-	_auto.text = "빈 태수 자리를 저절로 채우기 (매달 1일, 군주의 용인술대로 고름)"
+	_auto.text = "빈 태수 자리를 저절로 채우기"
+	_auto.tooltip_text = "매달 1일, 군주의 용인술대로 고릅니다"
 	_auto.focus_mode = Control.FOCUS_NONE
 	_auto.toggled.connect(func(on: bool) -> void: game.world.realms[game.world.player_realm].auto_governor = on)
 	body.add_child(_auto)
 	_city_grid = _scroll_grid(8, CITY_LIST_HEIGHT)
 	_people_title = Label.new()
-	_people_title.add_theme_font_size_override("font_size", 16)
+	_people_title.add_theme_font_size_override("font_size", UiTheme.FONT_SECTION)
+	_people_title.add_theme_font_override("font", UiTheme.serif())
 	body.add_child(_people_title)
 	_people_grid = _scroll_grid(8, PEOPLE_LIST_HEIGHT)
 
@@ -54,13 +58,16 @@ func refresh() -> void:
 	_fill(_city_grid, ["성", "태수", "행정", "용인", "장부율", "문관 자리", "걷힌 세금", ""])
 	for id in mine:
 		_add_city(world.cities[id])
+	(_city_grid.get_parent() as Control).custom_minimum_size.y = mini(CITY_LIST_HEIGHT, ROW_HEIGHT * (mine.size() + 1))
 	_fill(_people_grid, ["이름", "나이", "지금", "행정", "용인", "모사", "충성", ""])
 	if _city_id < 0:
 		_people_title.text = "내 성이 없습니다"
 		return
 	var city := world.cities[_city_id]
 	var ids := Governors.candidates(world, city)
-	_people_title.text = "%s에 보낼 수 있는 사람 (충성 %d 이상, 행정·용인이 높은 순)" % [city.name, GameConfig.LOYALTY_COUNCIL_MIN]
+	_people_title.text = "%s에 보낼 수 있는 사람" % city.name
+	_people_title.tooltip_text = "충성 %d 이상, 행정과 용인이 높은 순" % GameConfig.LOYALTY_COUNCIL_MIN
+	_people_title.mouse_filter = Control.MOUSE_FILTER_PASS
 	var governors := Governors.all_ids(world)
 	for id in ids:
 		_add_person(city, id, governors)
@@ -155,7 +162,8 @@ func _fill(grid: GridContainer, headers: Array) -> void:
 		child.queue_free()
 	for h in headers:
 		var label := _cell(grid, h)
-		label.add_theme_color_override("font_color", UiTheme.TEXT_ACCENT)
+		label.add_theme_color_override("font_color", UiTheme.INK_DIM)
+		label.add_theme_font_size_override("font_size", 15)
 
 
 func _cell(grid: GridContainer, text: String) -> Label:

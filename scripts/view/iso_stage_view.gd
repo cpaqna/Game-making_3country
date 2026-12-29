@@ -21,7 +21,6 @@ var _world: World
 var _stage: Node2D
 var _atlas: IsoAtlas
 var _title: Label
-var _hint: Label
 var _bar: HBoxContainer
 var _battle_label: Label
 var _hover_label: Label
@@ -48,23 +47,21 @@ func _init() -> void:
 	add_child(_stage)
 
 	_bar = HBoxContainer.new()
-	_bar.position = Vector2(12, 10)
+	_bar.position = Vector2(16, 12)
+	_bar.add_theme_constant_override("separation", 10)
 	add_child(_bar)
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 22)
+	_title.add_theme_font_size_override("font_size", 26)
+	_title.add_theme_font_override("font", UiTheme.serif())
 	_outline(_title)
 	_bar.add_child(_title)
-	_hint = Label.new()
-	_hint.modulate = Color(1, 1, 1, 0.7)
-	_outline(_hint)
-	_bar.add_child(_hint)
 	add_bar_button("전국 지도로", func() -> void: leave_requested.emit())
 	# 전투 한 줄 요약 (전투가 있을 때만)
 	_battle_label = Label.new()
-	_battle_label.position = Vector2(12, 46)
-	_battle_label.add_theme_font_size_override("font_size", 18)
-	_battle_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.75))
-	_outline(_battle_label)
+	_battle_label.position = Vector2(16, 54)
+	_battle_label.add_theme_font_size_override("font_size", UiTheme.FONT_BASE)
+	_battle_label.add_theme_color_override("font_color", UiTheme.LACQUER_TEXT)
+	_battle_label.add_theme_stylebox_override("normal", dark_box())
 	_battle_label.visible = false
 	add_child(_battle_label)
 
@@ -93,8 +90,8 @@ static func _outline(label: Label) -> void:
 ## 글자 뒤에 까는 반투명 검은 바탕
 static func dark_box() -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0, 0, 0, 0.65)
-	box.set_content_margin_all(4)
+	box.bg_color = Color(UiTheme.LACQUER, 0.88)
+	box.set_content_margin_all(8)
 	return box
 
 

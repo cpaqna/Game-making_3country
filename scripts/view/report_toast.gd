@@ -20,18 +20,12 @@ func _init() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	position = Vector2(12, 12)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.35, 0.08, 0.08, 0.92)
-	style.border_color = Color(1, 0.8, 0.6)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(10)
-	add_theme_stylebox_override("panel", style)
+	add_theme_stylebox_override("panel", UiTheme.box(UiTheme.RED, Color.TRANSPARENT, 0, Vector2(16, 12)))
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	add_child(box)
 	_label = Label.new()
-	_label.add_theme_font_size_override("font_size", 16)
+	_label.add_theme_font_size_override("font_size", UiTheme.FONT_BASE)
 	box.add_child(_label)
 	var go := Button.new()
 	go.text = "그 자리로"

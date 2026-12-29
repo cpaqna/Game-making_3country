@@ -72,8 +72,8 @@ func setup(game: GameLoop) -> void:
 	hover_label = Label.new()
 	hover_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hover_bg := StyleBoxFlat.new()
-	hover_bg.bg_color = Color(0, 0, 0, 0.65)
-	hover_bg.set_content_margin_all(4)
+	hover_bg.bg_color = Color(UiTheme.LACQUER, 0.88)
+	hover_bg.set_content_margin_all(8)
 	hover_label.add_theme_stylebox_override("normal", hover_bg)
 	hover_label.visible = false
 	world_view.add_child(hover_label)
