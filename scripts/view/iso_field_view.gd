@@ -36,7 +36,6 @@ func _init() -> void:
 	_layer.terrain = _terrain
 	_layer.troop_parent = _objects
 	_stage.add_child(_layer)
-	_hint.text = "   휠: 확대·축소   끌기: 이동   끝까지 축소: 전국 지도   "
 	add_bar_button("평면 보기", func() -> void: flat_requested.emit(shown))
 
 
@@ -102,7 +101,7 @@ func focus_field(p: Vector2, zoom: float) -> void:
 
 
 func _update_texts() -> void:
-	_title.text = "%s   %s" % [shown.title(_world), _world.date_text()]
+	_title.text = shown.title(_world)
 	_battle_label.text = IsoFieldLayer.battle_text(_world, shown)
 	_battle_label.visible = true
 

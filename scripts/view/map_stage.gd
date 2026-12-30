@@ -7,7 +7,7 @@ extends Control
 ##                    들판 전투도 똑같이: 그 자리에서 확대, ⚔ 를 두 번 누르기, 옆 패널의 전투 이름
 ##   입체 → 전국 지도: 휠로 끝까지 축소, Esc, [전국 지도로]
 ##   [평면 보기]: 예전처럼 위에서 내려다본 격자 지도 (멀리 물러나면 풀리고, 다시 확대하면 입체)
-## 옆 패널과 시간 막대는 그대로 보이므로, 입체 화면을 보면서 전쟁 탭에서 전령 명령을 내릴 수 있습니다.
+## 옆 정보창은 그대로 보이므로, 입체 화면을 보면서 전쟁 탭에서 전령 명령을 내릴 수 있습니다.
 ## 화면만 다루고 데이터는 바꾸지 않습니다. 건설은 BuildActions 에 요청만 합니다.
 
 ## 도시를 골랐을 때 / 전투를 골랐을 때
@@ -71,10 +71,7 @@ func setup(game: GameLoop) -> void:
 	# 마우스 아래 칸 정보는 지도 왼쪽 아래 구석에 겹쳐 띄움
 	hover_label = Label.new()
 	hover_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var hover_bg := StyleBoxFlat.new()
-	hover_bg.bg_color = Color(0, 0, 0, 0.65)
-	hover_bg.set_content_margin_all(4)
-	hover_label.add_theme_stylebox_override("normal", hover_bg)
+	hover_label.add_theme_stylebox_override("normal", UiTheme.float_box())
 	hover_label.visible = false
 	world_view.add_child(hover_label)
 

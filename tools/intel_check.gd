@@ -55,7 +55,7 @@ func _check_intel_range() -> void:
 	jinliu.education = 100.0
 	_expect("교화도를 올리면 정보망이 넓어짐", Intel.intel_range(jinliu) > r, "%.0f → %.0f" % [r, Intel.intel_range(jinliu)])
 	_expect("대략 인구 글자", Intel.rough_count(23456) == "약 2.5만" and Intel.rough_count(3200) == "약 3천", Intel.rough_count(23456))
-	_expect("모르는 성의 보고서엔 병사 수가 없음", CityReport.city_brief(world, CHENGDU).find("병사") < 0 and far >= 0)
+	_expect("모르는 성의 보고서엔 병사 수가 없음", str(CityReport.city_brief(world, CHENGDU)).find("병사") < 0 and far >= 0)
 
 
 ## (보조) 모르는 도시가 하나 이상 있는지

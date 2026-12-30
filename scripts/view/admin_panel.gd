@@ -1,194 +1,222 @@
 class_name AdminPanel
-extends GridContainer
-## 내정 창의 내용: 도시별 직업 비율을 조정하는 표입니다. (설계서 3-A 인구 배분)
+extends HBoxContainer
+## 내정 창의 내용. 왼쪽에서 성을 고르면 오른쪽에 그 성 하나만 크게 보입니다.
+## (설계서 3-A, 사용자 의견 2026-12-29 "내용이 줄줄 있는게 좀 보기 싫네" → 성마다 같은 단추를 되풀이하던 표를 없앰)
 ##
-## 줄 = 내 세력(플레이어) 도시, 칸 = 병사 / 문관 목표 비율과 [−] [+] 버튼, 나머지 백성(이번 달 노역 인원),
-## 병사 녹봉 배수, 성벽 관리, 인구 정책(세율 [−][+], 유민 받기·구휼 체크).
-## (사용자 결정 2026-12-12: 직업은 백성·병사·장교(문관·무관)뿐. 무관 = 백부장 이상 병사)
-## 군을 현으로 나눈 곳은 함께 병사를 모으는 현들을 한 줄로 묶고(Commandery), 버튼은 그 현 모두에 적용 (2026-12-23)
-## 버튼을 누르면 RoleAllocator 에게 "목표 비율을 바꿔 달라"고 요청만 하고,
-## 실제로 누구를 바꿀지는 sim 쪽 코드가 정합니다. (화면은 데이터를 직접 고치지 않음)
+##   사람        : 병사·문관·백성을 색 막대로, 비율과 녹봉 [−] [+]
+##   세금과 곡식 : 세율 눈금(먹고살 세율 표시), 군주 비축 ⇄ 백성 곡식(징발·풀기)
+##   정책 / 성벽 / 말과 배(HorsePanel)
+## 군을 현으로 나눈 곳은 함께 병사를 모으는 현들을 한 성으로 묶고(Commandery), 버튼은 그 현 모두에 적용됩니다.
+## 버튼은 RoleAllocator·PopulationPolicy·Recruitment·CivilGranary 에 요청만 하고, 실제 계산은 sim 쪽이 합니다.
 
-const KEYS := ["soldier", "official"]
-const KEY_NAMES := {"soldier": "병사", "official": "문관"}
-## [−] [+] 한 번에 바뀌는 비율 (문관은 적은 수라 잘게)
-const KEY_STEPS := {"soldier": GameConfig.ROLE_RATIO_STEP, "official": GameConfig.OFFICIAL_RATIO_STEP}
+const S := preload("res://scripts/view/report_style.gd")
+const Role := PopulationStore.Role
+const LIST_SIZE := Vector2(230, 560)
+const RIGHT_WIDTH := 960
+## 사람 막대의 색
+const SOLDIER_COLOR := Color("c4552a")
+const OFFICIAL_COLOR := Color("d0aa62")
+const FARMER_COLOR := Color("6f8a4f")
+const POLICY_SUBS := {"accept_refugees": "떠도는 백성을 들임", "relief": "식량을 풀어 유민을 부름", "stockpile": "출정할 군량을 미리 쌓음"}
 
 var game: GameLoop
-## _value_labels[도시ID][키] = 비율과 인원을 보여주는 Label (내 세력 도시만)
-var _value_labels: Dictionary = {}
-var _farmer_labels: Dictionary = {}
-## 성벽 칸: 내구도 글자와 "식량으로 관리" 체크 (Walls)
-var _wall_labels: Dictionary = {}
-var _wall_checks: Dictionary = {}
-## 병사 녹봉 배수 글자 (Recruitment)
-var _pay_labels: Dictionary = {}
-## 인구 정책 칸: _policy_checks[도시ID] = {"tax": 세율 Label, "accept_refugees"·"relief": CheckBox} (PopulationPolicy)
-var _policy_checks: Dictionary = {}
+## 지금 보는 성 (묶음의 집결지)
+var _city := -1
+var _summaries: Array = []
+var _cards: Dictionary = {}  # 성 → PickCard
+var _list: VBoxContainer
+var _people_bar: Meter
+var _counts: Dictionary = {}  # 직업 → 큰 숫자 Label
+var _steps: Dictionary = {}  # "soldier"·"official"·"pay"·"tax" → 값 Label
+var _tax_bar: Meter
+var _stock: Label
+var _civil: Label
+var _civil_sub: Label
+var _toggles: Dictionary = {}  # 정책 이름·"wall_food" → PickCard
+var _walls: Dictionary = {}  # "wall"·"gate"·"upkeep" → Meter
+var _horses: HorsePanel
 
 
 func setup(p_game: GameLoop) -> void:
 	game = p_game
-	columns = 1 + KEYS.size() + 4
-	add_theme_constant_override("h_separation", 18)
-	add_theme_constant_override("v_separation", 10)
+	add_theme_constant_override("separation", 22)
+	_list = UiTheme.card_list(self, LIST_SIZE.x, LIST_SIZE.y)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size.x = RIGHT_WIDTH
+	right.add_theme_constant_override("separation", 16)
+	add_child(right)
+	var top := _row(right)
+	_build_people(UiTheme.block(top, "사람"))
+	_build_food(UiTheme.block(top, "세금과 곡식"))
+	var bottom := _row(right)
+	_build_policy(UiTheme.block(bottom, "정책", 8))
+	_build_walls(UiTheme.block(bottom, "성벽", 8))
+	_horses = HorsePanel.new()
+	_horses.setup(game)
+	_horses.spent.connect(refresh)
+	UiTheme.block(bottom, "말과 배").add_child(_horses)
 
 
-## 세계가 새로 만들어질 때마다 표를 다시 만듭니다.
-func rebuild() -> void:
-	for child in get_children():
-		child.queue_free()
-	_value_labels.clear()
-	_farmer_labels.clear()
-	_wall_labels.clear()
-	_wall_checks.clear()
-	_policy_checks.clear()
-	_pay_labels.clear()
-
-	add_child(_header("도시"))
-	for key in KEYS:
-		add_child(_header("%s (성인 중 비율)" % KEY_NAMES[key]))
-	add_child(_header("병사 녹봉"))
-	add_child(_header("백성 (이번 달 노역)"))
-	add_child(_header("성벽·성문 (관리)"))
-	add_child(_header("세금·유민"))
-
-	for city_id in Commandery.bases_of(game.world, game.world.player_realm):
-		var city := game.world.cities[city_id]
-		add_child(_header(Commandery.label(game.world, city_id)))
-		var labels := {}
-		for key in KEYS:
-			var cell := HBoxContainer.new()
-			cell.add_child(_small_button("−", _on_change.bind(city.id, key, -float(KEY_STEPS[key]))))
-			var value := Label.new()
-			value.custom_minimum_size.x = 130
-			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			if key == "soldier":
-				value.tooltip_text = "병사는 호구 장부에 오른 백성에게서만 새로 뽑습니다. 장부율이 낮으면 정한 비율보다 적게 모입니다 (태수 창)"
-				value.mouse_filter = Control.MOUSE_FILTER_PASS
-			cell.add_child(value)
-			cell.add_child(_small_button("+", _on_change.bind(city.id, key, float(KEY_STEPS[key]))))
-			add_child(cell)
-			labels[key] = value
-		_value_labels[city.id] = labels
-		add_child(_pay_cell(city.id))
-		var farmer := Label.new()
-		add_child(farmer)
-		_farmer_labels[city.id] = farmer
-		var wall_cell := HBoxContainer.new()
-		var wall_label := Label.new()
-		wall_label.custom_minimum_size.x = 150
-		wall_cell.add_child(wall_label)
-		var check := CheckBox.new()
-		check.text = "식량으로 관리"
-		check.tooltip_text = "노역이 모자라거나 방어건물을 짓는 동안, 모자란 관리를 일꾼을 사서 군주 식량(품삯)으로 메웁니다"
-		check.focus_mode = Control.FOCUS_NONE
-		check.toggled.connect(func(on: bool) -> void:
-			for c in _group(city.id):
-				c.wall_upkeep_food = on)
-		wall_cell.add_child(check)
-		add_child(wall_cell)
-		_wall_labels[city.id] = wall_label
-		_wall_checks[city.id] = check
-		add_child(_policy_cell(city.id))
-	refresh()
+## 같은 너비로 나란히 놓는 줄
+func _row(parent: Container) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(row)
+	return row
 
 
-## 표의 숫자를 최신 상태로 고칩니다.
-func refresh() -> void:
-	var world := game.world
-	if world == null or _value_labels.is_empty():
-		return
-	var summaries := PopulationStats.summarize(world)
-	for city_id in _value_labels:
-		var city := world.cities[city_id]
-		var counts := {"corvee": 0}
-		for role in PopulationStore.Role.values():
-			counts[role] = 0
-		for c in _group(city.id):
-			for role in PopulationStore.Role.values():
-				counts[role] += int(summaries[c.id].roles[role])
-			counts["corvee"] += int(c.census.get("corvee", 0))
-		for key in KEYS:
-			_value_labels[city.id][key].text = "%.1f%%  (%d명)" % [city.role_targets[key] * 100.0, counts[RoleAllocator.RULES[key].role]]
-		_farmer_labels[city.id].text = "%d명 (%d명)" % [counts[PopulationStore.Role.FARMER], counts["corvee"]]
-		_wall_labels[city.id].text = "%d%% · %d%% (%d%%)" % [int(city.wall_condition), int(city.gate_condition),
-			int(float(city.daily.get("upkeep", 1.0)) * 100)]
-		_wall_checks[city.id].set_pressed_no_signal(city.wall_upkeep_food)
-		_pay_labels[city.id].text = "%.1f배" % city.soldier_pay
-		_policy_checks[city.id]["relief"].set_pressed_no_signal(PopulationPolicy.is_on(city, "relief"))
-		_policy_checks[city.id]["accept_refugees"].set_pressed_no_signal(PopulationPolicy.accepts_refugees(city))
-		_policy_checks[city.id]["tax"].text = "세율 %d%% (먹고살 %d%%) · 백성 곡식 %d일" % [roundi(city.tax_rate * 100),
-				roundi(city.subsistence_tax * 100), int(CivilGranary.days(city))]
+func _build_people(box: VBoxContainer) -> void:
+	var numbers := HBoxContainer.new()
+	box.add_child(numbers)
+	for item: Array in [[Role.SOLDIER, "병사", SOLDIER_COLOR], [Role.OFFICIAL, "문관", OFFICIAL_COLOR], [Role.FARMER, "백성", FARMER_COLOR]]:
+		_counts[item[0]] = _big_number(numbers, item[1], (item[2] as Color).lightened(0.25))[0]
+	_people_bar = Meter.new()
+	_people_bar.custom_minimum_size.y = 22
+	box.add_child(_people_bar)
+	_stepper(box, "soldier", "병사 비율", "병사는 호구 장부에 오른 백성에게서만 새로 뽑습니다. 장부율이 낮으면 정한 비율보다 적게 모입니다", func(way: float) -> void:
+		_set_role("soldier", way * GameConfig.ROLE_RATIO_STEP))
+	_stepper(box, "official", "문관 비율", "문관이 모자라면 백성이 호구 장부에서 빠져 세금과 징병이 줄어듭니다", func(way: float) -> void:
+		_set_role("official", way * GameConfig.OFFICIAL_RATIO_STEP))
+	_stepper(box, "pay", "병사 녹봉", "후하게 주면 유민과 장부에 없는 백성도 지원하고 덜 도망갑니다. 대신 날마다 군주 식량이 더 나갑니다", func(way: float) -> void:
+		Recruitment.set_pay(game.world, _city, game.world.cities[_city].soldier_pay + way * GameConfig.SOLDIER_PAY_STEP))
 
 
-func _on_change(city_id: int, key: String, step: float) -> void:
-	var current: float = game.world.cities[city_id].role_targets[key]
-	RoleAllocator.set_target(game.world, city_id, key, current + step)
-	refresh()
+func _build_food(box: VBoxContainer) -> void:
+	_stepper(box, "tax", "세율", "낮추면 아이와 유민이 늘고 백성 곡식이 쌓입니다. 높이면 비축이 늘지만 백성이 굶고 떠납니다", func(way: float) -> void:
+		for c in _group():
+			PopulationPolicy.set_tax(c, c.tax_rate + way * GameConfig.TAX_STEP))
+	_tax_bar = Meter.new()
+	_tax_bar.tooltip_text = "흰 눈금을 넘으면 백성이 먹고살기 어렵습니다"
+	box.add_child(_tax_bar)
+	# 군주 비축 ⇄ 백성 곡식. 한 번에 백성이 CIVIL_TRANSFER_DAYS 일 먹을 만큼 옮김 (2026-12-22)
+	var flow := HBoxContainer.new()
+	flow.add_theme_constant_override("separation", 12)
+	flow.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(flow)
+	_stock = _big_number(flow, "군주 비축", UiTheme.TEXT)[0]
+	var moves := VBoxContainer.new()
+	moves.alignment = BoxContainer.ALIGNMENT_CENTER
+	flow.add_child(moves)
+	var days := int(GameConfig.CIVIL_TRANSFER_DAYS)
+	moves.add_child(_button("← 징발", _on_civil.bind(true), "백성 곡식 %d일분을 군주 비축으로. 치안이 떨어집니다" % days))
+	moves.add_child(_button("풀기 →", _on_civil.bind(false), "군주 비축에서 백성 %d일분을 내어 줍니다. 치안이 오릅니다" % days))
+	var civil := _big_number(flow, "백성 곡식", UiTheme.TEXT)
+	_civil = civil[0]
+	_civil_sub = civil[1]
 
 
-## 인구 정책 칸: 세율 [−] 값 [+] 과 [유민 받기] 체크. 누르면 그 성의 값만 바꿈 (PopulationPolicy)
-func _policy_cell(city_id: int) -> VBoxContainer:
-	var box := VBoxContainer.new()  # 한 줄에 다 넣으면 창이 화면보다 넓어져 두 줄로 (윗줄 세율, 아랫줄 징발·풀기·정책)
-	var cell := HBoxContainer.new()
-	box.add_child(cell)
-	var parts := {}
-	cell.add_child(_small_button("−", _on_tax.bind(city_id, -GameConfig.TAX_STEP)))
-	var tax := Label.new()
-	tax.custom_minimum_size.x = 290
-	tax.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tax.tooltip_text = "세율: 거둔 식량 중 성 비축으로 걷는 몫. 괄호 = 백성이 딱 먹고살 세율.\n낮추면 출산·유민 유입·백성 곡식(학당), 높이면 비축이 늘지만 백성이 굶고 떠남"
-	tax.mouse_filter = Control.MOUSE_FILTER_PASS
-	cell.add_child(tax)
-	parts["tax"] = tax
-	cell.add_child(_small_button("+", _on_tax.bind(city_id, GameConfig.TAX_STEP)))
-	cell = HBoxContainer.new()
-	box.add_child(cell)
-	# 백성 곡식 징발·풀기 (2026-12-22): 백성이 CIVIL_TRANSFER_DAYS 일 먹을 만큼씩
-	var levy := _small_button("징발", _on_civil.bind(city_id, true))
-	levy.tooltip_text = "백성 곡식을 거둬 성 비축으로 옮김 (백성 %d일분). 백성 곡식이 줄면 치안이 떨어짐" % int(GameConfig.CIVIL_TRANSFER_DAYS)
-	cell.add_child(levy)
-	var give := _small_button("풀기", _on_civil.bind(city_id, false))
-	give.tooltip_text = "성 비축을 백성에게 풂 (백성 %d일분). 백성 곡식이 늘면 치안이 오름" % int(GameConfig.CIVIL_TRANSFER_DAYS)
-	cell.add_child(give)
-	for key in PopulationPolicy.KEYS:
-		var check := CheckBox.new()
-		check.text = PopulationPolicy.NAMES[key]
-		check.tooltip_text = PopulationPolicy.TIPS[key]
-		check.focus_mode = Control.FOCUS_NONE
-		check.toggled.connect(func(on: bool) -> void:
-			for c in _group(city_id):
+func _build_policy(box: VBoxContainer) -> void:
+	for key: String in PopulationPolicy.KEYS:
+		_toggle(box, key, PopulationPolicy.NAMES[key], POLICY_SUBS[key], PopulationPolicy.TIPS[key], func(on: bool) -> void:
+			for c in _group():
 				c.policy[key] = on)
-		cell.add_child(check)
-		parts[key] = check
-	_policy_checks[city_id] = parts
-	return box
 
 
-## 녹봉 칸: [−] 배수 [+] (Recruitment, 2026-12-24)
-func _pay_cell(city_id: int) -> HBoxContainer:
-	var cell := HBoxContainer.new()
-	cell.add_child(_small_button("−", _on_pay.bind(city_id, -GameConfig.SOLDIER_PAY_STEP)))
-	var label := Label.new()
-	label.custom_minimum_size.x = 60
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.tooltip_text = "후하게 주면 유민과 장부에 없는 백성도 병사로 지원하고, 떨어진 사기가 빨리 돌아오고 덜 도망갑니다.\n대신 날마다 그만큼 군주 식량이 더 나갑니다"
-	label.mouse_filter = Control.MOUSE_FILTER_PASS
-	cell.add_child(label)
-	_pay_labels[city_id] = label
-	cell.add_child(_small_button("+", _on_pay.bind(city_id, GameConfig.SOLDIER_PAY_STEP)))
-	return cell
+func _build_walls(box: VBoxContainer) -> void:
+	for item: Array in [["wall", "성벽"], ["gate", "성문"], ["upkeep", "어제 돌본 정도"]]:
+		_walls[item[0]] = Meter.new(item[1])
+		box.add_child(_walls[item[0]])
+	_toggle(box, "wall_food", "일꾼 사서 돌보기", "", "노역이 모자라거나 공사 중일 때, 모자란 만큼 일꾼을 사서 군주 식량으로 품삯을 줍니다", func(on: bool) -> void:
+		for c in _group():
+			c.wall_upkeep_food = on)
+	_toggles.wall_food.custom_minimum_size.y = 40
 
 
-func _on_pay(city_id: int, step: float) -> void:
-	Recruitment.set_pay(game.world, city_id, game.world.cities[city_id].soldier_pay + step)
+# ─────────────────────────────────────────────
+# 채우기
+# ─────────────────────────────────────────────
+
+## 세계가 새로 만들어지거나 내 성이 바뀌면 성 목록을 다시 만듭니다.
+func rebuild() -> void:
+	UiTheme.clear(_list)
+	_cards.clear()
+	var ids := Commandery.bases_of(game.world, game.world.player_realm)
+	if not ids.has(_city):
+		_city = ids[0] if not ids.is_empty() else -1
+	var group := ButtonGroup.new()
+	for id in ids:
+		var n := Commandery.group(game.world, id).size()
+		var city := game.world.cities[id]
+		var card := PickCard.make(city.name, "%s%s" % [city.commandery, " · 현 %d곳" % n if n > 1 else ""] if city.seat >= 0 else "")
+		card.button_group = group
+		card.button_pressed = id == _city
+		card.pressed.connect(func() -> void:
+			_city = id
+			_show())
+		_list.add_child(card)
+		_cards[id] = card
 	refresh()
+
+
+## 창을 열 때와 값을 바꾼 뒤: 사람 수를 다시 세고 화면에 씀
+func refresh() -> void:
+	if game.world == null:
+		return
+	if Commandery.bases_of(game.world, game.world.player_realm) != Array(_cards.keys(), TYPE_INT, "", null):
+		rebuild()  # 성을 얻거나 잃음 (rebuild 가 다시 refresh 를 부름)
+		return
+	_summaries = PopulationStats.summarize(game.world)
+	for id: int in _cards:
+		_cards[id].set_numbers([["병사", S.comma(_count(id, Role.SOLDIER))]])
+	_show()
+
+
+## 고른 성 하나를 화면에 씀
+func _show() -> void:
+	get_child(1).visible = _city >= 0
+	if _city < 0:
+		return
+	var city := game.world.cities[_city]
+	var total := 0
+	for role: int in _counts:
+		total += _count(_city, role)
+	_people_bar.parts = []
+	for item: Array in [[Role.SOLDIER, SOLDIER_COLOR], [Role.OFFICIAL, OFFICIAL_COLOR], [Role.FARMER, FARMER_COLOR]]:
+		var n := _count(_city, item[0])
+		_counts[item[0]].text = S.comma(n)
+		_people_bar.parts.append([float(n) / maxf(total, 1.0), item[1]])
+	_people_bar.queue_redraw()
+	_steps.soldier.text = "%.1f%%" % (city.role_targets.soldier * 100.0)
+	_steps.official.text = "%.1f%%" % (city.role_targets.official * 100.0)
+	_steps.pay.text = "%.1f배" % city.soldier_pay
+	var heavy := city.tax_rate > city.subsistence_tax + 0.005
+	_steps.tax.text = "%d%%" % roundi(city.tax_rate * 100)
+	_steps.tax.add_theme_color_override("font_color", UiTheme.RED if heavy else UiTheme.TEXT)
+	_tax_bar.label = "백성이 먹고살 수 있는 세율"
+	_tax_bar.show_value("%d%%" % roundi(city.subsistence_tax * 100), city.tax_rate / GameConfig.TAX_MAX, UiTheme.RED if heavy else UiTheme.GOLD)
+	_tax_bar.set_mark(city.subsistence_tax / GameConfig.TAX_MAX, "")
+	_stock.text = S.short(Commandery.food(game.world, _city))
+	_civil.text = "%d일분" % int(CivilGranary.days(city))
+	_civil_sub.text = "백성 곡식 · 치안 %d" % int(city.security)
+	for key: String in PopulationPolicy.KEYS:
+		_set_toggle(key, PopulationPolicy.is_on(city, key))
+	_set_toggle("wall_food", city.wall_upkeep_food)
+	for item: Array in [["wall", city.wall_condition / 100.0], ["gate", city.gate_condition / 100.0], ["upkeep", float(city.daily.get("upkeep", 1.0))]]:
+		_walls[item[0]].show_value("%d%%" % int(item[1] * 100.0 + 0.001), item[1], UiTheme.RED if item[1] < 0.5 else UiTheme.GOLD)
+	_horses.show_city(_city)
+
+
+## 묶음 전체의 이 직업 사람 수
+func _count(id: int, role: int) -> int:
+	var n := 0
+	for c in Commandery.group(game.world, id):
+		n += int(_summaries[c].roles[role])
+	return n
+
+
+## 이 성의 결정을 함께 따르는 성 (군을 현으로 나눈 곳은 함께 모이는 현들, 나누지 않은 성은 그 성 하나)
+func _group() -> Array[CityData]:
+	return game.world.pick_cities(Commandery.group(game.world, _city))
+
+
+func _set_role(key: String, change: float) -> void:
+	RoleAllocator.set_target(game.world, _city, key, game.world.cities[_city].role_targets[key] + change)
 
 
 ## 백성 곡식 징발(levy = true) 또는 비축 풀기
-func _on_civil(city_id: int, levy: bool) -> void:
-	for city in _group(city_id):
+func _on_civil(levy: bool) -> void:
+	for city in _group():
 		var amount := CivilGranary.step_amount(city)
 		if levy:
 			CivilGranary.levy(city, amount)
@@ -198,28 +226,69 @@ func _on_civil(city_id: int, levy: bool) -> void:
 	refresh()
 
 
-## 이 줄이 맡는 성들 (함께 병사를 모으는 현들, 나누지 않은 성은 그 성 하나)
-func _group(city_id: int) -> Array[CityData]:
-	return game.world.pick_cities(Commandery.group(game.world, city_id))
+func _set_toggle(key: String, on: bool) -> void:
+	_toggles[key].set_pressed_no_signal(on)
+	_toggles[key].queue_redraw()
 
 
-func _on_tax(city_id: int, step: float) -> void:
-	for city in _group(city_id):
-		PopulationPolicy.set_tax(city, city.tax_rate + step)
-	refresh()
+# ─────────────────────────────────────────────
+# 조각 만들기
+# ─────────────────────────────────────────────
+
+## 이름 ......... [−] 값 [+]. change(-1 또는 +1) 를 부른 뒤 다시 씀. 값 글자는 _steps[key]
+func _stepper(parent: Container, key: String, title: String, tip: String, change: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.tooltip_text = tip
+	parent.add_child(row)
+	var name_label := Label.new()
+	name_label.text = title
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(name_label)
+	var value := Label.new()
+	value.custom_minimum_size.x = 86
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	value.add_theme_font_size_override("font_size", 21)
+	for way: float in [-1.0, 1.0]:
+		row.add_child(_button("−" if way < 0 else "+", func() -> void:
+			change.call(way)
+			refresh(), tip))
+		if way < 0:
+			row.add_child(value)
+	_steps[key] = value
 
 
-func _header(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 16)
-	return label
+## 큰 숫자와 그 아래 이름. [숫자 Label, 이름 Label]
+func _big_number(parent: Container, title: String, color: Color) -> Array[Label]:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(box)
+	var out: Array[Label] = []
+	for item: Array in [["", 28, color], [title, 15, UiTheme.DIM]]:
+		var l := Label.new()
+		l.text = item[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", item[1])
+		l.add_theme_color_override("font_color", item[2])
+		box.add_child(l)
+		out.append(l)
+	return out
 
 
-func _small_button(text: String, on_pressed: Callable) -> Button:
+func _toggle(parent: Container, key: String, title: String, sub: String, tip: String, on_toggled: Callable) -> void:
+	var card := PickCard.make(title, sub)
+	card.tooltip_text = tip
+	card.toggled.connect(on_toggled)
+	parent.add_child(card)
+	_toggles[key] = card
+
+
+func _button(text: String, on_pressed: Callable, tip := "") -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size.x = 32
+	b.tooltip_text = tip
+	b.custom_minimum_size.x = 42
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(on_pressed)
 	return b

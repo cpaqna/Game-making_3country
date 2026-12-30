@@ -8,7 +8,7 @@ var _paused: Array[Node] = []  # 만드는 동안 멈춰 둔 노드
 
 
 func _init() -> void:
-	color = Color(0.07, 0.07, 0.09)
+	color = UiTheme.BG
 	mouse_filter = Control.MOUSE_FILTER_STOP  # 만드는 동안 뒤쪽 버튼이 눌리지 않게
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var label := Label.new()
@@ -16,7 +16,8 @@ func _init() -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_font_override("font", UiTheme.serif())
 	add_child(label)
 
 

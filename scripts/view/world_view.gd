@@ -96,7 +96,6 @@ func show_world(p_world: World) -> void:
 
 func to_screen(p: Vector2) -> Vector2:
 	return origin + p * zoom
-
 func to_world(screen: Vector2) -> Vector2:
 	return (screen - origin) / zoom
 
@@ -281,12 +280,11 @@ func _gui_input(event: InputEvent) -> void:
 				field_hovered.emit(cell)
 
 
-# ─────────────────────────────────────────────
-# 그리기
-# ─────────────────────────────────────────────
+# ── 그리기 ──────────────────────────────────
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), SEA_COLOR)
+	draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BG)
+	draw_rect(Rect2(origin.x, 0, size.x - origin.x, size.y), SEA_COLOR)  # 지도 동쪽 밖은 바다
 	_terrain.draw(self, origin, zoom, size, get_theme_default_font())
 	if world == null:
 		return
@@ -294,13 +292,15 @@ func _draw() -> void:
 	if zoom >= COUNTY_LABEL_ZOOM:
 		ArmyPainter.draw_waterways(self, world)
 	var detailed := is_detailed()
-	for city in world.cities:
-		if detailed:
+	if detailed:
+		for city in world.cities:
 			_draw_city_detail(city)
-		else:
+	else:
+		for city in world.cities:
 			CityIconPainter.draw_far(self, world, city, city.id == selected_city, city.id == _hover_city)
-	if zoom >= COUNTY_LABEL_ZOOM and not detailed:
-		ArmyPainter.draw_key_ports(self, world)
+		if zoom >= COUNTY_LABEL_ZOOM:
+			ArmyPainter.draw_key_ports(self, world)
+		CityIconPainter.draw_labels(self, world, selected_city, _hover_city)
 	# 군대·영채·전투: 내 편이거나 내 시야 안에 있는 것만 (Vision, 전장의 안개)
 	var me := world.player_realm
 	for depot in world.war.depots:
@@ -338,8 +338,8 @@ func _draw_city_detail(city: CityData) -> void:
 	draw_rect(rect, frame, false, 3.0 if city.id == selected_city else 1.5)
 	if city.id == _hover_city and city.map.in_bounds(_hover_tile.x, _hover_tile.y):
 		draw_rect(Rect2(top_left + Vector2(_hover_tile) * tile, Vector2.ONE * tile), Color.WHITE, false, 2.0)
-	var title := "%s (%s) 인구 %s명" % [city.name, Realms.realm_name(world, city.realm), CityReport.comma(city.census.population)]
-	draw_label(rect.position + Vector2(4, -8), title, 18, Color.WHITE)
+	draw_label(rect.position + Vector2(4, -8), "%s (%s) 인구 %s명" % [city.name, Realms.realm_name(world, city.realm),
+			ReportStyle.comma(city.census.population)], 18, Color.WHITE)
 
 
 func draw_label(pos: Vector2, text: String, font_size: int, color: Color) -> void:

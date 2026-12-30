@@ -1,85 +1,88 @@
 class_name ReportStyle
 extends RefCounted
-## 이 파일이 하는 일: 옆 패널(상태창) 글자의 "모양"을 한곳에서 정합니다. (화면 전용)
+## 이 파일이 하는 일: 정보창에 넣을 "내용 조각"을 만듭니다. (화면 전용)
 ##
-## 상태창 가독성 정리 (사용자 요청 2026-12-16 "상태창 가독성이 너무 떨어져"):
-##   - 묶음마다 금빛 제목(section)을 달아 어디에 무엇이 있는지 한눈에 보이게
-##   - "이름은 흐리게, 숫자는 밝게" 두 칸짜리 표(kv)로 긴 문장 대신 짧은 항목으로
-##   - 올해/작년, 보유/들어옴/나감처럼 비교하는 숫자는 표(table)로 줄을 맞춤
-##   - 경고는 색과 ⚠ 표시로 따로 한 줄씩
-## 색은 UiTheme 의 색 묶음을 그대로 써서 화면 전체와 어울리게 합니다.
-## CityReport·RealmReport 가 이 함수들로 BBCode 글자를 만듭니다.
-
-## 표 칸 사이 여백 (왼쪽, 위, 오른쪽, 아래 픽셀). 오른쪽 여백이 칸과 칸 사이를 벌려 줌
-const CELL_PAD := "0,1,12,1"
-## 묶음 제목 글자 크기
-const SECTION_FONT := 17
-## 나쁜 소식(굶주림·전사 등)과 주의(빠듯함) 색
-const BAD := "#ff7f6e"
-const WARN := "#f2b84b"
-const GOOD := "#9fd68a"
+## CityReport·RealmReport·WarPanel 등은 이 함수들로 조각 목록(Array)을 만들고, InfoSheet 가 그 목록을 받아
+## 자리를 잡아 그립니다. 조각은 모두 Dictionary 이고 "k"(종류)가 있습니다. 글자 크기·색은 InfoSheet 가 정합니다.
+## 새 정보를 넣을 때 지킬 것 (2026-12-29 정보창 새 디자인):
+##   - 한 줄에 값 하나. 값 옆 괄호 대신 sub(작은 글씨 아랫줄)나 tip(마우스 올리면 뜨는 설명)을 씀
+##   - 비교하는 숫자는 table (숫자는 오른쪽 맞춤), 한계가 있는 값은 ratio 막대
+##   - 자주 안 보는 묶음은 section(..., true) 로 접어 둠. 비어 있는 묶음은 아예 넣지 않음
+## tone(색): "" 보통, "bad" 붉은색, "warn" 누런색, "good" 하늘색, "dim" 흐림
 
 
-## 색 → BBCode 용 "#rrggbb"
-static func hex(c: Color) -> String:
-	return "#" + c.to_html(false)
+## 성 이름 같은 큰 제목. chip = 세력 색, mark = 깃발의 성씨 한자
+static func title(text: String, small: String, chip: Color, mark: String, chip_text: String, desc := "") -> Dictionary:
+	return {"k": "title", "text": text, "small": small, "chip": chip, "mark": mark, "chip_text": chip_text, "desc": desc}
 
 
-## 흐린 글자 (항목 이름·설명)
-static func dim(text: String) -> String:
-	return "[color=%s]%s[/color]" % [hex(UiTheme.TEXT_DIM), text]
+## 묶음 제목. 누르면 접고 펼침. folded = 처음에 접혀 있을지
+static func section(text: String, folded := false, note_text := "") -> Dictionary:
+	return {"k": "section", "text": text, "folded": folded, "note": note_text}
 
 
-## 금빛 강조 글자
-static func gold(text: String) -> String:
-	return "[color=%s]%s[/color]" % [hex(UiTheme.TEXT_ACCENT), text]
+## 큰 숫자 칸들. items = [stat(...), ...] 한 줄에 나란히
+static func stats(items: Array) -> Dictionary:
+	return {"k": "stats", "items": items}
 
 
-## 묶음 제목. first = 맨 위 묶음이면 위쪽 빈 줄을 뺌
-static func section(title: String, first := false) -> String:
-	var gap := "" if first else "\n"
-	return "%s[font_size=%d][color=%s][b]%s[/b][/color][/font_size]\n" % [gap, SECTION_FONT, hex(UiTheme.GOLD), title]
+static func stat(label: String, value: String, sub := "", opt := {}) -> Dictionary:
+	return {"label": label, "value": value, "sub": sub}.merged(opt)
 
 
-## 경고 한 줄 (bad = 붉게, 아니면 누렇게)
-static func alert(text: String, bad := true) -> String:
-	return "[color=%s]⚠ %s[/color]\n" % [BAD if bad else WARN, text]
+## 이름 — 값 한 줄. sub = 아랫줄 작은 설명. opt: ratio(0~1 막대), tone, link, tip
+static func row(label: String, value: String, sub := "", opt := {}) -> Dictionary:
+	return {"k": "row", "label": label, "value": value, "sub": sub}.merged(opt)
 
 
-## 세력 색 네모 + 세력 이름
-static func realm_chip(world: World, realm_id: int) -> String:
-	return "[color=%s]■[/color] %s" % [hex(Realms.realm_color(world, realm_id)), Realms.realm_name(world, realm_id)]
+## 표. 첫 칸은 왼쪽, 나머지는 오른쪽 맞춤. rows = [line([...]), ...]
+static func table(headers: Array, rows: Array) -> Dictionary:
+	return {"k": "table", "headers": headers, "rows": rows}
 
 
-## 표 칸 하나
-static func cell(text: String) -> String:
-	return "[cell padding=%s]%s[/cell]" % [CELL_PAD, text]
+## 표 한 줄. cells 의 칸은 글자나 [글자, tone]. opt: link(줄 전체를 누름), on(고른 줄), chip(세력 색 깃발)·mark(깃발 한자), strong(합계 줄)
+static func line(cells: Array, opt := {}) -> Dictionary:
+	return {"cells": cells}.merged(opt)
 
 
-## "이름 값" 짝을 cols 쌍씩 한 줄에 늘어놓은 표. pairs = [["인구", "19,307"], ...]
-## 이름은 흐리게, 값은 밝게 보입니다.
-static func kv(pairs: Array, cols := 2) -> String:
-	if pairs.is_empty():
-		return ""
-	var t := "[table=%d]" % (cols * 2)
-	var n := 0
-	for p in pairs:
-		t += cell(dim(str(p[0]))) + cell(str(p[1]))
-		n += 1
-	# 마지막 줄의 빈칸 채우기 (표 칸 수가 맞지 않으면 줄이 어긋남)
-	while n % cols != 0:
-		t += cell("") + cell("")
-		n += 1
-	return t + "[/table]\n"
+## 누를 수 있는 이름표들. items = [{"t": 이름, "sub": "3일", "link": "5"}, ...]
+static func chips(label: String, items: Array) -> Dictionary:
+	return {"k": "chips", "label": label, "items": items}
 
 
-## 제목 줄이 있는 표. headers = ["구분", "올해", "작년"], rows = [["출생", "12", "30"], ...]
-## 제목 줄은 흐리게, 첫 칸(항목 이름)은 그대로, 나머지 숫자는 밝게.
-static func table(headers: Array, rows: Array) -> String:
-	var t := "[table=%d]" % headers.size()
-	for h in headers:
-		t += cell(dim(str(h)))
-	for r in rows:
-		for v in r:
-			t += cell(str(v))
-	return t + "[/table]\n"
+## 군대·전투·포위 하나. lines = 아랫줄들, actions = [{"t": 글자, "link": 이름}] 버튼들
+static func card(chip: Color, text: String, value: String, lines: Array, opt := {}) -> Dictionary:
+	return {"k": "card", "chip": chip, "text": text, "value": value, "lines": lines}.merged(opt)
+
+
+## 흐린 설명 글
+static func note(text: String) -> Dictionary:
+	return {"k": "note", "text": text}
+
+
+## 경고 한 칸 (bad = 붉게, 아니면 누렇게)
+static func alert(text: String, bad := true) -> Dictionary:
+	return {"k": "alert", "text": text, "tone": "bad" if bad else "warn"}
+
+
+## 비율이 기준 아래면 나쁜 색 이름
+static func low(value: float, bad_under: float, warn_under: float) -> String:
+	return "bad" if value < bad_under else ("warn" if value < warn_under else "")
+
+
+## 12345 → "12,345"
+static func comma(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + out
+
+
+## 큰 수를 짧게: 1,000,435 → "100만", 145,094 → "14.5만"
+static func short(n: float) -> String:
+	if absf(n) < 10000.0:
+		return comma(int(n))
+	var man := n / 10000.0
+	return ("%.1f만" % man) if absf(man) < 100.0 else "%s만" % comma(roundi(man))

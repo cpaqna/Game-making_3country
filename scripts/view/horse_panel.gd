@@ -1,89 +1,103 @@
 class_name HorsePanel
-extends GridContainer
-## 내정 창 아래쪽: 도시별 말과 배 (사용자 결정 2026-12-12: 말은 매우 비싸서 따로 셈, 기병에 씀. 2026-12-22: 배도 비싼 자원)
+extends VBoxContainer
+## 내정 창의 "말과 배" 묶음: 고른 성 하나의 말과 배 (사용자 결정 2026-12-12: 말은 매우 비싸서 따로 셈, 기병에 씀. 2026-12-22: 배도 비싼 자원)
 ##
-## 줄 = 내 세력(플레이어) 도시. 칸 = 말 수 / 하루 먹는 식량 / 이번 달 더 살 수 있는 수 / [말 사기] / [배 만들기] 버튼
+## 말은 집결지 성에서 삽니다. 배는 나루터가 있는 현이 여럿이면 어느 나루에서 만들지 고릅니다.
 ## 버튼은 Horses.buy·Boats.build 만 부르고, 늙음·굶주림은 매달 1일 HorseSystem 이 합니다.
-## (2026-12-22: 말 팔기·군주 말 번식 없앰. 말 값은 말 산지에서 멀수록 비쌈)
-
-var game: GameLoop
-var _rows: Dictionary = {}  # 도시ID → [말, 먹이, 살 수 있는 수, 말 사기 버튼, 배 만들기 버튼]
 
 ## 말 사기 버튼 한 번에 사는 수
 const HORSE_BUY_STEP := 10
 
+## 샀거나 만들어 군주 비축이 줄었을 때 (내정 창이 숫자를 다시 씀)
+signal spent
+
+var game: GameLoop
+var _city := -1
+var _horses: Label
+var _boats: Label
+var _buy: Button
+var _build: Button
+var _port: OptionButton
+
 
 func setup(p_game: GameLoop) -> void:
 	game = p_game
-	columns = 6
-	add_theme_constant_override("h_separation", 16)
-	add_theme_constant_override("v_separation", 6)
+	add_theme_constant_override("separation", 10)
+	_buy = _button(func() -> void: Horses.buy(game.world.cities[_city], HORSE_BUY_STEP))
+	_horses = _line("말", _buy)
+	_build = _button(func() -> void: Boats.build(game.world.cities[_port.get_selected_id()], 1))
+	_boats = _line("배", _build)
+	_port = OptionButton.new()
+	_port.focus_mode = Control.FOCUS_NONE
+	_port.tooltip_text = "배를 만들 나루"
+	_port.item_selected.connect(func(_i: int) -> void: refresh())
+	add_child(_port)
 
 
-func rebuild() -> void:
-	for child in get_children():
-		child.queue_free()
-	_rows.clear()
-	for h in ["말", "가진 말", "하루 먹이 (식량)", "이번 달 살 수 있음", "말 사기", "배 (강가 성)"]:
-		add_child(_label(h, 16))
-	for city_id in Realms.cities_of(game.world, game.world.player_realm):
-		var city := game.world.cities[city_id]
-		# 딸린 현은 집결지 줄에 합침. 나루터가 있는 강가 현만 배를 만들 수 있게 따로 보임 (2026-12-23)
-		if Commandery.base(game.world, city_id) != city_id and Boats.monthly_limit(city) <= 0:
-			continue
-		add_child(_label(Commandery.label(game.world, city_id) if Commandery.base(game.world, city_id) == city_id else "  " + city.name, 16))
-		var labels := []
-		for i in 3:
-			var l := _label("", 14)
-			add_child(l)
-			labels.append(l)
-		var buy := Button.new()
-		buy.focus_mode = Control.FOCUS_NONE
-		buy.pressed.connect(func() -> void:
-			Horses.buy(game.world.cities[city.id], HORSE_BUY_STEP)
-			refresh())
-		add_child(buy)
-		labels.append(buy)
-		var boat := Button.new()
-		boat.focus_mode = Control.FOCUS_NONE
-		boat.pressed.connect(func() -> void:
-			Boats.build(game.world.cities[city.id], 1)
-			refresh())
-		add_child(boat)
-		labels.append(boat)
-		_rows[city.id] = labels
+## 이 성(집결지)의 말과 배를 보임
+func show_city(city_id: int) -> void:
+	if city_id != _city:
+		_city = city_id
+		_port.clear()
+		for c in Commandery.group(game.world, city_id):
+			if Boats.monthly_limit(game.world.cities[c]) > 0:
+				_port.add_item("", c)
 	refresh()
 
 
 func refresh() -> void:
 	var world := game.world
-	if world == null or _rows.is_empty():
+	if world == null or _city < 0:
 		return
-	for city_id in _rows:
-		var city := world.cities[city_id]
-		var row: Array = _rows[city.id]
-		var horses := city.horses
-		if Commandery.base(world, city_id) == city_id:
-			horses = 0
-			for c in Commandery.group(world, city_id):
-				horses += world.cities[c].horses
-		row[0].text = "%d필%s" % [horses, " (산지)" if city.horse_land else ""]
-		row[1].text = "%d" % int(city.horses * GameConfig.HORSE_FOOD_PER_DAY)
-		row[2].text = "%d필 (한 필 식량 %d, 산지의 %.1f배)" % [maxi(GameConfig.HORSE_BUY_PER_MONTH - city.horses_bought, 0), int(Horses.price(city)), city.horse_price_mult]
-		var buy: Button = row[3]
-		buy.text = "%d필 (식량 %d)" % [HORSE_BUY_STEP, int(HORSE_BUY_STEP * Horses.price(city))]
-		buy.disabled = Horses.can_buy(city) < HORSE_BUY_STEP
-		var boat: Button = row[4]
-		if Boats.monthly_limit(city) <= 0:
-			boat.text = "배 %d척 (나루터 없음)" % city.boats
-			boat.disabled = true
-		else:
-			boat.text = "배 %d척 · 1척 만들기 (식량 %d)" % [city.boats, int(GameConfig.BOAT_FOOD_COST)]
-			boat.disabled = Boats.can_build(city) < 1
+	var city := world.cities[_city]
+	var horses := 0
+	var boats := 0
+	for c in Commandery.group(world, _city):
+		horses += world.cities[c].horses
+		boats += world.cities[c].boats
+	_horses.text = "%d필" % horses
+	_buy.text = "%d필 사기" % HORSE_BUY_STEP
+	_buy.tooltip_text = "식량 %s. 한 필에 %s, 말 산지의 %.1f배 값\n이번 달에 더 살 수 있는 말 %d필" % [ReportStyle.comma(int(HORSE_BUY_STEP * Horses.price(city))),
+		ReportStyle.comma(int(Horses.price(city))), city.horse_price_mult, maxi(GameConfig.HORSE_BUY_PER_MONTH - city.horses_bought, 0)]
+	_buy.disabled = Horses.can_buy(city) < HORSE_BUY_STEP
+	_boats.text = "%d척" % boats
+	_build.text = "1척 만들기"
+	_port.visible = _port.item_count > 0
+	if _port.item_count == 0:
+		_build.disabled = true
+		_build.tooltip_text = "나루터가 있는 강가 성이 없습니다"
+		return
+	for i in _port.item_count:
+		var c := world.cities[_port.get_item_id(i)]
+		_port.set_item_text(i, "%s 나루 · %d척" % [c.name, c.boats])
+	var port := world.cities[_port.get_selected_id()]
+	_build.disabled = Boats.can_build(port) < 1
+	_build.tooltip_text = "식량 %s. %s에서 이번 달에 더 만들 수 있는 배 %d척" % [ReportStyle.comma(int(GameConfig.BOAT_FOOD_COST)), port.name,
+		maxi(Boats.monthly_limit(port) - port.boats_built, 0)]
 
 
-func _label(text: String, font_size: int) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", font_size)
-	return l
+func _button(action: Callable) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size.x = 120
+	b.pressed.connect(func() -> void:
+		action.call()
+		spent.emit())
+	return b
+
+
+## "말   19필   [10필 사기]" 한 줄. 숫자 글자를 돌려줌
+func _line(title: String, button: Button) -> Label:
+	var row := HBoxContainer.new()
+	add_child(row)
+	var name_label := Label.new()
+	name_label.text = title
+	name_label.add_theme_color_override("font_color", UiTheme.DIM)
+	name_label.custom_minimum_size.x = 34
+	row.add_child(name_label)
+	var number := Label.new()
+	number.add_theme_font_size_override("font_size", 24)
+	number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(number)
+	row.add_child(button)
+	return number
