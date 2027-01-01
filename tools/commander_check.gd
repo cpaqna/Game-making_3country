@@ -35,9 +35,9 @@ func _check_reaction() -> void:
 	print("[명령 속도]")
 	var b := _battle(190)
 	var u := b.units[0]
-	b.world.store.leadership[u.commander_id()] = 100.0
+	_set_lead(b, 0, 100.0)
 	var fast := BattleTactics.reaction_ticks(b, u)
-	b.world.store.leadership[u.commander_id()] = 10.0
+	_set_lead(b, 0, 10.0)
 	var slow := BattleTactics.reaction_ticks(b, u)
 	_expect("통솔이 높으면 바로 따르고 낮으면 늦음", fast == 0 and slow >= GameConfig.ORDER_DELAY_MAX_TICKS - 1, "통솔 100 → %d틱, 10 → %d틱" % [fast, slow])
 	# 실제로 전령이 닿은 뒤 늦게 바뀜
@@ -57,9 +57,9 @@ func _check_morale() -> void:
 	print("[통솔과 사기]")
 	var b := _battle(190)
 	var u := b.units[0]
-	b.world.store.leadership[u.commander_id()] = 100.0
+	_set_lead(b, 0, 100.0)
 	var high := BattleTactics.morale_loss_factor(b, u)
-	b.world.store.leadership[u.commander_id()] = 0.0
+	_set_lead(b, 0, 0.0)
 	var low := BattleTactics.morale_loss_factor(b, u)
 	_expect("통솔이 높으면 사기를 덜 잃음", high < low and is_equal_approx(low, 1.0), "잃는 사기 배율 통솔 100: %.2f, 0: %.2f" % [high, low])
 
@@ -136,9 +136,9 @@ func _check_targeting() -> void:
 	BattleSquads.sync_companies(b)
 	b.grid.rebuild(b.units)
 	var store := b.world.store
-	store.leadership[cav.commander_id()] = 10.0
+	_set_lead(b, 0, 10.0)
 	var dumb := BattleTactics.pick_target(b, cav)
-	store.leadership[cav.commander_id()] = 90.0
+	_set_lead(b, 0, 90.0)
 	var smart := BattleTactics.pick_target(b, cav)
 	_expect("통솔 낮은 기병은 가까운 창병에 달려듦", dumb == spear, dumb.kind_name())
 	_expect("통솔 높은 기병은 창벽을 피해 궁병을 침", smart == archer, smart.kind_name())

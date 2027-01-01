@@ -58,9 +58,11 @@ static func cost_at(world: World, from_city: int, count: int, cavalry: int = 0, 
 ## archers: 궁병 수 (백인단 단위. 기병이 아닌 뒤쪽 부대부터)
 ## by_boat: 강을 따라 배로 감 (RiverMarch, 2026-12-25). 배가 모자라면 실패
 ## force_ports: 막는 남의 나루를 하나씩 싸워 차지하며 감 (사용자 요청 2026-12-26). 아니면 막힌 곳 앞에서 내려 걸어감
+## general: 장군으로 삼을 병사 (-1 이면 계급·통솔 순으로 저절로, BattleCommand)
 ## assault: true 면 적 성에 닿자마자 강습(공성전), false 면 먼저 성을 둘러싸 포위 (2026-12-19 포위전, Blockades)
 static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1,
-		cavalry: int = 0, archers: int = 0, assault: bool = false, by_boat: bool = false, force_ports: bool = false) -> Army:
+		cavalry: int = 0, archers: int = 0, assault: bool = false, by_boat: bool = false, force_ports: bool = false,
+		general: int = -1) -> Army:
 	if problem(world, from_city, count, target, cavalry, archers) != "":
 		return null
 	if by_boat and RiverMarch.problem(world, from_city, target, count, cavalry, with_train, force_ports) != "":
@@ -73,7 +75,9 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	# 현에 흩어진 병사를 끌어모음 (2026-12-23 사용자 결정, Muster). 군을 나누지 않은 성은 그 성 병사만
 	var members := Commandery.group(world, from_city)
 	var takes := Muster.shares(world, members, count) if members.size() > 1 else {}
-	var units := ArmyBuilder.build(world, from_city, count, 0, takes)
+	if general >= 0 and not takes.is_empty():
+		_make_room(takes, world.store.city_id[general])
+	var units := ArmyBuilder.build(world, from_city, count, 0, takes, general)
 	if units.is_empty():
 		return null
 	_gather_horses(world, from_city, members, mini(cavalry, count))
@@ -143,6 +147,19 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 			Realms.realm_name(world, city.realm), n, horse_text, world.cities[target].name, int(fee), gather_text, days,
 			("배 %d척" % army.boats) + (", 수레 %d대" % army.carts if army.carts > 0 else "") if by_boat else "수레 %d대" % army.carts, army.crew.size(), int(army.food_days())])
 	return army
+
+
+## 장군이 사는 현에서 한 명도 안 뽑을 참이면, 가장 많이 뽑는 현의 한 자리를 그 현으로 돌림
+static func _make_room(takes: Dictionary, home: int) -> void:
+	if int(takes.get(home, 0)) > 0:
+		return
+	var most := home
+	for c in takes:
+		if int(takes[c]) > int(takes.get(most, 0)):
+			most = c
+	if most != home:
+		takes[most] -= 1
+		takes[home] = 1
 
 
 ## 출정 비용을 성마다 제 병사 몫만큼 냄. 제 몫을 못 내는 성이 있으면 나머지 성이 메움

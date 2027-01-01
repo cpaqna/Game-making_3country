@@ -92,11 +92,11 @@ func _check_angles() -> void:
 func _check_successor() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 	var b := Battle.create_field(world, 0, 100, 1, 100)
-	var u := b.units[0]
+	var old := b.companies[0].commander_id()
+	var u: BattleUnit = b.companies[0].squads.filter(func(q): return q.members.has(old))[0]  # 천인장을 겸하면 맨 뒤 십에 있음
 	var far: BattleUnit = b.companies[0].squads[5]
-	var old := u.commander_id()
 	var morale := far.morale
-	b.kill_member(u, u.commander)
+	b.kill_member(u, u.members.find(old))
 	_expect("지휘관 승계", far.commander_id() >= 0 and far.commander_id() != old and far.morale <= morale - GameConfig.MORALE_LOSS_COMMANDER,
 			"%s 전사 → %s 승계, 다른 십 사기 %.0f → %.0f" % [world.store.names[old], world.store.names[far.commander_id()], morale, far.morale])
 

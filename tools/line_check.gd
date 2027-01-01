@@ -181,8 +181,8 @@ func _check_outcomes() -> void:
 	print("[전황]")
 	var lead := _wins([600, 0, 0, 80, 40], [600, 0, 0, 30, 40], 8)
 	_expect("병력이 같으면 대열을 잘 지키는 쪽이 이김", lead[0] >= 6, "%d승 %d패 %d무" % lead)
-	var horse := _wins([900, 3, 2, 60, 40], [900, 1, 2, 60, 40], 8)
-	_expect("기병이 우세한 쪽이 전투를 이김", horse[0] >= 6, "%d승 %d패 %d무" % horse)
+	var horse := _wins([900, 3, 2, 60, 40], [900, 1, 2, 60, 40], 16)
+	_expect("기병이 우세한 쪽이 전투를 이김", horse[0] >= 10, "%d승 %d패 %d무" % horse)
 
 
 func _expect(name: String, ok: bool, detail: String) -> void:

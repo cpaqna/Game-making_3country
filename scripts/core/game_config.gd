@@ -1398,6 +1398,18 @@ const AI_ARCHER_SHARE := 0.3
 const ORDER_DELAY_MAX_TICKS := 5
 ## 통솔 100 일 때 잃는 사기가 줄어드는 비율 (통솔 50 이면 절반만큼)
 const LEAD_MORALE_CUT := 0.5
+## 천인장·장군 (사용자 결정 2027-01-01, BattleCommand): 천인대 = 백인단 최대 10개, 군 = 최대 50개(5천 명)
+const COMMAND_REGIMENT_COMPANIES := 10
+const COMMAND_CORPS_COMPANIES := 50
+## 백인단의 실제 통솔에서 천인장 / 장군이 맡는 몫 (나머지는 백부장). 계급이 모자란 대리는 몫이 COMMAND_ACTING_SHARE 배
+const COMMAND_REGIMENT_SHARE := 0.2
+const COMMAND_CORPS_SHARE := 0.3
+const COMMAND_ACTING_SHARE := 0.5
+## 천인장 / 장군이 쓰러지거나 무너져 달아나면 거느린 백인단이 모두 잃는 사기 (제 백인단은 MORALE_LOSS_COMMANDER 도)
+const MORALE_LOSS_CHILIARCH := 5.0
+const MORALE_LOSS_GENERAL := 8.0
+## 출정 창에서 장군으로 고를 수 있는 후보 수
+const GENERAL_LIST_COUNT := 12
 ## 용사: 무력이 이 이상인 병사. 자기 십(10명)의 사기만 받침 (아래 십 구역 HERO_SQUAD_*)
 const HERO_MIGHT := 80.0
 ## 부대 지능: 통솔 100 일 때 이만큼(칸) 더 멀어도 노릴 만한 상대 (다른 아군과 싸우는 적의 옆구리 / 궁병 / 무너져 가는 적)

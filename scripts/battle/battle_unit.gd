@@ -110,6 +110,10 @@ var way := Vector2.ZERO
 var wrapping := false
 ## 십: 대열 안의 제자리 (x = 앞, y = 옆)
 var place := Vector2.ZERO
+## 백인단: 속한 천인대와 군 (BattleCommand, 전투 중에만), 출정 때 장군으로 정한 사람이 이끄는 백인단인지
+var regiment: BattleCommand.Group = null
+var corps: BattleCommand.Group = null
+var chief := false
 var task_slot := 0  # 같은 일을 맡은 십 중 몇 번째 (설 자리 나누기)
 
 

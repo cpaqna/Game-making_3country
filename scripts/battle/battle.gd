@@ -17,6 +17,9 @@ const State := BattleUnit.State
 var world: World
 var units: Array[BattleUnit] = []      # 전장의 십
 var companies: Array[BattleUnit] = []  # 십을 거느린 백인단
+var command: Array[BattleCommand.Group] = []  # 군과 천인대 (장군·천인장)
+var generals_lost := [0, 0]  # 전투 중 쓰러진 장군 / 천인장 수 (이어받은 사람도 셈)
+var chiliarchs_lost := [0, 0]
 var grid := BattleGrid.new()           # 가까운 부대 찾기 (매 틱 다시 담음)
 ## 양쪽 도시 번호 [공격측, 방어측]
 var side_city := [0, 0]
@@ -51,6 +54,8 @@ static func create_field(p_world: World, attacker: int, a_count: int, defender: 
 	b.side_city = [attacker, defender]
 	var a_units := ArmyBuilder.build(p_world, attacker, a_count, 0)
 	var d_units := ArmyBuilder.build(p_world, defender, d_count, 1)
+	for list: Array[BattleUnit] in [a_units, d_units]:
+		BattleCommand.form(b, list)  # 천인대와 군으로 묶음
 	BattleDeploy.side(b, a_units, 8.0, Vector2.RIGHT)
 	BattleDeploy.side(b, d_units, b.width - 8.0, Vector2.LEFT)
 	b.compute_hq()
@@ -67,6 +72,8 @@ static func create_from_units(p_world: World, side_cities: Array, a_units: Array
 		prepare_unit(u, 0)
 	for u in d_units:
 		prepare_unit(u, 1)
+	for list: Array[BattleUnit] in [a_units, d_units]:
+		BattleCommand.form(b, list)  # 천인대와 군으로 묶음
 	BattleDeploy.side(b, a_units, 8.0, Vector2.RIGHT)
 	BattleDeploy.side(b, d_units, b.width - 8.0, Vector2.LEFT)
 	b.compute_hq()

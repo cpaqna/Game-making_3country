@@ -2,7 +2,7 @@ class_name BattleTactics
 extends RefCounted
 ## 장수 능력이 전투에 미치는 효과 (사용자 결정 2026-12-13)
 ##
-## 통솔 (백인단 지휘관의 통솔) = 명령 속도 · 부대 사기 · 부대 AI 지능
+## 통솔 (백인단 지휘관의 통솔에 천인장·장군의 통솔을 섞은 값, BattleCommand.lead) = 명령 속도 · 부대 사기 · 부대 AI 지능
 ##   - 명령 속도: 전령이 닿은 뒤 부대가 명령대로 움직이기까지 ORDER_DELAY_MAX_TICKS × (1 - 통솔/100) 틱
 ##   - 사기: 전사·측면 피습으로 잃는 사기가 통솔 100 에서 LEAD_MORALE_CUT 만큼 덜함
 ##   - 지능: 통솔이 낮으면 가장 가까운 적에게 그냥 달려들고, 높을수록 상대를 골라 침
@@ -15,10 +15,9 @@ extends RefCounted
 const State := BattleUnit.State
 
 
-## 백인단 지휘관의 통솔 (지휘관이 없으면 0)
+## 백인단에 미치는 통솔 (백부장·천인장·장군, 지휘관이 없으면 0)
 static func leadership(battle: Battle, u: BattleUnit) -> float:
-	var cid := u.commander_id()
-	return battle.world.store.leadership[cid] if cid >= 0 else 0.0
+	return BattleCommand.lead(battle.world.store, u)
 
 
 ## 명령이 닿은 뒤 따르기까지 걸리는 틱

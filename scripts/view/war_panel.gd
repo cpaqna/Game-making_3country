@@ -116,6 +116,19 @@ func _group(title: String, items: Array) -> Array:
 func _units(army: Army) -> Array:
 	var store := game.world.store
 	var rows := []
+	var regiment_of := {}
+	var corps_of := {}
+	var chiefs := []
+	var groups := BattleCommand.organize(store, army.units)
+	var has_general := groups.any(func(g: BattleCommand.Group) -> bool: return g.corps and g.leader >= 0)
+	for g in groups:
+		if g.leader < 0:
+			continue
+		for c in g.companies:
+			(corps_of if g.corps else regiment_of)[c] = g
+		if g.corps or not has_general:  # 작은 군대는 천인장이 으뜸
+			chiefs.append(_S.row(BattleCommand.title(g), "%s · 통솔 %d" % [store.names[g.leader], int(store.leadership[g.leader])], "",
+				{"tip": "백인단 %d개의 명령 속도·사기·판단력·대열 유지에 미칩니다. 쓰러지면 모두 흔들립니다" % g.companies.size()}))
 	for i in army.units.size():
 		var u := army.units[i]
 		var might := 0.0
@@ -126,14 +139,18 @@ func _units(army: Army) -> Array:
 				heroes += 1 if store.might[u.members[k]] >= GameConfig.HERO_MIGHT else 0
 		var cid := u.commander_id()
 		var tip := "지휘관이 없습니다" if cid < 0 else "지휘관 %s · 통솔 %d" % [store.names[cid], int(store.leadership[cid])]
+		var regiment: BattleCommand.Group = regiment_of.get(u)
+		var lead := BattleCommand.blend(store, u, regiment, corps_of.get(u))
+		if regiment != null:
+			tip += "\n%s %s · 통솔 %d\n모두 섞은 실제 통솔 %d" % [BattleCommand.title(regiment), store.names[regiment.leader], int(store.leadership[regiment.leader]), int(lead)]
 		if u.cavalry:
 			tip += "\n말 %d필" % u.horses
 		if heroes > 0:
 			tip += "\n용사 %d명 (백인단 사기를 받침)" % heroes
 		rows.append(_S.line(["%d %s" % [i + 1, "기병" if u.cavalry else u.kind_name()],
 			["-", "dim"] if cid < 0 else store.names[cid], u.alive_count, int(might / maxi(u.alive_count, 1)),
-			roundi(BattleLine.discipline(store, u) * 100), [int(u.morale), _S.low(u.morale, 30, 50)]], {"tip": tip}))
-	return [_S.table(["백인단", "지휘관", "명", "훈련", "진 유지", "사기"], rows)]
+			roundi(BattleLine.discipline_with(store, u, lead) * 100), [int(u.morale), _S.low(u.morale, 30, 50)]], {"tip": tip}))
+	return chiefs + [_S.table(["백인단", "지휘관", "명", "훈련", "진 유지", "사기"], rows)]
 
 
 func _on_build_depot() -> void:

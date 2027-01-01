@@ -20,6 +20,8 @@ var attacker_pick: OptionButton
 var target_pick: OptionButton
 var count_box: SpinBox
 var cavalry_box: SpinBox
+## 군을 이끌 장군 (BattleCommand.candidates, 첫 줄 = 알아서)
+var general_pick: OptionButton
 var archer_box: SpinBox
 var train_check: CheckBox
 ## 도착하면 바로 강습할지 (끄면 먼저 성을 둘러싸 포위, 2026-12-19)
@@ -65,6 +67,12 @@ func setup(p_game: GameLoop) -> void:
 	count_box.custom_minimum_size.x = 160
 	count_box.value_changed.connect(func(_v: float) -> void: _update_info())
 	grid.add_child(count_box)
+
+	grid.add_child(_label("총지휘"))
+	general_pick = OptionButton.new()
+	general_pick.focus_mode = Control.FOCUS_NONE
+	general_pick.tooltip_text = "이 사람이 장군이 되어 거느린 최대 5천 명의 명령 속도·사기·판단력·대열 유지에 통솔이 미칩니다.\n장군 계급이 아니면 대리라 효과가 절반이고, 1천 명 이하면 천인장으로 지휘합니다. 쓰러지면 군 전체가 흔들립니다"
+	grid.add_child(general_pick)
 
 	grid.add_child(_label("그중 기병"))
 	cavalry_box = SpinBox.new()
@@ -165,6 +173,7 @@ func refresh() -> void:
 		go_button.disabled = true
 		sheet.set_blocks([S.alert("출정할 내 성이 없습니다", false)])
 		return
+	_fill_generals(attacker_pick.get_selected_id())
 	var soldiers := _soldiers(attacker_pick.get_selected_id())
 	count_box.max_value = maxi(soldiers, GameConfig.EXPEDITION_STEP)
 	if count_box.value > count_box.max_value or count_box.value < GameConfig.EXPEDITION_STEP:
@@ -306,11 +315,23 @@ func _transport_row(world: World, river: Dictionary, need: Dictionary, carts: in
 func _on_go() -> void:
 	var army := Expedition.dispatch(game.world, attacker_pick.get_selected_id(), int(count_box.value), target_pick.get_selected_id(),
 			train_check.button_pressed, raid_pick.get_selected_id() - 1, int(cavalry_box.value), int(archer_box.value),
-			assault_check.button_pressed, boat_check.button_pressed, force_check.visible and force_check.button_pressed)
+			assault_check.button_pressed, boat_check.button_pressed, force_check.visible and force_check.button_pressed,
+			general_pick.get_selected_id() - 1)
 	if army != null:
 		dispatched.emit(army)
 	else:
 		sheet.set_blocks([S.alert("출정하지 못했습니다")])
+
+
+## 장군 후보를 채움 (고르던 사람이 아직 있으면 그대로). 항목 번호 = 사람 ID + 1, 0 = 알아서
+func _fill_generals(city_id: int) -> void:
+	var store := game.world.store
+	var before := general_pick.get_selected_id()
+	general_pick.clear()
+	general_pick.add_item("알아서 (계급 높은 순)", 0)
+	for id in BattleCommand.candidates(game.world, city_id, GameConfig.GENERAL_LIST_COUNT):
+		general_pick.add_item("%s · 통솔 %d · %s" % [store.names[id], int(store.leadership[id]), PopulationStore.RANK_NAMES[store.rank[id]]], id + 1)
+	general_pick.select(maxi(general_pick.get_item_index(before), 0))
 
 
 ## 싸워 차지할 나루 목록과 지키는 병사 어림
