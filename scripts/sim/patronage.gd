@@ -6,8 +6,8 @@ extends RefCounted
 ## 기용 점수 = 용인 × 능력 + (1 - 용인) × 눈에 든 정도, 눈에 든 정도 = 아첨 × PATRON_FLATTERY_SCALE + 무작위(±PATRON_NOISE).
 ## (용인 = 군주 용인술 ÷ 100. 군주가 없거나 죽었으면 PATRON_DEFAULT_JUDGMENT)
 ## 쓰이는 곳: 과거 석차(Talent.exams, 아첨으로 붙는 사람도 생김) · 특채(아첨꾼이 천거됨) · 공적 승진 ·
-##           세력 지력에 드는 참모 고르기(AiStrategy) · 빼앗은 성에서 남은 관리를 계속 쓸지(Loyalty.on_capture).
-## (2026-12-23) 과거 석차·특채·성 안 요직 배치(Registry)는 군주가 아니라 그 성 태수의 용인술로 함 (city_judgment). 승진·참모·빼앗은 성 관리는 군주.
+##           세력 지력에 드는 참모 고르기(AiStrategy) · 천인장·장군 빈자리(OfficerRanks.favored, 2027-01-01) · 빼앗은 성에서 남은 관리를 계속 쓸지(Loyalty.on_capture).
+## (2026-12-23) 과거 석차·특채·성 안 요직 배치(Registry)는 그 성 태수의 용인술로 함 (city_judgment). (2027-01-01) 거기에 군주의 용인술을 합침. 참모·빼앗은 성 관리는 군주. 천인장·장군 승진도 태수와 군주를 합침.
 ## 플레이어가 과거 급제자를 직접 고르는 것은 플레이어 본인의 판단이라 건드리지 않음 (후보 명단 추리기에는 들어감).
 
 const Stat := PopulationStore.Stat
@@ -23,14 +23,19 @@ static func judgment(world: World, realm_id: int) -> float:
 	return world.store.judgment[rid] / 100.0
 
 
-## 그 성에서 사람을 고르는 이의 용인: 태수 → (태수가 없고 군주가 그 성에 살면) 군주 → 둘 다 없으면 멀리 있는 군주의 용인 × GOVERNOR_VACANT_JUDGMENT.
-## 주인 없는 성은 예전처럼 능력대로 (사용자 결정 2026-12-23: 태수의 용인술이 중요)
+## 그 성의 인사(요직·과거 석차·천거·천인장과 장군 승진)에 쓰는 용인: 태수와 군주를 합침 = 태수 × (1 - PATRON_RULER_SHARE) + 군주 × PATRON_RULER_SHARE
+## (사용자 결정 2027-01-01). 태수가 없고 군주가 그 성에 살면 군주 그대로 → 둘 다 없으면 멀리 있는 군주의 용인 × GOVERNOR_VACANT_JUDGMENT.
+## 섬기는 군주가 없으면(후계 전) 태수만, 주인 없는 성은 능력대로
 static func city_judgment(world: World, city: CityData) -> float:
 	if city.realm < 0:
 		return GameConfig.PATRON_DEFAULT_JUDGMENT
 	var head := Governors.head(world, city)
 	if head >= 0:
-		return world.store.judgment[head] / 100.0
+		var own := world.store.judgment[head] / 100.0
+		var rid := world.realms[city.realm].ruler_id
+		if head == rid or rid < 0 or world.store.alive[rid] == 0:
+			return own
+		return lerpf(own, judgment(world, city.realm), GameConfig.PATRON_RULER_SHARE)
 	return judgment(world, city.realm) * GameConfig.GOVERNOR_VACANT_JUDGMENT
 
 
@@ -68,8 +73,8 @@ static func keeps(world: World, realm_id: int, id: int) -> bool:
 	return blend(judgment(world, realm_id), merit, favor(world, id)) >= GameConfig.PATRON_KEEP_SCORE
 
 
-## 공적이 찬 사람을 실제로 올려 주는지 (용인술 낮은 군주는 아첨하는 사람을 먼저 올림)
-static func promotes(world: World, realm_id: int, id: int) -> bool:
-	var j := judgment(world, realm_id)
+## 공적이 찬 사람을 실제로 올려 주는지 (용인술이 낮으면 아첨하는 사람을 먼저 올림). 태수와 군주를 합친 용인 (2027-01-01)
+static func promotes(world: World, id: int) -> bool:
+	var j := city_judgment(world, world.cities[world.store.city_id[id]])
 	var liked := clampf(world.store.flattery[id] / GameConfig.PATRON_PROMOTE_FLATTERY_REF, 0.0, 1.0)
 	return world.rng.randf() < j + (1.0 - j) * liked

@@ -6,7 +6,7 @@ extends RefCounted
 ##   세금을 걷고(Taxation.daily) 병사를 새로 뽑음(RoleAllocator.draft_target). 매달 목표 쪽으로 천천히 움직임(drift).
 ## [자리] 백성 REGISTRY_PEOPLE_PER_POST 명마다 문관 자리 하나. 문관이 모자라면 빈자리의 일은 안 됨 → 문관의 "수"
 ## [일솜씨] 앉은 사람의 행정. 요직(자리의 REGISTRY_KEY_POST_SHARE)이 일의 REGISTRY_KEY_WORK_SHARE 를 맡음 → 문관의 "질"
-##   누가 요직에 앉는지는 태수의 용인술(Patronage.city_judgment)이 정함: 높으면 행정 순, 낮으면 아첨·운 순.
+##   누가 요직에 앉는지는 태수와 군주를 합친 용인술(Patronage.city_judgment)이 정함: 높으면 행정 순, 낮으면 아첨·운 순.
 ##   태수 본인의 행정이 REGISTRY_GOVERNOR_SHARE 를 맡음 (태수가 없으면 그 몫은 비어 있음).
 ##   막 문관이 된 사람(적응 기간)은 절반, 마음을 열지 않은 사람(충성 LOYALTY_COUNCIL_MIN 미만)은 충성만큼만 일함.
 ## [빼돌림] 일을 맡은 사람들의 아첨 평균만큼 걷은 세금이 샘 (graft). 아첨꾼을 요직에 앉히면 많이 샘.

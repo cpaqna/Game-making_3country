@@ -75,7 +75,7 @@ static func exams(world: World, city_ids: PackedInt32Array = PackedInt32Array())
 	var m_young := world.today - GameConfig.EXAM_MILITARY_MIN_AGE * year_days
 	var m_old := world.today - (GameConfig.EXAM_MILITARY_MAX_AGE + 1) * year_days
 	# 용인술 (2026-12-22, Patronage): 석차 = 용인 × 시험 점수 + (1 - 용인) × 눈에 든 정도(아첨·운).
-	# 시험 점수가 모자라도 눈에 든 정도가 기준을 넘으면 후보에 듦 (용인술 낮은 태수 밑에서는 아첨꾼이 붙음)
+	# 시험 점수가 모자라도 눈에 든 정도가 기준을 넘으면 후보에 듦 (용인술 낮은 태수와 군주 밑에서는 아첨꾼이 붙음)
 	var judge := Patronage.judgment_by_city(world)
 	var flattery := store.flattery
 	var flat_scale := GameConfig.PATRON_FLATTERY_SCALE * 2.0  # 시험 점수는 능력치 두 개 합이라 두 배
@@ -257,8 +257,8 @@ static func promote_by_merit(world: World) -> void:
 	for id in ready:
 		var c := city_of[id]
 		var city := world.cities[c]
-		if not Patronage.promotes(world, city.realm, id):
-			continue  # 용인술 낮은 군주는 공이 있어도 아첨하지 않는 사람을 잘 안 올려 줌 (2026-12-22)
+		if not Patronage.promotes(world, id):
+			continue  # 용인술 낮은 태수·군주는 공이 있어도 아첨하지 않는 사람을 잘 안 올려 줌 (2026-12-22)
 		var new_rank := Rank.GENERAL
 		if ranks[id] == Rank.CENTURION:
 			var b := Commandery.base(world, c)
@@ -323,8 +323,8 @@ static func recommend_in(world: World, city: CityData) -> int:
 	var ids := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	var total := 0.0
-	# 용인술이 낮은 태수에게는 숨은 인재 대신 아첨꾼이 천거됨 (2026-12-22, Patronage)
-	var j := Patronage.city_judgment(world, city)  # 천거는 태수의 일 (2026-12-23)
+	# 용인술(태수와 군주를 합침)이 낮으면 숨은 인재 대신 아첨꾼이 천거됨 (2026-12-22, Patronage)
+	var j := Patronage.city_judgment(world, city)  # 천거는 태수의 일 (2026-12-23), 군주 몫도 들어감 (2027-01-01)
 	var flatterers := rng_pick_flatterer(world, j)
 	# [속도] 성마다 부르므로 배열을 지역 변수로
 	var alive := store.alive
