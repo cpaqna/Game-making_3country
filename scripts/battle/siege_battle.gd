@@ -92,7 +92,7 @@ static func tile_of(p: Vector2) -> Vector2i:
 func _split(list: Array[BattleUnit]) -> Array[BattleUnit]:  # 백인단들을 군·천인대로 묶고 십으로 나눔
 	BattleCommand.form(self, list)
 	companies.append_array(list)
-	var sqs := BattleSquads.split(list)
+	var sqs := BattleSquads.split(world.store, list)
 	units.append_array(sqs)
 	return sqs
 

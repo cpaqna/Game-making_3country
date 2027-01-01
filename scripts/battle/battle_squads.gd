@@ -24,16 +24,13 @@ const State := BattleUnit.State
 
 
 ## 백인단 목록을 십으로 나눔. 십 목록을 돌려줌 (백인단.squads 에도 넣음)
-static func split(companies: Array[BattleUnit]) -> Array[BattleUnit]:
+static func split(store: PopulationStore, companies: Array[BattleUnit]) -> Array[BattleUnit]:
 	var out: Array[BattleUnit] = []
 	for c in companies:
 		c.squads = []
 		c.fled = PackedByteArray()
 		var idx := c.alive_indices()
-		if BattleCommand.leads_group(c) and idx.has(c.commander):
-			# 장군·천인장은 제 백인단의 맨 뒤 십에서 지휘함 (백부장은 첫 십)
-			idx.remove_at(idx.find(c.commander))
-			idx.append(c.commander)
+		idx = BattleCommand.seat_order(store, c, idx)
 		c.start_count = idx.size()
 		c.state = State.ADVANCE if not idx.is_empty() else State.GONE
 		var n_sq := ceili(idx.size() / float(GameConfig.SQUAD_SIZE))
@@ -66,6 +63,7 @@ static func split(companies: Array[BattleUnit]) -> Array[BattleUnit]:
 			sq.start_count = sq.members.size()
 			sq.fled.resize(sq.members.size())
 			sq.fled.fill(0)
+			BattleCommand.pick_sergeant(store, sq)
 			if c.cavalry:
 				# 말은 사람 수에 맞춰 나눔 (끝 십이 나머지)
 				var share := horses_left if s == n_sq - 1 else mini(roundi(float(c.horses) * sq.members.size() / idx.size()), horses_left)

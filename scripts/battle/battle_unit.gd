@@ -114,6 +114,9 @@ var place := Vector2.ZERO
 var regiment: BattleCommand.Group = null
 var corps: BattleCommand.Group = null
 var chief := false
+## 십: 십인장이 members 의 몇 번째인지 (-1 = 비어 있음). 백인단: 백부장 자격 없는 사람이 전투 중에 이어받았는지
+var sergeant := -1
+var acting := false
 var task_slot := 0  # 같은 일을 맡은 십 중 몇 번째 (설 자리 나누기)
 
 
@@ -177,6 +180,10 @@ func average_hp() -> float:
 
 
 ## 지휘관 사람 ID. 십이면 소속 백인단 지휘관 (없으면 -1)
+func commander_id_any() -> int:  # 방금 쓰러졌어도
+	return members[commander] if commander >= 0 else -1
+
+
 func commander_id() -> int:
 	if parent != null:
 		return parent.commander_id()

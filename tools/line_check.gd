@@ -18,7 +18,7 @@ func _init() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-## 한쪽 군대. spec = [인원, 기병 백인단 수, 궁병 백인단 수, 지휘관 통솔, 훈련도(무력)]
+## 한쪽 군대. spec = [인원, 기병 백인단 수, 궁병 백인단 수, 지휘관 통솔, 훈련도(무력과 전투 경험)]
 func _army(world: World, city: int, side: int, spec: Array) -> Array[BattleUnit]:
 	var units := ArmyBuilder.build(world, city, spec[0], side)
 	for i in units.size():
@@ -29,6 +29,7 @@ func _army(world: World, city: int, side: int, spec: Array) -> Array[BattleUnit]
 			units[i].archer = true
 		for id in units[i].members:
 			world.store.might[id] = spec[4]
+			world.store.experience[id] = spec[4]
 			world.store.morale[id] = 100
 			world.store.stamina[id] = 100
 		world.store.leadership[units[i].commander_id()] = spec[3]

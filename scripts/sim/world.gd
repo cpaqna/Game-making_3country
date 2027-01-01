@@ -72,6 +72,7 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 	PopulationGenerator.generate(w)
 	w.birthdays.rebuild(w.store)
 	Realms.link_rulers(w)
+	OfficerRanks.init(w)  # 병사의 계급과 처음 전투 경험 (2027-01-01)
 	Loyalty.init(w)  # 처음 충성: 역사 인물은 주군이면 가득 (2026-12-22)
 	MapGenerator.generate_all(w)
 	NaturalGrowth.init_limits(w)

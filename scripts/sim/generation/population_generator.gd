@@ -6,8 +6,8 @@ extends RefCounted
 ##   1. 도시별로 사람 생성 (성별, 나이, 잠재력, 기본 능력치)
 ##   2. 성인에게 직업 배정 + 직업 경력만큼 능력치 상승 (RoleAssigner)
 ##   3. 부부 맺기 + 아이들에게 부모 연결 (FamilyBuilder)
-##   4. 병사 중 실력자에게 십인장·백부장·천인장 계급 부여 (RoleAssigner)
-##   5. 역사 인물(관우·장비 등)을 인구 풀에 추가 (FamousPeopleLoader)
+##   4. 역사 인물(관우·장비 등)을 인구 풀에 추가 (FamousPeopleLoader)
+## 병사의 계급과 처음 전투 경험은 모두 만든 뒤 OfficerRanks.init 이 정함 (묶음을 알아야 해서 World.create_new 에서)
 
 
 static func generate(world: World) -> void:
@@ -15,7 +15,6 @@ static func generate(world: World) -> void:
 		var ids := _create_city_people(world, city)
 		RoleAssigner.assign_roles(world, city, ids)
 		FamilyBuilder.build_families(world, ids)
-		RoleAssigner.assign_soldier_ranks(world, ids)
 	FamousPeopleLoader.add_all(world)
 
 

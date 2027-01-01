@@ -83,35 +83,6 @@ static func _apply_role_experience(world: World, id: int) -> void:
 		store.add_stat_experience(id, pair[0], amount)
 
 
-## 병사들 중 (통솔 + 무력) 합계가 높은 순으로 지휘관 계급을 줍니다.
-## 병사 1000명당 천인장 1명, 100명당 백부장 1명, 10명당 십인장 1명.
-static func assign_soldier_ranks(world: World, ids: PackedInt32Array) -> void:
-	var store := world.store
-	# Vector2i(점수, ID)로 묶어서 정렬하면 빠릅니다. 점수가 높은 순으로 뒤집습니다.
-	var soldiers: Array[Vector2i] = []
-	for id in ids:
-		if store.role[id] == Role.SOLDIER and store.rank[id] == Rank.COMMONER:
-			var score := int((store.leadership[id] + store.might[id]) * 10.0)
-			soldiers.append(Vector2i(score, id))
-	soldiers.sort()
-	soldiers.reverse()
-
-	var n := soldiers.size()
-	var chiliarchs := n / GameConfig.SOLDIERS_PER_CHILIARCH
-	var centurions := n / GameConfig.SOLDIERS_PER_CENTURION
-	var squad_leaders := n / GameConfig.SOLDIERS_PER_SQUAD_LEADER
-	for i in n:
-		var id := soldiers[i].y
-		if i < chiliarchs:
-			store.set_rank(id, Rank.CHILIARCH)
-		elif i < chiliarchs + centurions:
-			store.set_rank(id, Rank.CENTURION)
-		elif i < chiliarchs + centurions + squad_leaders:
-			store.set_rank(id, Rank.SQUAD_LEADER)
-		else:
-			return
-
-
 ## 배열 순서를 무작위로 섞은 새 배열을 돌려줍니다. (피셔-예이츠 셔플, 같은 seed 면 같은 결과)
 static func _shuffled(rng: RandomNumberGenerator, source: PackedInt32Array) -> PackedInt32Array:
 	var arr := source.duplicate()

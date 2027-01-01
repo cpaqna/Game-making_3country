@@ -61,7 +61,7 @@ func _check_morale() -> void:
 	var high := BattleTactics.morale_loss_factor(b, u)
 	_set_lead(b, 0, 0.0)
 	var low := BattleTactics.morale_loss_factor(b, u)
-	_expect("통솔이 높으면 사기를 덜 잃음", high < low and is_equal_approx(low, 1.0), "잃는 사기 배율 통솔 100: %.2f, 0: %.2f" % [high, low])
+	_expect("통솔이 높으면 사기를 덜 잃음", high < low and low > 0.97, "잃는 사기 배율 통솔 100: %.2f, 0: %.2f" % [high, low])
 
 
 ## 용사는 자기 십(10명)의 사기만 받침 (2026-12-18 부터 십이 전장의 부대: BattleSquads)

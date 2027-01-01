@@ -10,6 +10,7 @@ var failures := 0
 func _init() -> void:
 	_check_groups()
 	_check_shares()
+	_check_rank()
 	_check_fall()
 	_check_appoint()
 	_check_impact()
@@ -28,7 +29,12 @@ func _army(world: World, city: int, side: int, count: int, general: float) -> Ar
 			store.stamina[id] = 100
 			store.leadership[id] = 50
 			store.rank[id] = Rank.COMMONER
+			store.experience[id] = 40.0
+		for i in range(1, 10):
+			store.rank[u.members[i]] = Rank.SQUAD_LEADER
 		store.rank[u.commander_id()] = Rank.CENTURION
+	for k in range(1, 1 + ceili(units.size() / 10.0)):
+		store.rank[units[k].commander_id()] = Rank.CHILIARCH
 	if general >= 0.0:
 		store.rank[units[0].commander_id()] = Rank.GENERAL
 		store.leadership[units[0].commander_id()] = general
@@ -67,31 +73,99 @@ func _check_groups() -> void:
 				in_regiment += g.companies.size()
 		_expect("백인단 %d개" % n, sizes_ok and in_corps == n and in_regiment == n and corps.size() == ceili(n / 50.0),
 				"군 %d개, 천인대 %d개" % [corps.size(), regiments.size()])
-		_expect("장군 계급이 없는 1천 명 이하는 천인장만", corps.all(func(g): return (g.leader >= 0) == (n > 10)), "")
+		_expect("백부장뿐이면 장군·천인장 자리는 빔 (1천 명 넘으면 있어야 하는 자리)",
+				groups.all(func(g): return g.leader < 0) and corps.all(func(g): return g.needed == (n > 10)), "")
 
 
-## 통솔 몫: 백부장 > 천인장, 대리는 절반, 모두 같으면 그대로, 네 가지에 모두 미침
+## 지휘력 몫: 십인장 5 · 백부장 50 · 천인장 30 · 장군 15
 func _check_shares() -> void:
-	print("[통솔이 미치는 몫]")
-	var b := _battle(1, 1500, 90.0, 50.0)
+	print("[지휘력의 몫]")
+	var b := _battle(1, 1500, 50.0, 50.0)
 	var store := b.world.store
 	var c: BattleUnit = b.companies.filter(func(u): return u.side == 0 and not BattleCommand.leads_group(u))[0]
-	var other: BattleUnit = b.companies.filter(func(u): return u.side == 1 and not BattleCommand.leads_group(u))[0]
-	_expect("지휘관이 모두 같으면 그대로", is_equal_approx(BattleCommand.lead(store, other), 50.0), "")
-	var high := BattleCommand.lead(store, c)
-	_expect("장군 통솔이 백인단에 섞임", is_equal_approx(high, 50.0 + 40.0 * GameConfig.COMMAND_CORPS_SHARE), "%.1f" % high)
+	var sq: BattleUnit = c.squads[2]
+	for id in c.members:
+		store.might[id] = 50
+	_expect("모두 같으면 그대로", is_equal_approx(BattleCommand.lead(store, sq), 50.0), "%.1f" % BattleCommand.lead(store, sq))
 	_expect("낮은 장군은 늦게 따르고 사기를 더 잃고 대열이 흐트러짐", _compare(b, c), "")
-	# 천인장 몫은 백부장보다 적음
 	store.leadership[c.corps.leader] = 50
-	store.leadership[c.regiment.leader] = 90
-	var acting := BattleCommand.lead(store, c) - 50.0
-	c.regiment.real = true
-	var chiliarch := BattleCommand.lead(store, c) - 50.0
-	store.leadership[c.regiment.leader] = 50
-	store.leadership[c.commander_id()] = 90
-	var centurion := BattleCommand.lead(store, c) - 50.0
-	_expect("천인장은 백부장보다 적게, 대리는 더 적게", centurion > chiliarch and chiliarch > acting and acting > 0.0,
-			"백부장 +%.1f, 천인장 +%.1f, 대리 천인장 +%.1f" % [centurion, chiliarch, acting])
+	var out := []
+	var base := BattleCommand.power_mult(store, sq)
+	var stronger := true
+	var loss := BattleTactics.morale_loss_factor(b, sq)
+	for id in [sq.members[sq.sergeant], c.commander_id(), c.regiment.leader, c.corps.leader]:
+		store.leadership[id] = 90
+		store.might[id] = 90
+		out.append(BattleCommand.lead(store, sq) - 50.0)
+		stronger = stronger and BattleCommand.power_mult(store, sq) > base and BattleTactics.morale_loss_factor(b, sq) < loss
+		store.leadership[id] = 50
+		store.might[id] = 50
+	var want := [2.0, 20.0, 12.0, 6.0]  # 40 × 몫
+	_expect("십인장 5, 백부장 50, 천인장 30, 장군 15", range(4).all(func(k): return absf(out[k] - want[k]) < 0.01), str(out))
+	_expect("네 사람 모두 병사의 전투력을 올리고 사기를 받침", stronger, "")
+	# 대열 유지는 네 사람의 통솔과 경험만
+	var k0 := BattleLine.discipline(store, c)
+	store.experience[c.commander_id()] = 90.0
+	var k1 := BattleLine.discipline(store, c)
+	store.experience[c.commander_id()] = 40.0
+	for j in c.members.size():
+		if store.rank[c.members[j]] == Rank.COMMONER:
+			store.experience[c.members[j]] = 90.0
+	var k2 := BattleLine.discipline(store, c)
+	for j in c.members.size():
+		store.experience[c.members[j]] = 40.0
+	_expect("대열 유지는 지휘관의 경험으로 오르고 평병사 경험으로는 그대로", k1 > k0 and is_equal_approx(k2, k0), "%.2f → %.2f" % [k0, k1])
+	# 병사 개인: 무력 · 전투 경험 · 사기
+	var i := 3
+	var id := sq.members[i]
+	var p0 := BattleCombat.power(store, sq, i, 1.0, b.world.today)
+	store.set_experience(id, 60.0)
+	var p1 := BattleCombat.power(store, sq, i, 1.0, b.world.today)
+	store.set_experience(id, 40.0)
+	store.might[id] = 75
+	var p2 := BattleCombat.power(store, sq, i, 1.0, b.world.today)
+	_expect("전투 경험과 무력이 개인 전투력을 올림", p1 > p0 * 1.05 and p2 > p0 * 1.4, "%.0f → 경험 60: %.0f, 무력 75: %.0f" % [p0, p1, p2])
+
+
+## 계급이 모자라면 직을 못 맡고, 전투 중에 모두 전사했을 때만 대신 맡음
+func _check_rank() -> void:
+	print("[계급과 직]")
+	var world := World.create_new(300, GameConfig.TESTBED_CITY_COUNT)
+	var store := world.store
+	var mine := _army(world, 0, 0, 1500, -1.0)
+	store.leadership[mine[4].commander_id()] = 99  # 통솔만 높은 백부장
+	store.rank[mine[5].commander_id()] = Rank.SQUAD_LEADER
+	store.leadership[mine[5].commander_id()] = 99  # 백부장이 아닌 백인단 으뜸
+	var b := Battle.create_from_units(world, [0, 1], mine, _army(world, 1, 1, 1500, 50.0))
+	var corps: BattleCommand.Group = b.command.filter(func(g): return g.corps and g.company.side == 0 if g.company != null else g.corps)[0]
+	_expect("장군 계급이 없으면 장군 자리는 빔", corps.leader < 0 and corps.needed, "")
+	_expect("백부장 계급이 아니면 백부장 자리는 빔", is_equal_approx(float(BattleCommand.captain(store, mine[5])), -1.0), "")
+	_expect("빈자리만큼 지휘력이 낮음", BattleCommand.lead(store, mine[6]) < 50.0, "%.1f" % BattleCommand.lead(store, mine[6]))
+	var regiment: BattleCommand.Group = mine[0].regiment
+	var chief := regiment.company
+	var at := chief.commander
+	# 살아서 달아나면 빈자리
+	for sq: BattleUnit in chief.squads:
+		sq.state = BattleUnit.State.ROUT
+	chief.state = BattleUnit.State.ROUT
+	BattleCommand.update(b)
+	_expect("천인장이 달아나 살아 있으면 아무도 대신 못 맡음", regiment.leader < 0, "")
+	for sq: BattleUnit in chief.squads:
+		if sq.parent_idx.has(at):
+			b.kill_member(sq, sq.parent_idx.find(at))
+	BattleCommand.update(b)
+	_expect("모두 전사하면 백부장이 대신 맡음", regiment.leader >= 0 and not regiment.real and store.rank[regiment.leader] < Rank.CHILIARCH, "")
+	# 백부장이 전사하면 그 백인단에서 대신 맡음 / 십인장도 같음
+	var c := mine[6]
+	for sq: BattleUnit in c.squads:
+		if sq.parent_idx.has(c.commander):
+			b.kill_member(sq, sq.parent_idx.find(c.commander))
+			break
+	_expect("백부장이 전사하면 계급이 모자라도 이어받음", c.acting and BattleCommand.captain(store, c) == c.commander_id(), "")
+	var squad: BattleUnit = c.squads[3]
+	var first := squad.sergeant
+	b.kill_member(squad, first)
+	_expect("십인장이 전사하면 십에서 이어받음", first >= 0 and squad.sergeant >= 0 and squad.sergeant != first, "")
 
 
 func _compare(b: Battle, c: BattleUnit) -> bool:
@@ -119,12 +193,12 @@ func _check_fall() -> void:
 	BattleCommand.update(b)
 	var lost: float = before[0] - far.squads[0].morale
 	_expect("다른 백인단도 흔들리고 적은 그대로", lost >= GameConfig.MORALE_LOSS_GENERAL and enemy.squads[0].morale == before[1], "사기 -%.0f" % lost)
-	_expect("남은 백부장이 대리로 이어받음", corps.leader >= 0 and corps.leader != old and not corps.real and b.generals_lost[0] == 1, "")
+	_expect("남은 천인장이 이어받음", corps.leader >= 0 and corps.leader != old and not corps.real and b.generals_lost[0] == 1, "")
 	b.run_to_end()
 	_expect("전투가 끝나면 묶음이 풀림", b.companies.all(func(u): return u.corps == null and u.regiment == null), "")
 
 
-## 출정 때 정한 사람이 장군을 맡음 (계급이 낮아도 대리로)
+## 출정 때 정한 사람이 계급에 맞는 직을 맡음
 func _check_appoint() -> void:
 	print("[장군 임명]")
 	var world := World.create_new(190, GameConfig.NO_COUNTIES)
@@ -142,8 +216,9 @@ func _check_appoint() -> void:
 	_expect("출정함", army != null, Expedition.problem(world, from, 1200, target))
 	if army == null:
 		return
-	var corps := BattleCommand.organize(world.store, army.units)[0]
-	_expect("고른 사람이 장군을 맡음", corps.leader == pick and corps.real == (world.store.rank[pick] == Rank.GENERAL), world.store.names[pick])
+	var groups := BattleCommand.organize(world.store, army.units)
+	_expect("고른 사람이 장군이나 천인장을 맡음", groups.any(func(g): return g.leader == pick and g.real), world.store.names[pick])
+	_expect("천인장 이상만 고를 수 있음", Array(list).all(func(id): return world.store.rank[id] >= Rank.CHILIARCH), "%d명" % list.size())
 
 
 ## 같은 병사 1500 대 1500, 장군 통솔만 90 대 20. 자리를 바꿔 가며 12번

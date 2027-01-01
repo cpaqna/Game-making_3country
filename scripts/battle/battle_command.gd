@@ -1,19 +1,20 @@
 class_name BattleCommand
 extends RefCounted
-## 이 파일이 하는 일: 백부장 위의 천인장과 장군. 그들의 통솔이 거느린 백인단 모두에 미치게 합니다.
-## (사용자 결정 2027-01-01: 천인장은 천인대에 백부장보다 적게, 장군은 최대 5천 명에 명령 속도·사기·판단력·대열 유지)
+## 이 파일이 하는 일: 십인장·백부장·천인장·장군의 지휘력이 부대에 미치게 합니다. (사용자 결정 2027-01-01)
 ##
 ## [편성] 한 편의 백인단을 최대 COMMAND_CORPS_COMPANIES 개(5천 명)씩 군(장군)으로, 그 안을 최대
 ##   COMMAND_REGIMENT_COMPANIES 개(1천 명)씩 천인대(천인장)로 묶음. 지휘관 계급이 높은 백인단부터 카드 돌리듯 나눠
 ##   묶음마다 높은 사람이 하나씩 있게 함. 장군·천인장은 제 백인단도 그대로 이끔
-## [누가] 출정 때 정한 사람(BattleUnit.chief) → 계급 → 통솔 순. 계급이 모자란 사람이 맡으면 대리(real = false)
-## [통솔] 백인단의 실제 통솔 = 백부장 몫 + 천인장 몫(COMMAND_REGIMENT_SHARE) + 장군 몫(COMMAND_CORPS_SHARE)의 가중 평균.
-##   대리는 몫이 COMMAND_ACTING_SHARE 배 (나머지는 백부장 몫으로). 이 값이 명령 속도·사기·판단력(BattleTactics),
-##   진 유지력(BattleLine)에 모두 쓰임. 무능한 장군은 좋은 백부장도 깎아 내림
-##   1천 명 이하 군대는 장군 계급이 있을 때만 장군을 두고, 없으면 천인장까지만
-## [자리] 장군·천인장은 제 백인단의 맨 뒤 십에서 지휘함 (BattleSquads.split)
-## [잃으면] 장군·천인장이 쓰러지거나 그 백인단이 무너져 달아나면 거느린 백인단이 모두 흔들리고,
-##   남은 백부장 중에서 다음 사람이 이어받음. 대리는 흔들림도 COMMAND_ACTING_SHARE 배 (무너지지 않고 물러났으면 흔들림 없이 이어받기만)
+## [지휘력] 십인장(무력과 통솔의 평균) 5% + 백부장 통솔 50% + 천인장 30% + 장군 15% (COMMAND_SHARES)
+##   → 병사 개인의 전투력(power_mult)과 사기 유지·명령 속도·판단력(BattleTactics)에 네 사람 모두 미침
+##   → 대열 유지(line_skill, BattleLine)는 네 사람의 통솔과 전투 경험으로만 정해짐
+## [자격] 계급이 모자라면 그 직을 못 맡음 → 빈자리는 통솔 COMMAND_VACANT 로 셈. 단 군대가 작아 그 직이 필요 없으면
+##   (백인단 COMMAND_CORPS_NEEDS·COMMAND_REGIMENT_NEEDS 개 이하) 그 몫은 남은 사람들이 비율대로 나눔
+##   전투 중에 자격 있는 사람이 모두 전사했을 때만 계급이 모자란 사람이 대신 맡음 (달아나 살아 있으면 빈자리)
+##   천인장이 없는 천인대에 장군이 있으면 장군이 겸함
+## [자리] 장군·천인장은 제 백인단의 맨 뒤 십에서 지휘하고, 십인장은 십마다 맨 앞에 하나씩 (seat_order)
+## [잃으면] 장군·천인장이 쓰러지거나 그 백인단이 무너져 달아나면 거느린 백인단이 모두 흔들리고 다음 사람이 이어받음
+##   (무너지지 않고 물러났으면 흔들림 없이 이어받기만)
 
 const State := BattleUnit.State
 const Rank := PopulationStore.Rank
@@ -26,7 +27,9 @@ class Group:
 	var companies: Array[BattleUnit] = []
 	var leader := -1                      # 사람 ID
 	var company: BattleUnit = null        # 그 사람이 이끄는 백인단
-	var real := false                     # 계급을 갖춤 (아니면 대리)
+	var real := false                     # 계급을 갖춤 (아니면 모두 전사해 대신 맡은 사람)
+	var manned := false                   # 자격 있는 사람이 맡은 적이 있음
+	var needed := false                   # 이만한 군대면 있어야 하는 자리 (비면 지휘력이 깎임)
 	var above: Group = null               # 천인대가 속한 군
 
 
@@ -41,12 +44,12 @@ static func organize(store: PopulationStore, companies: Array[BattleUnit]) -> Ar
 	var regiments: Array[Group] = []
 	for corps in _deal(list, GameConfig.COMMAND_CORPS_COMPANIES):
 		corps.corps = true
-		if corps.companies.size() > GameConfig.COMMAND_REGIMENT_COMPANIES \
-				or store.rank[corps.companies[0].commander_id()] == Rank.GENERAL:
-			_appoint(store, corps, null)  # 1천 명 이하에 장군이 없으면 천인장만 둠
+		corps.needed = corps.companies.size() > GameConfig.COMMAND_CORPS_NEEDS
+		_appoint(store, corps, null)
 		out.append(corps)
 		for r in _deal(corps.companies, GameConfig.COMMAND_REGIMENT_COMPANIES):
 			r.above = corps
+			r.needed = r.companies.size() > GameConfig.COMMAND_REGIMENT_NEEDS
 			_appoint(store, r, corps.company)
 			regiments.append(r)
 	return out + regiments
@@ -75,19 +78,34 @@ static func _deal(list: Array[BattleUnit], cap: int) -> Array[Group]:
 	return out
 
 
-## 묶음을 이끌 사람을 고름 (skip = 장군의 백인단: 장군은 되도록 천인장을 겸하지 않음). 아무도 없으면 leader = -1
+## 묶음을 이끌 사람을 고름 (skip = 장군의 백인단: 장군은 천인장이 없을 때만 겸함). 맡을 사람이 없으면 leader = -1
 static func _appoint(store: PopulationStore, g: Group, skip: BattleUnit) -> void:
-	var best: BattleUnit = null
+	var need: int = Rank.GENERAL if g.corps else Rank.CHILIARCH
+	var able: BattleUnit = null
+	var other: BattleUnit = null  # 계급이 모자란 사람 중 으뜸
+	var survivors := false        # 자격 있는 사람이 살아는 있음 (달아나거나 물러났어도)
 	for c in g.companies:
-		if c == skip or c.commander_id() < 0 or c.state != State.ADVANCE:
+		var id := c.commander_id()
+		if id < 0:
 			continue
-		if best == null or _before(store, c, best):
-			best = c
-	if best == null and skip != null and g.companies.has(skip) and skip.commander_id() >= 0:
-		best = skip
-	g.company = best
-	g.leader = best.commander_id() if best != null else -1
-	g.real = best != null and store.rank[g.leader] >= (Rank.GENERAL if g.corps else Rank.CHILIARCH) and store.rank[g.leader] <= Rank.GENERAL
+		var fit := can_lead(store, id, need)
+		survivors = survivors or fit
+		if c.state != State.ADVANCE:
+			continue
+		if not fit:
+			if other == null or _before(store, c, other):
+				other = c
+		elif able == null or able == skip or (c != skip and _before(store, c, able)):
+			able = c
+	g.manned = g.manned or able != null
+	g.real = able != null
+	g.company = able if able != null else (other if g.manned and not survivors else null)
+	g.leader = g.company.commander_id() if g.company != null else -1
+
+
+## 이 사람이 그 계급의 직을 맡을 수 있는지
+static func can_lead(store: PopulationStore, id: int, need: int) -> bool:
+	return id >= 0 and store.rank[id] >= need and store.rank[id] <= Rank.GENERAL
 
 
 ## 전투 시작: 한 편의 백인단을 묶음 (십으로 나누기 전에)
@@ -111,13 +129,14 @@ static func update(b: Battle) -> void:
 	var store := b.world.store
 	for g in b.command:
 		if g.leader < 0:
+			if g.manned:  # 달아났던 사람마저 쓰러지면 그때 대신 맡음
+				_appoint(store, g, null if g.corps else g.above.company)
 			continue
 		var fell := g.company.commander_id() != g.leader
 		if not fell and g.company.state == State.ADVANCE:
 			continue
 		if fell or _broken(g.company):
-			var loss := (GameConfig.MORALE_LOSS_GENERAL if g.corps else GameConfig.MORALE_LOSS_CHILIARCH) \
-					* (1.0 if g.real else GameConfig.COMMAND_ACTING_SHARE)
+			var loss := GameConfig.MORALE_LOSS_GENERAL if g.corps else GameConfig.MORALE_LOSS_CHILIARCH
 			for c in g.companies:
 				for sq: BattleUnit in c.squads:
 					if sq.is_on_field():
@@ -138,31 +157,125 @@ static func _broken(c: BattleUnit) -> bool:
 	return routed
 
 
-## 백인단(또는 그 십)에 실제로 미치는 통솔: 백부장·천인장·장군의 가중 평균 (전투 밖이면 백부장 것만)
+## 십(또는 백인단)에 실제로 미치는 지휘력 0~100
 static func lead(store: PopulationStore, u: BattleUnit) -> float:
 	var c := u.parent if u.parent != null else u
-	return blend(store, c, c.regiment, c.corps)
+	return blend(store, c, c.regiment, c.corps, u if u.parent != null else null)
 
 
-static func blend(store: PopulationStore, c: BattleUnit, regiment: Group, corps: Group) -> float:
+## 지휘력: 십인장·백부장·천인장·장군 몫의 가중 평균. squad 가 없으면(백인단 전체를 볼 때) 십인장 몫은 뺌
+static func blend(store: PopulationStore, c: BattleUnit, regiment: Group, corps: Group, squad: BattleUnit = null) -> float:
+	var id := squad.members[squad.sergeant] if squad != null and squad.sergeant >= 0 else -1
+	var first := -1.0  # 음수 = 십인장 몫 없음
+	if squad != null:
+		first = (store.might[id] + store.leadership[id]) * 0.5 if id >= 0 else GameConfig.COMMAND_VACANT
+	return _mix(store.leadership, store, c, regiment, corps, first)
+
+
+## 네 자리의 값(통솔이나 전투 경험 열)을 몫대로 섞음. 군대가 작아 필요 없는 자리는 빼고 나머지가 나눔
+static func _mix(values: PackedFloat32Array, store: PopulationStore, c: BattleUnit, regiment: Group, corps: Group, first: float) -> float:
+	var shares := GameConfig.COMMAND_SHARES
+	var id := captain(store, c)
+	var total: float = shares[1]
+	var sum: float = shares[1] * (values[id] if id >= 0 else GameConfig.COMMAND_VACANT)
+	if first >= 0.0:
+		total += shares[0]
+		sum += shares[0] * first
+	if regiment != null and (regiment.leader >= 0 or regiment.needed):
+		total += shares[2]
+		sum += shares[2] * (values[regiment.leader] if regiment.leader >= 0 else GameConfig.COMMAND_VACANT)
+	if corps != null and (corps.leader >= 0 or corps.needed):
+		total += shares[3]
+		sum += shares[3] * (values[corps.leader] if corps.leader >= 0 else GameConfig.COMMAND_VACANT)
+	return sum / total
+
+
+## 대열 유지에 쓰는 값: (통솔, 전투 경험). 십인장은 그 백인단 십인장들의 평균 (전투 밖이면 뺌)
+static func line_skill(store: PopulationStore, c: BattleUnit, regiment: Group, corps: Group) -> Vector2:
+	var first := Vector2.ZERO
+	for sq: BattleUnit in c.squads:
+		if sq.sergeant >= 0:
+			var id := sq.members[sq.sergeant]
+			first += Vector2(store.leadership[id], store.experience[id])
+	first = first / c.squads.size() if not c.squads.is_empty() else Vector2(-1, -1)
+	return Vector2(_mix(store.leadership, store, c, regiment, corps, first.x), _mix(store.experience, store, c, regiment, corps, first.y))
+
+
+## 백부장 자리에 있는 사람 (-1 = 빈자리). 계급이 모자라면 못 맡음 (전투 중에 백부장을 잃고 이어받은 사람은 맡음)
+static func captain(store: PopulationStore, c: BattleUnit) -> int:
 	var id := c.commander_id()
-	var own: float = store.leadership[id] if id >= 0 else 0.0
-	var out := own
-	if regiment != null and regiment.leader >= 0:
-		out += (store.leadership[regiment.leader] - own) * share(regiment)
-	if corps != null and corps.leader >= 0:
-		out += (store.leadership[corps.leader] - own) * share(corps)
+	return id if c.acting or can_lead(store, id, Rank.CENTURION) else -1
+
+
+## 지휘력이 그 십 병사들의 전투력에 곱하는 배율
+static func power_mult(store: PopulationStore, u: BattleUnit) -> float:
+	return lerpf(GameConfig.LEAD_POWER[0], GameConfig.LEAD_POWER[1], clampf(lead(store, u) / 100.0, 0.0, 1.0))
+
+
+## 십으로 나눌 차례: 십마다 맨 앞에 십인장 계급 이상인 사람을 하나씩. 백부장은 첫 십, 장군·천인장은 맨 뒤 십
+static func seat_order(store: PopulationStore, c: BattleUnit, idx: PackedInt32Array) -> PackedInt32Array:
+	var n_sq := ceili(idx.size() / float(GameConfig.SQUAD_SIZE))
+	var ranked: Array[Vector2i] = []
+	var rest: Array[int] = []
+	for i in idx:
+		var id := c.members[i]
+		if i == c.commander:
+			continue
+		if can_lead(store, id, Rank.SQUAD_LEADER):
+			ranked.append(Vector2i(-int((store.leadership[id] + store.might[id]) * 10.0), i))
+		else:
+			rest.append(i)
+	ranked.sort()
+	var chief_at := -1
+	if c.commander >= 0 and idx.has(c.commander):
+		chief_at = n_sq - 1 if leads_group(c) else 0
+	var heads: Array[int] = []  # 십마다 맨 앞사람 (-1 = 십인장 없음)
+	for s in n_sq:
+		if s == chief_at:
+			heads.append(c.commander)
+		else:
+			heads.append(ranked.pop_front().y if not ranked.is_empty() else -1)
+	for v in ranked:  # 십보다 많은 십인장은 병사로
+		rest.append(v.y)
+	var out := PackedInt32Array()
+	var k := 0
+	for s in n_sq:
+		var n := mini(GameConfig.SQUAD_SIZE, idx.size() - s * GameConfig.SQUAD_SIZE)
+		if heads[s] >= 0:
+			out.append(heads[s])
+			n -= 1
+		for m in n:
+			out.append(rest[k])
+			k += 1
 	return out
 
 
-## 그 묶음의 지휘관이 맡는 몫
-static func share(g: Group) -> float:
-	return (GameConfig.COMMAND_CORPS_SHARE if g.corps else GameConfig.COMMAND_REGIMENT_SHARE) * (1.0 if g.real else GameConfig.COMMAND_ACTING_SHARE)
+## 십인장을 정함: 십인장 계급 이상 중 무력 + 통솔이 으뜸인 사람 (없으면 빈자리)
+static func pick_sergeant(store: PopulationStore, sq: BattleUnit) -> void:
+	sq.sergeant = _best_of(store, sq, Rank.SQUAD_LEADER)
 
 
-## 지휘관 직함 (화면용). 계급이 모자라면 "(대리)"
+## 십인장이 쓰러짐: 계급 있는 사람이, 없으면 평병사라도 이어받음
+static func next_sergeant(store: PopulationStore, sq: BattleUnit) -> void:
+	pick_sergeant(store, sq)
+	if sq.sergeant < 0:
+		sq.sergeant = _best_of(store, sq, Rank.COMMONER)
+
+
+static func _best_of(store: PopulationStore, sq: BattleUnit, need: int) -> int:
+	var best := -1
+	var top := -1.0
+	for i in sq.members.size():
+		var id := sq.members[i]
+		if sq.alive[i] == 1 and store.rank[id] >= need and store.might[id] + store.leadership[id] > top:
+			top = store.might[id] + store.leadership[id]
+			best = i
+	return best
+
+
+## 지휘관 직함 (화면용)
 static func title(g: Group) -> String:
-	return ("장군" if g.corps else "천인장") + ("" if g.real else " (대리)")
+	return "장군" if g.corps else "천인장"
 
 
 ## 전투 끝 (BattleSquads.merge): 묶음을 풂 (다음 전투에서 남은 사람으로 다시 편성)
@@ -175,13 +288,13 @@ static func release(b: Battle) -> void:
 		g.company = null
 
 
-## 출정 때 장군으로 고를 만한 사람: 그 묶음(Commandery)의 병사 중 백부장 이상. 장군 계급 먼저, 그다음 통솔 순
+## 출정 때 총지휘로 고를 수 있는 사람: 그 묶음(Commandery)의 병사 중 천인장 이상. 장군 계급 먼저, 그다음 통솔 순
 static func candidates(world: World, from_city: int, limit: int) -> PackedInt32Array:
 	var store := world.store
 	var ids: Array[int] = []
 	for id in store.people_of(Commandery.group(world, from_city)):
 		if store.alive[id] == 1 and store.role[id] == PopulationStore.Role.SOLDIER and store.army_id[id] < 0 \
-				and store.rank[id] >= Rank.CENTURION and store.rank[id] <= Rank.GENERAL:
+				and can_lead(store, id, Rank.CHILIARCH):
 			ids.append(id)
 	ids.sort_custom(func(a: int, b: int) -> bool:
 		var ga := store.rank[a] == Rank.GENERAL

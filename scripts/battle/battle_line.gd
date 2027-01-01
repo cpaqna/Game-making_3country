@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## 예전에는 십마다 가장 가까운 적에게 바로 달려들어 가운데로 뭉쳤습니다. 이제는 백인단이 한 덩어리로 움직입니다.
 ##   - 백인단마다 대열의 중심(anchor)과 맡은 적 백인단(foe)이 있고, 십은 대열 안의 제자리(place)를 지키며 따라감
-##   - 진 유지력(keep, 0~1) = 통솔(백부장에 천인장·장군을 섞음, BattleCommand) × LINE_LEAD_SHARE + 훈련도(부대 평균 무력) 나머지.
+##   - 진 유지력(keep, 0~1) = 십인장·백부장·천인장·장군의 통솔 × LINE_LEAD_SHARE + 그들의 전투 경험 나머지 (BattleCommand.line_skill, 2027-01-01).
 ##     높으면: 옆 백인단과 줄을 맞춰 나아가고, 제자리 가까이 온 적만 상대함
 ##     낮으면: 제각기 앞서 나가고, 멀리 있는 적에게도 뛰쳐나가 대열이 흐트러짐 (0에 가까우면 예전처럼 저마다 돌격)
 ##   - 맡을 적은 저마다 "내 앞"의 적부터. 아군이 이미 많이 붙은 적은 피하므로, 적이 가운데로 몰리면 남는 날개가
@@ -16,21 +16,16 @@ extends RefCounted
 const State := BattleUnit.State
 
 
-## 백인단의 진 유지력 0~1: 통솔과 훈련도 (전투 시작 때와 지휘관이 바뀌었을 때 셈)
+## 백인단의 진 유지력 0~1: 지휘관들의 통솔과 경험 (전투 시작 때와 지휘관이 바뀌었을 때 셈)
 static func discipline(store: PopulationStore, c: BattleUnit) -> float:
-	return discipline_with(store, c, BattleCommand.lead(store, c))
+	return discipline_with(store, c, c.regiment, c.corps)
 
 
-## 통솔을 lead 로 볼 때의 진 유지력 (전투 밖 화면에서도 씀)
-static func discipline_with(store: PopulationStore, c: BattleUnit, lead: float) -> float:
-	var might := 0.0
-	var n := 0
-	for i in c.members.size():
-		if c.alive[i] == 1:
-			might += store.might[c.members[i]]
-			n += 1
-	var a := clampf(inverse_lerp(GameConfig.LINE_LEAD_RANGE[0], GameConfig.LINE_LEAD_RANGE[1], lead), 0.0, 1.0)
-	var t := clampf(inverse_lerp(GameConfig.LINE_DRILL_RANGE[0], GameConfig.LINE_DRILL_RANGE[1], might / maxi(n, 1)), 0.0, 1.0)
+## 천인장·장군 묶음을 따로 줄 때의 진 유지력 (전투 밖 화면에서도 씀)
+static func discipline_with(store: PopulationStore, c: BattleUnit, regiment: BattleCommand.Group, corps: BattleCommand.Group) -> float:
+	var v := BattleCommand.line_skill(store, c, regiment, corps)
+	var a := clampf(inverse_lerp(GameConfig.LINE_LEAD_RANGE[0], GameConfig.LINE_LEAD_RANGE[1], v.x), 0.0, 1.0)
+	var t := clampf(inverse_lerp(GameConfig.LINE_XP_RANGE[0], GameConfig.LINE_XP_RANGE[1], v.y), 0.0, 1.0)
 	return a * GameConfig.LINE_LEAD_SHARE + t * (1.0 - GameConfig.LINE_LEAD_SHARE)
 
 

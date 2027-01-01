@@ -97,6 +97,7 @@ static func prepare_unit(u: BattleUnit, side: int) -> void:
 	u.volleys = GameConfig.ARCHER_VOLLEYS if u.archer else 0
 	u.reload = 0
 	u.shot_target = null
+	u.acting = false
 
 
 ## 본진 = 처음 진을 친 부대들의 가운데 (전령이 여기서 출발)
@@ -335,6 +336,7 @@ func finish() -> void:
 			store.set_morale(id, keep_morale)
 			if u.hits[i] > 0:
 				store.add_stat_experience(id, PopulationStore.Stat.MIGHT, u.hits[i] * GameConfig.HIT_XP_MIGHT)
+			store.set_experience(id, store.experience[id] + minf(GameConfig.SURVIVE_BATTLE_XP + u.hits[i] * GameConfig.HIT_BATTLE_XP, GameConfig.BATTLE_XP_MAX))
 	BattleSquads.merge(self)  # 십의 결과를 백인단(군대)에 돌려씀
 	# 이긴 쪽 백인단 지휘관은 통솔 경험치와 공적
 	for c in companies:
@@ -348,6 +350,8 @@ func finish() -> void:
 func kill_member(u: BattleUnit, i: int) -> void:
 	u.alive[i] = 0
 	u.alive_count -= 1
+	if i == u.sergeant:
+		BattleCommand.next_sergeant(world.store, u)
 	killed[u.side] += 1
 	var id := u.members[i]
 	var c := u.parent if u.parent != null else u

@@ -71,7 +71,7 @@ func setup(p_game: GameLoop) -> void:
 	grid.add_child(_label("총지휘"))
 	general_pick = OptionButton.new()
 	general_pick.focus_mode = Control.FOCUS_NONE
-	general_pick.tooltip_text = "이 사람이 장군이 되어 거느린 최대 5천 명의 명령 속도·사기·판단력·대열 유지에 통솔이 미칩니다.\n장군 계급이 아니면 대리라 효과가 절반이고, 1천 명 이하면 천인장으로 지휘합니다. 쓰러지면 군 전체가 흔들립니다"
+	general_pick.tooltip_text = "데려갈 장군이나 천인장을 고릅니다. 장군은 최대 5천 명, 천인장은 1천 명의 전투력·사기·대열에 통솔이 미칩니다.\n장군 계급이 아니면 장군 자리는 맡지 못하고 천인장으로 지휘합니다. 쓰러지면 거느린 부대가 모두 흔들립니다"
 	grid.add_child(general_pick)
 
 	grid.add_child(_label("그중 기병"))
@@ -328,7 +328,7 @@ func _fill_generals(city_id: int) -> void:
 	var store := game.world.store
 	var before := general_pick.get_selected_id()
 	general_pick.clear()
-	general_pick.add_item("알아서 (계급 높은 순)", 0)
+	general_pick.add_item("알아서 (계급 높은 순)" if not BattleCommand.candidates(game.world, city_id, 1).is_empty() else "천인장 이상이 없음", 0)
 	for id in BattleCommand.candidates(game.world, city_id, GameConfig.GENERAL_LIST_COUNT):
 		general_pick.add_item("%s · 통솔 %d · %s" % [store.names[id], int(store.leadership[id]), PopulationStore.RANK_NAMES[store.rank[id]]], id + 1)
 	general_pick.select(maxi(general_pick.get_item_index(before), 0))
