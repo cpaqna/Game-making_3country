@@ -15,6 +15,8 @@ var armies: Array[Army] = []
 var city := -1
 ## 전국 지도 위치 (야전 = 마주친 곳, 공성전 = 도시)
 var world_pos := Vector2.ZERO
+## 수송대 호위와 습격대의 작은 싸움인지 (ConvoyRaids). 플레이어가 끼어도 세상이 전투 속도로 느려지지 않음
+var raid := false
 ## 전투 결과를 군대·도시에 반영했는지
 var resolved := false
 
@@ -42,4 +44,6 @@ func side_of(world: World, realm_id: int) -> int:
 func title(world: World) -> String:
 	if kind == Kind.SIEGE:
 		return "%s 공성전" % world.cities[city].name
+	if raid:
+		return "%s 수송대를 덮친 %s" % [Realms.realm_name(world, armies[0].realm), armies[1].label]
 	return "%s 대 %s 야전" % [Realms.realm_name(world, armies[0].realm), Realms.realm_name(world, armies[1].realm)]

@@ -275,6 +275,7 @@ static func raid(world: World, convoy: Army, raider: Army) -> void:
 	world.war.add_log(world, "%s, %s에게 약탈당함! %s" % [convoy.label, Realms.realm_name(world, raider.realm), text])
 	convoy.cargo = 0.0
 	convoy.food = 0.0
+	ConvoyEscort.release(world, convoy, WarOutcome.fallback_city(world, convoy, convoy.from_city()))
 	scatter_train(world, convoy)  # 수송인은 도망치고, 수송대의 수레는 주인을 잃음
 	convoy.state = Army.State.DONE
 

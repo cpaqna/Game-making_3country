@@ -37,6 +37,7 @@ static func think_all(world: World) -> void:
 		AiScouts.plan(world, realm)
 		for c in cities:
 			AiDomestic.plan_roles(world, realm, world.cities[c])
+		StockPolicy.plan_ai(world, realm)  # 나라 식량에 맞춰 성마다 비축할 일수 (2027-01-01)
 		AiRelief.plan(world, realm)  # 포위당한 내 성에 구원군 (2026-12-19 포위전 2단계)
 		AiWar.plan(world, realm)
 		AiDeploy.plan(world, realm)  # 안쪽 성 병력을 국경으로 (2026-12-20)

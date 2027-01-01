@@ -229,6 +229,7 @@ func _check_ai_intel() -> void:
 	# 멀리서 오는 적군은 아직 모름 → 위협으로 세지 않음. 들판에 들어오면 알아챔
 	var dong := world.cities[LUOYANG].realm
 	var t0 := AiWar.threat_to(world, LUOYANG)
+	world.cities[JINLIU].policy["escort"] = false  # 호위가 진류를 떠나면 이웃 위협이 함께 줄어 셈이 섞임 (2027-01-01)
 	var army := Expedition.dispatch(world, JINLIU, 500, LUOYANG, false)
 	_expect("진류에서 막 떠난 군대는 낙양이 아직 모름", army != null and not Intel.sees_threat(world, dong, army)
 		and AiWar.threat_to(world, LUOYANG) <= t0)  # (진류 병사가 빠져나가 오히려 줄어듦)

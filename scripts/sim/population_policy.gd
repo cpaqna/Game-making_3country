@@ -9,20 +9,23 @@ extends RefCounted
 ##    낮추면 출산 증가, 유민 유입, 상업 발달 / 높이면 비축이 늘지만 백성 살림이 빠듯해짐
 ## 3. 구휼 (CityData.policy["relief"], 기본 끔, 2026-12-24): 군주 비축을 풀어 먼 곳의 유민까지 불러 정착시킴 (RefugeeRelief)
 ## 4. 군량 모으기 (CityData.policy["stockpile"], 기본 끔, 2026-12-24): 앞쪽 성에 출정할 군량을 미리 쌓음 (FoodRelief.stock_up)
+## 5. 수송대 호위 (policy["escort"], 기본 켬)·길목 습격 (policy["raid"], 기본 켬), 2027-01-01: ConvoyEscort·ConvoyRaids
 ## (출산 장려는 사용자 결정 2026-12-13 으로 뺌)
 ## 화면은 내정 창(AdminPanel), AI 는 plan_ai 로 스스로 정함.
 
-const KEYS := ["accept_refugees", "relief", "stockpile"]
-const NAMES := {"accept_refugees": "유민 받기", "relief": "구휼", "stockpile": "군량 모으기"}
+const KEYS := ["accept_refugees", "relief", "stockpile", "escort", "raid"]
+const NAMES := {"accept_refugees": "유민 받기", "relief": "구휼", "stockpile": "군량 모으기", "escort": "수송대 호위", "raid": "길목 습격"}
 const TIPS := {
 	"accept_refugees": "끄면 유민이 이 성으로 오지도 정착하지도 않습니다. 켜 두면 유민이 백성 곡식을 나눠 먹습니다",
 	"relief": "군주 식량을 풀어 유민을 먹이고 정착할 밑천을 줍니다. 소문을 듣고 먼 곳의 유민도 찾아옵니다.\n비축이 모자라거나 성이 포위되면 저절로 쉽니다",
 	"stockpile": "내 세력의 다른 군에서 남는 군주 식량을 이곳으로 날라 와 출정할 군량을 쌓습니다.\n수송대가 길을 걸어오고 짐꾼이 오가며 먹으므로 먼 곳에서는 덜 닿습니다",
+	"escort": "적 성 곁을 지나는 수송대에 병사를 딸려 보냅니다. 그동안 성을 지키는 병사가 줄어듭니다",
+	"raid": "가까운 길을 지나는 적 수송대를 성안 병사가 나가 덮칩니다.\n이기면 식량을 빼앗고, 호위가 강하면 나가지 않습니다",
 }
 
 
 static func defaults() -> Dictionary:
-	return {"accept_refugees": true, "relief": false, "stockpile": false}
+	return {"accept_refugees": true, "relief": false, "stockpile": false, "escort": true, "raid": true}
 
 
 static func is_on(city: CityData, key: String) -> bool:

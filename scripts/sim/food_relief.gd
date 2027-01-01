@@ -3,8 +3,9 @@ extends RefCounted
 ## 식량 자동 이송과 징조 알림 (사용자 결정 2026-12-12)
 ##
 ## [이송] 매달 1일, 같은 세력 안에서 식량이 바닥나 가는 성에 넉넉한 성이 식량을 보냅니다.
-##   - 받는 성: 남은 식량이 RELIEF_LOW_DAYS 일분 아래로 떨어진 성 → RELIEF_TARGET_DAYS 일분까지 채움
-##   - 보내는 성: RELIEF_DONOR_DAYS 일분을 넘게 가진 성 (넘는 몫만 보냄). 많이 가진 성부터
+##   - 목표는 비축 정책(StockPolicy)이 정함: 성마다 며칠분. 나라 식량이 모자라면 모두 같은 몫으로 줄어듦 (2027-01-01)
+##   - 받는 성: 목표 × STOCK_REFILL 아래로 떨어진 성 → 목표까지. 국경 현부터, 그다음은 가장 빈 성부터
+##   - 보내는 성: 목표 × STOCK_KEEP 을 넘게 가진 성 (목표를 넘는 몫만 보냄). 가까운 성부터
 ##   - 보내는 성의 수레(물길이면 배)와 수송인이 실제로 걸어가 닿아야 창고에 들어감 (ReliefConvoys, 2026-12-22).
 ##     수송인이 오가며 먹는 만큼 덜 닿고, 수레가 모자라면 덜 보냄. 포위된 성은 주지도 받지도 못함
 ##   - 주인 없는 성(공백지)은 보내 줄 곳이 없음
@@ -23,6 +24,8 @@ extends RefCounted
 
 ## 매달 1일 (경제 결산·자연 발생 뒤): 이송한 뒤 알림
 static func monthly(world: World) -> void:
+	StockPolicy.record(world)
+	StockSteward.monthly(world)
 	var sent := _relieve(world)
 	_alerts(world, sent)
 
@@ -38,15 +41,32 @@ static func _relieve(world: World) -> Array[Dictionary]:
 		var ids := Realms.cities_of(world, realm.id)
 		if ids.size() < 2:
 			continue
-		for to_id in ids:
-			var needy := world.cities[to_id]
-			if needy.food_reserve_days() >= GameConfig.RELIEF_LOW_DAYS or _besieged(world, needy):
-				continue
-			sent.append_array(send_to(world, to_id, daily_need(needy) * GameConfig.RELIEF_TARGET_DAYS - needy.food))
+		for to_id in _needy(world, ids):
+			sent.append_array(send_to(world, to_id, StockPolicy.goal(world, world.cities[to_id]) - maxf(world.cities[to_id].food, 0.0)))
 		for b in Commandery.bases_of(world, realm.id):
 			if PopulationPolicy.is_on(world.cities[b], "stockpile") and not _besieged(world, world.cities[b]):
 				sent.append_array(stock_up(world, b))
 	return sent
+
+
+## 받아야 할 성: 오고 있는 짐까지 쳐도 목표 × STOCK_REFILL 아래. 국경 현부터, 가장 빈 성부터
+static func _needy(world: World, ids: Array[int]) -> Array[int]:
+	var order := {}
+	for c in ids:
+		var goal := StockPolicy.goal(world, world.cities[c])
+		if goal < GameConfig.RELIEF_MIN_AMOUNT or world.cities[c].food >= goal * GameConfig.STOCK_REFILL or _besieged(world, world.cities[c]):
+			continue
+		order[c] = world.cities[c].food / goal - BorderGuard.level(world, c)
+	var out: Array[int] = []
+	out.assign(order.keys())
+	out.sort_custom(func(a: int, b: int) -> bool: return order[a] < order[b] or (order[a] == order[b] and a < b))
+	return out
+
+
+## 이 성이 내어 줄 수 있는 식량: 목표를 넘는 몫
+static func spare(world: World, city: CityData) -> float:
+	var goal := StockPolicy.goal(world, city)
+	return city.food - goal if city.food > goal * GameConfig.STOCK_KEEP else 0.0
 
 
 ## 묶음(집결지 base_id)에 출정할 군량을 쌓음: 다른 군의 넉넉한 성이 가까운 순서로 수송대를 보냄. 이송 기록을 돌려줌
@@ -70,7 +90,7 @@ static func stock_up(world: World, base_id: int) -> Array[Dictionary]:
 	for id in donors:
 		if need < GameConfig.RELIEF_MIN_AMOUNT:
 			break
-		var give := minf(world.cities[id].food - daily_need(world.cities[id]) * GameConfig.RELIEF_DONOR_DAYS, need)
+		var give := minf(spare(world, world.cities[id]), need)
 		if give < GameConfig.RELIEF_MIN_AMOUNT:
 			continue
 		var r := ReliefConvoys.send(world, id, base_id, give, -1, route)
@@ -93,15 +113,22 @@ static func send_to(world: World, to_id: int, need: float) -> Array[Dictionary]:
 	if needy.realm == RealmData.NONE:
 		return sent
 	need -= ReliefConvoys.incoming(world, to_id)
-	var route: SupplyRoute = null
-	for from_id in _donors(world, Realms.cities_of(world, needy.realm), to_id):
+	if need < GameConfig.RELIEF_MIN_AMOUNT:
+		return sent
+	var donors := _donors(world, Realms.cities_of(world, needy.realm), to_id)
+	if donors.is_empty():
+		return sent
+	# 가까운 성부터 (2027-01-01: 전에는 가장 넉넉한 성부터라 먼 길을 오는 수송대가 많았음)
+	var route := SupplyRoute.plan(world, to_id, needy.realm)
+	var reach := {}
+	for id in donors:
+		reach[id] = route.best_days(id)
+	donors = donors.filter(func(id: int) -> bool: return reach[id] < INF)
+	donors.sort_custom(func(a: int, b: int) -> bool: return reach[a] < reach[b] or (reach[a] == reach[b] and a < b))
+	for from_id in donors:
 		if need <= 0.0:
 			break
-		if route == null:
-			route = SupplyRoute.plan(world, to_id, needy.realm)
-		var donor := world.cities[from_id]
-		var spare := donor.food - daily_need(donor) * GameConfig.RELIEF_DONOR_DAYS
-		var give := minf(spare, need)
+		var give := minf(spare(world, world.cities[from_id]), need)
 		if give < GameConfig.RELIEF_MIN_AMOUNT:
 			continue
 		var r := ReliefConvoys.send(world, from_id, to_id, give, -1, route)
@@ -127,15 +154,13 @@ static func after_capture(world: World, city_id: int) -> void:
 		world.war.add_log(world, "%s, 새로 얻은 %s(으)로 곡식 %d을 실은 수송대를 보냄" % [Realms.realm_name(world, city.realm), city.name, int(total)])
 
 
-## 보낼 수 있는 성 목록: 넉넉한 성부터 (포위된 성과 받는 성 자신은 뺌)
+## 보낼 수 있는 성 목록 (포위된 성과 받는 성 자신은 뺌)
 static func _donors(world: World, ids: Array[int], to_id: int) -> Array[int]:
 	var result: Array[int] = []
 	for id in ids:
 		var c := world.cities[id]
-		if id != to_id and not _besieged(world, c) and c.food_reserve_days() > GameConfig.RELIEF_DONOR_DAYS:
+		if id != to_id and not _besieged(world, c) and spare(world, c) >= GameConfig.RELIEF_MIN_AMOUNT:
 			result.append(id)
-	result.sort_custom(func(a: int, b: int) -> bool:
-		return world.cities[a].food_reserve_days() > world.cities[b].food_reserve_days())
 	return result
 
 

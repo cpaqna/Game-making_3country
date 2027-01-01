@@ -18,7 +18,7 @@ static func draw_army(v: WorldView, world: World, army: Army) -> void:
 		v.draw_rect(box, color, false, 2.0)
 		v.draw_circle(p + Vector2(-4, 1), 2.5, Color(0.2, 0.15, 0.1))
 		v.draw_circle(p + Vector2(4, 1), 2.5, Color(0.2, 0.15, 0.1))
-		v.draw_label(p + Vector2(9, -2), "보급 %d" % army.carts, 11, Color(1, 0.9, 0.7))
+		v.draw_label(p + Vector2(9, -2), "보급 %d%s" % [army.carts, " · 호위 %d" % army.alive_count() if army.alive_count() > 0 else ""], 11, Color(1, 0.9, 0.7))
 		return
 	var dir := (world.cities[army.to_city()].world_pos - world.cities[army.from_city()].world_pos).normalized()
 	if army.sails():  # 배를 탄 군대: 깃발 아래에 배, 강줄기 방향으로 화살표
