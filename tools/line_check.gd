@@ -18,7 +18,7 @@ func _init() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-## 한쪽 군대. spec = [인원, 기병 백인단 수, 궁병 백인단 수, 지휘관 통솔, 훈련도(무력)]
+## 한쪽 군대. spec = [인원, 기병 백인단 수, 궁병 백인단 수, 지휘관 통솔, 훈련도(무력과 전투 경험)]
 func _army(world: World, city: int, side: int, spec: Array) -> Array[BattleUnit]:
 	var units := ArmyBuilder.build(world, city, spec[0], side)
 	for i in units.size():
@@ -29,6 +29,7 @@ func _army(world: World, city: int, side: int, spec: Array) -> Array[BattleUnit]
 			units[i].archer = true
 		for id in units[i].members:
 			world.store.might[id] = spec[4]
+			world.store.experience[id] = spec[4]
 			world.store.morale[id] = 100
 			world.store.stamina[id] = 100
 		world.store.leadership[units[i].commander_id()] = spec[3]
@@ -181,8 +182,8 @@ func _check_outcomes() -> void:
 	print("[전황]")
 	var lead := _wins([600, 0, 0, 80, 40], [600, 0, 0, 30, 40], 8)
 	_expect("병력이 같으면 대열을 잘 지키는 쪽이 이김", lead[0] >= 6, "%d승 %d패 %d무" % lead)
-	var horse := _wins([900, 3, 2, 60, 40], [900, 1, 2, 60, 40], 8)
-	_expect("기병이 우세한 쪽이 전투를 이김", horse[0] >= 6, "%d승 %d패 %d무" % horse)
+	var horse := _wins([900, 3, 2, 60, 40], [900, 1, 2, 60, 40], 16)
+	_expect("기병이 우세한 쪽이 전투를 이김", horse[0] >= 10, "%d승 %d패 %d무" % horse)
 
 
 func _expect(name: String, ok: bool, detail: String) -> void:

@@ -7,7 +7,7 @@ extends RefCounted
 ## 살아 있는 부대원을 앞에서부터 SQUAD_SIZE 명씩 끊어 십(BattleUnit, parent = 백인단)을 만듭니다.
 ## (ArmyBuilder 가 지휘관과 무력 높은 사람을 앞에 세우므로 앞쪽 십이 강함 → 앞줄에 섬)
 ## 전장에서 움직이고 싸우는 것은 십(Battle.units)이고, 백인단(Battle.companies)은
-##   - 지휘관: 백인단 지휘관의 통솔이 모든 십의 명령 속도·사기·지능에 쓰임 (십.commander_id())
+##   - 지휘관: 백인단 지휘관의 통솔(천인장·장군의 통솔을 섞은 값, BattleCommand)이 모든 십의 사기·지능에 쓰임 (십.commander_id())
 ##   - 전령: 전령은 백인단(그 십들의 가운데)을 찾아가고, 닿으면 그 백인단의 모든 십이 명령을 받음
 ##   - 사기 연대: 백인단 안에서 누가 죽으면 모든 십이 백인단 기준 비율(MORALE_LOSS_PER_PCT_DEAD)만큼 잃고,
 ##     지휘관이 죽으면 모든 십이 MORALE_LOSS_COMMANDER 를 잃음. 십 하나가 무너지면 형제 십이 SQUAD_FLEE_MORALE 잃음
@@ -24,12 +24,13 @@ const State := BattleUnit.State
 
 
 ## 백인단 목록을 십으로 나눔. 십 목록을 돌려줌 (백인단.squads 에도 넣음)
-static func split(companies: Array[BattleUnit]) -> Array[BattleUnit]:
+static func split(store: PopulationStore, companies: Array[BattleUnit]) -> Array[BattleUnit]:
 	var out: Array[BattleUnit] = []
 	for c in companies:
 		c.squads = []
 		c.fled = PackedByteArray()
 		var idx := c.alive_indices()
+		idx = BattleCommand.seat_order(store, c, idx)
 		c.start_count = idx.size()
 		c.state = State.ADVANCE if not idx.is_empty() else State.GONE
 		var n_sq := ceili(idx.size() / float(GameConfig.SQUAD_SIZE))
@@ -62,6 +63,7 @@ static func split(companies: Array[BattleUnit]) -> Array[BattleUnit]:
 			sq.start_count = sq.members.size()
 			sq.fled.resize(sq.members.size())
 			sq.fled.fill(0)
+			BattleCommand.pick_sergeant(store, sq)
 			if c.cavalry:
 				# 말은 사람 수에 맞춰 나눔 (끝 십이 나머지)
 				var share := horses_left if s == n_sq - 1 else mini(roundi(float(c.horses) * sq.members.size() / idx.size()), horses_left)
@@ -121,6 +123,7 @@ static func sync_companies(battle: Battle) -> void:
 					dir = e.pos - c.pos
 		if dir != Vector2.ZERO:
 			c.facing = dir.normalized()
+	BattleCommand.update(battle)  # 장군·천인장을 잃었으면 갈아 세움
 
 
 ## 십 u 의 i 번째 사람이 쓰러졌을 때: 그 십의 사기 손실 (Battle.kill_member)
@@ -233,6 +236,7 @@ static func _drop(u: BattleUnit, i: int) -> void:
 
 ## 전투 끝: 십의 결과를 백인단에 돌려씀 (Battle.finish 맨 끝)
 static func merge(battle: Battle) -> void:
+	BattleCommand.release(battle)
 	for c in battle.companies:
 		var alive_n := 0
 		var morale_sum := 0.0

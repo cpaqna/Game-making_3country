@@ -1387,12 +1387,52 @@ const SPEAR_VS_CAVALRY := 1.3
 const AI_ARCHER_SHARE := 0.3
 
 # ─────────────────────────────────────────────
-# 장수 능력 (사용자 결정 2026-12-13: 통솔 = 명령 속도·부대 사기·부대 지능, 무력 = 개인 전투력, 용사는 자기 백인단 사기만)
+# 장수 능력 (사용자 결정 2026-12-13: 통솔 = 부대 사기·부대 지능, 무력 = 개인 전투력, 용사는 자기 백인단 사기만)
 # ─────────────────────────────────────────────
-## 전령이 닿은 뒤 명령대로 움직이기까지 걸리는 틱 (통솔 0 이면 이만큼, 100 이면 바로)
-const ORDER_DELAY_MAX_TICKS := 5
 ## 통솔 100 일 때 잃는 사기가 줄어드는 비율 (통솔 50 이면 절반만큼)
 const LEAD_MORALE_CUT := 0.5
+## 천인장·장군 (사용자 결정 2027-01-01, BattleCommand): 천인대 = 백인단 최대 10개, 군 = 최대 50개(5천 명)
+const COMMAND_REGIMENT_COMPANIES := 10
+const COMMAND_CORPS_COMPANIES := 50
+## 부대에 미치는 지휘력의 몫 (사용자 결정 2027-01-01): 십인장(무력과 통솔의 평균)·백부장·천인장·장군(통솔)
+## 개인 전투력·사기 유지·대열 유지(통솔과 경험)·판단력에 모두 이 몫으로 섞어 씀
+const COMMAND_SHARES := [0.05, 0.5, 0.3, 0.15]
+## 자격 있는 사람이 없어 빈 자리는 이만한 통솔로 셈
+const COMMAND_VACANT := 0.0
+## 백인단이 이보다 많으면 장군 / 천인장이 있어야 함 (이하면 없어도 지휘력이 깎이지 않음)
+const COMMAND_CORPS_NEEDS := 10
+const COMMAND_REGIMENT_NEEDS := 5
+## 지휘력이 병사 개인의 전투력에 곱하는 배율: 지휘력 0일 때 ~ 100일 때
+const LEAD_POWER := [0.75, 1.25]
+## 전투 경험이 XP_FULL 이 되어야 제 무력이 다 나옴. 경험 0이면 무력의 XP_RAW 만큼만 (사용자 결정 2027-01-01)
+const XP_FULL := 50.0
+const XP_RAW := 0.55
+## 전투 경험 쌓기. 훈련은 조금씩, 한계도 낮음 (한 달, 병영 효율을 곱함). 실전이 훨씬 중요:
+## 전투에 나가 살아남으면 SURVIVE, 한 번 칠 때마다 HIT (한 전투에 BATTLE_XP_MAX 까지)
+const MONTHLY_BATTLE_XP := 0.5
+const TRAIN_BATTLE_XP_CAP := 20.0
+const SURVIVE_BATTLE_XP := 5.0
+const HIT_BATTLE_XP := 1.0
+const BATTLE_XP_MAX := 20.0
+## 시작할 때 병사의 경험: 성인이 된 지 FULL_YEARS 넘은 병사의 평균이 MEAN 인 지수 분포 (갓 들어온 병사는 × ROOKIE), 최대 MAX
+const START_XP_MEAN := 18.0
+const START_XP_FULL_YEARS := 10.0
+const START_XP_ROOKIE := 0.3
+const START_XP_MAX := 80.0
+## 시작할 때 십인장·백부장·천인장·장군이 적어도 갖춘 경험 (황건의 난을 겪은 고참)과 사람마다 다른 정도(±)
+const START_OFFICER_XP := [30.0, 40.0, 50.0, 60.0]
+const START_OFFICER_XP_SPREAD := 0.25
+## 백부장 자리 중 매달 십인장을 올려 채우는 몫 (나머지는 무과·특채)
+const CENTURION_FROM_RANKS := 0.7
+## 천인장·장군 자리가 비면 한 세력이 한 달에 올리는 사람 수 (계급마다)
+const SENIOR_PROMOTE_PER_MONTH := 1
+## 십인장이 병사 10명당 1명의 이 배수를 넘으면 넘는 만큼 평병사로 돌아감
+const SQUAD_LEADER_SURPLUS := 1.3
+## 천인장 / 장군이 쓰러지거나 무너져 달아나면 거느린 백인단이 모두 잃는 사기 (제 백인단은 MORALE_LOSS_COMMANDER 도)
+const MORALE_LOSS_CHILIARCH := 3.0
+const MORALE_LOSS_GENERAL := 5.0
+## 출정 창에서 장군으로 고를 수 있는 후보 수
+const GENERAL_LIST_COUNT := 12
 ## 용사: 무력이 이 이상인 병사. 자기 십(10명)의 사기만 받침 (아래 십 구역 HERO_SQUAD_*)
 const HERO_MIGHT := 80.0
 ## 부대 지능: 통솔 100 일 때 이만큼(칸) 더 멀어도 노릴 만한 상대 (다른 아군과 싸우는 적의 옆구리 / 궁병 / 무너져 가는 적)
@@ -1532,9 +1572,9 @@ const RECOMMEND_COUNTY_POP_REF := 15000.0
 # 들판 대열과 기병 우회 (사용자 요청 2026-12-28: 통솔·훈련에 따라 진 유지, 망치와 모루. BattleLine·BattleCavalry)
 # ─────────────────────────────────────────────
 
-## 진 유지력(0~1): 지휘관 통솔과 훈련도(부대 평균 무력)를 [0점, 만점] 사이로 재서 LINE_LEAD_SHARE : 나머지로 더함
+## 진 유지력(0~1): 십인장~장군의 통솔과 전투 경험(COMMAND_SHARES 로 섞음)을 [0점, 만점] 사이로 재서 LINE_LEAD_SHARE : 나머지로 더함
 const LINE_LEAD_RANGE := [20.0, 85.0]
-const LINE_DRILL_RANGE := [20.0, 60.0]
+const LINE_XP_RANGE := [10.0, 70.0]
 const LINE_LEAD_SHARE := 0.6
 ## 사기가 이보다 낮으면 그만큼 진 유지력도 떨어짐. 진 유지력이 LINE_BROKEN 보다 낮으면 저마다 돌격
 const LINE_FULL_MORALE := 70.0

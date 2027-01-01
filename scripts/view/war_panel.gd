@@ -112,28 +112,54 @@ func _group(title: String, items: Array) -> Array:
 	return [] if items.is_empty() else [_S.section(title)] + items
 
 
-## 고른 군대의 백인단마다: 병종·지휘관·인원·훈련도(평균 무력)·진 유지력·사기
+## 고른 군대의 백인단마다: 병종·지휘관·인원·경험(훈련과 실전)·진 유지력·사기
 func _units(army: Army) -> Array:
 	var store := game.world.store
 	var rows := []
+	var regiment_of := {}
+	var corps_of := {}
+	var chiefs := []
+	var groups := BattleCommand.organize(store, army.units)
+	var has_general := groups.any(func(g: BattleCommand.Group) -> bool: return g.corps and g.leader >= 0)
+	for g in groups:
+		for c in g.companies:
+			(corps_of if g.corps else regiment_of)[c] = g
+		if g.leader < 0:
+			if g.needed:
+				chiefs.append(_S.row(BattleCommand.title(g), "빈자리", "", {"tone": "warn",
+					"tip": "%s 계급을 가진 사람이 없어 자리가 비었습니다. 그만큼 병사들이 약하게 싸웁니다" % BattleCommand.title(g)}))
+			continue
+		if g.corps or not has_general:  # 작은 군대는 천인장이 으뜸
+			chiefs.append(_S.row(BattleCommand.title(g), "%s · 통솔 %d" % [store.names[g.leader], int(store.leadership[g.leader])], "",
+				{"tip": "백인단 %d개 병사들의 전투력과 사기 유지·대열 유지·판단력에 미칩니다. 쓰러지면 모두 흔들립니다" % g.companies.size()}))
 	for i in army.units.size():
 		var u := army.units[i]
 		var might := 0.0
+		var skill := 0.0
 		var heroes := 0
 		for k in u.members.size():
 			if u.alive[k] == 1:
 				might += store.might[u.members[k]]
+				skill += store.experience[u.members[k]]
 				heroes += 1 if store.might[u.members[k]] >= GameConfig.HERO_MIGHT else 0
 		var cid := u.commander_id()
-		var tip := "지휘관이 없습니다" if cid < 0 else "지휘관 %s · 통솔 %d" % [store.names[cid], int(store.leadership[cid])]
+		var tip := "지휘관이 없습니다" if cid < 0 else "%s %s · 통솔 %d" % [PopulationStore.RANK_NAMES[store.rank[cid]], store.names[cid], int(store.leadership[cid])]
+		if cid >= 0 and not BattleCommand.can_lead(store, cid, PopulationStore.Rank.CENTURION):
+			tip += "\n백부장 계급이 아니라 백부장 자리는 비어 있습니다"
+		var regiment: BattleCommand.Group = regiment_of.get(u)
+		var lead := BattleCommand.blend(store, u, regiment, corps_of.get(u))
+		if regiment != null:
+			if regiment.leader >= 0:
+				tip += "\n천인장 %s · 통솔 %d" % [store.names[regiment.leader], int(store.leadership[regiment.leader])]
+			tip += "\n백부장·천인장·장군을 섞은 지휘력 %d\n평균 무력 %d" % [int(lead), int(might / maxi(u.alive_count, 1))]
 		if u.cavalry:
 			tip += "\n말 %d필" % u.horses
 		if heroes > 0:
 			tip += "\n용사 %d명 (백인단 사기를 받침)" % heroes
 		rows.append(_S.line(["%d %s" % [i + 1, "기병" if u.cavalry else u.kind_name()],
-			["-", "dim"] if cid < 0 else store.names[cid], u.alive_count, int(might / maxi(u.alive_count, 1)),
-			roundi(BattleLine.discipline(store, u) * 100), [int(u.morale), _S.low(u.morale, 30, 50)]], {"tip": tip}))
-	return [_S.table(["백인단", "지휘관", "명", "훈련", "진 유지", "사기"], rows)]
+			["-", "dim"] if cid < 0 else store.names[cid], u.alive_count, int(skill / maxi(u.alive_count, 1)),
+			roundi(BattleLine.discipline_with(store, u, regiment, corps_of.get(u)) * 100), [int(u.morale), _S.low(u.morale, 30, 50)]], {"tip": tip}))
+	return chiefs + [_S.table(["백인단", "지휘관", "명", "경험", "진 유지", "사기"], rows)]
 
 
 func _on_build_depot() -> void:

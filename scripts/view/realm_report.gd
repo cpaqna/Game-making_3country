@@ -131,6 +131,7 @@ static func _people(world: World, list: Array[Vector2i], military: bool) -> Arra
 		# 충성 (2026-12-22): LOYALTY_COUNCIL_MIN 미만 문관은 아직 계책을 내지 않음 (빼앗은 성에서 남은 사람 등)
 		var loyalty := [int(store.loyalty[id]), S.low(store.loyalty[id], GameConfig.LOYALTY_COUNCIL_MIN, 0)]
 		if military:
+			tip += " · 전투 경험 %d" % int(store.experience[id])
 			rows.append(S.line([store.names[id], [PopulationStore.RANK_NAMES[store.rank[id]], "dim"], _stat(store.leadership[id]),
 				_stat(store.might[id]), store.merits[id], loyalty], {"tip": tip}))
 		else:

@@ -45,12 +45,12 @@ var role_targets := {"soldier": 0.0, "official": 0.0}
 ## population(인구), adults(성인), farm_power(백성 농업력 합), farmers(백성 수),
 ## soldiers(병사 수), officers(무관 = 백부장 이상 병사), officials(문관 수), official_ids(문관들의 사람 ID, Registry·Governors 가 씀),
 ## refugees(유민 수), corvee(그달 노역에 나간 인원 어림), labor_power(노역 작업력 합, 공사에 씀),
-## soldier_might(병사 평균 무력 = 훈련도), soldier_morale(병사 평균 사기, 100 = 보통)
+## soldier_might(병사 평균 무력), soldier_xp(평균 전투 경험), soldier_morale(병사 평균 사기, 100 = 보통)
 ## corvee_men·labor_full·farm_of_corvee·farm_full: 노역 비율을 곱하기 전 값 (매달 1일 EconomySystem.apply_corvee 가 그달 비율을 곱함)
 var census := {"population": 0, "adults": 0, "farm_power": 0.0, "farmers": 0,
 		"soldiers": 0, "officers": 0, "officials": 0, "official_ids": PackedInt32Array(), "refugees": 0, "corvee": 0, "labor_power": 0.0,
 		"farm_full": 0.0, "farm_of_corvee": 0.0, "corvee_men": 0, "labor_full": 0.0,
-		"soldier_might": 0.0, "soldier_morale": 100.0}
+		"soldier_might": 0.0, "soldier_xp": 0.0, "soldier_morale": 100.0}
 
 ## 배 수 (강가 도시만, 물길 수송용). 군주 식량을 많이 들여 나루터에서 만듦 (Boats, 2026-12-22)
 ## 수레는 따로 세지 않음 (2026-12-22): 치중대·수송대는 성에서 데려가는 짐꾼(수송인) 수만큼 나름

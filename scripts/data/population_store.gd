@@ -85,6 +85,7 @@ var stamina := PackedByteArray()        # 체력 (0~100). 0이 되면 사망
 var morale := PackedByteArray()         # 사기 (0~150, 100 = 보통)
 var potential := PackedByteArray()      # 잠재력 (0~100). 능력치가 자랄 수 있는 한계
 var merits := PackedInt32Array()        # 공적
+var experience := PackedFloat32Array()  # 전투 경험 0~100: 훈련과 실전으로 쌓임 (무력과 따로, 사용자 결정 2027-01-01)
 var origin := PackedByteArray()         # 출신 (Origin): 과거 문과·무과, 특채로 뽑혔는지 (인재 시스템)
 var home_city := PackedInt32Array()     # 출신지: 태어난(처음 명부에 오른) 도시 번호. 이사·유민이 돼도 그대로
 var loyalty := PackedByteArray()        # 지금 섬기는 군주(사는 성의 세력)에 대한 충성 0~100 (문관·장교에게 뜻이 있음, Loyalty, 2026-12-22)
@@ -193,6 +194,7 @@ func add_person(p_name: String, p_gender: int, p_birth_day: int, p_city: int) ->
 	morale.append(GameConfig.START_MORALE)
 	potential.append(0)
 	merits.append(0)
+	experience.append(0.0)
 	origin.append(Origin.NONE)
 	home_city.append(p_city)
 	loyalty.append(GameConfig.START_LOYALTY)
@@ -287,6 +289,10 @@ func set_role(id: int, new_role: int, since_day: int = LONG_AGO) -> void:
 	if new_role >= Role.OFFICIAL:  # 문관·병사·유민·도적
 		_special.add(id)
 	role_since[id] = since_day
+
+
+func set_experience(id: int, value: float) -> void:
+	experience[id] = clampf(value, 0.0, 100.0)
 
 
 func set_rank(id: int, new_rank: int) -> void:

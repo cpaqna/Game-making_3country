@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## 공격하는 부대의 전열(앞쪽 30명)이 한 사람씩 한 번 칩니다.
 ##   피해 = HIT_DAMAGE × 2 × 내 실력 ÷ (내 실력 + 상대 실력) × 충돌 각도 배율 × 무작위(0.5~1.5)
-##   실력 = 실전 무력(나이·성별 보정) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
+##   실력 = 실전 무력(나이·성별 보정) × 전투 경험(XP_FULL 이 되어야 제 무력이 다 나옴) × 사기 배율(사기 100 = 1.0) × 탈진 배율(체력 30 이하면 0.5)
+##     × 지휘 배율(LEAD_POWER: 십인장의 무력·통솔, 백부장·천인장·장군의 통솔, BattleCommand) (사용자 결정 2027-01-01)
 ##   기병 돌격: 기병이 교전을 시작한 뒤 CAVALRY_CHARGE_TICKS 틱 동안 피해 × CAVALRY_CHARGE_MULT
 ##     (들판 전투만. 진형 사수 중인 상대에게는 돌격이 먹히지 않음 = 창벽. 평지·길에서, 또는 비탈을 달려 내려올 때.
 ##     내리막이면 돌격 덤이 커지고 오르막이면 작아짐: FieldMap.charge_impact, 사용자 결정 2026-12-28)
@@ -82,12 +83,12 @@ static func _attack(battle: Battle, atk: BattleUnit, def: BattleUnit, today: int
 	var def_pool := def.alive_indices() if broken else def.front_indices(GameConfig.FRONT_LINE_SIZE)
 	if def_pool.is_empty():
 		return
-	var atk_morale := atk.morale / 100.0
-	var def_morale := def.morale / 100.0
+	var atk_morale := atk.morale / 100.0 * BattleCommand.power_mult(store, atk)
+	var def_morale := def.morale / 100.0 * BattleCommand.power_mult(store, def)
 	var cut := 1.0
 	if def.state == State.RETREAT:
 		# 질서 후퇴: 지휘관 통솔이 높을수록 덜 맞음
-		var lead: float = store.leadership[def.commander_id()] if def.commander_id() >= 0 else 0.0
+		var lead := BattleCommand.lead(store, def)
 		cut = 1.0 - GameConfig.RETREAT_DAMAGE_CUT * lead / 100.0
 	if def.state == State.HOLD:
 		cut *= GameConfig.HOLD_DAMAGE_TAKEN  # 진형 사수: 대열을 굳게 지켜 덜 맞음
@@ -128,9 +129,11 @@ static func charge_works(def: BattleUnit, broken: bool) -> bool:
 	return def.archer or def.cavalry or broken
 
 
-## 한 사람(부대 u 의 i 번째)의 실전 전투력
+## 한 사람(부대 u 의 i 번째)의 실전 전투력. morale_factor = 사기 배율 × 지휘 배율
 static func power(store: PopulationStore, u: BattleUnit, i: int, morale_factor: float, today: int) -> float:
-	var p := StatModifiers.effective_might(store, u.members[i], today) * morale_factor
+	var id := u.members[i]
+	var p := StatModifiers.effective_might(store, id, today) * morale_factor \
+			* lerpf(GameConfig.XP_RAW, 1.0, minf(store.experience[id] / GameConfig.XP_FULL, 1.0))
 	if u.hp[i] <= GameConfig.EXHAUSTED_STAMINA:
 		p *= GameConfig.EXHAUSTED_FACTOR
 	return maxf(p, 0.1)
@@ -142,6 +145,9 @@ static func choose_successor(world: World, u: BattleUnit) -> void:
 	if u.parent != null:
 		u = u.parent
 	var store := world.store
+	# 백부장 이상이 남아 있으면 그 사람이, 모두 전사했으면 계급이 모자라도 이어받음 (사용자 결정 2027-01-01)
+	# 처음부터 자격 있는 사람이 없던 백인단은 그대로 빈자리 (앞장선 사람일 뿐)
+	var had := u.acting or BattleCommand.can_lead(store, u.commander_id_any(), PopulationStore.Rank.CENTURION)
 	var best := -1
 	var best_score := -1.0
 	for i in u.members.size():
@@ -149,9 +155,13 @@ static func choose_successor(world: World, u: BattleUnit) -> void:
 			continue
 		var id := u.members[i]
 		var score := store.leadership[id] + store.might[id]
+		if BattleCommand.can_lead(store, id, PopulationStore.Rank.CENTURION):
+			score += 1000.0
 		if score > best_score:
 			best_score = score
 			best = i
 	u.commander = best
+	u.acting = had and best_score < 1000.0
+	u.chief = false  # 출정 때 정한 장군이 쓰러짐
 	for sq in u.squads:
 		sq.commander = sq.parent_idx.find(best) if best >= 0 else -1

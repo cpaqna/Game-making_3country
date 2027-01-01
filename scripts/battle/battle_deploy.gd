@@ -60,7 +60,7 @@ static func _wings(b: Battle, list: Array[BattleUnit], x: float, face: Vector2, 
 
 static func _put(b: Battle, c: BattleUnit, at: Vector2, face: Vector2) -> void:
 	b.companies.append(c)
-	var sqs := BattleSquads.split([c] as Array[BattleUnit])
+	var sqs := BattleSquads.split(b.world.store, [c] as Array[BattleUnit])
 	BattleSquads.place(c, at, face)
 	c.anchor = at
 	c.line_angle = face.angle()

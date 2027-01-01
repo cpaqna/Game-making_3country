@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## 버튼을 누르면 그 편 본진(처음 진을 친 곳)에서 전령이 백인단마다 하나씩 출발합니다.
 ## 전령이 그 백인단(십들의 가운데)에 닿아야 그 백인단의 모든 십에 명령이 적용됩니다. (멀리 있는 부대일수록 늦게 바뀜)
-## 닿은 뒤에도 그 백인단 지휘관의 통솔만큼 늦게 따릅니다 (통솔 0 = ORDER_DELAY_MAX_TICKS 틱, 100 = 바로).
+## 닿으면 지휘관의 통솔과 상관없이 바로 따릅니다 (통솔에 따른 명령 속도는 없앰, 사용자 결정 2027-01-01).
 ##   전군 돌격: 진형 사수·후퇴를 풀고 다시 적에게. 사기 +5, 체력이 낮아도 물러나지 않음
 ##   진형 사수: 제자리에서 맞섬. 받는 피해 0.8배
 ##   해자 매립: (공성 공격측) 이 부대도 해자 매립에 가담
@@ -80,18 +80,10 @@ static func update(battle: Battle) -> void:
 		if m.order == Order.BURN:
 			(battle as SiegeBattle).burn_outside()
 		elif m.target != null and m.target.is_on_field():
-			# 명령 속도: 지휘관 통솔이 낮을수록 늦게 따름 (BattleTactics.reaction_ticks). 백인단의 모든 십이 받음
+			# 백인단의 모든 십이 바로 따름
 			for sq in (m.target.squads if not m.target.squads.is_empty() else [m.target]):
 				if sq.is_on_field():
-					sq.pending_order = m.order
-					sq.order_wait = BattleTactics.reaction_ticks(battle, sq)
-	for u in battle.units:
-		if u.pending_order != Order.NONE:
-			if u.order_wait > 0:
-				u.order_wait -= 1
-			else:
-				apply(u, u.pending_order)
-				u.pending_order = Order.NONE
+					apply(sq, m.order)
 
 
 ## 백인단 하나에 명령 적용

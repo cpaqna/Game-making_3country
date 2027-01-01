@@ -17,6 +17,9 @@ const State := BattleUnit.State
 var world: World
 var units: Array[BattleUnit] = []      # 전장의 십
 var companies: Array[BattleUnit] = []  # 십을 거느린 백인단
+var command: Array[BattleCommand.Group] = []  # 군과 천인대 (장군·천인장)
+var generals_lost := [0, 0]  # 전투 중 쓰러진 장군 / 천인장 수 (이어받은 사람도 셈)
+var chiliarchs_lost := [0, 0]
 var grid := BattleGrid.new()           # 가까운 부대 찾기 (매 틱 다시 담음)
 ## 양쪽 도시 번호 [공격측, 방어측]
 var side_city := [0, 0]
@@ -51,6 +54,8 @@ static func create_field(p_world: World, attacker: int, a_count: int, defender: 
 	b.side_city = [attacker, defender]
 	var a_units := ArmyBuilder.build(p_world, attacker, a_count, 0)
 	var d_units := ArmyBuilder.build(p_world, defender, d_count, 1)
+	for list: Array[BattleUnit] in [a_units, d_units]:
+		BattleCommand.form(b, list)  # 천인대와 군으로 묶음
 	BattleDeploy.side(b, a_units, 8.0, Vector2.RIGHT)
 	BattleDeploy.side(b, d_units, b.width - 8.0, Vector2.LEFT)
 	b.compute_hq()
@@ -67,6 +72,8 @@ static func create_from_units(p_world: World, side_cities: Array, a_units: Array
 		prepare_unit(u, 0)
 	for u in d_units:
 		prepare_unit(u, 1)
+	for list: Array[BattleUnit] in [a_units, d_units]:
+		BattleCommand.form(b, list)  # 천인대와 군으로 묶음
 	BattleDeploy.side(b, a_units, 8.0, Vector2.RIGHT)
 	BattleDeploy.side(b, d_units, b.width - 8.0, Vector2.LEFT)
 	b.compute_hq()
@@ -79,8 +86,6 @@ static func prepare_unit(u: BattleUnit, side: int) -> void:
 	u.state = State.ADVANCE if u.alive_count > 0 else State.GONE
 	u.opponent = null
 	u.order = 0
-	u.pending_order = 0
-	u.order_wait = 0
 	u.formation = BattleFormation.Kind.LINE
 	u.flanked_this_tick = false
 	u.engaged_ticks = 0
@@ -90,6 +95,7 @@ static func prepare_unit(u: BattleUnit, side: int) -> void:
 	u.volleys = GameConfig.ARCHER_VOLLEYS if u.archer else 0
 	u.reload = 0
 	u.shot_target = null
+	u.acting = false
 
 
 ## 본진 = 처음 진을 친 부대들의 가운데 (전령이 여기서 출발)
@@ -328,6 +334,7 @@ func finish() -> void:
 			store.set_morale(id, keep_morale)
 			if u.hits[i] > 0:
 				store.add_stat_experience(id, PopulationStore.Stat.MIGHT, u.hits[i] * GameConfig.HIT_XP_MIGHT)
+			store.set_experience(id, store.experience[id] + minf(GameConfig.SURVIVE_BATTLE_XP + u.hits[i] * GameConfig.HIT_BATTLE_XP, GameConfig.BATTLE_XP_MAX))
 	BattleSquads.merge(self)  # 십의 결과를 백인단(군대)에 돌려씀
 	# 이긴 쪽 백인단 지휘관은 통솔 경험치와 공적
 	for c in companies:
@@ -341,6 +348,8 @@ func finish() -> void:
 func kill_member(u: BattleUnit, i: int) -> void:
 	u.alive[i] = 0
 	u.alive_count -= 1
+	if i == u.sergeant:
+		BattleCommand.next_sergeant(world.store, u)
 	killed[u.side] += 1
 	var id := u.members[i]
 	var c := u.parent if u.parent != null else u

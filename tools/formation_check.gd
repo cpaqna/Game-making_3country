@@ -98,15 +98,16 @@ func _check_square_vs_cavalry() -> void:
 	_expect("방진이면 기병 상대 교환비가 좋아짐", r1 > r0, "기병 전사 ÷ 궁병 잃음 %.2f → %.2f" % [r0, r1])
 
 
-## 창병 600 대 창병 600, 한쪽이 봉시진: 정면 돌파에 유리 (세 번 합계)
-## 진류는 역사 인물 장교가 많아(2026-12-22 인물 확대) 이미 크게 이기는 쪽이라, 밀리는 제남(1번 편)이 봉시진을 짬
+## 창병 600 대 창병 600, 한쪽이 봉시진: 정면 돌파에 유리 (여덟 번 합계)
+## 진형의 효과만 보도록 두 편 병사의 능력을 같게 맞춤 (2027-01-01). 제남(1번 편)이 봉시진을 짬
 func _check_wedge() -> void:
 	print("[봉시진]")
 	var ratios := []
 	for wedge in [false, true]:
 		var dead := [0, 0]
-		for s in [1, 2, 3]:
+		for s in range(1, 9):
 			var b := _battle(190 + s, "spear", "spear")
+			_even(b)
 			if wedge:
 				_set_formation(b, 1, F.WEDGE)
 			b.run_to_end()
@@ -121,3 +122,14 @@ func _expect(name: String, ok: bool, detail: String) -> void:
 	if not ok:
 		failures += 1
 	print("  %s %s  %s" % ["✓" if ok else "✗", name, detail])
+
+
+## 두 편 병사의 능력을 똑같이
+func _even(b: Battle) -> void:
+	var store := b.world.store
+	for u in b.units:
+		for id in u.members:
+			store.might[id] = 40.0
+			store.leadership[id] = 50.0
+			store.experience[id] = 40.0
+			store.birth_day[id] = b.world.today - 30 * GameConfig.DAYS_PER_YEAR

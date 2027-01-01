@@ -11,7 +11,8 @@ const Rank := PopulationStore.Rank
 
 
 ## takes: 여러 현에서 뽑을 때 성 번호 → 인원 (Muster.shares). 비우면 city_id 에서만 count 명
-static func build(world: World, city_id: int, count: int, side: int, takes: Dictionary = {}) -> Array[BattleUnit]:
+## general: 장군으로 정한 사람 (맨 앞 백인단을 이끎, BattleCommand). -1 이면 전투 때 계급·통솔로 정해짐
+static func build(world: World, city_id: int, count: int, side: int, takes: Dictionary = {}, general: int = -1) -> Array[BattleUnit]:
 	var store := world.store
 	var ids: Array[int] = []
 	if takes.is_empty():
@@ -19,10 +20,10 @@ static func build(world: World, city_id: int, count: int, side: int, takes: Dict
 	else:
 		for c in takes:
 			var here := _soldiers_of(store, c)
-			here.sort_custom(func(a: int, b: int) -> bool: return _key(store, a) > _key(store, b))
+			here.sort_custom(func(a: int, b: int) -> bool: return _key(store, a, general) > _key(store, b, general))
 			ids.append_array(here.slice(0, takes[c]))
 	# 계급 높은 사람(지휘관)이 각 백인단에 고루 들어가도록, 백부장을 먼저 골라 각 부대에 하나씩 배정
-	ids.sort_custom(func(a: int, b: int) -> bool: return _key(store, a) > _key(store, b))
+	ids.sort_custom(func(a: int, b: int) -> bool: return _key(store, a, general) > _key(store, b, general))
 	ids = ids.slice(0, mini(count, ids.size()))
 	var n_units := ceili(float(ids.size()) / GameConfig.UNIT_SIZE)
 	var groups: Array = []
@@ -34,6 +35,8 @@ static func build(world: World, city_id: int, count: int, side: int, takes: Dict
 	var units: Array[BattleUnit] = []
 	for u in n_units:
 		units.append(_make_unit(world, groups[u], city_id, side, u))
+	if not units.is_empty() and general >= 0:
+		units[0].chief = units[0].commander_id() == general
 	return units
 
 
@@ -47,9 +50,9 @@ static func _soldiers_of(store: PopulationStore, city_id: int) -> Array[int]:
 	return ids
 
 
-## 정렬 기준: 계급 → 통솔 + 무력
-static func _key(store: PopulationStore, id: int) -> float:
-	return store.rank[id] * 1000.0 + store.leadership[id] + store.might[id]
+## 정렬 기준: 장군으로 정한 사람 → 계급 → 통솔 + 무력
+static func _key(store: PopulationStore, id: int, general: int = -1) -> float:
+	return 1.0e6 if id == general else store.rank[id] * 1000.0 + store.leadership[id] + store.might[id]
 
 
 static func _make_unit(world: World, group: Array, city_id: int, side: int, index: int) -> BattleUnit:

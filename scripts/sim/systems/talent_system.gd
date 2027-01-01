@@ -14,4 +14,5 @@ func on_city_month(world: World, city_ids: PackedInt32Array) -> void:
 
 func on_month_start(world: World) -> void:
 	Talent.monthly(world)
+	OfficerRanks.fill(world)  # 십인장·백부장 빈자리 (2027-01-01)
 	Loyalty.monthly(world)  # 충성 오르내림·주군에게 떠남·은거한 사람이 다시 나옴 (2026-12-22)

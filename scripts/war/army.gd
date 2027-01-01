@@ -275,5 +275,6 @@ func compact(store: PopulationStore) -> void:
 		u.hits.resize(members.size())
 		u.alive_count = members.size()
 		u.commander = maxi(members.find(commander_pid), 0)
+		u.chief = u.chief and members.has(commander_pid)
 		kept.append(u)
 	units = kept

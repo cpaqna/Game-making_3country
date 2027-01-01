@@ -108,6 +108,8 @@ static func take_census(world: World, city_ids: PackedInt32Array = PackedInt32Ar
 	var farm_of_corvee := PackedFloat64Array(); farm_of_corvee.resize(n_cities)  # 노역 나이 남자의 농사 일손
 	# 병사 훈련도(평균 무력)·사기 합계 (화면 표시용)
 	var soldier_might := PackedFloat64Array(); soldier_might.resize(n_cities)
+	var soldier_xp := PackedFloat64Array(); soldier_xp.resize(n_cities)
+	var xp_arr := store.experience
 	var soldier_morale := PackedFloat64Array(); soldier_morale.resize(n_cities)
 	var might_arr := store.might
 	var morale_arr := store.morale
@@ -166,6 +168,7 @@ static func take_census(world: World, city_ids: PackedInt32Array = PackedInt32Ar
 		elif r == Role.SOLDIER:
 			soldiers[c] += 1
 			soldier_might[c] += might_arr[id]
+			soldier_xp[c] += xp_arr[id]
 			soldier_morale[c] += morale_arr[id]
 			if ranks[id] >= officer_rank:
 				officers[c] += 1  # 무관 (백부장 이상)
@@ -182,7 +185,7 @@ static func take_census(world: World, city_ids: PackedInt32Array = PackedInt32Ar
 				"farm_full": farm_power[i], "farm_of_corvee": farm_of_corvee[i], "farmers": farmers[i],
 				"soldiers": soldiers[i], "officers": officers[i], "officials": officials[i], "official_ids": PackedInt32Array(official_ids.get(i, [])),
 				"refugees": refugees[i], "porters_out": porters[i], "corvee_men": corvee[i], "labor_full": labor_full[i],
-				"soldier_might": soldier_might[i] / maxi(soldiers[i], 1), "soldier_morale": soldier_morale[i] / maxi(soldiers[i], 1)}
+				"soldier_might": soldier_might[i] / maxi(soldiers[i], 1), "soldier_xp": soldier_xp[i] / maxi(soldiers[i], 1), "soldier_morale": soldier_morale[i] / maxi(soldiers[i], 1)}
 		apply_corvee(city, share)
 		# 인원이 바뀌었으니 농지 가동률과 주거 과밀도, 인구 한계도 다시 계산
 		Facilities.refresh(city)
@@ -248,6 +251,10 @@ func _apply_month_end(world: World, city_ids: PackedInt32Array) -> void:
 	store.leadership = PackedFloat32Array()
 	store.admin = PackedFloat32Array()
 	store.politics = PackedFloat32Array()
+	var experience := store.experience
+	store.experience = PackedFloat32Array()
+	var train_xp := GameConfig.MONTHLY_BATTLE_XP
+	var train_cap := GameConfig.TRAIN_BATTLE_XP_CAP
 	var to_kill := PackedInt32Array()
 	var adult_days := GameConfig.ADULT_AGE * GameConfig.DAYS_PER_YEAR
 	var old_days := (GameConfig.MIDDLE_END_AGE + 1) * GameConfig.DAYS_PER_YEAR
@@ -309,6 +316,8 @@ func _apply_month_end(world: World, city_ids: PackedInt32Array) -> void:
 				labor[id] = minf(labor[id] + xp_labor * g, c_labor)  # 노역에 나간 만큼 (xp_labor 에 노역 비율을 곱해 둠)
 		elif r == Role.SOLDIER:
 			var k := drill[city_of[id]] * g
+			if experience[id] < train_cap:  # 훈련만으로는 여기까지, 그 위는 실전에서
+				experience[id] = minf(experience[id] + train_xp * drill[city_of[id]], train_cap)
 			var c_might := float(caps[base + Stat.MIGHT]) if caps[base + Stat.MIGHT] > 0 else p
 			if might[id] < c_might:
 				might[id] = minf(might[id] + xp_might * k, c_might)
@@ -331,6 +340,7 @@ func _apply_month_end(world: World, city_ids: PackedInt32Array) -> void:
 	store.leadership = leadership
 	store.admin = admin
 	store.politics = politics
+	store.experience = experience
 
 	for id in to_kill:
 		world.cities[city_of[id]].count("starved")
