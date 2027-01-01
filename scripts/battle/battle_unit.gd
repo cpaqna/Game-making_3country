@@ -62,9 +62,6 @@ var horses := 0
 var fled := PackedByteArray()
 ## 진형 (BattleFormation.Kind: 횡진·방진·봉시진)
 var formation := 0
-## 전령이 전한 뒤 아직 따르지 않은 명령과 남은 틱 (BattleTactics.reaction_ticks)
-var pending_order := 0
-var order_wait := 0
 ## 궁병 백인단인지 (사용자 결정 2026-12-13: 창병·궁병·기병) / 남은 일제 사격 횟수 / 다음 사격까지 남은 틱
 ## 기병도 궁병도 아니면 창병 (기본 보병)
 var archer := false

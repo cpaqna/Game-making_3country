@@ -131,7 +131,7 @@ func _units(army: Army) -> Array:
 			continue
 		if g.corps or not has_general:  # 작은 군대는 천인장이 으뜸
 			chiefs.append(_S.row(BattleCommand.title(g), "%s · 통솔 %d" % [store.names[g.leader], int(store.leadership[g.leader])], "",
-				{"tip": "백인단 %d개 병사들의 전투력과 사기 유지·대열 유지·명령 속도·판단력에 미칩니다. 쓰러지면 모두 흔들립니다" % g.companies.size()}))
+				{"tip": "백인단 %d개 병사들의 전투력과 사기 유지·대열 유지·판단력에 미칩니다. 쓰러지면 모두 흔들립니다" % g.companies.size()}))
 	for i in army.units.size():
 		var u := army.units[i]
 		var might := 0.0

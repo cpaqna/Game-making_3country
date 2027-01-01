@@ -6,7 +6,7 @@ extends RefCounted
 ##   COMMAND_REGIMENT_COMPANIES 개(1천 명)씩 천인대(천인장)로 묶음. 지휘관 계급이 높은 백인단부터 카드 돌리듯 나눠
 ##   묶음마다 높은 사람이 하나씩 있게 함. 장군·천인장은 제 백인단도 그대로 이끔
 ## [지휘력] 십인장(무력과 통솔의 평균) 5% + 백부장 통솔 50% + 천인장 30% + 장군 15% (COMMAND_SHARES)
-##   → 병사 개인의 전투력(power_mult)과 사기 유지·명령 속도·판단력(BattleTactics)에 네 사람 모두 미침
+##   → 병사 개인의 전투력(power_mult)과 사기 유지·판단력(BattleTactics)에 네 사람 모두 미침
 ##   → 대열 유지(line_skill, BattleLine)는 네 사람의 통솔과 전투 경험으로만 정해짐
 ## [자격] 계급이 모자라면 그 직을 못 맡음 → 빈자리는 통솔 COMMAND_VACANT 로 셈. 단 군대가 작아 그 직이 필요 없으면
 ##   (백인단 COMMAND_CORPS_NEEDS·COMMAND_REGIMENT_NEEDS 개 이하) 그 몫은 남은 사람들이 비율대로 나눔

@@ -1,5 +1,5 @@
 extends SceneTree
-## 장수 능력 점검 도구 (사용자 결정 2026-12-13: 통솔 = 명령 속도·부대 사기·부대 지능, 무력 = 개인 전투력, 용사는 자기 십(10명) 사기만)
+## 장수 능력 점검 도구 (사용자 결정 2026-12-13: 통솔 = 부대 사기·부대 지능, 무력 = 개인 전투력, 용사는 자기 십(10명) 사기만)
 ## 실행: godot --headless --path . --script res://tools/commander_check.gd
 
 var failures := 0
@@ -31,26 +31,27 @@ func _set_lead(b: Battle, side: int, lead: float) -> void:
 			b.world.store.leadership[u.commander_id()] = lead
 
 
+## 전령이 닿으면 통솔이 높든 낮든 바로 따름 (2027-01-01)
 func _check_reaction() -> void:
-	print("[명령 속도]")
-	var b := _battle(190)
-	var u := b.units[0]
-	_set_lead(b, 0, 100.0)
-	var fast := BattleTactics.reaction_ticks(b, u)
-	_set_lead(b, 0, 10.0)
-	var slow := BattleTactics.reaction_ticks(b, u)
-	_expect("통솔이 높으면 바로 따르고 낮으면 늦음", fast == 0 and slow >= GameConfig.ORDER_DELAY_MAX_TICKS - 1, "통솔 100 → %d틱, 10 → %d틱" % [fast, slow])
-	# 실제로 전령이 닿은 뒤 늦게 바뀜
-	BattleOrders.dispatch(b, 0, O.HOLD)
-	var arrived := -1
-	var applied := -1
-	for t in 60:
-		b.step()
-		if arrived < 0 and u.pending_order == O.HOLD:
-			arrived = b.tick
-		if applied < 0 and u.order == O.HOLD:
-			applied = b.tick
-	_expect("전령이 닿은 뒤 통솔만큼 기다렸다 따름", arrived > 0 and applied - arrived == slow, "닿음 %d틱 → 따름 %d틱" % [arrived, applied])
+	print("[명령 따르기]")
+	var ticks := []
+	for lead in [100.0, 10.0]:
+		var b := _battle(190)
+		_set_lead(b, 0, lead)
+		var u := b.units[0]
+		BattleOrders.dispatch(b, 0, O.HOLD)
+		var m: BattleOrders.Messenger = b.messengers.filter(func(x): return x.target == u.parent)[0]
+		var gone := -1
+		var applied := -1
+		for t in 60:
+			b.step()
+			if gone < 0 and not b.messengers.has(m):
+				gone = b.tick
+			if applied < 0 and u.order == O.HOLD:
+				applied = b.tick
+		ticks.append([gone, applied])
+	_expect("통솔과 상관없이 전령이 닿은 틱에 따름", ticks.all(func(t): return t[0] > 0 and t[0] == t[1]),
+			"통솔 100: 닿음 %d → 따름 %d틱, 통솔 10: 닿음 %d → 따름 %d틱" % [ticks[0][0], ticks[0][1], ticks[1][0], ticks[1][1]])
 
 
 func _check_morale() -> void:

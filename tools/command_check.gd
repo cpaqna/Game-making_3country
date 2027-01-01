@@ -87,7 +87,7 @@ func _check_shares() -> void:
 	for id in c.members:
 		store.might[id] = 50
 	_expect("모두 같으면 그대로", is_equal_approx(BattleCommand.lead(store, sq), 50.0), "%.1f" % BattleCommand.lead(store, sq))
-	_expect("낮은 장군은 늦게 따르고 사기를 더 잃고 대열이 흐트러짐", _compare(b, c), "")
+	_expect("낮은 장군은 사기를 더 잃고 대열이 흐트러짐", _compare(b, c), "")
 	store.leadership[c.corps.leader] = 50
 	var out := []
 	var base := BattleCommand.power_mult(store, sq)
@@ -173,9 +173,9 @@ func _compare(b: Battle, c: BattleUnit) -> bool:
 	var out := []
 	for v in [95, 5]:
 		store.leadership[c.corps.leader] = v
-		out.append([BattleTactics.reaction_ticks(b, c), BattleTactics.morale_loss_factor(b, c), BattleLine.discipline(store, c)])
+		out.append([BattleTactics.morale_loss_factor(b, c), BattleLine.discipline(store, c)])
 	store.leadership[c.corps.leader] = 90
-	return out[0][0] < out[1][0] and out[0][1] < out[1][1] and out[0][2] > out[1][2]
+	return out[0][0] < out[1][0] and out[0][1] > out[1][1]
 
 
 ## 장군은 제 백인단 맨 뒤 십에 있고, 쓰러지면 그 군만 흔들리고 다음 사람이 이어받음

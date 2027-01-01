@@ -86,8 +86,6 @@ static func prepare_unit(u: BattleUnit, side: int) -> void:
 	u.state = State.ADVANCE if u.alive_count > 0 else State.GONE
 	u.opponent = null
 	u.order = 0
-	u.pending_order = 0
-	u.order_wait = 0
 	u.formation = BattleFormation.Kind.LINE
 	u.flanked_this_tick = false
 	u.engaged_ticks = 0

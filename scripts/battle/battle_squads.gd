@@ -7,7 +7,7 @@ extends RefCounted
 ## 살아 있는 부대원을 앞에서부터 SQUAD_SIZE 명씩 끊어 십(BattleUnit, parent = 백인단)을 만듭니다.
 ## (ArmyBuilder 가 지휘관과 무력 높은 사람을 앞에 세우므로 앞쪽 십이 강함 → 앞줄에 섬)
 ## 전장에서 움직이고 싸우는 것은 십(Battle.units)이고, 백인단(Battle.companies)은
-##   - 지휘관: 백인단 지휘관의 통솔(천인장·장군의 통솔을 섞은 값, BattleCommand)이 모든 십의 명령 속도·사기·지능에 쓰임 (십.commander_id())
+##   - 지휘관: 백인단 지휘관의 통솔(천인장·장군의 통솔을 섞은 값, BattleCommand)이 모든 십의 사기·지능에 쓰임 (십.commander_id())
 ##   - 전령: 전령은 백인단(그 십들의 가운데)을 찾아가고, 닿으면 그 백인단의 모든 십이 명령을 받음
 ##   - 사기 연대: 백인단 안에서 누가 죽으면 모든 십이 백인단 기준 비율(MORALE_LOSS_PER_PCT_DEAD)만큼 잃고,
 ##     지휘관이 죽으면 모든 십이 MORALE_LOSS_COMMANDER 를 잃음. 십 하나가 무너지면 형제 십이 SQUAD_FLEE_MORALE 잃음
