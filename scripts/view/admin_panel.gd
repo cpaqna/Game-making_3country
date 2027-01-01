@@ -17,7 +17,8 @@ const RIGHT_WIDTH := 960
 const SOLDIER_COLOR := Color("c4552a")
 const OFFICIAL_COLOR := Color("d0aa62")
 const FARMER_COLOR := Color("6f8a4f")
-const POLICY_SUBS := {"accept_refugees": "떠도는 백성을 들임", "relief": "식량을 풀어 유민을 부름", "stockpile": "출정할 군량을 미리 쌓음"}
+const POLICY_SUBS := {"accept_refugees": "떠도는 백성을 들임", "relief": "식량을 풀어 유민을 부름", "stockpile": "출정할 군량을 미리 쌓음",
+	"escort": "적 성 곁을 지날 때 병사를 딸려 보냄", "raid": "지나는 적 수송대를 덮침"}
 
 var game: GameLoop
 ## 지금 보는 성 (묶음의 집결지)

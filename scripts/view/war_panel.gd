@@ -295,7 +295,8 @@ func _armies() -> Array:
 			if to != null and a.mission == Army.Mission.SUPPLY:
 				goal = "%s: %s" % [Army.MISSION_NAMES[a.mission], to.label]
 			value = "식량 %s" % _S.comma(int(a.cargo))
-			lines = [goal, "%s · 수송인 %d명" % [("배 %d척" % a.boats) if a.boats > 0 else ("수레 %d대" % a.carts), a.crew.size()]]
+			lines = [goal, "%s · 수송인 %d명%s" % [("배 %d척" % a.boats) if a.boats > 0 else ("수레 %d대" % a.carts), a.crew.size(),
+				" · 호위 %d명" % a.alive_count() if a.alive_count() > 0 else ""]]
 		else:
 			var gear := PackedStringArray()
 			if a.carts > 0:

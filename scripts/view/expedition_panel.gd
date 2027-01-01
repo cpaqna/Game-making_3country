@@ -212,6 +212,30 @@ func _supply_row(world: World, a: int, t: int, count: int) -> Dictionary:
 	return S.row("보급로", "너무 멀어 닿지 못함" if now < 0.0 else "약 %s명" % S.comma(int(now)), sub, {"tone": "bad" if now < count else "", "tip": "수송대가 도착한 뒤에도 계속 먹일 수 있는 병사"})
 
 
+## 수송대가 지날 길 곁의 적 성: 지나치면 그 성 병사가 수송대를 덮침 (ConvoyRaids, 2027-01-01). 없으면 빈 배열
+func _raid_rows(world: World, a: int, t: int) -> Array:
+	var route := SupplyRoute.plan(world, t, world.player_realm)
+	var from := -1
+	for c in Commandery.group(world, a):
+		if c != t and route.best_mode(c) >= 0 and (from < 0 or route.best_days(c) < route.best_days(from)):
+			from = c
+	if from < 0:
+		return []
+	var leg := route.leg(from, route.best_mode(from))
+	var foes := ConvoyRaids.threats(world, leg.path, world.player_realm, leg.boat)
+	foes.erase(t)  # 목표 성은 둘러싸여 나오지 못함
+	if foes.is_empty():
+		return []
+	var names := PackedStringArray()
+	var total := 0
+	for c: int in foes:
+		total += foes[c]
+		if names.size() < 4:
+			names.append(world.cities[c].name)
+	return [S.row("보급로 곁의 적 성", "%d곳" % foes.size(), "%s%s · 병사 약 %s명" % [", ".join(names), " 등" if foes.size() > names.size() else "", S.comma(total)],
+		{"tone": "warn", "tip": "그냥 지나치면 성안 병사가 나와 수송대를 덮칩니다.\n먼저 빼앗거나, 군대를 보내 에워싸거나, 내정 창의 [수송대 호위]로 병사를 딸려 보내세요"})]
+
+
 func _update_info() -> void:
 	if attacker_pick.item_count == 0:
 		return
@@ -290,6 +314,7 @@ func _update_info() -> void:
 		out.append(S.row("모이는 데", "약 %d일" % Muster.days(world, a, members), "", {"tip": "현 %d곳에서 %s로 모이고, 현에는 모두 합쳐 %s명만 남습니다" % [
 			members.size(), src.name, S.comma(maxi(_soldiers(a) - count, 0))]}))
 	out.append(_supply_row(world, a, t, count))
+	out.append_array(_raid_rows(world, a, t))
 	out.append(_transport_row(world, river, need, carts, porters, by_boat))
 	out.append(S.row("병종", "창병 %d · 궁병 %d · 기병 %d" % [count - cav - arc, arc, cav], "", {"tip":
 		"창병: 기병 돌격을 정면에서 막습니다\n궁병: 뒷줄에서 약 %dm 안의 적을 쏘고, 붙으면 약합니다\n기병: 들판에서 빠르고 돌격 피해가 %.1f배입니다. 공성전에서는 보병과 같습니다" % [

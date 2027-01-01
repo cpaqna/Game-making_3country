@@ -38,6 +38,7 @@ func on_day(world: World) -> void:
 				or army.state == Army.State.BLOCKADE or army.state == Army.State.MUSTER:
 			army.compact(world.store)  # 자연사한 사람 정리
 			if army.is_convoy() and army.crew.is_empty():
+				ConvoyEscort.release(world, army, WarOutcome.fallback_city(world, army, army.from_city()))
 				army.state = Army.State.DONE
 			elif not army.is_convoy() and army.units.is_empty():
 				Supply.scatter_train(world, army)
@@ -62,6 +63,7 @@ func on_day(world: World) -> void:
 	Blockades.daily(world)  # 포위: 성이 떨어질 압력·항복·내응·AI 강습 (2026-12-19)
 	Depots.daily(world)
 	Convoys.find_meetings(world)
+	ConvoyRaids.daily(world)  # 적 성 병사가 길목에서 수송대를 덮침 (2027-01-01)
 	Convoys.order_convoys(world)
 	Scouts.daily(world)  # 척후 (Phase 4-⑥)
 	FarmerWatch.daily(world)  # 백성의 보고

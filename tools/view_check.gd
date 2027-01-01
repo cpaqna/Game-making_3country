@@ -37,6 +37,7 @@ func _run() -> void:
 	await _check_flat()
 	await _check_build()
 	await _check_siege()
+	await _check_stock()
 	await _check_field()
 	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
 	quit(1 if failures > 0 else 0)
@@ -334,3 +335,28 @@ func _expect(what: String, ok: bool, detail: String) -> void:
 	print("[%s] %s%s" % ["통과" if ok else "실패", what, "  (%s)" % detail if detail != "" else ""])
 	if not ok:
 		failures += 1
+
+
+## 비축 창 (2027-01-01): 막대를 움직이면 정책과 나라 식량 셈이 바뀌고, 성 하나를 따로 정하고 되돌림
+func _check_stock() -> void:
+	var w: StockWindow = board.stock_window
+	var realm := world.realms[world.player_realm]
+	w.open_window()
+	await _frames(3)
+	await _snap("stock-1")
+	var before := w._facts.text
+	w._slider.value = 700.0
+	await _frames(3)
+	_expect("막대로 국경 현성 일수를 바꿈", realm.stock_days["border"] == 700.0 and w._facts.text != before, w._verdict.text)
+	w._city_pick.select(0)
+	w._add_exception()
+	w._slider.value = 300.0
+	await _frames(3)
+	await _snap("stock-2")
+	_expect("성 하나만 따로 정함", w._on is int and world.cities[w._on].stock_days == 300.0, str(w._on))
+	w._on_drop()
+	_expect("예외를 없애면 정책대로", w._on is String and w._cards.size() == StockPolicy.KEYS.size(), "")
+	realm.stock_days = StockPolicy.default_days()
+	StockPolicy.changed(world, realm.id)
+	w.close_window()
+	await _frames(2)

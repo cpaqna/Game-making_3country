@@ -66,6 +66,7 @@ static func _send_by(world: World, from_id: int, to_id: int, amount: float, deli
 	convoy.food = load.crew * n
 	convoy.cargo = minf(load.net * n, amount)
 	city.food -= convoy.food + convoy.cargo
+	ConvoyEscort.attach(world, convoy, leg.days)
 	convoy.label = "%s %s 식량 수송대%s" % [Realms.realm_name(world, city.realm), city.name, " (배)" if by_boat else ""]
 	world.war.armies.append(convoy)
 	out.cargo += convoy.cargo

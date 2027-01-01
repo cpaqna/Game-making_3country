@@ -33,12 +33,22 @@ var ai_stage_city := -1
 var known_soldiers := {}
 ## AI 가 생각하는 동안만 쓰는 메모: 성마다 정보망 안인지 (1 = 앎). 생각이 끝나면 비움 (Intel.remember, 2026-12-23 속도)
 var net_known := PackedByteArray()
+## 우리 수송대를 덮친 성: 성 번호 → [잃은 식량, 마지막 날] (ConvoyRaids.remember, 2027-01-01)
+var raided_by := {}
 ## 신의 (0~100, Phase 4-⑥ 외교). 동맹을 배신하면 크게 깎이고, 낮으면 아무도 동맹을 맺지 않거나 더 큰 예물을 요구
 var trust := GameConfig.TRUST_START
 ## 과거 급제자를 시험관에게 맡김 (석차순 자동 선발). 플레이어가 과거 창에서 켬 (사용자 결정 2026-12-13). AI 는 늘 자동
 var auto_exam := false
 ## 빈 태수 자리를 저절로 채움 (플레이어가 태수 창에서 켬, 처음엔 꺼짐). AI 는 늘 저절로 (Governors, 2026-12-23)
 var auto_governor := false
+## 비축 정책: 성 종류마다 군주 식량을 며칠분 쌓아 둘지 (StockPolicy, 2027-01-01)
+var stock_days: Dictionary = GameConfig.STOCK_DAYS_START.duplicate()
+## 매달 1일의 나라 식량 합계 (최근 것이 뒤)
+var food_log: Array = []
+## 대사농 (나라 곡식을 맡은 문관의 사람 ID, StockSteward)와 이미 알린 형편 (못 채우는 몫, -1 = 안 알림 / 곧 못 채움)
+var steward := PopulationStore.NO_ID
+var stock_warned := -1.0
+var stock_soon := false
 
 
 ## realms.json 의 항목(Dictionary) 하나로 RealmData 를 만듭니다.

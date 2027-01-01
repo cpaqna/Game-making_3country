@@ -25,6 +25,8 @@ var water_days := {}
 var commanderies := {}
 ## 군마다 "함께 병사를 모으는 현들"을 오늘 하루 기억해 둠 (Commandery.group)
 var groups := CommanderyGroups.new()
+## 길 구간마다 습격이 닿는 성들 (ConvoyRaids.near_leg 가 한 번 재어 기억)
+var raid_legs := {}
 ## 길 찾기 (한 번 찾은 길을 기억함, 2026-12-23)
 var routes := RouteFinder.new()
 ## 구휼 소문이 퍼진 곳 (매달 1일에 다시 셈, 비어 있으면 구휼하는 성이 없음. RefugeeRelief)

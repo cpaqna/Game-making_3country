@@ -57,7 +57,7 @@ static func _alerts(city: CityData) -> Array:
 static func city_text(world: World, city: CityData, s: Dictionary) -> Array:
 	if not Intel.knows_city(world, world.player_realm, city.id):
 		return _near(world, city) + _about(world, city, false)
-	return _rule(world, city) + _army(world, city) + _supplies(city) + _near(world, city) + _changes(city) \
+	return _rule(world, city) + _army(world, city) + _supplies(world, city) + _near(world, city) + _changes(city) \
 			+ _buildings(city) + _make_up(city, s) + _about(world, city, true)
 
 
@@ -100,19 +100,33 @@ static func _army(world: World, city: CityData) -> Array:
 		why.append("적의 배가 %s명이 사는 곳까지 들어옵니다" % S.comma(int(key.open / GameConfig.KEY_PORT_OPEN_SHARE)))
 		out.append(S.row("요충지 나루", "수비대 %d명" % key.garrison if city.realm == world.player_realm else "",
 			"빼앗기면 " + ", ".join(why), {"tone": "warn"}))
+	if city.realm == world.player_realm and city.seat >= 0 and BorderGuard.level(world, city.id) != BorderGuard.INNER:  # 국경 방어선 (2027-01-01)
+		var front := BorderGuard.level(world, city.id) == BorderGuard.FRONT
+		out.append(S.row("국경 방어선", "맞닿은 현" if front else "뒷줄 현", "", {"tone": "warn" if front else "",
+			"tip": "같은 군의 병사를 안쪽 현보다 %s배쯤 더 둡니다" % String.num(BorderGuard.weight(world, city.id), 1)}))
+	var lost := ConvoyRaids.lost_to(world, world.player_realm, city.id)  # 길목에서 우리 수송대를 덮친 성 (2027-01-01)
+	if lost > 0.0 and city.realm != world.player_realm:
+		out.append(S.row("우리 수송대 습격", "식량 %s 빼앗김" % S.comma(int(lost)), "", {"tone": "bad", "tip": "최근 한 해 동안 이 성의 병사가 길목에서 빼앗아 간 식량"}))
+	if city.this_year.raided_food > 0 and city.realm == world.player_realm:
+		out.append(S.row("길목 습격", "올해 식량 %s 빼앗음" % S.comma(city.this_year.raided_food)))
 	return out
 
 
 ## 곡식과 물자: 보유 · 하루 들어옴 · 하루 나감 (2026-12-22: 군주 식량·백성 곡식·말·배)
-static func _supplies(city: CityData) -> Array:
+static func _supplies(world: World, city: CityData) -> Array:
 	var d := city.daily
-	return [S.section("곡식과 물자"), S.table(["", "가진 것", "하루 들어옴", "하루 나감"], [
+	var out := [S.section("곡식과 물자"), S.table(["", "가진 것", "하루 들어옴", "하루 나감"], [
 		S.line(["군주 식량", S.comma(int(city.food)), ["+" + S.comma(int(d.food_in)), "good"], ["−" + S.comma(int(d.food_out)), "bad"]]),
 		S.line(["백성 곡식", S.comma(int(city.civil_food)), "", ""]),
 		S.line(["말", "%d필" % city.horses, "", ["식량 %d" % int(city.horses * GameConfig.HORSE_FOOD_PER_DAY), "dim"]],
 			{"tip": "말 산지입니다" if city.horse_land else ""}),
 		S.line(["배", "%d척" % city.boats, "", ""]),
 	])]
+	if city.realm == world.player_realm and city.realm != RealmData.NONE:  # 비축 정책 (2027-01-01)
+		out.append(S.row("비축 목표", "%d일분" % int(StockPolicy.days_of(world, city)),
+			"이 성만 따로" if city.stock_days >= 0 else StockPolicy.NAMES[StockPolicy.key_of(world, city)],
+			{"tip": "비축 창에서 정합니다. 나라 식량이 모자라면 모든 성이 같은 비율로 줄어듭니다"}))
+	return out
 
 
 ## 가까운 성: 길과 뱃길 (이름을 누르면 그 도시로)
