@@ -1099,17 +1099,12 @@ const AI_WALL_FOOD_RESERVE_DAYS := 120.0
 # 식량 자동 이송과 징조 알림 (사용자 결정 2026-12-12) - 임시값
 # ─────────────────────────────────────────────
 
-## 남은 식량이 이 일수 아래로 떨어진 성은 같은 세력 성에서 식량을 받음
-const RELIEF_LOW_DAYS := 60.0
-## 받을 때 이 일수만큼 채움
-const RELIEF_TARGET_DAYS := 120.0
-## 이 일수를 넘게 가진 성만 넘는 몫을 보냄
-const RELIEF_DONOR_DAYS := 180.0
+## (얼마나 떨어지면 받고 얼마나 남기고 보내는지는 비축 정책 StockPolicy, 파일 끝의 STOCK_*)
 ## 수송인이 오가며 먹고 남는 몫이 수레 한 대 짐의 이 몫보다 적으면 너무 멀어 보내지 않음 (ReliefConvoys, 2026-12-22;
 ## 예전의 "길에서 10% 줄어듦" RELIEF_LOSS 대신 수송인이 실제로 먹음)
 const RELIEF_MIN_NET_SHARE := 0.3
-## 이보다 적은 양은 보내지 않음
-const RELIEF_MIN_AMOUNT := 1000.0
+## 이보다 적은 양은 보내지 않음: 수레 한 대 짐 (2027-01-01 1000 → 250: 작은 현은 몇 달분이 천 남짓이라, 모자라도 아무도 안 보내던 문제)
+const RELIEF_MIN_AMOUNT := 250.0
 ## 성을 빼앗은 날 새 주인이 곡식을 보내 채우는 양: 온 성 사람이 이 일수만큼 먹을 만큼 (FoodRelief.after_capture)
 const CAPTURE_RELIEF_DAYS := 90.0
 ## 알림: 식량이 줄고 있고 남은 식량이 이 일수 아래면 "식량이 줄고 있음"
@@ -1614,3 +1609,35 @@ const RAID_MEMORY_DAYS := 360
 const AI_RAIDER_WORTH_PER_FOOD := 0.2
 const AI_RAIDER_WORTH_MAX := 3000.0
 const AI_RAIDER_BAR_MULT := 0.85
+
+
+# ─────────────────────────────────────────────
+# 국경 방어선 (사용자 결정 2027-01-01, BorderGuard·FoodRelief). 숫자는 모두 어림
+# ─────────────────────────────────────────────
+
+## 같은 군 안에서 적과 맞닿은 현 / 그 바로 뒷줄 현이 안쪽 현보다 (백성 어른 수에 비해) 병사를 더 두는 배수
+const BORDER_FRONT_WEIGHT := 3.0
+const BORDER_SECOND_WEIGHT := 1.5
+## 맞닿은 현의 병사가 그 현 백성 어른의 이 비율을 넘게 되면, 넘는 병사는 사람 수대로 나눔
+const BORDER_MAX_SHARE := 0.35
+
+
+# ─────────────────────────────────────────────
+# 비축 정책 (사용자 결정 2027-01-01, StockPolicy·StockSteward). 숫자는 모두 어림
+# ─────────────────────────────────────────────
+
+## 처음 비축 일수: 국경 현성 / 안쪽 현성 / 중성 / 대성 (플레이어는 비축 창에서, AI 는 나라 식량을 보고 바꿈)
+const STOCK_DAYS_START := {"border": 180.0, "small": 120.0, "medium": 120.0, "large": 150.0}
+const STOCK_DAYS_MAX := 720.0
+const STOCK_DAYS_STEP := 10.0
+## 목표의 이 몫 아래로 떨어진 성이 받고, 목표의 이 배를 넘게 가진 성이 넘는 몫을 보냄 (그 사이면 그대로 둠)
+const STOCK_REFILL := 0.7
+const STOCK_KEEP := 1.1
+## 대사농의 알림: 이 달 수 안에 목표를 못 채울 것 같으면 미리, 못 채우는 몫이 이만큼 더 나빠지면 다시
+const STOCK_WARN_MONTHS := 3.0
+const STOCK_WARN_DROP := 0.15
+const STOCK_LOG_MONTHS := 13
+## AI: 가진 식량의 이 몫이 비축 목표가 되게 함 (나머지는 출정·말·배). 처음 일수의 최소·최대 배
+const AI_STOCK_SHARE := 0.7
+const AI_STOCK_MIN_MULT := 0.5
+const AI_STOCK_MAX_MULT := 2.5

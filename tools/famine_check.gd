@@ -117,7 +117,7 @@ func _check_relief() -> void:
 	var needy := world.cities[ids[0]]
 	var donor := world.cities[ids[1]]
 	needy.food = 0.0
-	donor.food = FoodRelief.daily_need(donor) * GameConfig.RELIEF_DONOR_DAYS + FoodRelief.daily_need(needy) * 200.0
+	donor.food = FoodRelief.daily_need(donor) * _keep(world, donor) + FoodRelief.daily_need(needy) * 200.0
 	var before := donor.food
 	FoodRelief.monthly(world)
 	# 2026-12-22: 식량은 수레·배 수송대로 가므로 보낸 날에는 아직 안 닿음
@@ -131,7 +131,7 @@ func _check_relief() -> void:
 	_expect("수송대가 닿아 실은 식량이 다 들어감", needy.food >= on_road * 0.99 and needy.food > 0.0 and travel >= 1,
 		"%s 0 → %d일분, %d일 걸림 (%s 에서 %d 떠남, 수송인이 %d 먹음)" % [needy.name, int(days), travel, donor.name, int(before - donor.food), int(lost)])
 	_expect("이송 알림이 뜸", _has_report(world, "식량") , str(world.war.reports.slice(0, 2).map(func(r: Dictionary) -> String: return r.text)))
-	_expect("보낸 성은 RELIEF_DONOR_DAYS 일분 가까이 남김", donor.food_reserve_days() >= GameConfig.RELIEF_DONOR_DAYS * 0.9,
+	_expect("보낸 성은 비축 목표 가까이 남김", donor.food_reserve_days() >= _keep(world, donor) * 0.9,
 		"%d일분" % int(donor.food_reserve_days()))
 	# 다른 세력 성은 받지 못함
 	var other := -1
@@ -219,3 +219,8 @@ func _run_convoys(world: World) -> int:
 		if not moving:
 			return d
 	return 120
+
+
+## 보내는 성이 남겨 두는 일수 (비축 정책, StockPolicy)
+func _keep(world: World, city: CityData) -> float:
+	return StockPolicy.days_of(world, city)

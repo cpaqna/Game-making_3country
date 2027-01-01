@@ -152,6 +152,8 @@ var start_population := 0
 ## 성인 중 직업 비율 (초기 생성에만 사용). 키: soldier, refugee (그 밖의 키는 무시. 문관은 START_OFFICIAL_SHARE)
 var start_role_ratio: Dictionary = {}
 
+## 이 성만 따로 정한 비축 일수 (-1 = 세력의 비축 정책을 따름, StockPolicy, 2027-01-01)
+var stock_days := -1.0
 
 ## 지금 식량으로 며칠을 버틸 수 있는지 (어제 소비량 기준)
 func food_reserve_days() -> float:

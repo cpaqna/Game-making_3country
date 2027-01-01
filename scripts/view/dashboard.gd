@@ -36,6 +36,7 @@ var exam_window: PausingWindow
 var exam_panel: ExamPanel
 ## 태수 창 (사용자 결정 2026-12-23: 태수만 직접 임명)
 var governor_window: GovernorWindow
+var stock_window: StockWindow
 ## 마지막으로 저절로 띄운 과거 날 (같은 과거로 창을 다시 띄우지 않음)
 var _exam_shown_day := -1
 ## 지금 보는 도시 ID
@@ -87,6 +88,7 @@ func _build_ui() -> void:
 	stage.add_child(rail)
 	rail.add_command("내정", "병사와 문관, 세금, 성벽, 말과 배", _on_admin_pressed)
 	rail.add_command("태수", "성을 맡을 사람 임명", func() -> void: governor_window.toggle_window())
+	rail.add_command("비축", "성마다 식량을 며칠분 쌓아 둘지", func() -> void: stock_window.toggle_window())
 	rail.add_command("출정", "군대 보내기", _on_expedition_pressed)
 	rail.add_command("과거", "급제자 고르기", _on_exam_pressed)
 	rail.add_command("기능", "새 천하 만들기, 조작법", func() -> void:
@@ -145,6 +147,9 @@ func _build_ui() -> void:
 	governor_window = GovernorWindow.new()
 	add_child(governor_window)
 	governor_window.build(game)
+	stock_window = StockWindow.new()
+	add_child(stock_window)
+	stock_window.build(game)
 
 	# 과거 창: 3월 과거 날 저절로 뜸 (닫아도 기한 안엔 [과거] 버튼으로 다시 열 수 있음)
 	exam_window = PausingWindow.new()
@@ -302,6 +307,7 @@ func _refresh_all() -> void:
 	time_bar.set_date_text(world.date_text())
 	time_bar.show_realm(world)
 	rail.set_alert("과거", ExamPanel.has_pending(world))
+	rail.set_alert("비축", world.player_realm >= 0 and world.realms[world.player_realm].stock_warned >= 0.0)
 	side_panel.refresh()
 	world_view.queue_redraw()
 	stage.update_build_label()

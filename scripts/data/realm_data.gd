@@ -41,6 +41,14 @@ var trust := GameConfig.TRUST_START
 var auto_exam := false
 ## 빈 태수 자리를 저절로 채움 (플레이어가 태수 창에서 켬, 처음엔 꺼짐). AI 는 늘 저절로 (Governors, 2026-12-23)
 var auto_governor := false
+## 비축 정책: 성 종류마다 군주 식량을 며칠분 쌓아 둘지 (StockPolicy, 2027-01-01)
+var stock_days: Dictionary = GameConfig.STOCK_DAYS_START.duplicate()
+## 매달 1일의 나라 식량 합계 (최근 것이 뒤)
+var food_log: Array = []
+## 대사농 (나라 곡식을 맡은 문관의 사람 ID, StockSteward)와 이미 알린 형편 (못 채우는 몫, -1 = 안 알림 / 곧 못 채움)
+var steward := PopulationStore.NO_ID
+var stock_warned := -1.0
+var stock_soon := false
 
 
 ## realms.json 의 항목(Dictionary) 하나로 RealmData 를 만듭니다.

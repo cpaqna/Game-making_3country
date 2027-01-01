@@ -7,7 +7,7 @@ extends RefCounted
 ## [묶음(group)] 같은 군에서 같은 세력이 가진 현들. 단 내 땅으로 길이 이어진 현끼리만 묶이고, 적에게 둘러싸인 성은 빠짐.
 ##   군을 나누지 않은 성(CityData.seat = -1)은 혼자 한 묶음 → 예전과 똑같이 움직임.
 ## [집결지(base)] 묶음 안에 치소가 있으면 치소, 없으면 사람이 가장 많은 현. 플레이어의 출정 창과 AI 는 집결지 단위로 생각함.
-## [병사 나누기(spread)] 매달 결산일에(한 군의 현들은 결산일이 같음, SettleDays) 묶음의 병사를 현마다 성인 수에 맞게 나눔 (요충지 나루는 더 많이, want).
+## [병사 나누기(spread)] 매달 결산일에(한 군의 현들은 결산일이 같음, SettleDays) 묶음의 병사를 현마다 성인 수에 맞게 나눔 (요충지 나루와 국경 현은 더 많이, want).
 ##   다른 군에서 온 병사(새로 점령한 군대, 재배치된 군대)가 이렇게 여러 현으로 흩어짐. 고향으로 돌아온 군대는 바로 제 현으로 감 (WarOutcome)
 
 const Role := PopulationStore.Role
@@ -113,14 +113,18 @@ static func porter_carts(world: World, city_id: int) -> int:
 	return ThinkMemo.keep(key, n)
 
 
-## 묶음에 병사가 total 명일 때 이 현이 맡을 몫: 요충지 나루는 붙박이 수비대(KeyPorts)를 먼저 받고, 나머지는 성인 수대로 (2026-12-26)
+## 묶음에 병사가 total 명일 때 이 현이 맡을 몫: 요충지 나루는 붙박이 수비대(KeyPorts)를 먼저 받고, 나머지는 성인 수대로 (2026-12-26).
+## 적과 맞닿은 현이 있는 묶음은 나머지를 국경 쪽에 더 둠 (BorderGuard, 2027-01-01)
 static func want(world: World, city_id: int, total: float) -> float:
 	var people := adults(world, city_id)
 	if people <= 0:
 		return 0.0
 	var fixed := KeyPorts.group_garrison(world, city_id)
 	var scale := minf(1.0, total * GameConfig.KEY_PORT_GROUP_SHARE / fixed) if fixed > 0 else 1.0  # 병사가 줄었으면 수비대도 줄임
-	return KeyPorts.garrison(world, city_id) * scale + (total - fixed * scale) * int(world.cities[city_id].census.adults) / people
+	var rest := total - fixed * scale
+	var share := BorderGuard.share(world, city_id, rest) if BorderGuard.active(world, city_id) \
+			else rest * int(world.cities[city_id].census.adults) / people
+	return KeyPorts.garrison(world, city_id) * scale + share
 
 
 ## 병사 목표 비율은 묶음이 함께 씀 (플레이어 내정 창·AI)

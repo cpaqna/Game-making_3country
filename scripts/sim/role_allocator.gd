@@ -76,11 +76,12 @@ static func draft_target(city: CityData, key: String, target: float) -> float:
 	return target * Recruitment.draft_share(city) if key == "soldier" else target
 
 
-## 목표 인원 = 비율 × 일하는 성인. 요충지 나루가 있는 묶음은 병사를 그 나루에 더 두므로 현마다 몫이 다름 (Commandery.want, 2026-12-26)
+## 목표 인원 = 비율 × 일하는 성인. 요충지 나루나 국경 현이 있는 묶음은 병사를 그곳에 더 두므로 현마다 몫이 다름 (Commandery.want, 2026-12-26)
 static func _target(world: World, city: CityData, key: String, workers: int) -> float:
 	var ratio: float = city.role_targets.get(key, 0.0)
 	var adults := int(city.census.get("adults", 0))
-	if key != "soldier" or adults <= 0 or city.seat < 0 or city.realm == RealmData.NONE or KeyPorts.group_garrison(world, city.id) <= 0:
+	if key != "soldier" or adults <= 0 or city.seat < 0 or city.realm == RealmData.NONE \
+			or (KeyPorts.group_garrison(world, city.id) <= 0 and not BorderGuard.active(world, city.id)):
 		return ratio * workers
 	return minf(Commandery.want(world, city.id, ratio * Commandery.adults(world, city.id)) / adults, MAX_TOTAL_RATIO) * workers
 

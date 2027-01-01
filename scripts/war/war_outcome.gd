@@ -98,6 +98,7 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 	# 구휼·녹봉도 군대를 보낸 곳과 같게 (옛 주인이 정한 값이 남지 않게, 2026-12-24)
 	city.policy["relief"] = PopulationPolicy.is_on(world.cities[army.home_city], "relief")
 	city.policy["stockpile"] = false
+	city.stock_days = -1.0  # 옛 주인이 따로 정한 비축은 없어지고 새 주인의 비축 정책을 따름 (2027-01-01)
 	for key in ["escort", "raid"]:
 		city.policy[key] = PopulationPolicy.is_on(world.cities[army.home_city], key)
 	city.soldier_pay = world.cities[army.home_city].soldier_pay
