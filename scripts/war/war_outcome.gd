@@ -29,6 +29,9 @@ static func _resolve_field(world: World, wb: WarBattle) -> void:
 	for side in wb.armies.size():
 		var army := wb.armies[side]
 		army.compact(world.store)
+		if army.is_convoy():  # 호위가 싸운 수송대 (습격, 2027-01-01)
+			ConvoyRaids.after_battle(world, army, wb.armies[1 - side], w >= 0 and side != w)
+			continue
 		if w >= 0 and side != w:
 			Supply.recapture(world, army, wb.armies[w])  # 진 쪽이 빼앗아 끌고 가던 수레를 원래 주인이 되찾음
 		if army.units.is_empty():
@@ -95,6 +98,8 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 	# 구휼·녹봉도 군대를 보낸 곳과 같게 (옛 주인이 정한 값이 남지 않게, 2026-12-24)
 	city.policy["relief"] = PopulationPolicy.is_on(world.cities[army.home_city], "relief")
 	city.policy["stockpile"] = false
+	for key in ["escort", "raid"]:
+		city.policy[key] = PopulationPolicy.is_on(world.cities[army.home_city], key)
 	city.soldier_pay = world.cities[army.home_city].soldier_pay
 	if not _leave_garrison(world, army, city_id):
 		enter_city(world, army, city_id, true)

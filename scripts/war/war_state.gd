@@ -30,7 +30,7 @@ var log: Array[String] = []
 ## 아직 끝나지 않은 전투가 있고, 그중 하나라도 이 세력이 끼어 있는지 (시간 감속 판단)
 func has_active_battle_of(world: World, realm_id: int) -> bool:
 	for b in battles:
-		if not b.battle.finished and b.involves_realm(world, realm_id):
+		if not b.battle.finished and not b.raid and b.involves_realm(world, realm_id):
 			return true
 	return false
 

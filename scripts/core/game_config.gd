@@ -1585,3 +1585,32 @@ const CAVALRY_SWING_NEAR := 1.5
 ## 들이칠 상대를 고를 때 궁병·맞붙은 창병을 이만큼(칸) 가깝게 침
 const CAVALRY_WANT_ARCHER := 5.0
 const CAVALRY_WANT_PINNED := 4.0
+
+
+# ─────────────────────────────────────────────
+# 지나친 현성의 습격 (사용자 결정 2027-01-01, ConvoyRaids·ConvoyEscort). 숫자는 모두 어림
+# ─────────────────────────────────────────────
+
+## 성에서 이 거리(지도 칸, 18 = 약 25km, 병사가 하루에 걷는 거리) 안을 지나는 적 수송대를 덮침. 숲·산이면 줄어듦
+const RAID_REACH := 18.0
+## 닿는 거리 안에 있는 동안 하루에 덮칠 확률 / 강 위의 배는 이 배로 줄어듦
+const RAID_CHANCE := 0.3
+const RAID_BOAT_MULT := 0.3
+## 성안 병사 중 습격에 나오는 비율 (평균. 그때그때 ± SPREAD 만큼 다름 → 호위가 넉넉하지 않으면 안심할 수 없음), 최소·최대 인원
+const RAID_PARTY_SHARE := 0.5
+const RAID_PARTY_SPREAD := 0.2
+const RAID_PARTY_MIN := 15
+const RAID_PARTY_MAX := 300
+## 습격대가 호위의 이 배는 되어야 덤빔 / 한 번 나온 성이 쉬는 날
+const RAID_DARE_RATIO := 1.0
+const RAID_COOLDOWN_DAYS := 10
+## 호위가 적의 이 비율보다 적으면 싸우지 않고 짐을 버리고 달아남
+const ESCORT_STAND_RATIO := 0.5
+## 호위로 딸려 보내는 병사: 그 성 병사의 이 비율까지, 이 인원보다 적으면 안 보냄
+const ESCORT_MAX_SHARE := 0.4
+const ESCORT_MIN := 10
+## 습격당한 것을 기억하는 날. AI 는 잃은 식량 1마다 그 성의 값어치를 사람 이만큼(최대 MAX) 더 치고, 나설 기준을 이 배로 낮춤
+const RAID_MEMORY_DAYS := 360
+const AI_RAIDER_WORTH_PER_FOOD := 0.2
+const AI_RAIDER_WORTH_MAX := 3000.0
+const AI_RAIDER_BAR_MULT := 0.85

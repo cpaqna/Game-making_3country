@@ -172,6 +172,7 @@ static func _send(world: World, realm: int, from: Dictionary, depot: Depot, amou
 	convoy.food = load.crew * n
 	convoy.cargo = load.net * n
 	city.food -= convoy.food + convoy.cargo
+	ConvoyEscort.attach(world, convoy, from.leg_days)
 	convoy.label = "%s %s 수송대%s" % [Realms.realm_name(world, realm), city.name, " (배)" if by_boat else ""]
 	world.war.armies.append(convoy)
 	if realm == world.player_realm:
@@ -196,6 +197,7 @@ static func _warn(world: World, who: Variant, why: String) -> bool:
 ## 수송대 하루: 수송인이 먹고, 수레(배) 속도로 가고, 도시에 닿으면 건네기·갈아타기·돌아오기
 static func march(world: World, convoy: Army) -> void:
 	convoy.food = maxf(convoy.food - convoy.daily_food(), 0.0)
+	ConvoyRaids.turn_back(world, convoy)  # 앞에 있는 성이 적에게 넘어갔으면 돌아섬 (2027-01-01)
 	convoy.prev_road_t = convoy.road_t()
 	if convoy.is_on_road():
 		convoy.progress += 1.0 / leg_time(world, convoy)
@@ -204,6 +206,8 @@ static func march(world: World, convoy: Army) -> void:
 		convoy.leg += 1
 		convoy.progress = 0.0
 		convoy.prev_road_t = convoy.road_t()
+		if convoy.is_on_road() and ConvoyRaids.stopped_at(world, convoy, convoy.from_city()):
+			return  # 적이 지키는 성은 지나갈 수 없음
 	if not convoy.is_on_road():
 		_arrived(world, convoy, convoy.from_city())
 
@@ -316,6 +320,8 @@ static func _go_home(world: World, convoy: Army, node: int) -> void:
 		_unload_home(world, convoy, node)
 		return
 	if rest.is_empty():
+		rest = Realms.find_path(world, node, dest, convoy.realm)  # 되도록 내 땅으로만 (적 성을 지나면 붙잡힘)
+	if rest.is_empty():
 		rest = Realms.find_path(world, node, dest)
 	if mid_road:
 		# 길 한가운데: 방향을 뒤집어 지나온 도시(node) 쪽으로
@@ -337,6 +343,7 @@ static func _unload_home(world: World, convoy: Army, city_id: int) -> void:
 	city.food += convoy.food + convoy.cargo
 	convoy.food = 0.0
 	convoy.cargo = 0.0
+	ConvoyEscort.release(world, convoy, city_id)
 	Supply.release_train(world, convoy, city_id)
 	convoy.state = Army.State.DONE
 
@@ -356,7 +363,12 @@ static func find_meetings(world: World) -> void:
 			if other.pair_key() != convoy.pair_key() or not close(convoy, other):
 				continue
 			if not world.diplomacy.friendly(other.realm, convoy.realm) and (other.state == Army.State.MARCH or other.state == Army.State.CAMP):
-				Supply.raid(world, convoy, other)
+				if convoy.last_foe == other.id and world.today - convoy.last_foe_day < GameConfig.FIELD_REENGAGE_DAYS:
+					continue  # 방금 호위가 물리친 군대
+				if convoy.alive_count() > 0 and convoy.alive_count() >= other.alive_count() * GameConfig.ESCORT_STAND_RATIO:
+					WarSystem.start_field(world, convoy, other)  # 호위가 맞설 만하면 야전 (2027-01-01)
+				else:
+					Supply.raid(world, convoy, other)
 				done = true
 				break
 			if other.id == convoy.supply_for and convoy.mission == Army.Mission.SUPPLY:

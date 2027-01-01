@@ -179,7 +179,7 @@ static func _rebalance(world: World, city: CityData, by_role: Dictionary, by_com
 static func just_left(world: World, city_id: int) -> int:
 	var n := 0
 	for a in world.war.armies:
-		if not a.is_convoy() and world.today - a.left_on < GameConfig.DAYS_PER_MONTH and Commandery.same_group(world, a.home_city, city_id):
+		if world.today - a.left_on < GameConfig.DAYS_PER_MONTH and Commandery.same_group(world, a.home_city, city_id):
 			n += a.alive_count()
 	if n == 0 or world.cities[city_id].seat < 0:
 		return n

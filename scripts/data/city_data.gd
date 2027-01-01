@@ -78,6 +78,8 @@ var dock_limit := 0
 var pop_cap := 0
 ## 인구 정책 (PopulationPolicy): 유민 받기·출산 장려·세금 경감
 var policy: Dictionary = PopulationPolicy.defaults()
+## 이 날까지는 수송대를 덮치러 다시 나가지 않음 (ConvoyRaids)
+var next_raid_day := 0
 ## 땅으로 먹여 살릴 수 있는 인구 (상단을 없앤 뒤로는 pop_cap 과 같음, 2026-12-22)
 var land_cap := 0
 ## 백성 한 사람이 하루 거두는 식량 (인구 한계 계산용, 천천히 따라가는 평균)
@@ -140,7 +142,7 @@ var exam_pending := {}
 ## 키: births(출생), deaths(사망, 굶주림 포함), marriages(결혼한 쌍), adults(14세 성인 발현), starved(굶어 죽음),
 ## fled(유민이 되어 떠남), arrived(유민 유입), settled(유민이 정착해 농민이 됨), built(완공한 공사 칸 수),
 ## killed(전사. deaths 에도 포함), imported(상단이 사 온 곡식), robbed(약탈당한 상단 수),
-## enlisted(유민이 병사로 지원), relief_food(구휼에 쓴 군주 식량),
+## enlisted(유민이 병사로 지원), relief_food(구휼에 쓴 군주 식량), raided_food(길목에서 적 수송대에게 빼앗은 식량),
 ## bandits_new(패잔병이 도적이 됨), bandits_caught(토벌), bandits_returned(귀순해 유민이 됨)
 var this_year := new_yearly_counts()
 var last_year := new_yearly_counts()
@@ -167,7 +169,7 @@ func hardship() -> float:
 static func new_yearly_counts() -> Dictionary:
 	return {"births": 0, "deaths": 0, "marriages": 0, "adults": 0, "starved": 0,
 			"fled": 0, "arrived": 0, "settled": 0, "built": 0, "killed": 0, "imported": 0, "robbed": 0, "bandits_new": 0, "bandits_caught": 0, "bandits_returned": 0,
-			"passed": 0, "recommended": 0, "promoted": 0, "enlisted": 0, "relief_food": 0}
+			"passed": 0, "recommended": 0, "promoted": 0, "enlisted": 0, "relief_food": 0, "raided_food": 0}
 
 
 ## 집계 하나를 1 올립니다. 예) count("births")

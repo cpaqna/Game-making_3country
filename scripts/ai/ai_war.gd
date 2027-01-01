@@ -81,6 +81,10 @@ static func plan(world: World, realm: RealmData) -> void:
 		var strat := AiStrategy.assess(world, realm, dst, gathered if not gathered.is_empty() else _raid(world, spare, dst, believed), believed)
 		var bar: float = need * opp.mult * strat.mult * (GameConfig.AI_OP_BAR_MULT if ops.has(dst) else 1.0)
 		var worth: float = target.census.population + 1000 + (ops[dst].worth if ops.has(dst) else 0.0)
+		var robbed := ConvoyRaids.lost_to(world, realm.id, dst)  # 우리 수송대를 덮친 성은 먼저 치려 함 (2027-01-01)
+		if robbed > 0.0:
+			worth += minf(robbed * GameConfig.AI_RAIDER_WORTH_PER_FOOD, GameConfig.AI_RAIDER_WORTH_MAX)
+			bar *= GameConfig.AI_RAIDER_BAR_MULT
 		if plans_ahead and _supplied_stage(world, realm.id, dst) >= 0:
 			var wish: float = worth / maxf(believed * AiStrategy.defense_factor(realm), 100.0) / opp.mult / strat.mult
 			if wish > wish_score:
@@ -105,6 +109,8 @@ static func plan(world: World, realm: RealmData) -> void:
 			best_reasons = opp.reasons.duplicate()
 			if ops.has(dst):
 				best_reasons.append("%s(으)로 가는 뱃길 보급로를 열려고" % world.cities[ops[dst].goal].name)
+			if robbed > 0.0:
+				best_reasons.append("우리 수송대를 습격하는 성이라")
 			best_assault = assault
 	realm.ai_stage_target = wish_dst
 	realm.ai_stage_city = _supplied_stage(world, realm.id, wish_dst) if wish_dst >= 0 else -1

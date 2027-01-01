@@ -99,6 +99,11 @@ static func _army(world: World, city: CityData) -> Array:
 		why.append("적의 배가 %s명이 사는 곳까지 들어옵니다" % S.comma(int(key.open / GameConfig.KEY_PORT_OPEN_SHARE)))
 		out.append(S.row("요충지 나루", "수비대 %d명" % key.garrison if city.realm == world.player_realm else "",
 			"빼앗기면 " + ", ".join(why), {"tone": "warn"}))
+	var lost := ConvoyRaids.lost_to(world, world.player_realm, city.id)  # 길목에서 우리 수송대를 덮친 성 (2027-01-01)
+	if lost > 0.0 and city.realm != world.player_realm:
+		out.append(S.row("우리 수송대 습격", "식량 %s 빼앗김" % S.comma(int(lost)), "", {"tone": "bad", "tip": "최근 한 해 동안 이 성의 병사가 길목에서 빼앗아 간 식량"}))
+	if city.this_year.raided_food > 0 and city.realm == world.player_realm:
+		out.append(S.row("길목 습격", "올해 식량 %s 빼앗음" % S.comma(city.this_year.raided_food)))
 	return out
 
 
