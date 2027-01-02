@@ -40,7 +40,7 @@ static func plan(world: World, base: int, dst: int, with_train: bool = true, for
 	var best_land := -1
 	for p in ports:
 		var tree := _tree(world, p, realm, force)
-		var walk := maxi(Realms.route_days(world, base, p), 0)
+		var walk := maxf(Realms.route_days(world, base, p), 0.0)
 		for land: int in tree.dist:
 			if land == p or (land != dst and not world.diplomacy.friendly(world.cities[land].realm, realm)):
 				continue

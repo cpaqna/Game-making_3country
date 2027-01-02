@@ -70,6 +70,11 @@ static func low(value: float, bad_under: float, warn_under: float) -> String:
 	return "bad" if value < bad_under else ("warn" if value < warn_under else "")
 
 
+## 날수: 열흘 안쪽은 소수 한 자리까지 (1.4 → "1.4", 12.3 → "12")
+static func days(d: float) -> String:
+	return str(roundi(d)) if d >= 9.95 else "%.1f" % d
+
+
 ## 12345 → "12,345"
 static func comma(n: int) -> String:
 	var s := str(absi(n))

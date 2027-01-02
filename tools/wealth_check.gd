@@ -51,7 +51,7 @@ func _check_relief() -> void:
 	home.policy["relief"] = true
 	_expect("켜고 비축이 넉넉하면 구휼함", RefugeeRelief.is_active(home))
 	RefugeeRelief.refresh(world)
-	var days: PackedInt32Array = world.relief_call.days
+	var days: PackedFloat32Array = world.relief_call.days
 	var far := -1    # 한 달에 다 못 오는 곳
 	var other := -1  # 다른 세력의 성
 	for c in world.cities:
@@ -60,7 +60,7 @@ func _check_relief() -> void:
 		if days[c.id] > 0 and days[c.id] < GameConfig.RELIEF_CALL_DAYS and c.realm != home.realm:
 			other = c.id
 	_expect("소문이 다른 세력 땅까지 퍼짐", other >= 0 and RefugeeRelief.pull(world, other) > 0.0)
-	_expect("일수가 길 찾기와 같음", days[far] == Realms.route_days(world, far, home.id), "%d일" % days[far])
+	_expect("일수가 길 찾기와 같음", absf(days[far] - Realms.route_days(world, far, home.id)) < 0.05, "%.1f일" % days[far])
 	var stop := RefugeeRelief.walk_to(world, far)
 	_expect("먼 곳에서는 한 달에 중간까지만 옴", stop >= 0 and stop != home.id and days[stop] < days[far], "남은 길 %d일" % days[stop])
 	_make_refugees(world, home, 60)
@@ -180,7 +180,7 @@ func _check_supply_line(world: World) -> void:
 	_expect("성도에서 검각·금우도로 한중에 닿음", direct > 0 and direct < 40, "%d일" % direct)
 	var chencang := _find(world, "진창")
 	_expect("한중에서 관중으로 넘어감", Realms.route_days(world, nanzheng.id, chencang.id) < 30,
-			"%d일" % Realms.route_days(world, nanzheng.id, chencang.id))
+			"%.1f일" % Realms.route_days(world, nanzheng.id, chencang.id))
 	var fed := {}
 	for b in Commandery.bases_of(world, chengdu.realm):
 		fed[world.cities[b].name] = int(Supply.flow_soldiers(world, b, nanzheng.id))

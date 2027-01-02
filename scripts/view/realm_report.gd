@@ -73,7 +73,7 @@ static func realm_table(world: World) -> Array:
 ## 세력을 누가 움직이는지: 플레이어 / AI 군주와 그 성향 (Phase 4-④)
 static func _mood(world: World, realm_id: int) -> Array:
 	if realm_id == RealmData.NONE:
-		return [S.note("주인 없는 땅이라 스스로 움직이지 않습니다.")]
+		return [S.note("한나라 관리와 수비병이 성을 지킬 뿐, 밖으로 쳐들어오지는 않습니다.")]
 	if realm_id == world.player_realm:
 		return []
 	var r := world.realms[realm_id]

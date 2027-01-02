@@ -93,7 +93,7 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 	Governors.vacate(world, city, "")  # 태수 자리는 새 주인이 다시 임명 (2026-12-23)
 	world.groups.clear()
 	if city.seat >= 0:
-		# 새로 얻은 현은 군대를 보낸 곳과 같은 병사 비율을 씀 (주인 없던 현은 0 이었음)
+		# 새로 얻은 현은 군대를 보낸 곳과 같은 병사 비율을 씀 (한나라 땅이던 현은 한나라 비율이었음)
 		city.role_targets["soldier"] = world.cities[army.home_city].role_targets["soldier"]
 	# 구휼·녹봉도 군대를 보낸 곳과 같게 (옛 주인이 정한 값이 남지 않게, 2026-12-24)
 	city.policy["relief"] = PopulationPolicy.is_on(world.cities[army.home_city], "relief")
@@ -195,7 +195,7 @@ static func fallback_city(world: World, army: Army, from: int) -> int:
 			and Realms.route_days(world, from, army.home_city) >= 0:
 		return army.home_city
 	var best := -1
-	var best_days := 1 << 30
+	var best_days := INF
 	for c in Realms.cities_of(world, army.realm):
 		if world.war.blockade_at(c) != null:
 			continue

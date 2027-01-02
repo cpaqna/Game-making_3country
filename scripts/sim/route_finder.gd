@@ -9,13 +9,14 @@ extends RefCounted
 ## 일수가 같으면 번호가 작은 도시를 먼저 확정하므로 결과가 늘 같습니다.
 
 const FAR := 1 << 30
-const CITY_BITS := 20  # 대기 줄 값 = 일수 × 2^20 + 도시 번호 (정렬하면 일수 → 번호 순)
+const PER_DAY := 100.0  # 안에서는 1/100일 단위 정수로 잼 (같은 값이 늘 같은 길을 고르게. 2027-01-02)
+const CITY_BITS := 20  # 대기 줄 값 = 1/100일 단위 일수 × 2^20 + 도시 번호 (정렬하면 일수 → 번호 순)
 const CITY_MASK := (1 << CITY_BITS) - 1
 
 var _trees := {}  # 출발 도시 → 도시마다 바로 앞 도시 (PackedInt32Array, 닿지 못하면 -1)
-var _dists := {}  # 출발 도시 → 도시마다 행군 일수 합 (_trees 와 함께 만듦, 닿지 못하면 FAR)
+var _dists := {}  # 출발 도시 → 도시마다 행군 일수 합(1/100일) (_trees 와 함께 만듦, 닿지 못하면 FAR)
 var _last_dist: PackedInt32Array  # 방금 _search 가 구한 일수 합
-var _days := {}   # 도시 → 이웃마다 행군 일수 (neighbors 와 같은 순서)
+var _days := {}   # 도시 → 이웃마다 행군 일수(1/100일) (neighbors 와 같은 순서)
 
 
 func find(world: World, a: int, b: int, through_realm: int) -> Array[int]:
@@ -37,14 +38,15 @@ func find(world: World, a: int, b: int, through_realm: int) -> Array[int]:
 
 
 ## a → b 로 가는 가장 짧은 길(아무 땅이나 지남)의 행군 일수 합. 길 목록을 만들지 않아 빠름. 갈 수 없으면 -1
-func days_to(world: World, a: int, b: int) -> int:
+func days_to(world: World, a: int, b: int) -> float:
 	_ensure_tree(world, a)
 	var d: int = _dists[a][b]
-	return d if d < FAR else -1
+	return d / PER_DAY if d < FAR else -1.0
 
 
-## 여러 성(sources) 가운데 가장 가까운 곳까지의 길: {"days": 성마다 행군 일수(닿지 못하거나 limit 를 넘으면 -1), "next": 그쪽으로 가는 다음 성(-1 = 없음)}
-func nearest_of(world: World, sources: Array[int], limit: int) -> Dictionary:
+## 여러 성(sources) 가운데 가장 가까운 곳까지의 길: {"days": 성마다 행군 일수(닿지 못하거나 limit_days 를 넘으면 -1), "next": 그쪽으로 가는 다음 성(-1 = 없음)}
+func nearest_of(world: World, sources: Array[int], limit_days: float) -> Dictionary:
+	var limit := int(limit_days * PER_DAY)
 	var n := world.cities.size()
 	var days := PackedInt32Array(); days.resize(n); days.fill(-1)
 	var next := PackedInt32Array(); next.resize(n); next.fill(-1)
@@ -67,10 +69,14 @@ func nearest_of(world: World, sources: Array[int], limit: int) -> Dictionary:
 				next[nb] = c
 				var key := (d << CITY_BITS) | nb
 				queue.insert(queue.bsearch(key), key)
-	return {"days": days, "next": next}
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for c in n:
+		out[c] = days[c] / PER_DAY if days[c] >= 0 else -1.0
+	return {"days": out, "next": next}
 
 
-## a 에서 한 세력 땅만 지나 닿는 도시마다의 행군 일수 (PackedInt32Array, 닿지 못하면 FAR). 여러 성을 한꺼번에 볼 때 씀
+## a 에서 한 세력 땅만 지나 닿는 도시마다의 행군 일수 (1/100일, PackedInt32Array, 닿지 못하면 FAR). 여러 성을 한꺼번에 볼 때 씀
 func days_within(world: World, a: int, realm: int) -> PackedInt32Array:
 	_search(world, a, -1, realm)
 	return _last_dist
@@ -116,11 +122,11 @@ func _search(world: World, a: int, b: int, through_realm: int) -> PackedInt32Arr
 	return prev
 
 
-## 이 도시에서 이웃 도시마다의 행군 일수 (한 번 계산해 기억)
+## 이 도시에서 이웃 도시마다의 행군 일수, 1/100일 단위 (한 번 계산해 기억)
 func neighbor_days(world: World, c: int) -> PackedInt32Array:
 	if not _days.has(c):
 		var out := PackedInt32Array()
 		for nb in world.cities[c].neighbors:
-			out.append(Realms.travel_days(world, c, nb))
+			out.append(roundi(Realms.travel_days(world, c, nb) * PER_DAY))
 		_days[c] = out
 	return _days[c]

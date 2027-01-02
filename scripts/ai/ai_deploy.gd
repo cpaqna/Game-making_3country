@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## 매달 AI_THINK_DAY 에(AiLordSystem, 출정 판단 다음) 세력마다 한 번:
 ##   - 국경 성 = 우리 편이 아닌 성과 길로 이어진 성, 안쪽 성 = 나머지
-##   - 보내는 성: 출정 중이 아닌 안쪽 성 중 병사가 가장 많은 성. 병사의 AI_INTERIOR_KEEP 만 남기고 나머지를 보냄
+##   - 보내는 성: 안쪽 성 중 병사가 가장 많은 성. 병사의 AI_INTERIOR_KEEP 만 남기고 나머지를 보냄
 ##     (AI_MIN_ARMY 보다 적으면 보내지 않음)
 ##   - 받는 성: 포위되지 않은 국경 성 중 "위협(AiWar.threat_to) + 요충지 나루 수비대(KeyPorts) - 병사" 가 가장 큰 성 (모두 넉넉하면 병사가 가장 적은 성)
 ##   - 내 땅만 지나는 길로 실제로 걸어가 그 성에 들어감 (Expedition.dispatch, 출정 비용 금은 똑같이 듦)
@@ -28,14 +28,14 @@ static func plan(world: World, realm: RealmData) -> void:
 	# 보내는 성: 병사가 가장 많은 안쪽 성
 	var donor := -1
 	for c in interior:
-		if AiWar._army_out_from(world, c) or world.war.besieged(c):
+		if world.war.besieged(c):
 			continue
 		if donor < 0 or Commandery.soldiers(world, c) > Commandery.soldiers(world, donor):
 			donor = c
 	if donor < 0:
 		return
 	var src := world.cities[donor]
-	var count := int(Commandery.soldiers(world, donor) * (1.0 - GameConfig.AI_INTERIOR_KEEP))
+	var count := AiWar.can_spare(world, donor, GameConfig.AI_INTERIOR_KEEP)
 	count = mini(count, int(Commandery.food(world, donor) * GameConfig.AI_DISPATCH_FOOD_SHARE / AiWar._food_per_soldier()))
 	count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
 	if count < GameConfig.AI_MIN_ARMY:

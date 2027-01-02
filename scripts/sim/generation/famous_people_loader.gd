@@ -61,10 +61,12 @@ static func add_all(world: World) -> PackedInt32Array:
 	var added := PackedInt32Array()
 	var by_name := {}
 	var fathers := {}  # 사람 ID → 아버지 이름 (모두 넣은 뒤에 잇기)
+	var places := _places(world)
 	for d in DataLoader.load_famous_people():
-		if int(d.get("city", 0)) >= world.cities.size():
+		var home := int(places.get(str(d.get("at", "")), d.get("city", world.cities.size())))
+		if home >= world.cities.size():
 			continue  # 시험장(도시 일부만 만든 세계)에 없는 도시의 인물은 건너뜀
-		var id := _add_one(world, d)
+		var id := _add_one(world, d, home)
 		added.append(id)
 		by_name[str(d.get("name", ""))] = id
 		if d.has("father"):
@@ -76,12 +78,24 @@ static func add_all(world: World) -> PackedInt32Array:
 	return added
 
 
-static func _add_one(world: World, d: Dictionary) -> int:
+## "at" 에 적는 곳 이름 → 성 번호: 군 이름이면 그 치소, 아니면 현 이름 (2027-01-02). 현이 없는 옛 지도에서는 비어 있음
+static func _places(world: World) -> Dictionary:
+	var out := {}
+	if world.commanderies.is_empty():
+		return out
+	for c in world.cities:
+		out[c.name] = c.id
+	for seat in world.commanderies:
+		out[world.cities[seat].commandery] = seat
+	return out
+
+
+static func _add_one(world: World, d: Dictionary, home: int) -> int:
 	var store := world.store
 	var g: int = PopulationStore.Gender.FEMALE if str(d.get("gender", "M")) == "F" else PopulationStore.Gender.MALE
 	var age := int(d.get("age", 20))
 	var birth := PopulationGenerator.make_birth_day(world.rng, age, world.today)
-	var id := store.add_person(str(d.get("name", "무명")), g, birth, int(d.get("city", 0)))
+	var id := store.add_person(str(d.get("name", "무명")), g, birth, home)
 	store.set_potential(id, int(d.get("potential", 50)))
 	for key in STAT_BY_KEY:
 		store.set_stat(id, STAT_BY_KEY[key], float(d.get(key, DEFAULT_BY_KEY.get(key, 0))))

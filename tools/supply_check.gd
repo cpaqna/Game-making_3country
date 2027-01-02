@@ -63,7 +63,7 @@ func _check_train() -> void:
 	_expect("군량 = 병사 휴대 10일 + 수레", army.food_days() > 20.0, "%.0f일분" % army.food_days())
 
 
-## 수레가 있으면 행군이 두 배 느림
+## 수레가 있으면 수레 속도로 느려짐
 func _check_speed() -> void:
 	print("[수레 속도]")
 	var arrive := []
@@ -77,7 +77,7 @@ func _check_speed() -> void:
 			sim.step_day()
 			days += 1
 		arrive.append(days)
-	_expect("치중대 동행이 약 두 배 오래 걸림", arrive[1] >= arrive[0] * 2 - 1, "경장 %d일 · 치중대 %d일" % arrive)
+	_expect("치중대가 있으면 수레 속도(보병 19km, 수레 12.5km)로 늦어짐", arrive[1] >= arrive[0] * 1.3, "경장 %d일 · 치중대 %d일" % arrive)
 
 
 ## 오래 머무는 군대에게 수송대가 와서 군량을 건네고, 빈 수레로 돌아옴

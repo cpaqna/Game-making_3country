@@ -9,6 +9,7 @@ extends RefCounted
 ## 병사 수는 늘지 않고 나누는 몫만 바뀝니다. 작은 현에 병사가 너무 몰리면 농사지을 사람이 없어지므로, 맞닿은 현의 병사가
 ## 그 현 백성 어른의 BORDER_MAX_SHARE 를 넘을 만큼 병사가 많으면 넘는 몫은 사람 수대로 나눕니다.
 ## 몫은 Commandery.want 가 쓰고, 식량은 FoodRelief 가 국경 현(맞닿은 현·뒷줄 현)의 창고를 더 일찍·더 넉넉히 채웁니다.
+## 출정할 때도 국경 현에는 수비대(hold)를 남기고, 다른 병사로 모자랄 때만 데려갑니다 (Muster.kept).
 ## 누가 어느 성의 주인인지만 보므로 모두가 아는 정보입니다. 플레이어와 AI 가 똑같은 규칙을 씁니다.
 
 enum { INNER, SECOND, FRONT }
@@ -77,6 +78,21 @@ static func share(world: World, city_id: int, total: float) -> float:
 	var guard := minf(total, GameConfig.BORDER_MAX_SHARE * weighted / top)
 	var mine := _homes(world, city_id)
 	return guard * mine * weight(world, city_id) / weighted + (total - guard) * mine / homes
+
+
+## 출정할 병사를 뽑을 때 이 현에 남겨 둘 국경 수비대 (사용자 요청 2027-01-02: 모두 모여 떠나면 국경이 빔).
+## 지금 남은 병사가 아니라 병사 목표 비율로 셈하므로, 여러 번 출정해도 수비대가 반의 반으로 줄지 않음
+static func hold(world: World, city_id: int) -> int:
+	var part := 0.0
+	match level(world, city_id):
+		FRONT:
+			part = GameConfig.BORDER_HOLD_FRONT
+		SECOND:
+			part = GameConfig.BORDER_HOLD_SECOND
+	if part <= 0.0:
+		return 0
+	var full := Commandery.adults(world, city_id) * float(world.cities[city_id].role_targets.get("soldier", 0.0))
+	return roundi(Commandery.want(world, city_id, full) * part)
 
 
 static func _homes(world: World, city_id: int) -> float:
