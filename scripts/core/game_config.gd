@@ -465,6 +465,8 @@ const MAX_BATTLE_TICKS := 3000
 const BATTLE_TICKS_PER_SECOND := 6.0
 ## 출정 창에서 병력을 고르는 단위
 const EXPEDITION_STEP := 100
+## 출정할 수 있는 가장 적은 병사 (십 하나). 현성 하나의 병사만으로도 떠날 수 있게 (2027-01-02)
+const EXPEDITION_MIN := 10
 
 
 # ─────────────────────────────────────────────
@@ -568,9 +570,15 @@ const AI_DISPATCH_FOOD_SHARE := 0.3
 # 전국 지도와 세력 (Phase 4-①)
 # ─────────────────────────────────────────────
 
-## 전국 지도 거리 몇 칸을 군대가 하루에 걷는지. (지도 1칸 ≈ 1.4km, 하루 약 25km 행군)
-## 예) 진류~낙양 지도 거리 약 135 → 8일
-const MAP_UNITS_PER_MARCH_DAY := 18.0
+## 하루에 가는 거리 (km). 사용자 결정 2027-01-02: 실제 거리를 이 속도로 나눈 만큼 걸리고, 하루가 남으면 다음 길로 이어 걸음 (날수를 올림하지 않음)
+## 근거: 한서 권72 "군대는 하루 30리"·후한서 권86 "군은 30리를 하루 길로", 당육전 권3 걸음 50리·수레 30리. 한나라 1리 ≈ 415m.
+## 30리는 수레를 끄는 군대의 속도(약 12.5km)로 보고, 수레 없는 보병은 45리(약 19km), 말만 탄 군대는 70리(약 29km)로 어림
+const KM_PER_MAP_UNIT := 1.4
+const FOOT_KM_PER_DAY := 19.0
+const CART_KM_PER_DAY := 12.5
+const CAVALRY_KM_PER_DAY := 29.0
+## 전국 지도 거리 몇 칸을 보병이 하루에 걷는지 (평지 길)
+const MAP_UNITS_PER_MARCH_DAY := FOOT_KM_PER_DAY / KM_PER_MAP_UNIT
 ## 주인 없는 도시(공백지) 색
 const NO_REALM_COLOR := Color(0.55, 0.55, 0.55)
 ## 점검 도구가 옛 3개 성 시험장(진류·제남·평원)만 만들 때 쓰는 도시 수
@@ -713,8 +721,8 @@ const AI_THINK_DAY := 2
 const SETTLE_FIRST_DAY := 3
 ## 게임 시작 후 이 일수 동안은 AI 가 출정하지 않음 (플레이어가 준비할 시간)
 const AI_WAR_START_DAY := 90
-## 한 번 출정한 세력은 이 일수 동안 새로 출정하지 않음
-const AI_WAR_COOLDOWN_DAYS := 60
+## 한 곳에 보내는 병력 = 이길 만하다고 보는 병력 × 이 값 (나머지는 다른 곳을 치거나 성을 지킴, 2027-01-02)
+const AI_SEND_MARGIN := 1.5
 ## AI 장기 판단 (사용자 결정 2026-12-21, AiStrategy). 세력 지력 = 군주 모사 × AI_WISDOM_RULER_WEIGHT + 모사 높은 문관 순서대로
 ## AI_COUNCIL_WEIGHTS 의 가중 평균. 지력 AI_WISDOM_MIN 이하면 눈앞 이득만, AI_WISDOM_FULL 이상이면 장기 점수를 다 봄
 const AI_WISDOM_RULER_WEIGHT := 3.0
@@ -744,7 +752,7 @@ const AI_STRATEGY_MULT_MAX := 3.0
 const AI_INTERIOR_KEEP := 0.3
 ## AI 출정: 병력을 모을 내 성 수 최대 / 가장 가까운 성보다 이 일수 넘게 먼 성은 빼서 비슷한 때 닿게 함 (2026-12-20)
 const AI_ATTACK_MAX_CITIES := 3
-const AI_ATTACK_JOIN_DAYS := 10
+const AI_ATTACK_JOIN_DAYS := 13  # 하루 행군을 25km 에서 19km 로 고치며 10일에서 늘림 (2027-01-02, 같은 거리)
 ## AI 출정 기회 (2026-12-20 사용자 결정, AiOpportunity): 기준(AI_ATTACK_RATIO_*)에 곱해 낮춤
 ## ① 내 국력 ≥ 상대 세력 국력 × DOMINANT_RATIO 이고 목표 성 인구 ≥ PRIZE_POPULATION
 const AI_DOMINANT_RATIO := 2.0
@@ -820,8 +828,8 @@ const AI_FOOD_LOW_DAYS := 90
 const CART_CAPACITY := 250.0
 ## 수레 한 대를 모는 수송인 수 (소 1마리 + 사람 2명)
 const CART_CREW := 2
-## 수레가 있는 군대의 행군 속도 배율. 보병 하루 약 60리, 소 수레 하루 약 30리
-const CART_SPEED_FACTOR := 0.5
+## 수레가 있는 군대·수송대의 속도 배율 (보병 = 1)
+const CART_SPEED_FACTOR := CART_KM_PER_DAY / FOOT_KM_PER_DAY
 ## 병사가 각자 들고 가는 군량 (일수)
 const SOLDIER_CARRY_DAYS := 10
 ## 치중대(수레)가 싣고 함께 떠나는 군량 (일수, 병사 휴대분과 별도)
@@ -847,7 +855,7 @@ const SUPPLY_ARRIVE_SPARE_DAYS := 10
 
 # ─────────────────────────────────────────────
 # 보급 2부: 영채·시야·물길·현지 조달 (Phase 4-⑤)
-# 길 위 거리 단위는 전국 지도 좌표 (보병 하루 행군 = MAP_UNITS_PER_MARCH_DAY = 18)
+# 길 위 거리 단위는 전국 지도 좌표 (보병 하루 행군 = MAP_UNITS_PER_MARCH_DAY)
 # ─────────────────────────────────────────────
 
 ## 영채 창고 한 곳에 쌓을 수 있는 군량 (일분). 1만 석
@@ -1030,7 +1038,7 @@ const CAVALRY_CHARGE_RUNUP := 4
 ## 기병이 전사하면 말도 이 확률로 죽음 (나머지는 살아서 부대에 남음)
 const HORSE_LOSS_ON_DEATH := 0.6
 ## 수레 없이 기병만으로 된 군대의 행군 속도 배율
-const CAVALRY_MARCH_FACTOR := 1.6
+const CAVALRY_MARCH_FACTOR := CAVALRY_KM_PER_DAY / FOOT_KM_PER_DAY
 ## 말 시장: 한 도시에서 한 달에 살 수 있는 말 수
 const HORSE_BUY_PER_MONTH := 50
 ## 말 값 (2026-12-22 사용자 결정: 말 산지에서 멀수록 비쌈, Horses.init_prices):
@@ -1527,8 +1535,10 @@ const WEATHER_MARCH_MULT := [1.0, 0.8, 0.5, 0.7]
 const NO_COUNTIES := -1
 ## 현의 교화도 = 물려받을 성의 교화도 × 이 비율 (학당은 대개 군치소에 있음)
 const COUNTY_EDUCATION_SHARE := 0.5
-## 주인 없는 군의 치소에 남은 상비병 (성인 중 비율). 딸린 현은 0 (민병만)
-const OWNERLESS_SEAT_SOLDIERS := 0.03
+## 군웅이 차지하지 않은 현은 아직 망하지 않은 한나라 관리가 지킴 (사용자 결정 2027-01-02: "일정수의 수비병력은 있는거지").
+## 한나라 수비병 (성인 중 비율): 군치소 / 딸린 현. 모자라면 군주의 성처럼 결산일에 백성에서 채우고, 백성도 민병으로 거듦 (Militia)
+const HAN_SEAT_SOLDIERS := 0.06
+const HAN_COUNTY_SOLDIERS := 0.03
 ## 매달 병사를 현마다 나눌 때, 제 몫과 이 비율(과 최소 인원) 넘게 차이 나는 현만 옮김
 const SPREAD_TOLERANCE := 0.1
 const SPREAD_MIN_MOVE := 5
@@ -1662,6 +1672,9 @@ const BORDER_FRONT_WEIGHT := 3.0
 const BORDER_SECOND_WEIGHT := 1.5
 ## 맞닿은 현의 병사가 그 현 백성 어른의 이 비율을 넘게 되면, 넘는 병사는 사람 수대로 나눔
 const BORDER_MAX_SHARE := 0.35
+## 출정할 때도 국경에 남겨 두는 병사: 병사 목표만큼 찼을 때 그 현의 몫 중 이만큼 (맞닿은 현 / 뒷줄 현, 사용자 요청 2027-01-02)
+const BORDER_HOLD_FRONT := 0.5
+const BORDER_HOLD_SECOND := 0.25
 
 
 # ─────────────────────────────────────────────

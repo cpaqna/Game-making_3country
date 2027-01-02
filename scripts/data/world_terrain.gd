@@ -2,7 +2,7 @@ class_name WorldTerrain
 extends RefCounted
 ## 전국 지도의 지형 칸 (사용자 결정 2026-12-13: 큰 지도 전체에 1.4km 지형 칸)
 ##
-## data/world_terrain.bin = 지도 1칸(1.4km)마다 지형 종류 한 바이트(가로 1315 × 세로 1312, zlib 압축).
+## data/world_terrain.bin = 지도 1칸(1.4km)마다 지형 종류 한 바이트(가로 1497 × 세로 1312, zlib 압축).
 ## 실제 고도(AWS Terrain Tiles)와 후한 시대 강·호수로 저장소 밖 파이썬 스크립트(build_terrain_grid.py)가 만들었음.
 ## 숲·늪은 실제 식생 자료가 없어 고도·기복·위도·물가로 어림한 것입니다.
 ## 쓰임:
@@ -15,7 +15,7 @@ extends RefCounted
 enum Kind { SEA, PLAIN, HILLS, MOUNTAIN, FOREST, MARSH, WATER }
 const NAMES := ["바다", "평지", "구릉", "산", "숲", "늪", "강·호수"]
 const PATH := "res://data/world_terrain.bin"
-const WIDTH := 1315
+const WIDTH := 1497  # 2027-01-02 요동까지 넓힘 (전에는 1315)
 const HEIGHT := 1312
 
 static var _grid := PackedByteArray()

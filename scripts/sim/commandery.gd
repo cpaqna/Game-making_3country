@@ -225,7 +225,7 @@ static func spread(world: World, base_id: int) -> void:
 		var share := roundi(want(world, c, total))
 		var diff := int(census.soldiers) - share
 		var margin := maxi(int(share * GameConfig.SPREAD_TOLERANCE), GameConfig.SPREAD_MIN_MOVE)
-		if diff > margin:
+		if diff > 0:  # 조금 넘치는 현들도 함께 보탬 (문턱은 모자란 쪽에만: 여러 현이 조금씩 넘치면 국경이 못 채워졌음, 2027-01-02)
 			over[c] = diff
 		elif diff < -margin:
 			lack[c] = -diff

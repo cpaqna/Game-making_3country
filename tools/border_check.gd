@@ -16,6 +16,7 @@ func _init() -> void:
 	_pick_place()
 	_check_levels()
 	_check_share()
+	_check_muster()
 	_check_relief()
 	_check_months()
 	_check_peace()
@@ -114,6 +115,24 @@ func _check_relief() -> void:
 	if not to_front.is_empty():
 		_expect("가까운 성이 보냄", float(days.get(to_front[0].from, INF)) <= nearest + 0.01,
 				"%s %.1f일, 가장 가까운 성 %.1f일" % [world.cities[to_front[0].from].name, days.get(to_front[0].from, INF), nearest])
+
+
+## 출정해도 국경이 비지 않는지 (사용자 요청 2027-01-02)
+func _check_muster() -> void:
+	print("[출정]")
+	var members := Commandery.group(world, base)
+	var total := Commandery.soldiers(world, base)
+	var hold := Muster.kept(world, front)
+	var spare := total - Muster.kept_in(world, members)
+	_expect("국경 현에는 남길 수비대가 있고 안쪽 현에는 없음", hold > 0 and Muster.kept(world, inner) == 0, "%d명 / %d명" % [hold, Muster.kept(world, inner)])
+	_expect("묶음 병사의 절반 넘게는 데려갈 수 있음", spare * 2 > total, "%d명 중 %d명" % [total, spare])
+	var takes := Muster.shares(world, members, spare)
+	_expect("수비대를 뺀 병사를 모두 보내도 국경 현에 수비대가 남음", int(world.cities[front].census.soldiers) - int(takes[front]) >= hold, "%d명 뽑힘" % takes[front])
+	var n := 0
+	var all := Muster.shares(world, members, total)
+	for c in all:
+		n += all[c]
+	_expect("모두 보내라고 하면 수비대도 데려감", n == total, "%d명" % n)
 
 
 ## 석 달 동안 실제로 돌려도 국경의 병사가 백성으로 돌아가거나 다달이 불어나지 않는지

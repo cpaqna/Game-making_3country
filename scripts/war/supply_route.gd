@@ -51,7 +51,7 @@ func _search(realm: int, cart_end: bool) -> void:
 		_queue.append((dst << 1) | 1)
 	var switch_cost := roundi(GameConfig.TRANSSHIP_DAYS * TENTH)
 	var port_cost := roundi(GameConfig.FORCE_PORT_DAYS * TENTH)
-	var land_scale := TENTH / GameConfig.CART_SPEED_FACTOR
+	var land_scale := TENTH / RouteFinder.PER_DAY / GameConfig.CART_SPEED_FACTOR
 	var at := 0
 	while at < _queue.size():
 		var item := _queue[at]
@@ -66,7 +66,7 @@ func _search(realm: int, cart_end: bool) -> void:
 			var nbs := world.cities[c].neighbors
 			for i in nbs.size():
 				if any or world.cities[nbs[i]].realm == realm:
-					_relax(nbs[i] * 2, d0 + int(hops[i] * land_scale), s)
+					_relax(nbs[i] * 2, d0 + maxi(roundi(hops[i] * land_scale), 1), s)
 		else:
 			for nb in Waterways.neighbors(world, c):
 				if any or world.cities[nb].realm == realm:

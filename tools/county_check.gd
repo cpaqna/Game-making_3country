@@ -31,7 +31,7 @@ func _expect(title: String, ok: bool, detail: String = "") -> void:
 
 func _check_data(world: World) -> void:
 	print("[현 자료]")
-	_expect("성 999곳, 군 90개 (전국, 2026-12-24)", world.cities.size() == 999 and world.commanderies.size() == 90, str(world.cities.size()))
+	_expect("성 1,006곳, 군 91개 (요동까지, 2027-01-02)", world.cities.size() == 1006 and world.commanderies.size() == 91, str(world.cities.size()))
 	_expect("총 인구 95만~105만", world.store.alive_count > 950000 and world.store.alive_count < 1050000, str(world.store.alive_count))
 	# 같은 이름의 현은 화면에서 군 이름이 붙거나 한자가 붙어 구별됨
 	var names := {}
@@ -51,7 +51,7 @@ func _check_data(world: World) -> void:
 				seen[nb] = true
 				todo.append(nb)
 	_expect("모든 성이 길로 이어짐", seen.size() == world.cities.size(), "%d곳" % seen.size())
-	_expect("업과 제남은 주인 없이 시작 (사용자 결정)", world.cities[YE].realm == RealmData.NONE and world.cities[JENAM].realm == RealmData.NONE)
+	_expect("업은 한복, 제남은 한나라가 가지고 시작 (사용자 결정 2027-01-02)", Realms.realm_name(world, world.cities[YE].realm) == "한복군" and world.cities[JENAM].realm == RealmData.NONE)
 	var undivided := world.cities.filter(func(c: CityData) -> bool: return c.seat < 0)
 	_expect("군을 나누지 않은 성이 남지 않음", undivided.is_empty(), "%d곳" % undivided.size())
 	# 군 인구를 현이 나눠 가짐: 치소가 군 전체 인구를 또 갖지 않음
@@ -128,9 +128,40 @@ func _dispatch(world: World) -> Army:
 	return Expedition.dispatch(world, JINRYU, COUNT, target)
 
 
+## 플레이어의 출정 (사용자 요청 2027-01-02): 기본은 떠나는 현성의 병사만, [집결]에서 고른 현성이 있으면 그곳 병사까지
+func _check_levy(world: World, list: PackedInt32Array) -> void:
+	var from := list[1]
+	var helper := list[2]
+	var target := -1
+	for nb in world.cities[JINRYU].neighbors:
+		if not list.has(nb):
+			target = nb
+	if target < 0:
+		target = world.cities.size() - 1
+	for levy: PackedInt32Array in [PackedInt32Array([from]), PackedInt32Array([from, helper])]:
+		var had := {}
+		for c in list:
+			had[c] = int(world.cities[c].census.soldiers)
+		var count := Muster.soldiers(world, levy)
+		var army := Expedition.dispatch(world, from, count, target, true, -1, 0, 0, false, false, false, -1, levy)
+		_expect("현성 %d곳의 병사 %d명으로 출정" % [levy.size(), count], army != null and army.alive_count() == count)
+		if army == null:
+			continue
+		var wrong := 0
+		for c in list:
+			if int(world.cities[c].census.soldiers) != (0 if levy.has(c) else had[c]):
+				wrong += 1
+		_expect("고르지 않은 현성의 병사는 그대로", wrong == 0, "어긋난 현 %d곳" % wrong)
+		_expect("떠나는 성 병사만이면 바로 떠나고, 아니면 모이기를 기다림", (army.state == Army.State.MUSTER) == (levy.size() > 1))
+		WarOutcome.enter_city(world, army, from)
+		world.war.armies.erase(army)
+		EconomySystem.take_census(world)
+
+
 func _check_muster(world: World) -> void:
 	print("[집결]")
 	var list := Commandery.group(world, JINRYU)
+	_check_levy(world, list)
 	var before := Commandery.soldiers(world, JINRYU)
 	var here := int(world.cities[JINRYU].census.soldiers)
 	var own := {}  # 뽑히기 전에 살던 현

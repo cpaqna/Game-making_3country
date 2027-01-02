@@ -5,7 +5,7 @@ extends RefCounted
 ## data/counties.json 을 읽어서
 ##   - 군의 치소가 이미 있는 성(낙양·업·진류 …)이면 그 성은 군 전체가 아니라 치소 현 하나 몫의 인구만 갖게 줄이고
 ##     (같은 백성을 두 번 세지 않음), 나머지 현을 새 성으로 만듭니다.
-##   - 처음 주인은 군마다 정한 세력(realm). 190년에 실제로 그 군을 다스린 군주만 갖고, 나머지는 주인 없음(민병이 지킴)
+##   - 처음 주인은 군마다 정한 세력(realm). 190년에 실제로 그 군을 다스린 군주(태수·자사·군벌)가 갖고(군의 일부만 가진 세력은 현에 realm 을 따로 적음, 2027-01-02), 나머지는 한나라 땅(한나라 수비병과 민병이 지킴, 2027-01-02)
 ##   - 땅 성질(말·농사·치안·교화·병사 비율)은 like 에 적힌 가까운 옛 성에서 물려받습니다.
 ##   - 길과 물길은 이 군들에 닿는 옛 것을 빼고 counties.json 것으로 바꿉니다.
 ## 현이 어느 군인지는 CityData.seat(치소 성 번호)로 압니다. 군을 나누지 않은 성은 seat = -1 (Commandery).
@@ -38,7 +38,7 @@ static func _make_county(d: Dictionary, com: Dictionary, like: CityData, scale: 
 	var ratio := like.start_role_ratio.duplicate()
 	ratio["soldier"] = float(ratio.get("soldier", 0.0))
 	var c := CityData.from_dict({
-		"id": d.id, "name": d.name, "realm": com.realm, "pos": d.pos, "commandery": com.name,
+		"id": d.id, "name": d.name, "realm": d.get("realm", com.realm), "pos": d.pos, "commandery": com.name,
 		"description": "%s에 딸린 현%s" % [com.name, " (요충지)" if d.key_point else ""],
 		"historical_population": d.population, "counties": 1, "loss_190": com.loss_190,
 		"security": like.security, "education": like.education * GameConfig.COUNTY_EDUCATION_SHARE,
@@ -49,8 +49,13 @@ static func _make_county(d: Dictionary, com: Dictionary, like: CityData, scale: 
 	c.hanja = str(d.hanja)
 	c.seat = int(com.seat)
 	if c.realm == RealmData.NONE:
-		c.role_targets["soldier"] = 0.0  # 주인 없는 현은 상비병 없이 민병이 지킴 (Militia)
+		c.role_targets["soldier"] = han_share(c)
 	return c
+
+
+## 군웅이 차지하지 않은 현을 지키는 한나라 수비병 비율 (성인 중). 군치소가 더 많음 (사용자 결정 2027-01-02)
+static func han_share(c: CityData) -> float:
+	return GameConfig.HAN_SEAT_SOLDIERS if c.seat == c.id else GameConfig.HAN_COUNTY_SOLDIERS
 
 
 ## 이미 있던 성을 군 전체에서 치소 현 하나로 줄임
@@ -58,6 +63,8 @@ static func _shrink_to_seat(c: CityData, com: Dictionary, scale: float) -> void:
 	c.seat = c.id
 	c.counties = 1
 	c.realm = int(com.realm)
+	if c.realm == RealmData.NONE:
+		c.role_targets["soldier"] = han_share(c)
 	c.loss_190 = float(com.loss_190)
 	c.historical_population = int(com.seat_population)
 	c.start_population = roundi(c.historical_population * c.loss_190 * scale)

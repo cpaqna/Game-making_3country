@@ -43,7 +43,7 @@ static func train_days_for(path: Array[int], world: World) -> int:
 
 
 ## 행군 days 일 걸리는 곳까지 갈 치중대가 실을 군량 일수
-static func train_days(days: int) -> int:
+static func train_days(days: float) -> int:
 	var march := days / GameConfig.CART_SPEED_FACTOR
 	return maxi(GameConfig.TRAIN_DAYS, ceili(march + GameConfig.SUPPLY_ARRIVE_SPARE_DAYS - GameConfig.SOLDIER_CARRY_DAYS))
 
@@ -152,7 +152,7 @@ static func reach_count(world: World, src: int, dst: int, want: int) -> int:
 
 ## 치중대만으로 꾸릴 수 있는 병사 수 (want 이하, route = 목적지까지 행군 일수): 목적지까지 걷는 날 + 여유만큼 실을 수레와 고향 식량 한도.
 ## 수송대 흐름은 따지지 않음 → 닿자마자 치는 짧은 출정(AiWar 의 기습 강습)에 씀 (2026-12-20)
-static func train_count(world: World, src: int, route: int, want: int) -> int:
+static func train_count(world: World, src: int, route: float, want: int) -> int:
 	var days := train_days(route)
 	var carts_per := carts_needed(1000, days) / 1000.0
 	var by_carts := int(Commandery.porter_carts(world, src) / maxf(carts_per, 0.0001))

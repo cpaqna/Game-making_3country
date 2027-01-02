@@ -44,6 +44,8 @@ func on_day(world: World) -> void:
 				Supply.scatter_train(world, army)
 				army.state = Army.State.DONE
 	for army in war.armies:
+		army.trail.clear()
+	for army in war.armies:
 		if army.is_convoy():
 			if army.state == Army.State.MARCH:
 				Convoys.march(world, army)
@@ -98,19 +100,32 @@ static func _march(world: World, army: Army) -> void:
 	if not army.is_on_road():
 		_arrive(world, army, army.from_city())
 		return
-	if RiverMarch.before_leg(world, army):
-		return  # 배에 타거나 내리는 중
+	# 성에 닿고도 하루가 남으면 다음 길로 이어 걸음 (2027-01-02 사용자 결정: 실제 거리만큼 행군)
+	var left := 1.0
+	while left > 0.0 and army.state == Army.State.MARCH and army.is_on_road():
+		if RiverMarch.before_leg(world, army):
+			return  # 배에 타거나 내리는 중
+		left = _step(army, left, leg_days(world, army))
+		if left >= 0.0:
+			army.finish_leg()
+			_arrive(world, army, army.from_city())
+
+
+## 남은 하루(left)만큼 지금 구간을 감. 구간을 다 가면 그러고도 남은 하루를, 다 못 가면 음수를 돌려줌
+static func _step(army: Army, left: float, days: float) -> float:
+	var need := (1.0 - army.progress) * days
+	if need > left:
+		army.progress += left / days
+		return -1.0
+	return left - need
+
+
+## 군대가 지금 구간을 처음부터 끝까지 가는 데 걸리는 날
+static func leg_days(world: World, army: Army) -> float:
 	if army.sails():
-		army.progress += 1.0 / Waterways.days(world, army.from_city(), army.to_city())
-	else:
-		army.progress += army.speed_factor() * Weather.march_mult(Weather.at(world, army.world_pos(world))) \
-				/ Realms.travel_days(world, army.from_city(), army.to_city())  # 비·눈이면 길이 진창
-	if army.progress < 1.0:
-		return
-	army.leg += 1
-	army.progress = 0.0
-	army.prev_road_t = army.road_t()
-	_arrive(world, army, army.from_city())
+		return Waterways.days(world, army.from_city(), army.to_city())
+	return Realms.travel_days(world, army.from_city(), army.to_city()) \
+			/ (army.speed_factor() * Weather.march_mult(Weather.at(world, army.world_pos(world))))  # 비·눈이면 길이 진창
 
 
 ## 도시에 닿았을 때: 적 도시 → 공성(또는 무혈 입성), 내 도시이고 목적지 → 주둔, 내 도시인데 지나가는 길 → 계속
@@ -203,10 +218,14 @@ static func _find_encounters(world: World) -> void:
 			var b := marching[j]
 			if a.state != Army.State.MARCH or b.state != Army.State.MARCH:
 				continue
-			if world.diplomacy.friendly(a.realm, b.realm) or a.road_key() != b.road_key():
+			var crossed := Army.passed(a, b)  # 하루에 길 하나를 다 지나며 서로 엇갈림
+			if (a.road_key() != b.road_key() and not crossed) or world.diplomacy.friendly(a.realm, b.realm):
 				continue
 			if a.last_foe == b.id and b.last_foe == a.id and world.today - a.last_foe_day < GameConfig.FIELD_REENGAGE_DAYS:
 				continue  # 방금 싸운 두 군대는 FIELD_REENGAGE_DAYS 동안 다시 맞붙지 않음 (2026-12-22)
+			if crossed:
+				start_field(world, a, b)
+				continue
 			# 마주 오는 군대끼리만 부딪힘 (같은 쪽으로 가는 군대 = 이긴 쪽이 물러나는 쪽을 따라가는 경우는 싸우지 않음)
 			if (a.from_city() < a.to_city()) == (b.from_city() < b.to_city()):
 				continue

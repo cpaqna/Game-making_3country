@@ -140,7 +140,7 @@ static func _check_enemies(world: World, depot: Depot) -> void:
 	for a in world.war.armies:
 		if world.diplomacy.friendly(a.realm, depot.realm) or a.is_convoy() or a.state != Army.State.MARCH or not a.is_on_road():
 			continue
-		if a.road_key() != depot.road_key() or not Convoys.close_to(a, depot.t):
+		if (a.road_key() != depot.road_key() or not RoadMeeting.close_to(a, depot.t)) and not RoadMeeting.went_over(a, depot.road_key()):
 			continue
 		var g := depot.guard(world)
 		if g != null:

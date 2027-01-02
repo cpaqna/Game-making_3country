@@ -199,13 +199,12 @@ static func march(world: World, convoy: Army) -> void:
 	convoy.food = maxf(convoy.food - convoy.daily_food(), 0.0)
 	ConvoyRaids.turn_back(world, convoy)  # 앞에 있는 성이 적에게 넘어갔으면 돌아섬 (2027-01-01)
 	convoy.prev_road_t = convoy.road_t()
-	if convoy.is_on_road():
-		convoy.progress += 1.0 / leg_time(world, convoy)
-		if convoy.progress < 1.0:
+	var left := 1.0  # 성에 닿고도 하루가 남으면 다음 길로 이어 감 (2027-01-02)
+	while convoy.is_on_road():
+		left = WarSystem._step(convoy, left, leg_time(world, convoy))
+		if left < 0.0:
 			return
-		convoy.leg += 1
-		convoy.progress = 0.0
-		convoy.prev_road_t = convoy.road_t()
+		convoy.finish_leg()
 		if convoy.is_on_road() and ConvoyRaids.stopped_at(world, convoy, convoy.from_city()):
 			return  # 적이 지키는 성은 지나갈 수 없음
 	if not convoy.is_on_road():
@@ -360,7 +359,7 @@ static func find_meetings(world: World) -> void:
 		for other in world.war.armies:
 			if other.is_convoy() or other.state == Army.State.DONE or not other.is_on_road():
 				continue
-			if other.pair_key() != convoy.pair_key() or not close(convoy, other):
+			if not (other.pair_key() == convoy.pair_key() and RoadMeeting.close(convoy, other)) and not Army.passed(convoy, other) and not RoadMeeting.overtook(convoy, other):
 				continue
 			if not world.diplomacy.friendly(other.realm, convoy.realm) and (other.state == Army.State.MARCH or other.state == Army.State.CAMP):
 				if convoy.last_foe == other.id and world.today - convoy.last_foe_day < GameConfig.FIELD_REENGAGE_DAYS:
@@ -378,19 +377,5 @@ static func find_meetings(world: World) -> void:
 		if done or convoy.supply_depot == NO_TARGET or convoy.mission != Army.Mission.SUPPLY:
 			continue
 		var depot := world.war.find_depot(convoy.supply_depot)
-		if depot != null and depot.road_key() == convoy.road_key() and close_to(convoy, depot.t):
+		if depot != null and (depot.road_key() == convoy.road_key() and RoadMeeting.close_to(convoy, depot.t) or RoadMeeting.went_over(convoy, depot.road_key())):
 			deliver_depot(world, convoy, depot)
-
-
-## 같은 길에서 가까이 있거나 어제오늘 사이에 서로 지나침
-static func close(a: Army, b: Army) -> bool:
-	var now := a.road_t() - b.road_t()
-	var before := a.prev_road_t - b.prev_road_t
-	return absf(now) <= GameConfig.ENCOUNTER_RANGE or now * before < 0.0
-
-
-## 길 위 한 지점(t)에 가까이 왔거나 지나침
-static func close_to(a: Army, t: float) -> bool:
-	var now := a.road_t() - t
-	var before := a.prev_road_t - t
-	return absf(now) <= GameConfig.ENCOUNTER_RANGE or now * before < 0.0

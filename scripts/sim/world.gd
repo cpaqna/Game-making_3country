@@ -69,7 +69,7 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 		w.waterways = CountyLoader.load_waterways()
 	Waterways.link(w)
 	Commandery.link(w)
-	w.realms = DataLoader.load_realms()
+	w.realms = DataLoader.load_realms(city_limit == 0)
 	w.player_realm = DataLoader.load_player_realm()
 	PopulationGenerator.generate(w)
 	w.birthdays.rebuild(w.store)

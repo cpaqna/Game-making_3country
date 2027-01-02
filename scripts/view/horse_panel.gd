@@ -18,6 +18,8 @@ var _boats: Label
 var _buy: Button
 var _build: Button
 var _port: OptionButton
+var _horse_price: Label  # 말 한 필 값과 이번 달에 더 살 수 있는 수 (사용자 요청 2027-01-02: 값이 늘 보이게)
+var _boat_price: Label
 
 
 func setup(p_game: GameLoop) -> void:
@@ -25,8 +27,10 @@ func setup(p_game: GameLoop) -> void:
 	add_theme_constant_override("separation", 10)
 	_buy = _button(func() -> void: Horses.buy(game.world.cities[_city], HORSE_BUY_STEP))
 	_horses = _line("말", _buy)
+	_horse_price = _note()
 	_build = _button(func() -> void: Boats.build(game.world.cities[_port.get_selected_id()], 1))
 	_boats = _line("배", _build)
+	_boat_price = _note()
 	_port = OptionButton.new()
 	_port.focus_mode = Control.FOCUS_NONE
 	_port.tooltip_text = "배를 만들 나루"
@@ -57,23 +61,25 @@ func refresh() -> void:
 		boats += world.cities[c].boats
 	_horses.text = "%d필" % horses
 	_buy.text = "%d필 사기" % HORSE_BUY_STEP
-	_buy.tooltip_text = "식량 %s. 한 필에 %s, 말 산지의 %.1f배 값\n이번 달에 더 살 수 있는 말 %d필" % [ReportStyle.comma(int(HORSE_BUY_STEP * Horses.price(city))),
-		ReportStyle.comma(int(Horses.price(city))), city.horse_price_mult, maxi(GameConfig.HORSE_BUY_PER_MONTH - city.horses_bought, 0)]
+	var left := maxi(GameConfig.HORSE_BUY_PER_MONTH - city.horses_bought, 0)
+	_horse_price.text = "한 필에 식량 %s · 이달 %d필까지" % [ReportStyle.comma(int(Horses.price(city))), left]
+	_buy.tooltip_text = "%d필에 식량 %s. 말 산지의 %.1f배 값" % [HORSE_BUY_STEP, ReportStyle.comma(int(HORSE_BUY_STEP * Horses.price(city))), city.horse_price_mult]
 	_buy.disabled = Horses.can_buy(city) < HORSE_BUY_STEP
 	_boats.text = "%d척" % boats
 	_build.text = "1척 만들기"
 	_port.visible = _port.item_count > 0
 	if _port.item_count == 0:
 		_build.disabled = true
-		_build.tooltip_text = "나루터가 있는 강가 성이 없습니다"
+		_boat_price.text = "나루터가 있는 강가 성이 없음"
 		return
 	for i in _port.item_count:
 		var c := world.cities[_port.get_item_id(i)]
 		_port.set_item_text(i, "%s 나루 · %d척" % [c.name, c.boats])
 	var port := world.cities[_port.get_selected_id()]
 	_build.disabled = Boats.can_build(port) < 1
-	_build.tooltip_text = "식량 %s. %s에서 이번 달에 더 만들 수 있는 배 %d척" % [ReportStyle.comma(int(GameConfig.BOAT_FOOD_COST)), port.name,
+	_boat_price.text = "한 척에 식량 %s · 이달 %d척까지" % [ReportStyle.comma(int(GameConfig.BOAT_FOOD_COST)),
 		maxi(Boats.monthly_limit(port) - port.boats_built, 0)]
+	_build.tooltip_text = "%s의 군주 식량으로 만듦" % port.name
 
 
 func _button(action: Callable) -> Button:
@@ -84,6 +90,15 @@ func _button(action: Callable) -> Button:
 		action.call()
 		spent.emit())
 	return b
+
+
+## 숫자 줄 아래의 작은 글 (값과 이번 달 한도)
+func _note() -> Label:
+	var label := Label.new()
+	label.add_theme_color_override("font_color", UiTheme.DIM)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(label)
+	return label
 
 
 ## "말   19필   [10필 사기]" 한 줄. 숫자 글자를 돌려줌
