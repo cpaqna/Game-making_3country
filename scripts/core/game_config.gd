@@ -363,8 +363,9 @@ const LORD_FOOD_BASE_CAPACITY := 200000.0
 const HOME_FOOD_STORAGE_DAYS := 180.0
 ## 치안 = 백성 곡식이 이 일수 이상이면 100 (CivilGranary, 2026-12-22 사용자: 치안도 대신 인당 백성 식량)
 const SECURITY_FULL_DAYS := 120.0
-## 내정 창 [징발]·[풀기] 한 번에 옮기는 양: 백성이 이 일수 먹을 만큼
-const CIVIL_TRANSFER_DAYS := 30.0
+## 내정 창 [징발]·[풀기] 한 번에 옮기는 양: 백성이 먹는 하루분 단위로 막대에서 고름. 처음 값 / 가장 많이 (2027-01-02)
+const CIVIL_TRANSFER_DAYS := 5
+const CIVIL_TRANSFER_MAX_DAYS := 60
 ## AI 징발: 비축이 이 일수 아래이고 백성 곡식이 AI_LEVY_CIVIL_KEEP_DAYS 넘으면 그 넘는 몫에서 거둠
 const AI_LEVY_LORD_DAYS := 60.0
 const AI_LEVY_CIVIL_KEEP_DAYS := 60.0
@@ -1156,7 +1157,7 @@ const AI_TAX_MAX := 0.35
 # 실제 부담은 소출의 1~2할쯤으로 봄 → 보통 세율 20%
 
 ## 세율: 시작 세율은 성마다 "백성이 딱 먹고살 만큼"(Taxation.init_rates). TAX_DEFAULT 는 그 전에 쓰는 기본값
-## / 가장 낮게 / 가장 높게 / 내정 창에서 한 번에 바뀌는 폭
+## / 가장 낮게 / 가장 높게 / AI 가 한 번에 바꾸는 폭 (내정 창은 1%씩)
 const TAX_DEFAULT := 0.2
 const TAX_MIN := 0.05
 const TAX_MAX := 0.6

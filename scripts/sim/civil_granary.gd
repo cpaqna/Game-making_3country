@@ -28,7 +28,13 @@ static func days(city: CityData) -> float:
 
 ## 매달 결산: 치안 = 백성 곡식 일수로
 static func update_security(city: CityData) -> void:
-	city.security = 100.0 * clampf(days(city) / GameConfig.SECURITY_FULL_DAYS, 0.0, 1.0)
+	city.security = security_with(city, 0.0)
+
+
+## 백성 곡식이 change 만큼 달라지면 될 치안
+static func security_with(city: CityData, change: float) -> float:
+	var need := civil_need(city)
+	return 100.0 * clampf((city.civil_food + change) / need / GameConfig.SECURITY_FULL_DAYS, 0.0, 1.0) if need > 0.0 else 0.0
 
 
 ## 게임 시작: 백성 곡식을 cities.json 치안에 맞춤 (치안 70 → SECURITY_FULL_DAYS 의 70%)
@@ -52,9 +58,14 @@ static func release(city: CityData, amount: float) -> float:
 	return moved
 
 
-## 버튼 한 번에 옮기는 양: 백성이 CIVIL_TRANSFER_DAYS 일 먹을 만큼
-static func step_amount(city: CityData) -> float:
-	return civil_need(city) * GameConfig.CIVIL_TRANSFER_DAYS
+## 백성이 p_days 일 먹을 만큼 징발할 때 실제로 거둘 수 있는 양
+static func levy_amount(city: CityData, p_days: int) -> float:
+	return clampf(civil_need(city) * p_days, 0.0, maxf(city.civil_food, 0.0))
+
+
+## 백성이 p_days 일 먹을 만큼 풀 때 실제로 내줄 수 있는 양
+static func release_amount(city: CityData, p_days: int) -> float:
+	return clampf(civil_need(city) * p_days, 0.0, maxf(city.food, 0.0))
 
 
 ## AI: 비축이 바닥나 가는데 백성 곡식이 넉넉하면 징발, 백성이 굶어 가는데 비축이 넉넉하면 풂

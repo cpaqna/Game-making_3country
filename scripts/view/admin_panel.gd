@@ -4,12 +4,12 @@ extends HBoxContainer
 ## (설계서 3-A, 사용자 의견 2026-12-29 "내용이 줄줄 있는게 좀 보기 싫네" → 성마다 같은 단추를 되풀이하던 표를 없앰)
 ##
 ##   사람        : 병사·문관·백성을 색 막대로, 비율과 녹봉 [−] [+]
-##   세금과 곡식 : 세율 눈금(먹고살 세율 표시), 군주 비축 ⇄ 백성 곡식(징발·풀기)
+##   세금과 곡식 : 세율 막대, 군주 비축 ⇄ 백성 곡식(징발·풀기) → TaxPanel
 ##   정책 / 성벽 / 말과 배(HorsePanel)
 ## 군을 현으로 나눈 곳은 함께 병사를 모으는 현들을 한 패로 묶고(Commandery), 그 패를 고르면 아래에 딸린 현이 펼쳐집니다
 ## (사용자 요청 2027-01-02: 진류군의 다른 현들이 안 보임). 군 패에서는 버튼이 현 모두에, 현 패에서는 그 현 하나에만 적용됩니다.
 ## 단 병사·문관 비율과 녹봉은 늘 군 전체가 함께 쓰고(병사는 결산일마다 현에 나뉨), 군량 모으기도 군 단위입니다.
-## 버튼은 RoleAllocator·PopulationPolicy·Recruitment·CivilGranary 에 요청만 하고, 실제 계산은 sim 쪽이 합니다.
+## 버튼은 RoleAllocator·PopulationPolicy·Recruitment 에 요청만 하고, 실제 계산은 sim 쪽이 합니다.
 
 const S := preload("res://scripts/view/report_style.gd")
 const Role := PopulationStore.Role
@@ -36,13 +36,8 @@ var _list: VBoxContainer
 var _whole: Dictionary = {}  # 군 전체에만 적용되는 줄 → 이름 Label
 var _people_bar: Meter
 var _counts: Dictionary = {}  # 직업 → 큰 숫자 Label
-var _steps: Dictionary = {}  # "soldier"·"official"·"pay"·"tax" → 값 Label
-var _tax_bar: Meter
-var _stock: Label
-var _stock_sub: Label
-var _daily: TipLabel
-var _civil: Label
-var _civil_sub: Label
+var _steps: Dictionary = {}  # "soldier"·"official"·"pay" → 값 Label
+var _food: TaxPanel
 var _toggles: Dictionary = {}  # 정책 이름·"wall_food" → PickCard
 var _walls: Dictionary = {}  # "wall"·"gate"·"upkeep" → Meter
 var _horses: HorsePanel
@@ -58,7 +53,12 @@ func setup(p_game: GameLoop) -> void:
 	add_child(right)
 	var top := _row(right)
 	_build_people(UiTheme.block(top, "사람"))
-	_build_food(UiTheme.block(top, "세금과 곡식"))
+	_food = TaxPanel.new()
+	_food.setup(game)
+	_food.changed.connect(func() -> void:
+		_show_cards()
+		_show())
+	UiTheme.block(top, "세금과 곡식").add_child(_food)
 	var bottom := _row(right)
 	_build_policy(UiTheme.block(bottom, "정책", 8))
 	_build_walls(UiTheme.block(bottom, "성벽", 8))
@@ -91,38 +91,6 @@ func _build_people(box: VBoxContainer) -> void:
 		_set_role("official", way * GameConfig.OFFICIAL_RATIO_STEP))
 	_stepper(box, "pay", "병사 녹봉", "후하게 주면 유민과 장부에 없는 백성도 지원하고 덜 도망갑니다. 대신 날마다 군주 식량이 더 나갑니다", func(way: float) -> void:
 		Recruitment.set_pay(game.world, _city, game.world.cities[_city].soldier_pay + way * GameConfig.SOLDIER_PAY_STEP))
-
-
-func _build_food(box: VBoxContainer) -> void:
-	_stepper(box, "tax", "세율", "낮추면 아이와 유민이 늘고 백성 곡식이 쌓입니다. 높이면 비축이 늘지만 백성이 굶고 떠납니다", func(way: float) -> void:
-		for c in _group():
-			PopulationPolicy.set_tax(c, c.tax_rate + way * GameConfig.TAX_STEP))
-	_tax_bar = Meter.new()
-	_tax_bar.tooltip_text = "흰 눈금을 넘으면 백성이 먹고살기 어렵습니다"
-	box.add_child(_tax_bar)
-	# 군주 비축 ⇄ 백성 곡식. 한 번에 백성이 CIVIL_TRANSFER_DAYS 일 먹을 만큼 옮김 (2026-12-22)
-	var flow := HBoxContainer.new()
-	flow.add_theme_constant_override("separation", 12)
-	flow.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(flow)
-	var lord := UiTheme.big_number(flow, "군주 비축", UiTheme.TEXT)
-	_stock = lord[0]
-	_stock_sub = lord[1]
-	_daily = TipLabel.new()  # 하루 변동: 세율·병사·녹봉·말을 바꾸면 바로 달라짐 (사용자 요청 2027-01-02)
-	_daily.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_daily.add_theme_font_size_override("font_size", 21)
-	_stock.get_parent().add_child(_daily)
-	for l: Label in [_stock, _stock_sub, _daily]:
-		l.mouse_filter = Control.MOUSE_FILTER_PASS
-	var moves := VBoxContainer.new()
-	moves.alignment = BoxContainer.ALIGNMENT_CENTER
-	flow.add_child(moves)
-	var days := int(GameConfig.CIVIL_TRANSFER_DAYS)
-	moves.add_child(_button("← 징발", _on_civil.bind(true), "백성 곡식 %d일분을 군주 비축으로. 치안이 떨어집니다" % days))
-	moves.add_child(_button("풀기 →", _on_civil.bind(false), "군주 비축에서 백성 %d일분을 내어 줍니다. 치안이 오릅니다" % days))
-	var civil := UiTheme.big_number(flow, "백성 곡식", UiTheme.TEXT)
-	_civil = civil[0]
-	_civil_sub = civil[1]
 
 
 func _build_policy(box: VBoxContainer) -> void:
@@ -219,6 +187,13 @@ func refresh() -> void:
 		rebuild()  # 성을 얻거나 잃음 (rebuild 가 다시 refresh 를 부름)
 		return
 	_summaries = PopulationStats.summarize(world)
+	_show_cards()
+	_show()
+
+
+## 목록 패의 숫자
+func _show_cards() -> void:
+	var world := game.world
 	for id: int in _cards:
 		var ids := Commandery.group(world, id)
 		_cards[id].set_numbers([["병사", S.comma(_count(ids, Role.SOLDIER))], ["하루", S.signed(FoodBook.total(FoodBook.sum(world, ids).day))]])
@@ -226,7 +201,6 @@ func refresh() -> void:
 		_counties[c].set_numbers([["", S.comma(_count([c], Role.SOLDIER))]])
 		_counties[c].tooltip_text = "%s %s\n병사 %s · 군주 식량 %s (하루 %s)" % [world.cities[c].commandery, world.cities[c].name,
 			S.comma(_count([c], Role.SOLDIER)), S.comma(int(world.cities[c].food)), S.signed(FoodBook.total(FoodBook.pace(world.cities[c])))]
-	_show()
 
 
 ## 펼친 현이 지금 묶음과 같은지 (차례는 사람 수로 바뀔 수 있으니 안 봄)
@@ -257,52 +231,15 @@ func _show() -> void:
 	_steps.soldier.text = "%.1f%%" % (city.role_targets.soldier * 100.0)
 	_steps.official.text = "%.1f%%" % (city.role_targets.official * 100.0)
 	_steps.pay.text = "%.1f배" % city.soldier_pay
-	# 군 전체를 볼 때는 현마다 다른 값을 사람 수(세율)나 먹는 양(곡식)으로 고르게 봄
-	var tax := _mean(list, func(c: CityData) -> float: return c.tax_rate)
-	var fair := _mean(list, func(c: CityData) -> float: return c.subsistence_tax)
-	var heavy := tax > fair + 0.005
-	var mixed := list.any(func(c: CityData) -> bool: return not is_equal_approx(c.tax_rate, city.tax_rate))
-	_steps.tax.text = ("약 %d%%" if mixed else "%d%%") % roundi(tax * 100)
-	_steps.tax.add_theme_color_override("font_color", UiTheme.RED if heavy else UiTheme.TEXT)
-	_tax_bar.label = "백성이 먹고살 수 있는 세율"
-	_tax_bar.show_value("%d%%" % roundi(fair * 100), tax / GameConfig.TAX_MAX, UiTheme.RED if heavy else UiTheme.GOLD)
-	_tax_bar.set_mark(fair / GameConfig.TAX_MAX, "")
-	_show_stock()
-	_civil.text = "%d일분" % int(_mean(list, CivilGranary.days))
-	_civil_sub.text = "백성 곡식 · 치안 %d" % int(_mean(list, func(c: CityData) -> float: return c.security))
+	_food.show_city(_city, ids, _one < 0)
 	for key: String in PopulationPolicy.KEYS:
 		_set_toggle(key, list.all(func(c: CityData) -> bool: return PopulationPolicy.is_on(c, key)))
 	_set_toggle("wall_food", list.all(func(c: CityData) -> bool: return c.wall_upkeep_food))
 	for item: Array in [["wall", func(c: CityData) -> float: return c.wall_condition / 100.0], ["gate", func(c: CityData) -> float: return c.gate_condition / 100.0],
 			["upkeep", func(c: CityData) -> float: return float(c.daily.get("upkeep", 1.0))]]:
-		var v := _mean(list, item[1])
+		var v := TaxPanel.mean(list, item[1])
 		_walls[item[0]].show_value("%d%%" % int(v * 100.0 + 0.001), v, UiTheme.RED if v < 0.5 else UiTheme.GOLD)
 	_horses.show_city(city.id, ids)
-
-
-## 성들의 값을 사람 수로 고르게 본 평균
-func _mean(list: Array[CityData], value: Callable) -> float:
-	var sum := 0.0
-	var people := 0.0
-	for c in list:
-		var w := maxf(float(c.census.population), 1.0)
-		sum += float(value.call(c)) * w
-		people += w
-	return sum / people
-
-
-## 군주 비축과 하루 변동 (고른 현 또는 군 전체). 줄고 있으면 며칠 뒤 바닥나는지
-func _show_stock() -> void:
-	var world := game.world
-	var have := Commandery.food(world, _city) if _one < 0 else maxf(world.cities[_one].food, 0.0)
-	var day: PackedFloat64Array = FoodBook.sum(world, _scope()).day
-	var net := FoodBook.total(day)
-	_stock.text = S.short(have)
-	_stock_sub.text = "군주 비축 · %d일 뒤 바닥" % int(have / -net) if net <= -1.0 else "군주 비축"
-	_daily.text = "하루 " + S.signed(net)
-	_daily.add_theme_color_override("font_color", UiTheme.RED if net <= -0.5 else UiTheme.GOOD)
-	for l: Label in [_stock, _stock_sub, _daily]:
-		l.tooltip_text = FoodTip.group(world, _city) if _one < 0 else FoodTip.city(world, world.cities[_one])
 
 
 ## 이 성들의 이 직업 사람 수
@@ -332,18 +269,6 @@ func _set_role(key: String, change: float) -> void:
 	RoleAllocator.set_target(game.world, _city, key, game.world.cities[_city].role_targets[key] + change)
 
 
-## 백성 곡식 징발(levy = true) 또는 비축 풀기
-func _on_civil(levy: bool) -> void:
-	for city in _group():
-		var amount := CivilGranary.step_amount(city)
-		if levy:
-			CivilGranary.levy(city, amount)
-		else:
-			CivilGranary.release(city, amount)
-		CivilGranary.update_security(city)
-	refresh()
-
-
 func _set_toggle(key: String, on: bool) -> void:
 	_toggles[key].set_pressed_no_signal(on)
 	_toggles[key].queue_redraw()
@@ -362,8 +287,7 @@ func _stepper(parent: Container, key: String, title: String, tip: String, change
 	name_label.text = title
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
-	if key != "tax":
-		_whole[key] = [name_label, title]
+	_whole[key] = [name_label, title]
 	var value := Label.new()
 	value.custom_minimum_size.x = 86
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
