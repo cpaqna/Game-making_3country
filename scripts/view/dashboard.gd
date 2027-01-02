@@ -151,6 +151,7 @@ func _build_ui() -> void:
 	expedition_panel.setup(game)
 	expedition_panel.dispatched.connect(_on_army_dispatched)
 	expedition_panel.target_pick.map_requested.connect(_on_target_map)
+	expedition_panel.depart_pick.map_requested.connect(_on_depart_map)
 	stage.target_picked.connect(_on_target_picked)
 	expedition_window.body.add_child(expedition_panel)
 	add_child(expedition_panel.gather_window)  # 출정 창 위에 겹쳐 뜸
@@ -308,12 +309,25 @@ func _on_target_map() -> void:
 	stage.pick_target(expedition_panel.rally_pick.get_selected_id(), expedition_panel.target_pick.listed())
 
 
-## 목표를 고름 (-1 = 취소): 고른 것을 들고 출정 창으로 돌아옴
+## [떠나는 성]의 [지도에서 고르기]: 지금 떠나는 성 둘레에서 내 성을 누르게 함 (사용자 요청 2027-01-02)
+func _on_depart_map() -> void:
+	var now := expedition_panel.rally_pick.get_selected_id()
+	if now < 0:
+		return
+	var goal := expedition_panel.target_pick.city()
+	expedition_window.visible = false
+	stage.pick_target(goal, expedition_panel.depart_pick.near(world), TargetOverlay.Purpose.DEPART, "군대가 떠날 내 성을 지도에서 누르세요", now)
+
+
+## 목표나 떠나는 성을 고름 (-1 = 취소): 고른 것을 들고 출정 창으로 돌아옴
 func _on_target_picked(city_id: int) -> void:
-	if stage.target_overlay.send_hint != "":
+	var purpose := stage.target_overlay.purpose
+	if purpose == TargetOverlay.Purpose.SEND:
 		return  # 수송 창이 고르는 중 (TransportWindow 가 받음)
 	expedition_window.open_window()
-	if city_id >= 0:
+	if city_id >= 0 and purpose == TargetOverlay.Purpose.DEPART:
+		expedition_panel.pick_source(city_id)
+	elif city_id >= 0:
 		expedition_panel.pick_target(city_id)
 
 

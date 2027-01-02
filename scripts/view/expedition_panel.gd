@@ -19,6 +19,8 @@ var game: GameLoop
 var attacker_pick: OptionButton
 ## 병사가 모여 떠날 현성: 그 군에서 내 땅으로 이어진 아무 현이나 (사용자 요청 2027-01-02: 떠날 수 있는 성이 몇 곳 안 됨)
 var rally_pick: OptionButton
+## 그 목록과 [지도에서 고르기] (사용자 요청 2027-01-02)
+var depart_pick: DepartPick
 ## [집결]: 병사를 함께 징발할 현성을 고르는 창 (GatherWindow). 기본은 떠나는 성의 병사만 (사용자 요청 2027-01-02)
 var gather_window: GatherWindow
 var gather_button: Button
@@ -58,15 +60,15 @@ func setup(p_game: GameLoop) -> void:
 	grid.add_child(_label("떠나는 군"))
 	attacker_pick = OptionButton.new()
 	attacker_pick.item_selected.connect(func(_i: int) -> void:
-		_fill_rally(attacker_pick.get_selected_id())
+		depart_pick.fill(game.world, attacker_pick.get_selected_id())
 		_reset_count())
 	grid.add_child(attacker_pick)
 
 	grid.add_child(_label("떠나는 성"))
-	rally_pick = OptionButton.new()
-	rally_pick.tooltip_text = "기본은 이 성의 병사만 떠납니다. 다른 현성의 병사도 데려가려면 아래 [집결]을 누르세요"
-	rally_pick.item_selected.connect(func(_i: int) -> void: _reset_count())
-	grid.add_child(rally_pick)
+	depart_pick = DepartPick.new()
+	depart_pick.changed.connect(_reset_count)
+	rally_pick = depart_pick.list
+	grid.add_child(depart_pick)
 
 	grid.add_child(_label("목표"))
 	target_pick = TargetPick.new()
@@ -173,7 +175,7 @@ func rebuild() -> void:
 				attacker_pick.add_item(Commandery.label(world, city.id), city.id)
 	if attacker_pick.item_count > 0:
 		attacker_pick.select(maxi(attacker_pick.get_item_index(before), 0))
-		_fill_rally(attacker_pick.get_selected_id())
+		depart_pick.fill(game.world, attacker_pick.get_selected_id())
 	_reset_count()
 
 
@@ -199,24 +201,19 @@ func pick_target(city_id: int) -> void:
 	_recommend()
 
 
+## 지도에서 고른 떠나는 성. 고르던 목표는 그대로
+func pick_source(city_id: int) -> void:
+	pick_city(city_id)
+	_reset_count()
+
+
 ## 떠나는 성을 이 성으로
 func pick_city(city_id: int) -> void:
 	var world := game.world
 	var at := attacker_pick.get_item_index(Commandery.base(world, city_id))
 	attacker_pick.select(at)
-	_fill_rally(attacker_pick.get_selected_id())
+	depart_pick.fill(game.world, attacker_pick.get_selected_id())
 	rally_pick.select(rally_pick.get_item_index(city_id))
-
-
-## 떠나는 성 = 그 묶음의 현들 (치소가 맨 앞, 나머지는 치소에서 가까운 순). 고르던 곳이 아직 있으면 그대로
-func _fill_rally(base: int) -> void:
-	var world := game.world
-	var before := rally_pick.get_selected_id()
-	rally_pick.clear()
-	var members := Commandery.group(world, base)
-	for c in Muster.by_distance(world, members, base):
-		rally_pick.add_item("%s · 병사 %d" % [world.cities[c].name, int(world.cities[c].census.soldiers)], c)
-	rally_pick.select(maxi(rally_pick.get_item_index(before), 0))
 
 
 ## 떠나는 성 번호
@@ -231,7 +228,7 @@ func refresh() -> void:
 		sheet.set_blocks([S.alert("출정할 내 성이 없습니다", false)])
 		return
 	if not Commandery.same_group(game.world, attacker_pick.get_selected_id(), _from()) or game.world.cities[_from()].realm != game.world.player_realm:
-		_fill_rally(attacker_pick.get_selected_id())
+		depart_pick.fill(game.world, attacker_pick.get_selected_id())
 	ExpeditionReport.fill_generals(game.world, general_pick, _from())
 	gather_window.set_rally(_from())
 	target_pick.fill(game.world, _from())

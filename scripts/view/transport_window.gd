@@ -153,12 +153,12 @@ func _pick_on_map(for_from: bool) -> void:
 	_map_from = for_from
 	visible = false
 	var hint := "%s(으)로 물자를 보낼 내 성을 누르세요" if for_from else "%s에서 보낸 물자를 받을 내 성을 누르세요"
-	stage.pick_target(other, PackedInt32Array(_by_distance(game.world, other).slice(0, GameConfig.TARGET_LIST_COUNT)), hint % game.world.cities[other].name)
+	stage.pick_target(other, PackedInt32Array(_by_distance(game.world, other).slice(0, GameConfig.TARGET_LIST_COUNT)), TargetOverlay.Purpose.SEND, hint % game.world.cities[other].name)
 
 
 ## 성을 고름 (-1 = 취소)
 func _on_picked(city_id: int) -> void:
-	if stage.target_overlay.send_hint == "":
+	if stage.target_overlay.purpose != TargetOverlay.Purpose.SEND:
 		return  # 출정 창이 고르는 중
 	open_window()
 	if city_id >= 0:
