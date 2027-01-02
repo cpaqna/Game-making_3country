@@ -140,10 +140,12 @@ func _build_ui() -> void:
 	expedition_window = PausingWindow.new()
 	add_child(expedition_window)
 	expedition_window.setup(game.time, "출정")
-	expedition_window.add_text("성에 닿으면 둘러싸 굶기고, '바로 강습'을 고르면 곧바로 공격합니다. 지키는 병사가 없으면 백성이 민병으로 맞서지만 우리가 압도적이면 항복합니다. 길에서 적군을 만나면 그 자리에서 싸웁니다. 군량은 며칠분을 가져갈지 정할 수 있고, 떨어져 가면 가까운 내 성에서 수송대가 찾아갑니다. 전쟁 탭의 [추가 수레대]로 직접 보낼 수도 있습니다.")
+	expedition_window.add_text("목표는 가까운 적 성 목록이나 지도에서 고릅니다. 지도에서 내 성을 누르면 병력을 옮깁니다. 성에 닿으면 둘러싸 굶기고, '바로 강습'을 고르면 곧바로 공격합니다. 지키는 병사가 없으면 백성이 민병으로 맞서지만 우리가 압도적이면 항복합니다. 길에서 적군을 만나면 그 자리에서 싸웁니다. 군량은 며칠분을 가져갈지 정할 수 있고, 떨어져 가면 가까운 내 성에서 수송대가 찾아갑니다. 전쟁 탭의 [추가 수레대]로 직접 보낼 수도 있습니다.")
 	expedition_panel = ExpeditionPanel.new()
 	expedition_panel.setup(game)
 	expedition_panel.dispatched.connect(_on_army_dispatched)
+	expedition_panel.target_pick.map_requested.connect(_on_target_map)
+	stage.target_picked.connect(_on_target_picked)
 	expedition_window.body.add_child(expedition_panel)
 	add_child(expedition_panel.gather_window)  # 출정 창 위에 겹쳐 뜸
 
@@ -198,6 +200,7 @@ func _generate_world() -> void:
 func _on_world_created() -> void:
 	_exam_shown_day = -1
 	world = game.world
+	expedition_window.close_window()  # 목표를 고르던 중이면 멈춤도 풂
 	selected_city = mini(selected_city, world.cities.size() - 1)
 	admin_panel.rebuild()
 	expedition_panel.rebuild()
@@ -258,10 +261,24 @@ func _check_exam() -> void:
 
 
 func _on_expedition_pressed() -> void:
+	if stage.cancel_pick():  # 목표를 고르던 중이면 출정 창으로 돌아감
+		return
 	expedition_window.toggle_window()
 	if expedition_window.visible:
-		expedition_panel.refresh()
-		expedition_panel.pick_city(selected_city)
+		expedition_panel.open_with(selected_city)
+
+
+## [지도에서 고르기]: 창을 잠깐 감추고(시간은 멈춘 채) 전국 지도에서 목표를 누르게 함 (사용자 요청 2027-01-02)
+func _on_target_map() -> void:
+	expedition_window.visible = false
+	stage.pick_target(expedition_panel.rally_pick.get_selected_id(), expedition_panel.target_pick.listed())
+
+
+## 목표를 고름 (-1 = 취소): 고른 것을 들고 출정 창으로 돌아옴
+func _on_target_picked(city_id: int) -> void:
+	expedition_window.open_window()
+	if city_id >= 0:
+		expedition_panel.pick_target(city_id)
 
 
 ## 출정 창에서 [출정!] → 창을 닫고, 떠나는 군대가 보이도록 고향 도시 쪽으로 지도를 옮김
@@ -281,6 +298,8 @@ func _on_ticks_advanced() -> void:
 
 ## 내 세력이 바뀌면 내정·말·출정 창의 도시 목록을 다시 만듦
 func _on_player_realm_changed() -> void:
+	stage.target_overlay.stop()
+	expedition_window.close_window()
 	admin_panel.rebuild()
 	expedition_panel.rebuild()
 	world_view.queue_redraw()

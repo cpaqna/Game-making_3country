@@ -859,6 +859,10 @@ const SUPPLY_MIN_NET := 0.1
 ## 보낼 성 목록: 가까운 성 수 / 그보다 멀어도 식량에 여유가 있으면 더 보여 줄 수
 const SUPPLY_PICK_NEAR := 8
 const SUPPLY_PICK_RICH := 8
+## 출정 창 목표 목록에 넣는 가까운 적 성 수 (더 먼 곳은 지도에서 고름, 2027-01-02)
+const TARGET_LIST_COUNT := 12
+## 지도에서 목표를 고르기 시작할 때 가장 크게 확대하는 정도
+const TARGET_PICK_ZOOM := 6.0
 
 
 # ─────────────────────────────────────────────

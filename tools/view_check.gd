@@ -184,6 +184,7 @@ func _check_supply() -> void:
 	p.provision._days.value = 6
 	_expect("군량을 고치면 [알맞게]가 꺼짐", not p.provision.is_auto() and p.provision.days() <= 6, "%d일분" % p.provision.days())
 	await _snap("8-expedition")
+	await preload("res://tools/view_target_check.gd").run(self, p)
 	p._on_go()
 	var army: Army = world.war.armies[-1]
 	_expect("정한 만큼 싣고 떠남", not army.is_convoy() and absf(army.food_days() - p.provision.days()) < 0.6, "%.1f일분" % army.food_days())
