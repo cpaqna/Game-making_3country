@@ -108,7 +108,7 @@ func _check_attack() -> void:
 		var enemy := Expedition.dispatch(world, LUOYANG, 600, JINLIU, false, Army.RaidPolicy.HAUL)
 		var food0 := enemy.food
 		var fought := false
-		for d in 8:
+		for d in 14:
 			sim.step_day()
 			for wb in world.war.battles:
 				if wb.kind == WarBattle.Kind.FIELD:

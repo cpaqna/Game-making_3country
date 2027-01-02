@@ -4,9 +4,10 @@ extends RefCounted
 ##
 ## "평소에는 현에 흩어져 있고, 출정할 때는 끌어모아서 출정해야 할 거 같아"
 ##
-## 1. 출정을 명하면(Expedition.dispatch) 묶음(Commandery.group)의 현마다 가진 병사 수에 비례해 뽑음 (shares, 요충지 나루의 수비대는 마지막에)
+## 1. 출정을 명하면(Expedition.dispatch) 묶음(Commandery.group)의 현마다 가진 병사 수에 비례해 뽑음 (shares, 국경 현과 요충지 나루의 수비대는 마지막에)
 ##    → 그날로 현 수비가 줄어듦. 출정 비용·군량·짐꾼·말도 현마다 제 몫을 냄
-## (집결지는 보통 치소지만, 플레이어는 출정 창에서 묶음의 아무 현이나 고를 수 있음, 2027-01-02)
+## (AI 는 묶음의 현 모두에서 치소로 모음. 플레이어는 묶음의 아무 현에서나 떠나고, 기본은 그 성 병사만이며
+## [집결] 창(GatherWindow)에서 징발할 현성을 더 고름, 사용자 요청 2027-01-02)
 ## 2. 현마다 집결지까지 내 땅 길로 걸어옴. 가장 먼 현의 병사가 닿을 때까지 군대는 집결지에서 기다림 (Army.State.MUSTER)
 ## 3. 다 모이면 떠남 (daily)
 ## 4. 모이는 동안 집결지에 적이 닿거나 집결지를 잃으면 흩어짐 (disband): 이미 닿은 병사는 그 성을 지키고, 오던 병사는 제 현으로 돌아감
@@ -14,25 +15,43 @@ extends RefCounted
 
 
 ## 병사 count 명을 현마다 몇 명씩 뽑을지: 가진 병사 수에 비례. 결과: 성 번호 → 인원
-## 요충지 나루의 수비대(KeyPorts)는 다른 병사로 모자랄 때만 뽑음 (2026-12-26)
-## near_to 를 주면(성 번호) 고르게 뽑지 않고 그 성에서 가까운 현의 병사부터 다 뽑음: 먼 현을 기다리지 않아 빨리 떠남 (사용자 요청 2027-01-02)
-static func shares(world: World, members: PackedInt32Array, count: int, near_to: int = -1) -> Dictionary:
+## 국경 현(BorderGuard)과 요충지 나루(KeyPorts)의 수비대는 다른 병사로 모자랄 때만 뽑음 (2026-12-26, 국경은 2027-01-02)
+static func shares(world: World, members: PackedInt32Array, count: int) -> Dictionary:
 	var free := {}  # 성 번호 → 뽑아도 되는 병사
-	var held := {}  # 성 번호 → 요충지에 남길 병사
+	var held := {}  # 성 번호 → 수비대로 남길 병사
 	for c in members:
-		var have := int(world.cities[c].census.soldiers)
-		held[c] = mini(KeyPorts.garrison(world, c), have)
-		free[c] = have - held[c]
-	var order := by_distance(world, members, near_to) if near_to >= 0 else members
-	var out := _take_near(order, free, count) if near_to >= 0 else _split(members, free, count)
+		held[c] = kept(world, c)
+		free[c] = int(world.cities[c].census.soldiers) - held[c]
+	var out := _split(members, free, count)
 	var n := 0
 	for c in out:
 		n += out[c]
 	if n < count:
-		var more := _take_near(order, held, count - n) if near_to >= 0 else _split(members, held, count - n)
+		var more := _split(members, held, count - n)
 		for c in more:
 			out[c] = int(out.get(c, 0)) + more[c]
 	return out
+
+
+## 출정할 때 이 현에 남기는 수비대: 요충지 나루의 수비대와 국경 수비대 중 많은 쪽 (있는 병사까지만)
+static func kept(world: World, city_id: int) -> int:
+	return mini(maxi(KeyPorts.garrison(world, city_id), BorderGuard.hold(world, city_id)), int(world.cities[city_id].census.soldiers))
+
+
+## 여러 성에 남길 수비대를 모두 더한 수
+static func kept_in(world: World, members: PackedInt32Array) -> int:
+	var n := 0
+	for c in members:
+		n += kept(world, c)
+	return n
+
+
+## 여러 성에 있는 병사를 모두 더한 수
+static func soldiers(world: World, members: PackedInt32Array) -> int:
+	var n := 0
+	for c in members:
+		n += int(world.cities[c].census.soldiers)
+	return n
 
 
 ## 집결지에서 가까운 순서 (걷는 날이 같으면 번호 순)
@@ -41,16 +60,6 @@ static func by_distance(world: World, members: PackedInt32Array, rally: int) -> 
 	var list := Array(members)
 	list.sort_custom(func(a: int, b: int) -> bool: return days[a] < days[b] if days[a] != days[b] else a < b)
 	return PackedInt32Array(list)
-
-
-## 앞에 있는 현부터 count 명이 찰 때까지 다 뽑음
-static func _take_near(order: PackedInt32Array, have: Dictionary, count: int) -> Dictionary:
-	var out := {}
-	var left := count
-	for c in order:
-		out[c] = mini(int(have[c]), left)
-		left -= out[c]
-	return out
 
 
 ## count 명을 have(성 번호 → 병사 수)에 비례해 나눔

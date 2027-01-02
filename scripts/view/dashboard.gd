@@ -143,6 +143,7 @@ func _build_ui() -> void:
 	expedition_panel.setup(game)
 	expedition_panel.dispatched.connect(_on_army_dispatched)
 	expedition_window.body.add_child(expedition_panel)
+	add_child(expedition_panel.gather_window)  # 출정 창 위에 겹쳐 뜸
 
 	governor_window = GovernorWindow.new()
 	add_child(governor_window)

@@ -31,7 +31,7 @@ func _expect(title: String, ok: bool, detail: String = "") -> void:
 
 func _check_data(world: World) -> void:
 	print("[현 자료]")
-	_expect("성 999곳, 군 90개 (전국, 2026-12-24)", world.cities.size() == 999 and world.commanderies.size() == 90, str(world.cities.size()))
+	_expect("성 1,006곳, 군 91개 (요동까지, 2027-01-02)", world.cities.size() == 1006 and world.commanderies.size() == 91, str(world.cities.size()))
 	_expect("총 인구 95만~105만", world.store.alive_count > 950000 and world.store.alive_count < 1050000, str(world.store.alive_count))
 	# 같은 이름의 현은 화면에서 군 이름이 붙거나 한자가 붙어 구별됨
 	var names := {}
@@ -51,7 +51,7 @@ func _check_data(world: World) -> void:
 				seen[nb] = true
 				todo.append(nb)
 	_expect("모든 성이 길로 이어짐", seen.size() == world.cities.size(), "%d곳" % seen.size())
-	_expect("업과 제남은 주인 없이 시작 (사용자 결정)", world.cities[YE].realm == RealmData.NONE and world.cities[JENAM].realm == RealmData.NONE)
+	_expect("업은 한복, 제남은 한나라가 가지고 시작 (사용자 결정 2027-01-02)", Realms.realm_name(world, world.cities[YE].realm) == "한복군" and world.cities[JENAM].realm == RealmData.NONE)
 	var undivided := world.cities.filter(func(c: CityData) -> bool: return c.seat < 0)
 	_expect("군을 나누지 않은 성이 남지 않음", undivided.is_empty(), "%d곳" % undivided.size())
 	# 군 인구를 현이 나눠 가짐: 치소가 군 전체 인구를 또 갖지 않음

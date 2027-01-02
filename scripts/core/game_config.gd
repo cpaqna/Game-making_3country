@@ -465,6 +465,8 @@ const MAX_BATTLE_TICKS := 3000
 const BATTLE_TICKS_PER_SECOND := 6.0
 ## 출정 창에서 병력을 고르는 단위
 const EXPEDITION_STEP := 100
+## 출정할 수 있는 가장 적은 병사 (십 하나). 현성 하나의 병사만으로도 떠날 수 있게 (2027-01-02)
+const EXPEDITION_MIN := 10
 
 
 # ─────────────────────────────────────────────
@@ -1670,6 +1672,9 @@ const BORDER_FRONT_WEIGHT := 3.0
 const BORDER_SECOND_WEIGHT := 1.5
 ## 맞닿은 현의 병사가 그 현 백성 어른의 이 비율을 넘게 되면, 넘는 병사는 사람 수대로 나눔
 const BORDER_MAX_SHARE := 0.35
+## 출정할 때도 국경에 남겨 두는 병사: 병사 목표만큼 찼을 때 그 현의 몫 중 이만큼 (맞닿은 현 / 뒷줄 현, 사용자 요청 2027-01-02)
+const BORDER_HOLD_FRONT := 0.5
+const BORDER_HOLD_SECOND := 0.25
 
 
 # ─────────────────────────────────────────────

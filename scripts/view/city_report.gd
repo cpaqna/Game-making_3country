@@ -87,7 +87,7 @@ static func _army(world: World, city: CityData) -> Array:
 		# 함께 병사를 모으는 현들 (Commandery, 2026-12-23)
 		var n := Commandery.group(world, city.id).size()
 		out.append(S.row("출정할 수 있는 병사", "%s명" % S.comma(Commandery.soldiers(world, city.id)),
-			"현 %d곳의 병사가 %s에 모여 떠납니다" % [n, world.cities[Commandery.base(world, city.id)].name] if n > 1 else ""))
+			"같은 군의 현성 %d곳을 모두 집결했을 때" % n if n > 1 else ""))
 	out.append(S.row("병사 무력", str(int(city.census.get("soldier_might", 0.0))), "", {"tip": "병사들의 평균 무력"}))
 	out.append(S.row("병사 경험", str(int(city.census.get("soldier_xp", 0.0))), "", {"tip": "훈련과 실전으로 쌓은 전투 경험(0~100). 훈련만으로는 %d까지 오릅니다" % int(GameConfig.TRAIN_BATTLE_XP_CAP)}))
 	out.append(S.row("성벽", "%d%%" % int(city.wall_condition), "", {"tone": S.low(city.wall_condition, 40, 70)}))

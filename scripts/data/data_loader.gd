@@ -76,10 +76,12 @@ static func _cities_path(city_limit: int) -> String:
 
 
 ## 세력 목록 (배열 순서 = 세력 ID)
-static func load_realms() -> Array[RealmData]:
+## with_counties 가 false 면(현이 없는 옛 지도) 현까지 있는 지도에만 나오는 세력(counties_only, 모두 뒤쪽 번호)은 뺌
+static func load_realms(with_counties: bool = true) -> Array[RealmData]:
 	var result: Array[RealmData] = []
 	for d in load_json(REALMS_PATH).get("realms", []):
-		result.append(RealmData.from_dict(d))
+		if with_counties or not d.get("counties_only", false):
+			result.append(RealmData.from_dict(d))
 	result.sort_custom(func(a: RealmData, b: RealmData) -> bool: return a.id < b.id)
 	return result
 

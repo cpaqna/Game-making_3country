@@ -70,3 +70,14 @@ static func blocks_row(world: World, blocks: Array, assault: bool) -> Dictionary
 		parts.append("%s 약 %d명" % [world.cities[c].name, roundi(believed + Militia.believed_extra(world.cities[c], believed))])
 	return S.row("막는 나루", ", ".join(parts), "닿는 대로 %s해 차지하고 수비대를 남긴 뒤 계속 갑니다. 싸우는 날은 걸리는 날에 안 들어 있습니다" % (
 			"강습" if assault else "포위"), {"tone": "warn"})
+
+
+## 출정한 뒤 국경 현과 요충지 나루에 남는 수비대 (사용자 요청 2027-01-02: 모두 모으면 국경이 빔)
+static func guard_rows(world: World, members: PackedInt32Array, count: int) -> Array:
+	var kept := Muster.kept_in(world, members)
+	if kept <= 0:
+		return []
+	var over := count - (Muster.soldiers(world, members) - kept)
+	if over > 0:
+		return [S.alert("국경 수비대 %s명 중 %s명까지 데려갑니다" % [S.comma(kept), S.comma(mini(over, kept))])]
+	return [S.row("국경에 남는 수비대", "%s명" % S.comma(kept), "", {"tip": "적과 맞닿은 현과 그 뒷줄 현, 요충지 나루에 남아 지킵니다.\n병사를 더 많이 고르면 이들도 데려갑니다"})]

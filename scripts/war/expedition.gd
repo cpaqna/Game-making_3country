@@ -24,28 +24,54 @@ static func cost(city: CityData, count: int, cavalry: int = 0, archers: int = 0)
 
 
 ## 출정할 수 없는 까닭 (할 수 있으면 빈 글자)
-static func problem(world: World, from_city: int, count: int, target: int, cavalry: int = 0, archers: int = 0) -> String:
+static func problem(world: World, from_city: int, count: int, target: int, cavalry: int = 0, archers: int = 0,
+		levy: PackedInt32Array = []) -> String:
 	if from_city == target:
 		return "같은 도시로는 출정할 수 없습니다."
 	if world.cities[from_city].realm == RealmData.NONE:
 		return "주인 없는 도시에서는 출정할 수 없습니다."
-	if count < GameConfig.EXPEDITION_STEP:
-		return "병사가 너무 적습니다 (최소 %d명)." % GameConfig.EXPEDITION_STEP
+	if count < GameConfig.EXPEDITION_MIN:
+		return "병사가 너무 적습니다 (최소 %d명)." % GameConfig.EXPEDITION_MIN
 	if Realms.find_path(world, from_city, target).is_empty():
 		return "길로 이어져 있지 않습니다."
 	var city := world.cities[from_city]
-	var price := cost_at(world, from_city, count, cavalry, archers)
-	var stock := Commandery.food(world, from_city)
+	var price := cost_at(world, from_city, count, cavalry, archers, levy)
+	var stock := food_in(world, sources(world, from_city, levy))
 	if stock < price:
 		return "출정 비용 식량 %d이 필요한데 %s 비축은 %d뿐입니다." % [int(price), city.name, int(stock)]
 	return ""
 
 
-## 출정 비용. 함께 병사를 모으는 현들(Commandery.group)의 말까지 셈
-static func cost_at(world: World, from_city: int, count: int, cavalry: int = 0, archers: int = 0) -> float:
-	var horses := 0
-	for c in Commandery.group(world, from_city):
-		horses += world.cities[c].horses
+## 병사를 징발하는 성들: levy 를 비우면 묶음의 현 모두(AI), 주면 그 가운데 같은 묶음인 곳만 (떠나는 성은 늘 들어감)
+static func sources(world: World, from_city: int, levy: PackedInt32Array) -> PackedInt32Array:
+	var group := Commandery.group(world, from_city)
+	if levy.is_empty():
+		return group
+	var out := PackedInt32Array()
+	for c in group:
+		if c == from_city or levy.has(c):
+			out.append(c)
+	return out
+
+
+## 그 성들의 군주 비축 식량
+static func food_in(world: World, members: PackedInt32Array) -> float:
+	var sum := 0.0
+	for c in members:
+		sum += world.cities[c].food
+	return sum
+
+
+static func horses_in(world: World, members: PackedInt32Array) -> int:
+	var n := 0
+	for c in members:
+		n += world.cities[c].horses
+	return n
+
+
+## 출정 비용. 함께 병사를 모으는 현들(sources)의 말까지 셈
+static func cost_at(world: World, from_city: int, count: int, cavalry: int = 0, archers: int = 0, levy: PackedInt32Array = []) -> float:
+	var horses := horses_in(world, sources(world, from_city, levy))
 	var cav := mini(cavalry, mini(horses, count))
 	var arc := mini(archers, count - cav)
 	return count * GameConfig.DISPATCH_FOOD_PER_SOLDIER + cav * GameConfig.CAVALRY_FOOD_EXTRA + arc * GameConfig.ARCHER_FOOD_EXTRA
@@ -59,12 +85,12 @@ static func cost_at(world: World, from_city: int, count: int, cavalry: int = 0, 
 ## by_boat: 강을 따라 배로 감 (RiverMarch, 2026-12-25). 배가 모자라면 실패
 ## force_ports: 막는 남의 나루를 하나씩 싸워 차지하며 감 (사용자 요청 2026-12-26). 아니면 막힌 곳 앞에서 내려 걸어감
 ## general: 장군으로 삼을 병사 (-1 이면 계급·통솔 순으로 저절로, BattleCommand)
-## near_first: 여러 현에서 고르게 뽑지 않고, 떠나는 성에서 가까운 현의 병사부터 뽑음 (Muster.shares, 2027-01-02)
+## levy: 병사를 징발할 성들 (플레이어의 [집결] 창, 사용자 요청 2027-01-02). 비우면 묶음의 현 모두(AI). 말·짐꾼·비용·군량도 이 성들이 냄
 ## assault: true 면 적 성에 닿자마자 강습(공성전), false 면 먼저 성을 둘러싸 포위 (2026-12-19 포위전, Blockades)
 static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1,
 		cavalry: int = 0, archers: int = 0, assault: bool = false, by_boat: bool = false, force_ports: bool = false,
-		general: int = -1, near_first: bool = false) -> Army:
-	if problem(world, from_city, count, target, cavalry, archers) != "":
+		general: int = -1, levy: PackedInt32Array = []) -> Army:
+	if problem(world, from_city, count, target, cavalry, archers, levy) != "":
 		return null
 	if by_boat and RiverMarch.problem(world, from_city, target, count, cavalry, with_train, force_ports) != "":
 		return null
@@ -74,10 +100,13 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	if world.diplomacy.allied(city.realm, world.cities[target].realm):
 		Alliances.betray(world, city.realm, world.cities[target].realm)
 	# 현에 흩어진 병사를 끌어모음 (2026-12-23 사용자 결정, Muster). 군을 나누지 않은 성은 그 성 병사만
-	var members := Commandery.group(world, from_city)
-	var takes := Muster.shares(world, members, count, from_city if near_first else -1) if members.size() > 1 else {}
-	if general >= 0 and not takes.is_empty():
-		_make_room(takes, world.store.city_id[general])
+	var members := sources(world, from_city, levy)
+	var takes := Muster.shares(world, members, count)
+	if general >= 0:
+		var home := world.store.city_id[general]
+		if not members.has(home):
+			members.append(home)  # 징발하지 않는 현에 사는 장군은 혼자 걸어옴
+		_make_room(takes, home)
 	var units := ArmyBuilder.build(world, from_city, count, 0, takes, general)
 	if units.is_empty():
 		return null

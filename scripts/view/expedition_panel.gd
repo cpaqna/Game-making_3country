@@ -19,8 +19,9 @@ var game: GameLoop
 var attacker_pick: OptionButton
 ## 병사가 모여 떠날 현성: 그 군에서 내 땅으로 이어진 아무 현이나 (사용자 요청 2027-01-02: 떠날 수 있는 성이 몇 곳 안 됨)
 var rally_pick: OptionButton
-## 병사를 현마다 고르게 뽑을지, 떠나는 성에서 가까운 현부터 뽑을지 (Muster.shares)
-var gather_pick: OptionButton
+## [집결]: 병사를 함께 징발할 현성을 고르는 창 (GatherWindow). 기본은 떠나는 성의 병사만 (사용자 요청 2027-01-02)
+var gather_window: GatherWindow
+var gather_button: Button
 var target_pick: OptionButton
 var count_box: SpinBox
 var cavalry_box: SpinBox
@@ -52,18 +53,17 @@ func setup(p_game: GameLoop) -> void:
 	grid.add_theme_constant_override("v_separation", 12)
 	left.add_child(grid)
 
-	grid.add_child(_label("병사를 낼 군"))
+	grid.add_child(_label("떠나는 군"))
 	attacker_pick = OptionButton.new()
 	attacker_pick.item_selected.connect(func(_i: int) -> void:
 		_fill_rally(attacker_pick.get_selected_id())
-		refresh()
-		_recommend())
+		_reset_count())
 	grid.add_child(attacker_pick)
 
 	grid.add_child(_label("떠나는 성"))
 	rally_pick = OptionButton.new()
-	rally_pick.tooltip_text = "이 현성에 병사가 모여 떠납니다. 목표에 가까운 곳이나 배를 탈 나루를 고르세요"
-	rally_pick.item_selected.connect(func(_i: int) -> void: _recommend())
+	rally_pick.tooltip_text = "기본은 이 성의 병사만 떠납니다. 다른 현성의 병사도 데려가려면 아래 [집결]을 누르세요"
+	rally_pick.item_selected.connect(func(_i: int) -> void: _reset_count())
 	grid.add_child(rally_pick)
 
 	grid.add_child(_label("목표"))
@@ -71,21 +71,24 @@ func setup(p_game: GameLoop) -> void:
 	target_pick.item_selected.connect(func(_i: int) -> void: _recommend())
 	grid.add_child(target_pick)
 
+	grid.add_child(_label("징발할 성"))
+	gather_button = Button.new()
+	gather_button.tooltip_text = "병사를 함께 데려갈 현성을 고릅니다. 고른 현성의 병사가 떠나는 성으로 걸어와 모입니다"
+	gather_button.focus_mode = Control.FOCUS_NONE
+	gather_button.pressed.connect(func() -> void: gather_window.show_cards())
+	grid.add_child(gather_button)
+	gather_window = GatherWindow.new()
+	gather_window.build(game)
+	gather_window.changed.connect(_reset_count)
+
 	grid.add_child(_label("병사"))
 	count_box = SpinBox.new()
-	count_box.step = GameConfig.EXPEDITION_STEP
-	count_box.min_value = GameConfig.EXPEDITION_STEP
+	count_box.step = 1
+	count_box.min_value = 1
 	count_box.custom_minimum_size.x = 160
+	count_box.custom_arrow_step = GameConfig.EXPEDITION_MIN
 	count_box.value_changed.connect(func(_v: float) -> void: _update_info())
 	grid.add_child(count_box)
-
-	grid.add_child(_label("병사 모으기"))
-	gather_pick = OptionButton.new()
-	gather_pick.add_item("현마다 고르게", 0)
-	gather_pick.add_item("가까운 현부터 (빨리 떠남)", 1)
-	gather_pick.tooltip_text = "가까운 현부터: 떠나는 성과 그 둘레의 병사를 먼저 데려갑니다.\n병사 수를 줄이면 먼 현을 기다리지 않고 떠나지만, 그 현들의 수비가 빕니다"
-	gather_pick.item_selected.connect(func(_i: int) -> void: _update_info())
-	grid.add_child(gather_pick)
 
 	grid.add_child(_label("총지휘"))
 	general_pick = OptionButton.new()
@@ -182,9 +185,7 @@ func rebuild() -> void:
 				if world.cities[n].realm != world.player_realm:
 					target_pick.select(target_pick.get_item_index(n))
 		_fill_rally(attacker_pick.get_selected_id())
-	refresh()
-	count_box.value = count_box.max_value  # 처음엔 병사 전원
-	_recommend()
+	_reset_count()
 
 
 ## 지도에서 고른 내 성을 떠나는 성으로 (창을 열 때 대시보드가 부름). 내 성이 아니면 그대로 둠
@@ -199,7 +200,7 @@ func pick_city(city_id: int) -> void:
 	attacker_pick.select(at)
 	_fill_rally(attacker_pick.get_selected_id())
 	rally_pick.select(rally_pick.get_item_index(city_id))
-	_recommend()
+	_reset_count()
 
 
 ## 떠나는 성 = 그 묶음의 현들 (치소가 맨 앞, 나머지는 치소에서 가까운 순). 고르던 곳이 아직 있으면 그대로
@@ -227,11 +228,23 @@ func refresh() -> void:
 	if not Commandery.same_group(game.world, attacker_pick.get_selected_id(), _from()) or game.world.cities[_from()].realm != game.world.player_realm:
 		_fill_rally(attacker_pick.get_selected_id())
 	_fill_generals(_from())
-	var soldiers := _soldiers(_from())
-	count_box.max_value = maxi(soldiers, GameConfig.EXPEDITION_STEP)
-	if count_box.value > count_box.max_value or count_box.value < GameConfig.EXPEDITION_STEP:
-		count_box.value = count_box.max_value
+	gather_window.set_rally(_from())
+	var levy := gather_window.cities()
+	gather_button.text = "집결: 이 성 병사만" if levy.size() == 1 else "집결: 현성 %d곳에서" % levy.size()
+	gather_button.disabled = Commandery.group(game.world, _from()).size() == 1
+	count_box.max_value = maxi(_soldiers(), 1)
 	_update_info()
+
+
+## 떠나는 성이나 징발할 성이 바뀜: 병사 수를 국경·나루 수비대를 뺀 만큼으로 다시 맞춤
+func _reset_count() -> void:
+	refresh()
+	if attacker_pick.item_count == 0:
+		return
+	var levy := gather_window.cities()
+	var free := _soldiers() - Muster.kept_in(game.world, levy)
+	count_box.value = free if free >= GameConfig.EXPEDITION_MIN else _soldiers()
+	_recommend()
 
 
 ## 목표를 고르면 두 보급로(지금 / 막는 나루를 차지했을 때)를 견주어 나은 쪽을 미리 골라 둠 (사용자 요청 2026-12-26)
@@ -255,9 +268,7 @@ func _update_info() -> void:
 	var a := _from()
 	var t := target_pick.get_selected_id()
 	var count := int(count_box.value)
-	var problem := Expedition.problem(world, a, count, t, int(cavalry_box.value), int(archer_box.value))
-	if problem == "" and _soldiers(a) < count:
-		problem = "%s의 병사는 %d명뿐입니다." % [world.cities[a].name, _soldiers(a)]
+	var problem := Expedition.problem(world, a, count, t, int(cavalry_box.value), int(archer_box.value), gather_window.cities())
 	# 막는 나루가 있을 때만 "싸워 차지" 를 고를 수 있음
 	var forced := RiverMarch.plan(world, a, t, train_check.button_pressed, true)
 	var blocks: Array = forced.get("blocks", [])
@@ -278,12 +289,14 @@ func _update_info() -> void:
 		return
 	var path: Array[int] = river.path if by_boat else Realms.find_path(world, a, t)
 	var src := world.cities[a]
-	var members := Commandery.group(world, a)
-	var horses := 0
+	var members := gather_window.cities()
+	var horses := Expedition.horses_in(world, members)
+	var stock := Expedition.food_in(world, members)
+	var porters := 0
 	for c in members:
-		horses += world.cities[c].horses
-	var stock := Commandery.food(world, a)
-	var porters := Commandery.porter_carts(world, a)
+		porters += Supply.porter_carts(world.cities[c])
+	for box: SpinBox in [cavalry_box, archer_box]:  # 백인단 단위 (백 명이 안 되는 군대는 모두 한 부대)
+		box.step = clampi(count, 1, GameConfig.UNIT_SIZE)
 	cavalry_box.max_value = mini(horses, count)
 	var cav := mini(int(cavalry_box.value), mini(horses, count))
 	archer_box.max_value = maxi(count - cav, 0)
@@ -307,10 +320,10 @@ func _update_info() -> void:
 	var target := world.cities[t]
 	var mine := target.realm == world.player_realm
 	var out := [S.stats([
-		S.stat("떠나는 병사", S.comma(count), "모두 %s명 중" % S.comma(_soldiers(a))),
+		S.stat("떠나는 병사", S.comma(count), "모두 %s명 중" % S.comma(_soldiers())),
 		S.stat("걸리는 날", "%d일" % days, "모이는 날 빼고" if members.size() > 1 else ""),
 		S.stat("군량", "%d일분" % food_days, "떠날 때 %s" % S.comma(int(food)), {"tone": "bad" if food_days < days else ""}),
-		S.stat("비용", S.short(Expedition.cost_at(world, a, count, cav, arc)), "비축 %s에서" % S.short(stock)),
+		S.stat("비용", S.short(Expedition.cost_at(world, a, count, cav, arc, members)), "비축 %s에서" % S.short(stock)),
 	])]
 	if food_days < days:
 		out.append(S.alert("닿기 전에 군량이 떨어집니다"))
@@ -323,10 +336,10 @@ func _update_info() -> void:
 		out.append(ExpeditionReport.blocks_row(world, blocks, assault_check.button_pressed))
 	out.append(S.row("길", " → ".join(names)))
 	if members.size() > 1:  # 흩어진 현 병사를 모으는 데 걸리는 날과, 그동안 현에 남는 병사
-		var takes := Muster.shares(world, members, count, a if gather_pick.get_selected_id() == 1 else -1)
-		var gather := Muster.days_of(world, a, takes)
-		out.append(S.row("모이는 데", "약 %d일" % gather if gather > 0 else "바로 떠남", "", {"tip": "현 %d곳에서 %s로 모이고, 현에는 모두 합쳐 %s명만 남습니다" % [
-			members.size(), src.name, S.comma(maxi(_soldiers(a) - count, 0))]}))
+		var gather := Muster.days_of(world, a, Muster.shares(world, members, count))
+		out.append(S.row("모이는 데", "약 %d일" % gather if gather > 0 else "바로 떠남", "", {"tip": "현성 %d곳에서 %s로 모이고, 그곳에는 모두 합쳐 %s명이 남습니다" % [
+			members.size(), src.name, S.comma(maxi(_soldiers() - count, 0))]}))
+	out.append_array(ExpeditionReport.guard_rows(world, members, count))
 	out.append(ExpeditionReport.supply_row(world, a, t, count))
 	out.append_array(ExpeditionReport.raid_rows(world, a, t))
 	out.append(ExpeditionReport.transport_row(world, river, need, carts, porters, by_boat))
@@ -340,7 +353,7 @@ func _on_go() -> void:
 	var army := Expedition.dispatch(game.world, _from(), int(count_box.value), target_pick.get_selected_id(),
 			train_check.button_pressed, raid_pick.get_selected_id() - 1, int(cavalry_box.value), int(archer_box.value),
 			assault_check.button_pressed, boat_check.button_pressed, force_check.visible and force_check.button_pressed,
-			general_pick.get_selected_id() - 1, gather_pick.get_selected_id() == 1)
+			general_pick.get_selected_id() - 1, gather_window.cities())
 	if army != null:
 		dispatched.emit(army)
 	else:
@@ -358,8 +371,9 @@ func _fill_generals(city_id: int) -> void:
 	general_pick.select(maxi(general_pick.get_item_index(before), 0))
 
 
-func _soldiers(city_id: int) -> int:
-	return Commandery.soldiers(game.world, city_id)
+## 징발하는 성들에 있는 병사
+func _soldiers() -> int:
+	return Muster.soldiers(game.world, gather_window.cities())
 
 
 func _label(text: String) -> Label:
