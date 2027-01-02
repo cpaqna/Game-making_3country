@@ -13,6 +13,7 @@ func _init() -> void:
 	_check_rank()
 	_check_fall()
 	_check_appoint()
+	_check_officers()
 	_check_impact()
 	print("결과: %s" % ("모두 통과" if failures == 0 else "%d개 실패" % failures))
 	quit(1 if failures > 0 else 0)
@@ -210,7 +211,8 @@ func _check_appoint() -> void:
 				from = c.id
 				target = n
 	var list := BattleCommand.candidates(world, from, 12)
-	var pick := list[list.size() - 1]
+	var seniors := Array(list).filter(func(id): return world.store.rank[id] >= Rank.CHILIARCH)
+	var pick: int = seniors[-1]
 	world.cities[from].food = 1.0e9
 	var army := Expedition.dispatch(world, from, 1200, target, false, -1, 0, 0, false, false, false, pick)
 	_expect("출정함", army != null, Expedition.problem(world, from, 1200, target))
@@ -218,7 +220,39 @@ func _check_appoint() -> void:
 		return
 	var groups := BattleCommand.organize(world.store, army.units)
 	_expect("고른 사람이 장군이나 천인장을 맡음", groups.any(func(g): return g.leader == pick and g.real), world.store.names[pick])
-	_expect("천인장 이상만 고를 수 있음", Array(list).all(func(id): return world.store.rank[id] >= Rank.CHILIARCH), "%d명" % list.size())
+	_expect("백부장 이상만 고를 수 있음", Array(list).all(func(id): return world.store.rank[id] >= Rank.CENTURION), "%d명" % list.size())
+
+
+## 병력에 맞는 만큼만 장교가 따라감 (사용자 지적 2027-01-02: 백 명을 보냈는데 백부장이 거의 다 감)
+func _check_officers() -> void:
+	print("[따라가는 장교 수]")
+	for men: int in [30, 100, 300, 1200]:
+		var world := World.create_new(190, GameConfig.NO_COUNTIES)
+		var store := world.store
+		var best := world.cities[0]
+		for c in world.cities:
+			if c.realm >= 0 and c.census.soldiers > best.census.soldiers:
+				best = c
+		var target: int = best.neighbors[0]
+		best.food = 1.0e9
+		var centurion := -1
+		for id in BattleCommand.candidates(world, best.id, 999):
+			if store.rank[id] == Rank.CENTURION and id != best.governor:
+				centurion = id
+		var army := Expedition.dispatch(world, best.id, men, target, false, -1, 0, 0, false, false, false, centurion if men <= 100 else -1)
+		_expect("%d명 출정함" % men, army != null and army.alive_count() == men, Expedition.problem(world, best.id, men, target))
+		if army == null:
+			continue
+		var n := {}
+		for id in army.member_ids():
+			n[store.rank[id]] = int(n.get(store.rank[id], 0)) + 1
+		var chiefs: int = n.get(Rank.CENTURION, 0) + n.get(Rank.CHILIARCH, 0) + n.get(Rank.GENERAL, 0)
+		_expect("지휘관은 부대마다 하나, 십인장은 열에 하나", chiefs <= army.units.size() and n.get(Rank.SQUAD_LEADER, 0) <= ceili(men / 10.0),
+				"백인단 %d · 장군 %d · 천인장 %d · 백부장 %d · 십인장 %d" % [army.units.size(), n.get(Rank.GENERAL, 0), n.get(Rank.CHILIARCH, 0), n.get(Rank.CENTURION, 0), n.get(Rank.SQUAD_LEADER, 0)])
+		if men <= 100:
+			_expect("고른 백부장이 이끌고 나감", centurion >= 0 and army.units[0].commander_id() == centurion and army.units[0].chief, "")
+		_expect("태수는 성에 남음", store.army_id[best.governor] < 0, "")
+		_expect("백부장이 이끄는 부대", army.units.all(func(u): return store.rank[u.commander_id()] >= Rank.CENTURION), "")
 
 
 ## 같은 병사 1500 대 1500, 장군 통솔만 90 대 20. 자리를 바꿔 가며 12번

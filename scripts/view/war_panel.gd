@@ -378,7 +378,8 @@ func _on_meta(key: String) -> void:
 		# 출격: 포위당한 내 성의 병사가 나가 포위군과 야전 (BlockadeBattles 에 요청만 함)
 		var ob := world.war.blockade_at(int(key.substr(1)))
 		if ob != null and world.cities[ob.city].realm == world.player_realm:
-			_say("출격! 성문을 열고 나가 싸웁니다." if BlockadeBattles.sally(world, ob) != null else "지금은 출격할 수 없습니다.")
+			var why := BlockadeBattles.sally_problem(world, ob)
+			_say("출격! 성문을 열고 나가 싸웁니다." if BlockadeBattles.sally(world, ob) != null else "출격 못 함: " + why)
 			refresh()
 	elif key.begins_with("v"):
 		supply_requested.emit(world.war.find_army(int(key.substr(1))))

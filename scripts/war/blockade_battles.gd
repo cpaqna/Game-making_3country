@@ -36,12 +36,30 @@ static func relief_arrive(world: World, army: Army, city_id: int) -> bool:
 # 출격
 # ─────────────────────────────────────────────
 
+## 출격할 인원: 성안 병사의 share. 몇십 명뿐인 현성도 EXPEDITION_MIN 명은 나갈 수 있음
+## (사용자 지적 2027-01-02: 출격이 안 됨. 전에는 나갈 인원이 100명은 되어야 해서 병사 143명 미만인 성은 늘 막혔음)
+static func sally_count(world: World, b: Blockade, share: float = GameConfig.SALLY_SHARE) -> int:
+	var n: int = world.cities[b.city].census.soldiers
+	return maxi(int(n * share), mini(n, GameConfig.EXPEDITION_MIN))
+
+
+## 출격할 수 없는 까닭 (할 수 있으면 빈 글자)
+static func sally_problem(world: World, b: Blockade) -> String:
+	if world.war.siege_at(b.city) != null:
+		return "성벽에서 싸우는 중이라 나갈 수 없습니다"
+	if _free_besieger(b) == null:
+		return "포위군이 다른 싸움 중이라 맞설 적이 없습니다"
+	if sally_count(world, b) < GameConfig.EXPEDITION_MIN:
+		return "성안 병사가 %d명뿐이라 나갈 수 없습니다 (최소 %d명, 민병은 성만 지킴)" % [int(world.cities[b.city].census.soldiers), GameConfig.EXPEDITION_MIN]
+	return ""
+
+
 ## 성안 병사의 share 만큼 나가 포위군과 야전. 나갈 수 없으면 null
 static func sally(world: World, b: Blockade, share: float = GameConfig.SALLY_SHARE) -> WarBattle:
 	var city := world.cities[b.city]
-	var count := int(city.census.soldiers * share)
+	var count := sally_count(world, b, share)
 	var foe := _free_besieger(b)
-	if foe == null or count < GameConfig.EXPEDITION_STEP or world.war.siege_at(b.city) != null:
+	if sally_problem(world, b) != "":
 		return null
 	var units := ArmyBuilder.build(world, b.city, count, 0)
 	if units.is_empty():

@@ -94,7 +94,7 @@ func setup(p_game: GameLoop) -> void:
 	grid.add_child(_label("총지휘"))
 	general_pick = OptionButton.new()
 	general_pick.focus_mode = Control.FOCUS_NONE
-	general_pick.tooltip_text = "데려갈 장군이나 천인장을 고릅니다. 장군은 최대 5천 명, 천인장은 1천 명의 전투력·사기·대열에 통솔이 미칩니다.\n장군 계급이 아니면 장군 자리는 맡지 못하고 천인장으로 지휘합니다. 쓰러지면 거느린 부대가 모두 흔들립니다"
+	general_pick.tooltip_text = "군대를 이끌 사람을 고릅니다. 백 명 안팎이면 백부장으로 충분하고, 장군은 최대 5천 명, 천인장은 1천 명의 전투력·사기·대열에 통솔이 미칩니다.\n계급이 모자라면 큰 군대의 장군·천인장 자리는 맡지 못합니다. [알아서]면 병력에 맞는 만큼만 장교가 따라갑니다. 쓰러지면 거느린 부대가 모두 흔들립니다"
 	grid.add_child(general_pick)
 
 	grid.add_child(_label("그중 기병"))

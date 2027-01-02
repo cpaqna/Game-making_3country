@@ -88,7 +88,7 @@ static func fill_generals(world: World, general_pick: OptionButton, city_id: int
 	var store := world.store
 	var before := general_pick.get_selected_id()
 	general_pick.clear()
-	general_pick.add_item("알아서 (계급 높은 순)" if not BattleCommand.candidates(world, city_id, 1).is_empty() else "천인장 이상이 없음", 0)
+	general_pick.add_item("알아서 (병력에 맞는 계급)" if not BattleCommand.candidates(world, city_id, 1).is_empty() else "백부장이 없어 십인장이 이끎", 0)
 	for id in BattleCommand.candidates(world, city_id, GameConfig.GENERAL_LIST_COUNT):
 		general_pick.add_item("%s · 통솔 %d · %s" % [store.names[id], int(store.leadership[id]), PopulationStore.RANK_NAMES[store.rank[id]]], id + 1)
 	general_pick.select(maxi(general_pick.get_item_index(before), 0))

@@ -2,7 +2,7 @@ class_name ArmyBuilder
 extends RefCounted
 ## 도시의 병사로 백인단들을 편성합니다. (설계서 4-B, 2-C 계급 체계)
 ##
-## 1. 그 도시의 살아 있는 병사를 모음 (count 명까지, 지휘관 계급이 높은 사람부터)
+## 1. 그 도시의 살아 있는 병사를 모음 (count 명까지, 장교는 병력에 맞는 만큼만: ArmyPicker)
 ## 2. 100명씩 끊어서 백인단을 만듦. 기병·궁병 인원을 정하면 병종마다 따로 끊음 → 10명 단위로 섞을 수 있음 (사용자 요청 2027-01-02)
 ##    예) 70명 중 기병 20·궁병 20 → 기병 20명, 창병 30명, 궁병 20명 세 부대
 ## 3. 백인단 안에서 무력이 높은 30명을 앞쪽(전열)에 세움
@@ -17,18 +17,17 @@ const Rank := PopulationStore.Rank
 static func build(world: World, city_id: int, count: int, side: int, takes: Dictionary = {}, general: int = -1,
 		cavalry: int = 0, archers: int = 0) -> Array[BattleUnit]:
 	var store := world.store
-	var ids: Array[int] = []
 	if takes.is_empty():
-		ids = _soldiers_of(store, city_id)
-	else:
-		for c in takes:
-			var here := _soldiers_of(store, c)
-			here.sort_custom(func(a: int, b: int) -> bool: return _key(store, a, general) > _key(store, b, general))
-			ids.append_array(here.slice(0, takes[c]))
-	# 계급 높은 사람(지휘관)이 각 백인단에 고루 들어가도록, 백부장을 먼저 골라 각 부대에 하나씩 배정
+		takes = {city_id: count}
+	var here := {}  # 성 번호 → 그 성의 병사
+	var total := 0
+	for c in takes:
+		here[c] = _soldiers_of(store, c)
+		total += mini(here[c].size(), int(takes[c]))
+	var sizes := _sizes(total, cavalry, archers)
+	var ids := ArmyPicker.pick(world, here, takes, sizes, general)
+	# 계급 높은 사람(지휘관)이 각 부대에 고루 들어가도록 계급 순으로 세움
 	ids.sort_custom(func(a: int, b: int) -> bool: return _key(store, a, general) > _key(store, b, general))
-	ids = ids.slice(0, mini(count, ids.size()))
-	var sizes := _sizes(ids.size(), cavalry, archers)
 	var n_units := sizes.size()
 	var groups: Array = []
 	for u in n_units:

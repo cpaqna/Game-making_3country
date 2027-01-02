@@ -21,6 +21,7 @@ func _init() -> void:
 	_check_relief_wins()
 	_check_besieger_wins()
 	_check_sally()
+	_check_small_sally()
 	_check_ai_sally()
 	_check_ai_relief()
 	print("결과: %s" % ("모두 통과" if _failed == 0 else "%d개 실패" % _failed))
@@ -201,6 +202,32 @@ func _check_sally() -> void:
 	print("    출격 뒤 영천 병사 %d명 (전: %d), 포위군 %s %d명" % [home, before, Army.STATE_NAMES[besieger.state], besieger.alive_count()])
 	_expect("돌아온 병사가 다시 영천 병사로", home > 0 and home <= before)
 	_expect("군대 번호가 남은 사람 없음", _stale_army_members(world) == 0)
+
+
+## 병사가 몇십 명뿐인 성도 출격 (사용자 지적 2027-01-02: 전에는 143명 미만이면 늘 막혔음), 버튼은 될 때만 보임
+func _check_small_sally() -> void:
+	print("[몇십 명 출격]")
+	for left: int in [60, 12, 5]:
+		var pair := _new_world()
+		var world: World = pair[0]
+		_blockade(world, pair[1], 600)
+		var b := world.war.blockade_at(YINGCHUAN)
+		world.player_realm = world.cities[YINGCHUAN].realm
+		var n := 0
+		for id in world.store.resident_ids(YINGCHUAN):
+			if world.store.city_id[id] == YINGCHUAN and world.store.role[id] == PopulationStore.Role.SOLDIER and world.store.army_id[id] < 0:
+				n += 1
+				if n > left:
+					world.store.set_role(id, PopulationStore.Role.FARMER, world.today)
+		EconomySystem.take_census(world, PackedInt32Array([YINGCHUAN]))
+		var why := BlockadeBattles.sally_problem(world, b)
+		var button := str(BlockadeReport.cards(world)).contains("o%d" % YINGCHUAN)
+		var want := BlockadeBattles.sally_count(world, b)
+		var wb := BlockadeBattles.sally(world, b)
+		if left >= GameConfig.EXPEDITION_MIN:
+			_expect("병사 %d명: %d명 출격" % [left, want], wb != null and button and wb.armies[0].alive_count() == want, why)
+		else:
+			_expect("병사 %d명: 못 나가고 까닭이 보임" % left, wb == null and not button and why != "", why)
 
 
 ## AI 성은 포위군이 적으면 스스로 출격

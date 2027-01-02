@@ -288,17 +288,17 @@ static func release(b: Battle) -> void:
 		g.company = null
 
 
-## 출정 때 총지휘로 고를 수 있는 사람: 그 묶음(Commandery)의 병사 중 천인장 이상. 장군 계급 먼저, 그다음 통솔 순
+## 출정 때 총지휘로 고를 수 있는 사람: 그 묶음(Commandery)의 병사 중 백부장 이상 (사용자 요청 2027-01-02:
+## 작은 군대는 백부장도 이끌고 나감. 큰 군대의 장군·천인장 자리는 여전히 그 계급이라야 맡음). 계급 높은 순, 같으면 통솔 순
 static func candidates(world: World, from_city: int, limit: int) -> PackedInt32Array:
 	var store := world.store
 	var ids: Array[int] = []
 	for id in store.people_of(Commandery.group(world, from_city)):
 		if store.alive[id] == 1 and store.role[id] == PopulationStore.Role.SOLDIER and store.army_id[id] < 0 \
-				and can_lead(store, id, Rank.CHILIARCH):
+				and can_lead(store, id, Rank.CENTURION):
 			ids.append(id)
 	ids.sort_custom(func(a: int, b: int) -> bool:
-		var ga := store.rank[a] == Rank.GENERAL
-		if ga != (store.rank[b] == Rank.GENERAL):
-			return ga
+		if store.rank[a] != store.rank[b]:
+			return store.rank[a] > store.rank[b]
 		return store.leadership[a] > store.leadership[b] or (store.leadership[a] == store.leadership[b] and a < b))
 	return PackedInt32Array(ids.slice(0, limit))
