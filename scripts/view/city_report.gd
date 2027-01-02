@@ -73,7 +73,7 @@ static func _rule(world: World, city: CityData) -> Array:
 		S.row("호구 장부", "%d%%" % roundi(city.registered * 100), "문관 자리 %d곳 중 %d곳 참 · 세금 %d%% 걷힘" % [
 			int(city.registry.posts), int(city.registry.filled), roundi(Registry.collected_share(city) * 100)],
 			{"ratio": city.registered, "tip": "장부에 오른 백성에게서만 세금을 걷고 병사를 뽑습니다"}),
-		S.row("세율", "%d%%" % roundi(city.tax_rate * 100), "백성이 먹고살 수 있는 세율은 %d%%까지" % roundi(city.subsistence_tax * 100),
+		S.row("세율", "%d%%" % roundi(city.tax_rate * 100), "균형세율 %d%%" % roundi(city.subsistence_tax * 100),
 			{"tone": "bad" if over else ""}),
 		S.row("백성 살림", "%d%%" % roundi(living * 100), "", {"tone": S.low(living, 0.9, 0.995), "tip": "100%면 배불리 먹고 있는 것입니다"}),
 		S.row("교화", str(int(city.education)), "", {"tip": "높을수록 인재가 많이 나오고 정보망이 넓어집니다"}),
@@ -133,7 +133,7 @@ static func _supplies(world: World, city: CityData) -> Array:
 static func _near(world: World, city: CityData) -> Array:
 	var roads := []
 	for n in city.neighbors:
-		roads.append({"t": world.cities[n].name, "sub": "%dkm %s일" % [
+		roads.append({"t": world.cities[n].name, "sub": ("들길 " if Realms.is_track(world, city.id, n) else "") + "%dkm %s일" % [
 			roundi(city.world_pos.distance_to(world.cities[n].world_pos) * GameConfig.KM_PER_MAP_UNIT), S.days(Realms.travel_days(world, city.id, n))], "link": str(n)})
 	var out := [S.section("가까운 성"), S.chips("걸어서", roads)]
 	var ways := []  # 강을 따라 바로 다음 나루까지 (수송선이 다님, Waterways)

@@ -363,8 +363,9 @@ const LORD_FOOD_BASE_CAPACITY := 200000.0
 const HOME_FOOD_STORAGE_DAYS := 180.0
 ## 치안 = 백성 곡식이 이 일수 이상이면 100 (CivilGranary, 2026-12-22 사용자: 치안도 대신 인당 백성 식량)
 const SECURITY_FULL_DAYS := 120.0
-## 내정 창 [징발]·[풀기] 한 번에 옮기는 양: 백성이 이 일수 먹을 만큼
-const CIVIL_TRANSFER_DAYS := 30.0
+## 내정 창 [징발]·[풀기] 한 번에 옮기는 양: 백성이 먹는 하루분 단위로 막대에서 고름. 처음 값 / 가장 많이 (2027-01-02)
+const CIVIL_TRANSFER_DAYS := 5
+const CIVIL_TRANSFER_MAX_DAYS := 60
 ## AI 징발: 비축이 이 일수 아래이고 백성 곡식이 AI_LEVY_CIVIL_KEEP_DAYS 넘으면 그 넘는 몫에서 거둠
 const AI_LEVY_LORD_DAYS := 60.0
 const AI_LEVY_CIVIL_KEEP_DAYS := 60.0
@@ -1148,7 +1149,7 @@ const ALERT_COOLDOWN_DAYS := 90
 ## AI: 땅 압박이 이 값 이상이면(또는 백성이 굶으면) 유민을 막음
 const AI_POLICY_REFUSE_PRESSURE := 0.95
 ## AI 세율: 치안이 이 값 미만이면(또는 백성이 굶으면) 내림 / 비축 식량이 이 일수 미만이면 올림
-## / 평소엔 먹고살 세율 쪽으로 / 이 세율보다 높이지는 않음
+## / 평소엔 균형세율 쪽으로 / 이 세율보다 높이지는 않음
 const AI_TAX_CUT_SECURITY := 30.0
 const AI_TAX_RAISE_FOOD_DAYS := 120.0
 const AI_TAX_MAX := 0.35
@@ -1162,7 +1163,7 @@ const AI_TAX_MAX := 0.35
 # 실제 부담은 소출의 1~2할쯤으로 봄 → 보통 세율 20%
 
 ## 세율: 시작 세율은 성마다 "백성이 딱 먹고살 만큼"(Taxation.init_rates). TAX_DEFAULT 는 그 전에 쓰는 기본값
-## / 가장 낮게 / 가장 높게 / 내정 창에서 한 번에 바뀌는 폭
+## / 가장 낮게 / 가장 높게 / AI 가 한 번에 바꾸는 폭 (내정 창은 1%씩)
 const TAX_DEFAULT := 0.2
 const TAX_MIN := 0.05
 const TAX_MAX := 0.6
@@ -1317,6 +1318,9 @@ const CULTURE_SCHOOL_CLOSE_CHANCE := 0.05
 const TERRAIN_ROAD_SPEED := [1.0, 1.0, 0.85, 0.6, 0.85, 0.7, 0.8]
 ## 들판(길 밖) 이동 속도 배율 (척후)
 const TERRAIN_FIELD_SPEED := [0.3, 1.0, 0.85, 0.6, 0.75, 0.6, 0.5]
+## 벌판의 들길(도로가 없는 평지를 가로질러 감)에서의 행군 속도 (도로 = 1, 사용자 결정 2027-01-02. 값은 어림).
+## 바꾸면 저장소 밖 build_tracks.py 로 들길을 다시 골라야 함 (도로보다 빠른 곳에만 들길이 있음)
+const TRACK_SPEED := 0.8
 ## 숨기 좋은 정도: 시야·농민 눈·척후 잡힐 거리에 곱함 (작을수록 더 가까이 와야 보임)
 const TERRAIN_HIDE := [1.0, 1.0, 0.8, 0.6, 0.5, 0.7, 1.0]
 ## 길의 지형을 이 거리(지도 칸)마다 하나씩 살펴 평균 냄

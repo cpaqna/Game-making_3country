@@ -72,7 +72,7 @@ static func _shrink_to_seat(c: CityData, com: Dictionary, scale: float) -> void:
 		c.boats = int(c.start_population * GameConfig.BOATS_PER_PERSON)
 
 
-## 길: 이 군들의 성이 낀 옛 길을 빼고 counties.json 의 길을 넣음
+## 길: 이 군들의 성이 낀 옛 길을 빼고 counties.json 의 길과 들길을 넣음
 static func merge_roads(old_roads: Array[Vector2i], cities: Array[CityData]) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for r in old_roads:
@@ -80,6 +80,15 @@ static func merge_roads(old_roads: Array[Vector2i], cities: Array[CityData]) -> 
 			out.append(r)
 	for r in DataLoader.load_json(PATH).get("roads", []):
 		out.append(Vector2i(int(r[0]), int(r[1])))
+	out.append_array(load_tracks())
+	return out
+
+
+## 벌판의 들길 (저장소 밖 build_tracks.py 가 고름). 길과 똑같이 쓰되 느림 (World.tracks)
+static func load_tracks() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for r in DataLoader.load_json(PATH).get("tracks", []):
+		out.append(Vector2i(mini(int(r[0]), int(r[1])), maxi(int(r[0]), int(r[1]))))
 	return out
 
 

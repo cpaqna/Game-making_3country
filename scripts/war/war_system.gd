@@ -260,6 +260,6 @@ static func start_field(world: World, a: Army, b: Army) -> void:
 
 ## 군대가 걷던 길의 방향 (길 위가 아니면 ZERO → 전장에 길을 긋지 않음)
 static func _road_dir(world: World, army: Army) -> Vector2:
-	if not army.is_on_road():
+	if not army.is_on_road() or Realms.is_track(world, army.from_city(), army.to_city()):  # 들길에는 닦인 길이 없음
 		return Vector2.ZERO
 	return world.cities[army.to_city()].world_pos - world.cities[army.from_city()].world_pos

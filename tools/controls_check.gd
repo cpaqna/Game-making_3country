@@ -261,21 +261,86 @@ func _check_food() -> void:
 	board._on_admin_pressed()
 	await _frames(3)
 	var panel: AdminPanel = board.admin_panel
-	var before := panel._daily.text
+	var before := panel._food._daily.text
 	await _snap("admin-before")
 	for i in 5:
 		for city in panel._group():
 			PopulationPolicy.set_tax(city, city.tax_rate + GameConfig.TAX_STEP)
 	panel.refresh()
-	_expect("내정 창: 세율을 올리면 하루 변동이 바로 바뀜", panel._daily.text != before, "%s → %s" % [before, panel._daily.text])
+	_expect("내정 창: 세율을 올리면 하루 변동이 바로 바뀜", panel._food._daily.text != before, "%s → %s" % [before, panel._food._daily.text])
 	var sum := func() -> float: return FoodBook.total(FoodBook.sum(world, Commandery.group(world, panel._city)).day)
 	var rich: float = sum.call()
 	panel._set_role("soldier", 0.10)
 	panel.refresh()
-	_expect("병사를 늘리면 줄어듦", sum.call() < rich and panel._daily.text.ends_with(ReportStyle.signed(sum.call())), panel._daily.text)
-	await _hover(panel._daily, panel._daily.size / 2.0)
+	_expect("병사를 늘리면 줄어듦", sum.call() < rich and panel._food._daily.text.ends_with(ReportStyle.signed(sum.call())), panel._food._daily.text)
+	await _hover(panel._food._daily, panel._food._daily.size / 2.0)
 	await _snap("admin-after")
+	await _check_counties(panel)
+	await _check_grain(panel)
 	await _right()
+
+
+## 내정 창: 군을 고르면 딸린 현이 펼쳐지고, 현을 고르면 세금은 그 현만·병사 비율은 군 전체
+func _check_counties(panel: AdminPanel) -> void:
+	var ids := Commandery.group(world, panel._city)
+	_expect("군에 딸린 현이 모두 펼쳐짐", panel._counties.size() == ids.size() and ids.size() > 1, "%d곳" % ids.size())
+	var c: int = panel._counties.keys()[2]
+	var other: int = panel._counties.keys()[3]
+	panel._counties[c].button_pressed = true
+	panel._counties[c].pressed.emit()
+	await _frames(2)
+	_expect("현 하나의 병사 수", panel._counts[PopulationStore.Role.SOLDIER].text == ReportStyle.comma(int(world.cities[c].census.soldiers)), panel._counts[PopulationStore.Role.SOLDIER].text)
+	var mine := world.cities[c].tax_rate
+	var theirs := world.cities[other].tax_rate
+	for city in panel._group():
+		PopulationPolicy.set_tax(city, city.tax_rate - GameConfig.TAX_STEP)
+	panel._set_role("soldier", -0.01)
+	panel.refresh()
+	_expect("세율은 고른 현만, 병사 비율은 군 전체", world.cities[c].tax_rate < mine and world.cities[other].tax_rate == theirs
+			and is_equal_approx(world.cities[c].role_targets.soldier, world.cities[other].role_targets.soldier), "")
+	await _snap("admin-county")
+	panel._cards[panel._city].button_pressed = true
+	panel._cards[panel._city].pressed.emit()
+	await _frames(2)
+	_expect("군 패를 누르면 다시 군 전체", panel._group().size() == ids.size(), "")
+
+
+## 세율은 1% 막대, 징발·풀기는 하루분 단위 (사용자 요청 2027-01-02)
+func _check_grain(panel: AdminPanel) -> void:
+	var food := panel._food
+	var slider := food._tax_slider
+	var list := panel._group()
+	slider.value = 17
+	_expect("군 전체에서 세율 막대를 놓으면 모든 현이 17%", list.all(func(c: CityData) -> bool: return is_equal_approx(c.tax_rate, 0.17)) and food._tax.text == "17%", food._tax.text)
+	food._shift_tax(1)
+	_expect("[+]는 1%씩", is_equal_approx(list[0].tax_rate, 0.18) and is_equal_approx(slider.value, 18), food._tax.text)
+	# 치소만 5%로 걸려 있어도 화면은 군 평균과 범위를 보임 (사용자 지적 2027-01-02)
+	PopulationPolicy.set_tax(list[0], GameConfig.TAX_MIN)
+	panel.refresh()
+	var text := food._tax.text
+	_expect("현마다 세율이 다르면 평균과 범위", text.begins_with("약") and food._fair.text.contains("현 5~18%"), text + food._fair.text)
+	await _snap("admin-mixed")
+	food._shift_tax(-1)
+	_expect("치소가 5%에 걸려도 [−]를 누르면 숫자가 바뀜", food._tax.text != text, "%s → %s" % [text, food._tax.text])
+	slider.value = 5
+	_expect("모두 5%면 [−]를 못 누름", food._less.disabled and not food._more.disabled, "")
+	slider.value = 18
+	var from := Vector2(slider.size.x * slider.ratio, slider.size.y / 2.0)
+	await _drag(slider, from, Vector2(slider.size.x * 0.2, 0), MOUSE_BUTTON_LEFT)
+	_expect("마우스로 끌면 세율이 오르고 창은 그대로", list[0].tax_rate > 0.24 and board.admin_window.visible, food._tax.text)
+	slider.value = 12
+	food._days_slider.value = 1
+	var total := func() -> float: return list.reduce(func(n: float, c: CityData) -> float: return n + c.civil_food, 0.0)
+	var lord := func() -> float: return list.reduce(func(n: float, c: CityData) -> float: return n + c.food, 0.0)
+	var need: float = list.reduce(func(n: float, c: CityData) -> float: return n + CivilGranary.civil_need(c), 0.0)
+	var civil_before: float = total.call()
+	var lord_before: float = lord.call()
+	food._levy.pressed.emit()
+	_expect("하루분만 징발", absf(civil_before - total.call() - need) < 1.0 and absf(lord.call() - lord_before - need) < 1.0, "%d" % int(need))
+	food._release.pressed.emit()
+	_expect("하루분만 풀면 그대로 돌아옴", absf(total.call() - civil_before) < 1.0, "")
+	food._days_slider.value = 20
+	await _snap("admin-grain")
 
 
 ## 인재 창: 내 세력 명단, 문관·장수, 정렬, 찾기, 다른 세력, 성으로 가기

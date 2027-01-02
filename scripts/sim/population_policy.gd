@@ -43,7 +43,7 @@ static func set_tax(city: CityData, rate: float) -> void:
 
 ## AI 군주가 정함:
 ##   유민: 땅이 빠듯하거나(AI_POLICY_REFUSE_PRESSURE) 백성이 굶으면 막음
-##   세율: 백성이 굶거나 치안이 무너지면 내리고, 비축이 모자라면 올리고, 아니면 먹고살 세율 쪽으로
+##   세율: 백성이 굶거나 치안이 무너지면 내리고, 비축이 모자라면 올리고, 아니면 균형세율 쪽으로
 static func plan_ai(world: World, city: CityData) -> void:
 	city.policy["accept_refugees"] = NaturalGrowth.land_pressure(city) < GameConfig.AI_POLICY_REFUSE_PRESSURE \
 			and city.civil_hunger <= 0.0
@@ -60,5 +60,5 @@ static func plan_ai(world: World, city: CityData) -> void:
 	elif city.food_reserve_days() < GameConfig.AI_TAX_RAISE_FOOD_DAYS:
 		t += GameConfig.TAX_STEP
 	else:
-		t = move_toward(t, city.subsistence_tax, GameConfig.TAX_STEP)  # 평소엔 먹고살 세율 쪽으로
+		t = move_toward(t, city.subsistence_tax, GameConfig.TAX_STEP)  # 평소엔 균형세율 쪽으로
 	set_tax(city, minf(t, GameConfig.AI_TAX_MAX))

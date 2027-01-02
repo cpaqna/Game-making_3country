@@ -84,7 +84,7 @@ func _check_refugee_security() -> void:
 		"30 → 받을 때 %.1f, 안 받을 때 %.1f" % [sec[0], sec[1]])
 
 
-## 세율을 먹고살 세율보다 10%p 낮추면: 비축 수입은 줄지만 출생·백성 곡식·유민 매력이 늘고 덜 떠남
+## 세율을 균형세율보다 10%p 낮추면: 비축 수입은 줄지만 출생·백성 곡식·유민 매력이 늘고 덜 떠남
 func _check_low_tax() -> void:
 	var out := []
 	for low in [false, true]:

@@ -18,6 +18,8 @@ var realms: Array[RealmData] = []
 var roads: Array[Vector2i] = []
 ## 배로 갈 수 있는 물길: Vector2i(작은 도시 ID, 큰 도시 ID) → 물길 사전 (Waterways.from_row). 현까지 있는 지도는 counties.json, 옛 지도는 waterways.json
 var waterways := {}
+## roads 가운데 벌판의 들길인 것: Vector2i(작은 번호, 큰 번호) → true (도로보다 느림, 사용자 결정 2027-01-02)
+var tracks := {}
 ## 도시 ID → 배로 바로 갈 수 있는 나루들, Vector2i(떠나는 곳, 닿는 곳) → 뱃길 일수 (Waterways.link 가 한 번 채움)
 var water_links := {}
 var water_days := {}
@@ -70,6 +72,8 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 	if city_limit == 0:
 		w.roads = CountyLoader.merge_roads(w.roads, w.cities)
 		w.waterways = CountyLoader.load_waterways()
+		for t in CountyLoader.load_tracks():
+			w.tracks[t] = true
 	Waterways.link(w)
 	Commandery.link(w)
 	w.realms = DataLoader.load_realms(city_limit == 0)
