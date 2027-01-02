@@ -194,12 +194,12 @@ static func _warn(world: World, who: Variant, why: String) -> bool:
 # 움직임
 # ─────────────────────────────────────────────
 
-## 수송대 하루: 수송인이 먹고, 수레(배) 속도로 가고, 도시에 닿으면 건네기·갈아타기·돌아오기
-static func march(world: World, convoy: Army) -> void:
-	convoy.food = maxf(convoy.food - convoy.daily_food(), 0.0)
+## 수송대가 share 일(1 = 하루)만큼 움직임: 수송인이 먹고, 수레(배) 속도로 가고, 도시에 닿으면 건네기·갈아타기·돌아오기
+static func march(world: World, convoy: Army, share: float = 1.0) -> void:
+	convoy.food = maxf(convoy.food - convoy.daily_food() * share, 0.0)
 	ConvoyRaids.turn_back(world, convoy)  # 앞에 있는 성이 적에게 넘어갔으면 돌아섬 (2027-01-01)
 	convoy.prev_road_t = convoy.road_t()
-	var left := 1.0  # 성에 닿고도 하루가 남으면 다음 길로 이어 감 (2027-01-02)
+	var left := share  # 성에 닿고도 시간이 남으면 다음 길로 이어 감 (2027-01-02)
 	while convoy.is_on_road():
 		left = WarSystem._step(convoy, left, leg_time(world, convoy))
 		if left < 0.0:
@@ -354,14 +354,23 @@ static func _unload_home(world: World, convoy: Army, city_id: int) -> void:
 # ─────────────────────────────────────────────
 
 static func find_meetings(world: World) -> void:
+	var others: Array[Army] = []  # 길 위의 군대와 그 길 (수송대마다 다시 고르지 않게 한 번만)
+	var roads: Array[Vector2i] = []
+	for a in world.war.armies:
+		if not a.is_convoy() and a.is_on_road():
+			others.append(a)
+			roads.append(a.pair_key())
 	for convoy in world.war.armies:
 		if not convoy.is_convoy() or convoy.state != Army.State.MARCH or not convoy.is_on_road():
 			continue
 		var done := false
-		for other in world.war.armies:
-			if other.is_convoy() or other.state == Army.State.DONE or not other.is_on_road():
-				continue
-			if not (other.pair_key() == convoy.pair_key() and RoadMeeting.close(convoy, other)) and not Army.passed(convoy, other) and not RoadMeeting.overtook(convoy, other):
+		var road := convoy.pair_key()
+		var moved := not convoy.trail.is_empty()
+		for i in others.size():
+			var other := others[i]
+			if other.state == Army.State.DONE or (roads[i] != road and not moved and other.trail.is_empty()):
+				continue  # 다른 길에 있고 둘 다 길을 바꾸지 않음 → 만날 수 없음
+			if not (roads[i] == road and RoadMeeting.close(convoy, other)) and not Army.passed(convoy, other) and not RoadMeeting.overtook(convoy, other):
 				continue
 			if not world.diplomacy.friendly(other.realm, convoy.realm) and (other.state == Army.State.MARCH or other.state == Army.State.CAMP):
 				if convoy.last_foe == other.id and world.today - convoy.last_foe_day < GameConfig.FIELD_REENGAGE_DAYS:

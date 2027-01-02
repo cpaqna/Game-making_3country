@@ -58,6 +58,7 @@ func _ready() -> void:
 	game = GameLoop.new()
 	add_child(game)
 	game.world_created.connect(_on_world_created)
+	game.quarters_advanced.connect(_on_quarters_advanced)
 	game.days_advanced.connect(_on_days_advanced)
 	game.ticks_advanced.connect(_on_ticks_advanced)
 	_build_ui()
@@ -257,11 +258,15 @@ func _input(event: InputEvent) -> void:
 		stage.back()
 
 
-func _on_days_advanced() -> void:
-	time_bar.set_date_text(world.date_text())  # 날짜는 매번 바로 바꿈 (가벼움)
+## 6시간마다: 날짜와 때, 지도 위의 군대, 새 알림 (가벼운 것만)
+func _on_quarters_advanced() -> void:
+	time_bar.set_date_text(world.time_text())
 	time_bar.set_battle_mode(game.in_battle_time())
-	world_view.queue_redraw()  # 공사 진행 막대·인구 숫자
+	world_view.queue_redraw()
 	stage.report_toast.check(world)  # 백성의 보고 (Phase 4-⑥)
+
+
+func _on_days_advanced() -> void:
 	_check_exam()
 	_needs_refresh = true
 
@@ -373,7 +378,7 @@ func _rebuild_menu() -> void:
 	popup.clear()
 	popup.add_item("새 천하 만들기")
 	popup.add_separator("조작법")
-	for line in ["스페이스바: 멈춤 / 계속", "1 · 2 · 3: 빠르기", "휠: 확대 / 축소", "왼쪽 버튼 끌기: 화면 옮기기",
+	for line in ["스페이스바: 멈춤 / 계속", "1 ~ 5: 빠르기", "휠: 확대 / 축소", "왼쪽 버튼 끌기: 화면 옮기기",
 			"오른쪽 클릭: 이전 화면, 창 닫기",
 			"성 두 번 누르기: 성 안 보기", "Esc: 전국 지도로"]:
 		popup.add_item(line)
@@ -390,7 +395,7 @@ func _on_regenerate_pressed() -> void:
 func _refresh_all() -> void:
 	_needs_refresh = false
 	_since_refresh = 0.0
-	time_bar.set_date_text(world.date_text())
+	time_bar.set_date_text(world.time_text())
 	time_bar.show_realm(world)
 	rail.set_alert("과거", ExamPanel.has_pending(world))
 	rail.set_alert("비축", world.player_realm >= 0 and world.realms[world.player_realm].stock_warned >= 0.0)

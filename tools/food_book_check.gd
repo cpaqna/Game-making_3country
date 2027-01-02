@@ -3,6 +3,8 @@ extends SceneTree
 ## 실행: godot --headless --path . --script res://tools/food_book_check.gd
 
 const DAYS := 190
+## 이번 달에 주인이 바뀐 성 표시
+const LOST := -99
 
 var failures := 0
 
@@ -23,6 +25,9 @@ func _init() -> void:
 	for d in DAYS:
 		var before := world.get_month()
 		game.simulation.step_day()
+		for c in world.cities:
+			if c.realm != owner[c.id]:
+				owner[c.id] = LOST  # 달 안에 빼앗겼다 되찾아도 장부가 지워지므로 이번 달은 견주지 않음
 		if world.get_month() != before:  # 지난달 칸이 막 채워짐 (오늘 적은 것은 이번 달 칸에)
 			for c in world.cities:
 				if c.realm == owner[c.id]:

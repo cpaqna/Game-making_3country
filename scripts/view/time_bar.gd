@@ -5,7 +5,7 @@ extends Control
 ##
 ## 키보드:
 ##   스페이스바 = 일시정지 / 다시 흐르기
-##   1, 2, 3   = 1배속, 2배속, 4배속
+##   1 ~ 5     = 1배속, 2배속, 4배속, 8배속, 16배속 (1배속은 1초에 6시간)
 ##
 ## 건설 모드라 멈췄을 때 [계속]·스페이스바를 누르면 건설 모드를 끝내 달라고 알림 (build_mode_exit_requested)
 ## 버튼은 키보드 초점(focus)을 받지 않게 해 두었습니다.
@@ -47,7 +47,7 @@ func setup(p_time: TimeManager) -> void:
 	food_label = TipLabel.new()
 	_style(food_label, Vector2(TEXT_X, 79), 16, UiTheme.body(), UiTheme.TEXT)
 	food_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	status_label = _text(Vector2(278, 121), 15, UiTheme.body(), UiTheme.GOLD)
+	status_label = _text(Vector2(104, 156), 15, UiTheme.body(), UiTheme.GOLD)
 	status_label.add_theme_constant_override("outline_size", 5)
 	status_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 
@@ -64,8 +64,9 @@ func setup(p_time: TimeManager) -> void:
 		var s: int = GameConfig.SPEED_LEVELS[i]
 		var b := _make_button("%d배" % s, _on_speed_pressed.bind(s))
 		b.toggle_mode = true
-		b.position = Vector2(100 + i * 57, 118)
-		b.size = Vector2(54, 30)
+		b.position = Vector2(98 + i * 52, 118)
+		b.size = Vector2(49, 30)
+		b.tooltip_text = "1초에 %s" % ("%d일" % (s / GameConfig.QUARTERS_PER_DAY) if s >= GameConfig.QUARTERS_PER_DAY else "%d시간" % (s * 24 / GameConfig.QUARTERS_PER_DAY))
 		b.add_theme_font_size_override("font_size", 17)
 		speed_buttons.append(b)
 
@@ -145,7 +146,7 @@ func _draw() -> void:
 	draw_string(font, c + Vector2(-w / 2.0, 20), _mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 62, BronzeBox.on_color(_face))
 
 
-## 날짜 글자만 바꿉니다. (하루 지날 때마다 호출)
+## 날짜 글자만 바꿉니다. (6시간마다 호출)
 func set_date_text(text: String) -> void:
 	date_label.text = text
 
@@ -200,15 +201,11 @@ func _on_speed_pressed(s: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
-	match event.keycode:
-		KEY_SPACE:
-			toggle_pause()
-		KEY_1:
-			time.set_speed(GameConfig.SPEED_LEVELS[0])
-		KEY_2:
-			time.set_speed(GameConfig.SPEED_LEVELS[1])
-		KEY_3:
-			time.set_speed(GameConfig.SPEED_LEVELS[2])
-		_:
-			return
+	var nth: int = event.keycode - KEY_1
+	if event.keycode == KEY_SPACE:
+		toggle_pause()
+	elif nth >= 0 and nth < GameConfig.SPEED_LEVELS.size():
+		time.set_speed(GameConfig.SPEED_LEVELS[nth])
+	else:
+		return
 	get_viewport().set_input_as_handled()
