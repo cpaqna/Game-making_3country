@@ -67,6 +67,7 @@ func on_day(world: World) -> void:
 	Convoys.find_meetings(world)
 	ConvoyRaids.daily(world)  # 적 성 병사가 길목에서 수송대를 덮침 (2027-01-01)
 	Convoys.order_convoys(world)
+	SupplyRequest.watch(world)  # 내 군대의 군량이 바닥나 가면 알림 (2027-01-02)
 	Scouts.daily(world)  # 척후 (Phase 4-⑥)
 	FarmerWatch.daily(world)  # 백성의 보고
 	war.armies = war.armies.filter(func(a: Army) -> bool: return a.state != Army.State.DONE)

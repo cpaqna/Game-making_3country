@@ -9,16 +9,14 @@ static func draw_army(v: WorldView, world: World, army: Army) -> void:
 	var p := v.to_screen(army.world_pos(world))
 	var color := Realms.realm_color(world, army.realm)
 	if army.is_convoy() and army.boats > 0:
+		_draw_way(v, world, army)
 		_draw_boat(v, p, color)
-		v.draw_label(p + Vector2(11, -2), "배 %d" % army.boats, 11, Color(0.8, 0.95, 1.0))
+		v.draw_label(p + Vector2(11, -2), SupplyReport.label(world, army), 12, Color(0.8, 0.95, 1.0))
 		return
 	if army.is_convoy():
-		var box := Rect2(p + Vector2(-7, -9), Vector2(14, 8))
-		v.draw_rect(box, Color(0.55, 0.38, 0.2))
-		v.draw_rect(box, color, false, 2.0)
-		v.draw_circle(p + Vector2(-4, 1), 2.5, Color(0.2, 0.15, 0.1))
-		v.draw_circle(p + Vector2(4, 1), 2.5, Color(0.2, 0.15, 0.1))
-		v.draw_label(p + Vector2(9, -2), "보급 %d%s" % [army.carts, " · 호위 %d" % army.alive_count() if army.alive_count() > 0 else ""], 11, Color(1, 0.9, 0.7))
+		_draw_way(v, world, army)
+		_draw_cart(v, p, color, army.cargo > 0.0)
+		v.draw_label(p + Vector2(15, -2), SupplyReport.label(world, army), 12, Color(1, 0.9, 0.7))
 		return
 	var dir := (world.cities[army.to_city()].world_pos - world.cities[army.from_city()].world_pos).normalized()
 	if army.sails():  # 배를 탄 군대: 깃발 아래에 배, 강줄기 방향으로 화살표
@@ -28,6 +26,8 @@ static func draw_army(v: WorldView, world: World, army: Army) -> void:
 	if dir != Vector2.ZERO:
 		v.draw_line(p, p + dir * 22.0, Color.WHITE, 2.0, true)
 		v.draw_circle(p + dir * 22.0, 3.0, Color.WHITE)
+	if army.carts > 0:  # 군대가 끌고 가는 치중대: 깃발 뒤에 수레
+		_draw_cart(v, p + Vector2(-16, 2), color, true)
 	v.draw_line(p, p + Vector2(0, -24), Color(0.2, 0.15, 0.1), 2.0)
 	var flag := Rect2(p + Vector2(0, -24), Vector2(18, 12))
 	v.draw_rect(flag, color)
@@ -36,7 +36,7 @@ static func draw_army(v: WorldView, world: World, army: Army) -> void:
 	if army.state == Army.State.MUSTER:
 		text = _draw_muster(v, world, army, color)
 	if army.carts > 0:
-		text += "+수레"
+		text += "+수레 %d" % army.carts
 	if army.boats > 0 and army.aboard:
 		text += "+배 %d" % army.boats
 	if army.hauled_carts > 0:
@@ -50,6 +50,35 @@ static func draw_army(v: WorldView, world: World, army: Army) -> void:
 	elif army.state == Army.State.BLOCKADE:
 		text += " (포위)"
 	v.draw_label(p + Vector2(21, -14), text, 13, Color.WHITE)
+
+
+## 소 수레: 짐칸(짐이 있으면 곡식 자루)과 바퀴. 세력 색 테두리
+static func _draw_cart(v: WorldView, p: Vector2, color: Color, loaded: bool) -> void:
+	if loaded:
+		for x in [-5, 0, 5]:
+			v.draw_circle(p + Vector2(x, -11), 3.6, Color(0.93, 0.82, 0.55))
+	var box := Rect2(p + Vector2(-9, -10), Vector2(18, 8))
+	v.draw_rect(box, Color(0.55, 0.38, 0.2))
+	v.draw_rect(box, color, false, 2.0)
+	for x in [-5, 5]:
+		v.draw_circle(p + Vector2(x, 0), 3.6, Color(0.15, 0.1, 0.07))
+		v.draw_circle(p + Vector2(x, 0), 1.4, Color(0.75, 0.6, 0.4))
+
+
+## 내 수송대가 갈 남은 길: 점선
+static func _draw_way(v: WorldView, world: World, convoy: Army) -> void:
+	if convoy.realm != world.player_realm or convoy.cargo <= 0.0:
+		return
+	var a := v.to_screen(convoy.world_pos(world))
+	for i in range(convoy.leg + 1, convoy.path.size()):
+		var b := v.to_screen(world.cities[convoy.path[i]].world_pos)
+		if convoy.boats > 0 and i > convoy.leg + 1 and Waterways.has(world, convoy.path[i - 1], convoy.path[i]):
+			var pts := Waterways.line(world, convoy.path[i - 1], convoy.path[i])
+			for k in pts.size() - 1:
+				v.draw_dashed_line(v.to_screen(pts[k]), v.to_screen(pts[k + 1]), Color(1, 0.9, 0.6, 0.8), 2.0, 6.0)
+		else:
+			v.draw_dashed_line(a, b, Color(1, 0.9, 0.6, 0.8), 2.0, 6.0)
+		a = b
 
 
 ## 짐 실은 배: 나무 배 몸통 + 세력 색 돛

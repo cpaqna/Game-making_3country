@@ -15,6 +15,8 @@ const _S := preload("res://scripts/view/report_style.gd")
 signal fly_requested(world_pos: Vector2)
 ## 지도에서 척후 보낼 자리를 골라 달라는 요청 (Dashboard 가 WorldView 를 자리 고르기 모드로 바꿈)
 signal scout_pick_requested
+## 이 군대에 추가 수레대를 보내는 창을 열어 달라는 요청 (SupplyWindow, 2027-01-02)
+signal supply_requested(army: Army)
 
 var game: GameLoop
 var sheet: InfoSheet
@@ -294,6 +296,8 @@ func _armies() -> Array:
 			var to := world.war.find_army(a.supply_for)
 			if to != null and a.mission == Army.Mission.SUPPLY:
 				goal = "%s: %s" % [Army.MISSION_NAMES[a.mission], to.label]
+				if own:
+					goal += " · " + SupplyReport.when("도착", SupplyRequest.eta(world, a, to))
 			value = "식량 %s" % _S.comma(int(a.cargo))
 			lines = [goal, "%s · 수송인 %d명%s" % [("배 %d척" % a.boats) if a.boats > 0 else ("수레 %d대" % a.carts), a.crew.size(),
 				" · 호위 %d명" % a.alive_count() if a.alive_count() > 0 else ""]]
@@ -310,8 +314,13 @@ func _armies() -> Array:
 				[state, _S.low(a.food_days(), 3, 7) if own else ""]]
 			if not gear.is_empty():
 				lines.append(" · ".join(gear))
+		if own and SupplyRequest.can_receive(a):
+			var coming := SupplyReport.coming_text(world, a)
+			if coming != "":
+				lines.append(coming)
+			opt["actions"] = [{"t": "추가 수레대", "link": "v%d" % a.id, "tip": "가까운 성에서 군량을 더 보냅니다"}]
 		if own and a == selected_army and a.mission == Army.Mission.ATTACK and a.is_on_road() and a.state != Army.State.BATTLE:
-			opt["actions"] = [{"t": "영채 세우기", "link": "u",
+			opt["actions"] = opt.get("actions", []) + [{"t": "영채 세우기", "link": "u",
 				"tip": "그 자리에 군량 기지를 세웁니다. 백인단 일부가 수비대로 남고, 치중대는 고향으로 돌아갑니다"}]
 		(mine if own else others).append(_S.card(Realms.realm_color(world, a.realm), a.label, value, lines, opt.merged({"mark": Realms.realm_mark(world, a.realm)})))
 		if own and a == selected_army:
@@ -367,6 +376,8 @@ func _on_meta(key: String) -> void:
 		if ob != null and world.cities[ob.city].realm == world.player_realm:
 			_say("출격! 성문을 열고 나가 싸웁니다." if BlockadeBattles.sally(world, ob) != null else "지금은 출격할 수 없습니다.")
 			refresh()
+	elif key.begins_with("v"):
+		supply_requested.emit(world.war.find_army(int(key.substr(1))))
 	elif key == "u":
 		_on_build_depot()
 	elif key.begins_with("c"):

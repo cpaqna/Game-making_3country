@@ -107,6 +107,23 @@ func _check_back() -> void:
 			await _press(view, view.size / 2.0, MOUSE_BUTTON_WHEEL_UP, false)
 	await _right()
 	_expect("휠로 들어간 성에서 오른쪽 클릭: 그 둘레 지도로", not iso.visible and view.to_screen(world.cities[3].world_pos).distance_to(view.size / 2.0) < 2.0, "")
+	# 출정 목표를 지도에서 고르는 중: 끌면 지도만 움직이고, 오른쪽 클릭은 그만두고 출정 창으로
+	var home: int = Realms.cities_of(world, world.player_realm)[0]
+	board.select_city(home)
+	stage.enter_city(home)
+	board._on_expedition_pressed()
+	await _frames(2)
+	board._on_target_map()
+	await _frames(2)
+	cam = view.camera()
+	await _drag(view, view.size / 2.0, Vector2(90, 40), MOUSE_BUTTON_LEFT)
+	_expect("목표 고르는 중 끌기: 지도만 움직임", stage.target_overlay.visible and view.camera() != cam, "")
+	await _right()
+	_expect("오른쪽 클릭: 고르기를 그만두고 출정 창으로", not stage.target_overlay.visible and board.expedition_window.visible, "")
+	await _right()
+	_expect("한 번 더: 출정 창이 닫힘", not board.expedition_window.visible and not iso.visible, "")
+	await _right()
+	_expect("또 한 번: 고르기 전에 보던 성으로", iso.visible and iso._city_id == home, "")
 	# 창: 설명 → 창 → 화면 순서로
 	stage.enter_city(1)
 	board.governor_window.open_window()

@@ -1,0 +1,64 @@
+extends RefCounted
+## 이 파일이 하는 일: view_check 가운데 "출정 목표 고르기" 부분. view_check 가 출정 창을 연 채로 부릅니다. (혼자 돌리지 않음)
+
+
+## 출정 목표 (사용자 요청 2027-01-02): 지도에서 고르기·취소, 빼앗은 성은 목록에서 빠지고 떠나는 성에 들어감
+static func run(c, p: ExpeditionPanel) -> void:
+	var board = c.board
+	var stage: MapStage = c.stage
+	var view: WorldView = c.view
+	var world: World = c.world
+	var window: PausingWindow = board.expedition_window
+	var from := p.rally_pick.get_selected_id()
+	var old := p.target_pick.city()
+	var goal := p.target_pick._list.get_item_id(2)
+	p.target_pick.map_requested.emit()
+	await c._frames(3)
+	c._expect("[지도에서 고르기]: 창이 물러나고 시간은 멈춘 채", not window.visible and stage.target_overlay.visible and board.game.time.is_paused(), "")
+	await _move(c, view, view.to_screen(world.cities[goal].world_pos))
+	c._expect("마우스를 올린 성까지의 길과 설명", stage.target_overlay._path.size() >= 2 and stage.target_overlay._text.text.contains(world.cities[goal].name), stage.target_overlay._text.text)
+	await c._snap("8-target-map")
+	board._on_expedition_pressed()
+	c._expect("취소하면 전에 고른 목표 그대로", window.visible and p.target_pick.city() == old and not stage.target_overlay.visible, "")
+	p.target_pick.map_requested.emit()
+	await c._frames(2)
+	await c._click(view, view.to_screen(world.cities[goal].world_pos), false)
+	c._expect("지도에서 누른 성이 목표가 됨", window.visible and p.target_pick.city() == goal, TargetPick.title(world, goal))
+	# 대상 성의 사정: 정보망 안이면 실제 값, 밖이면 어림
+	var far := -1
+	for city in world.cities:
+		if not Intel.knows_city(world, world.player_realm, city.id) and Realms.route_days(world, from, city.id) > 0.0:
+			far = city.id
+			break
+	var near := world.cities[p.target_pick.listed()[0]]
+	var was := near.realm
+	near.realm = world.player_realm
+	var known := str(TargetReport.blocks(world, near.id, [from]))
+	near.realm = was
+	c._expect("아는 성은 병사·군량·훈련도·성벽이 보임", known.contains("일분") and known.contains("훈련도") and not known.contains("모름"), "")
+	var hidden := str(TargetReport.blocks(world, far, [from]))
+	c._expect("모르는 성은 군량·훈련도를 감춤", hidden.contains("모름") and not hidden.contains("일분"), TargetReport.line(world, far))
+	await c._snap("8-target-info")
+	# 그 성을 빼앗은 것처럼 주인을 바꾸고 창을 다시 엶
+	window.close_window()
+	var owner := world.cities[goal].realm
+	world.cities[goal].realm = world.player_realm
+	world.groups.clear()
+	board.selected_city = from
+	board._on_expedition_pressed()
+	c._expect("빼앗은 성은 목표 목록에서 빠짐", p.target_pick._list.get_item_index(goal) < 0 and p.target_pick.city() != goal, TargetPick.title(world, p.target_pick.city()))
+	c._expect("빼앗은 성이 떠나는 군에 들어감", p.attacker_pick.get_item_index(Commandery.base(world, goal)) >= 0, "")
+	window.close_window()
+	world.cities[goal].realm = owner
+	world.groups.clear()
+	board.selected_city = from
+	board._on_expedition_pressed()
+
+
+## 마우스를 그 자리로 옮김 (누르지 않음)
+static func _move(c, on: Control, pos: Vector2) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = on.get_global_transform_with_canvas() * pos
+	ev.global_position = ev.position
+	c.root.push_input(ev)
+	await c._frames(3)

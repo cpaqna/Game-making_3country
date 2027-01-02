@@ -86,13 +86,16 @@ static func cost_at(world: World, from_city: int, count: int, cavalry: int = 0, 
 ## force_ports: 막는 남의 나루를 하나씩 싸워 차지하며 감 (사용자 요청 2026-12-26). 아니면 막힌 곳 앞에서 내려 걸어감
 ## general: 장군으로 삼을 병사 (-1 이면 계급·통솔 순으로 저절로, BattleCommand)
 ## levy: 병사를 징발할 성들 (플레이어의 [집결] 창, 사용자 요청 2027-01-02). 비우면 묶음의 현 모두(AI). 말·짐꾼·비용·군량도 이 성들이 냄
+## food_days: 가져갈 군량 일수 (Provisions, 사용자 결정 2027-01-02). 0 이면 닿을 때까지 먹을 만큼 알아서(AI). 정하면 치중대 여부도 이것으로 정해짐
 ## assault: true 면 적 성에 닿자마자 강습(공성전), false 면 먼저 성을 둘러싸 포위 (2026-12-19 포위전, Blockades)
 static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1,
 		cavalry: int = 0, archers: int = 0, assault: bool = false, by_boat: bool = false, force_ports: bool = false,
-		general: int = -1, levy: PackedInt32Array = []) -> Army:
+		general: int = -1, levy: PackedInt32Array = [], food_days: int = 0) -> Army:
 	if problem(world, from_city, count, target, cavalry, archers, levy) != "":
 		return null
-	if by_boat and RiverMarch.problem(world, from_city, target, count, cavalry, with_train, force_ports) != "":
+	if food_days > 0:
+		with_train = Provisions.needs_train(count, cavalry, food_days)
+	if by_boat and RiverMarch.problem(world, from_city, target, count, cavalry, with_train, force_ports, food_days) != "":
 		return null
 	var river := RiverMarch.plan(world, from_city, target, with_train, force_ports) if by_boat else {}
 	var city := world.cities[from_city]
@@ -144,7 +147,7 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	# 출정 비용 (채비 값, 군주 비축 식량): 성마다 제 병사 몫
 	var fee := n_units * GameConfig.DISPATCH_FOOD_PER_SOLDIER + n_cav * GameConfig.CAVALRY_FOOD_EXTRA + n_arc * GameConfig.ARCHER_FOOD_EXTRA
 	_pay(world, members, came, n, fee)
-	var need := RiverMarch.needs(river, n, n_cav, with_train) if by_boat else {}
+	var need := RiverMarch.needs(river, n, n_cav, with_train, food_days) if by_boat else {}
 	if by_boat:
 		if need.carts > 0:
 			_attach_trains(world, army, members, came, n, need.carts)
@@ -152,16 +155,14 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 		if not river.blocks.is_empty():
 			army.push_on = target
 	elif with_train:
-		_attach_trains(world, army, members, came, n, Supply.carts_needed(n, Supply.train_days_for(army.path, world)))
+		_attach_trains(world, army, members, came, n, Provisions.carts_for(n, n_cav, food_days) if food_days > 0 \
+				else Supply.carts_needed(n, Supply.train_days_for(army.path, world)))
 	# 군량을 실을 자리 (수레 몇 대 몫인지): 치중대 수레 + 군량 배
 	var loads := army.carts + (roundi(need.food_boats * GameConfig.BOAT_CAPACITY / GameConfig.CART_CAPACITY) if by_boat else 0)
 	army.raid_policy = raid_policy if raid_policy >= 0 else (Army.RaidPolicy.HAUL if army.carts > 0 else Army.RaidPolicy.SKIM)
-	# 군량: 성마다 제 병사 휴대분과 제 수레만큼 (Supply.starting_food). 수레 몫은 병사 수에 비례해 어림
+	Provisions.load_food(world, army, members, came, loads, food_days)
 	for c in members:
 		var src := world.cities[c]
-		var food := Supply.starting_food(came[c], roundi(float(loads) * came[c] / n), src.food)
-		src.move_food(-food, FoodBook.Why.ARMY)
-		army.food += food
 		# 도시 인구 조사 숫자에서 바로 빼 둠 (다음 달 인구 조사 때 다시 정확히 셈)
 		src.census.population -= came[c]
 		src.census.adults -= came[c]

@@ -134,12 +134,23 @@ static func _blocked(world: World, c: int, realm: int) -> bool:
 
 
 ## 병사 count 명(그중 기병 cavalry)이 이 길로 갈 때 필요한 것: {"boats": 배 모두, "food_boats": 그중 군량 실을 배, "carts": 싣고 갈 수레, "food": 군량 어림}
-static func needs(route: Dictionary, count: int, cavalry: int, with_train: bool) -> Dictionary:
+## days > 0 이면 그만큼 먹을 군량을 실음 (Provisions), 아니면 닿을 때까지 먹을 만큼
+static func needs(route: Dictionary, count: int, cavalry: int, with_train: bool, days: int = 0) -> Dictionary:
 	var f := GameConfig.FOOD_PER_PERSON_PER_DAY
 	var daily := count * GameConfig.MARCH_FOOD_MULTIPLIER * f + cavalry * GameConfig.HORSE_FOOD_PER_DAY
 	var men := boats_for(count, cavalry)
 	var out := {"boats": men, "food_boats": 0, "carts": 0, "food": daily * GameConfig.SOLDIER_CARRY_DAYS}
 	if not with_train:
+		return out
+	if days > 0:
+		if route.all_boat:
+			out.food_boats = Provisions.food_boats_for(count, cavalry, days, men)
+			out.boats += out.food_boats
+		else:
+			for i in 2:  # 수레를 싣는 배의 사공도 먹으므로 한 번 더 셈
+				out.carts = Provisions.carts_for(count, cavalry, days, out.boats)
+				out.boats = men + ceili(float(out.carts) / GameConfig.CARTS_PER_BOAT)
+		out.food = days * Provisions.daily(count, cavalry, out.carts, out.boats)
 		return out
 	var extra := maxi(GameConfig.TRAIN_DAYS, ceili(route.days + GameConfig.SUPPLY_ARRIVE_SPARE_DAYS - GameConfig.SOLDIER_CARRY_DAYS))
 	if route.all_boat:
@@ -191,11 +202,11 @@ static func arrive_days(world: World, route: Dictionary, boats: int, muster: int
 
 
 ## 배로 갈 수 없는 까닭 (갈 수 있으면 빈 글자)
-static func problem(world: World, base: int, dst: int, count: int, cavalry: int, with_train: bool, force: bool = false) -> String:
+static func problem(world: World, base: int, dst: int, count: int, cavalry: int, with_train: bool, force: bool = false, days: int = 0) -> String:
 	var route := plan(world, base, dst, with_train, force)
 	if route.is_empty():
 		return "배로 갈 수 있는 길이 없습니다 (배가 있는 우리 나루에서 강으로 이어져야 합니다)."
-	var need: int = needs(route, count, cavalry, with_train).boats
+	var need: int = needs(route, count, cavalry, with_train, days).boats
 	if need > route.boats:
 		return "배가 모자랍니다: %d척이 필요한데 쓸 수 있는 배는 %d척입니다. 병사를 줄이거나 배를 더 만들거나 걸어가야 합니다." % [need, route.boats]
 	return ""

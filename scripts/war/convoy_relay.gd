@@ -35,5 +35,5 @@ static func _relay_to(world: World, convoy: Army, node: int, cargo: float) -> vo
 	if best.is_empty():
 		return
 	var load := Convoys.load_of(best.boat, best.leg_days)
-	if load.net >= load.cap * 0.1:
-		Convoys._send(world, convoy.realm, best, depot, cargo * load.net / load.cap, load, convoy.supply_for, depot if depot != null else target, 1.0)
+	if load.net >= load.cap * GameConfig.SUPPLY_MIN_NET and Convoys._send(world, convoy.realm, best, depot, cargo * load.net / load.cap, load, convoy.supply_for, depot if depot != null else target, 1.0) > 0.0:
+		world.war.armies[-1].by_hand = convoy.by_hand

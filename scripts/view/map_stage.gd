@@ -14,6 +14,8 @@ extends Control
 ## 도시를 골랐을 때 / 전투를 골랐을 때
 signal city_picked(city_id: int)
 signal battle_picked(wb: WarBattle)
+## 출정 목표를 지도에서 골랐을 때 (-1 = 취소)
+signal target_picked(city_id: int)
 
 ## 두 지도 위치가 같은 곳인지 보는 거리 (지도 좌표)
 const SAME_PLACE := 0.01
@@ -29,7 +31,9 @@ var report_toast: ReportToast
 ## 평면 지도의 건설 도구와 공사 현황 줄, 마우스 아래 정보
 var palette: BuildPalette
 var build_label: Label
-var hover_label: Label
+var hover_label: MapHover
+## 출정 목표를 지도에서 고르는 동안의 안내 (보이는 동안 = 고르는 중)
+var target_overlay: TargetOverlay
 var selected_city := 0
 ## 평면 지도를 쓰는 중 (성 위에서 확대해도 입체로 넘어가지 않음)
 var flat_mode := false
@@ -51,14 +55,20 @@ func setup(game: GameLoop) -> void:
 	add_child(_flat)
 	world_view = WorldView.new()
 	world_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	world_view.city_clicked.connect(func(c: int) -> void: city_picked.emit(c))
+	world_view.city_clicked.connect(func(c: int) -> void:
+		if target_overlay.visible:
+			_finish_pick(c)
+		else:
+			city_picked.emit(c))
 	world_view.city_entered.connect(_on_city_entered)
 	world_view.battle_entered.connect(_on_battle_entered)
 	world_view.flying_off.connect(_remember)
 	world_view.tile_clicked.connect(_on_tile_clicked)
-	world_view.hover_changed.connect(_on_hover_changed)
-	world_view.field_hovered.connect(_on_field_hovered)
-	world_view.battle_clicked.connect(func(wb: WarBattle) -> void: battle_picked.emit(wb))
+	world_view.battle_clicked.connect(func(wb: WarBattle) -> void:
+		if not target_overlay.visible:
+			battle_picked.emit(wb)
+		elif wb.kind == WarBattle.Kind.SIEGE:  # 공성전이 벌어지는 성을 목표로
+			_finish_pick(wb.city))
 	world_view.zoomed_out.connect(func() -> void:
 		if flat_mode:
 			_past.clear()  # 평면 보기에서 멀리 물러남 = 전국 지도로 나감
@@ -79,11 +89,13 @@ func setup(game: GameLoop) -> void:
 	build_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_flat.add_child(build_label)
 	# 마우스 아래 칸 정보는 지도 왼쪽 아래 구석에 겹쳐 띄움
-	hover_label = Label.new()
-	hover_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hover_label.add_theme_stylebox_override("normal", UiTheme.float_box())
-	hover_label.visible = false
+	hover_label = MapHover.new()
 	world_view.add_child(hover_label)
+	hover_label.setup(world_view)
+	target_overlay = TargetOverlay.new()
+	world_view.add_child(target_overlay)
+	target_overlay.setup(world_view)
+	target_overlay.cancelled.connect(cancel_pick)
 
 	iso_view = IsoCityView.new()
 	add_child(iso_view)
@@ -104,6 +116,7 @@ func setup(game: GameLoop) -> void:
 func show_world(p_world: World) -> void:
 	world = p_world
 	flat_mode = false
+	target_overlay.stop()
 	_leave_all()
 	world_view.show_world(world)
 	world_view.fit_all()
@@ -168,6 +181,32 @@ func pick_point() -> void:
 		_remember()
 	leave_iso()
 	world_view.pick_point_mode = true
+
+
+## 출정 목표 고르기: 전국 지도에서 떠나는 성 둘레를 보여 주고, 다음에 누르는 성을 target_picked 로 알림 (사용자 요청 2027-01-02)
+func pick_target(from: int, near: PackedInt32Array) -> void:
+	_remember()  # 오른쪽 클릭을 더 하면 고르기 전 화면으로
+	flat_mode = false
+	drop_tools()
+	leave_iso()
+	_update_rows()
+	target_overlay.look_around(from, near)
+	target_overlay.start(from)
+
+
+## 목표 고르기를 그만둠. 고르는 중이었으면 true (우클릭·Esc·[취소]·[출정] 단추)
+func cancel_pick() -> bool:
+	if not target_overlay.visible:
+		return false
+	_finish_pick(-1)
+	return true
+
+
+func _finish_pick(city_id: int) -> void:
+	if city_id == target_overlay.from:
+		return  # 떠나는 성은 목표가 될 수 없음
+	target_overlay.stop()
+	target_picked.emit(city_id)
 
 
 ## 입체 화면(성 또는 들판 전투)을 보는 중인지
@@ -244,7 +283,7 @@ func _remember_zoom() -> void:
 
 ## 한 단계 뒤로. 되돌릴 것이 없으면 false
 func back() -> bool:
-	if has_method(&"cancel_pick") and call(&"cancel_pick"):  # 출정할 성을 지도에서 고르는 중이면 그것부터 그만둠 (출정 쪽 작업이 더하는 함수)
+	if cancel_pick():  # 출정할 성을 지도에서 고르는 중이면 그것부터 그만둠
 		return true
 	if world_view.pick_point_mode:  # 척후 자리 고르기를 그만둠
 		world_view.pick_point_mode = false
@@ -276,14 +315,14 @@ func back() -> bool:
 
 ## 성 위에서 확대했거나 성으로 날아가 닿음
 func _on_city_entered(city_id: int) -> void:
-	if not flat_mode and not in_iso():
+	if not flat_mode and not in_iso() and not target_overlay.visible:
 		_remember_zoom()
 		enter_city(city_id)
 
 
 ## 들판 전투 자리에서 확대했거나 그 전투로 날아가 닿음 (날아가는 사이 끝나 사라졌으면 그대로 전국 지도)
 func _on_battle_entered(wb: WarBattle) -> void:
-	if not flat_mode and not in_iso() and world.war.battles.has(wb) and IsoFieldView.can_show(world, wb):
+	if not flat_mode and not in_iso() and not target_overlay.visible and world.war.battles.has(wb) and IsoFieldView.can_show(world, wb):
 		_remember_zoom()
 		enter_battle(wb)
 
@@ -338,44 +377,3 @@ func update_build_label() -> void:
 			"건물 버튼을 고른 뒤 확대한 내 도시 칸을 누르면 착공 (건설 모드 동안 일시정지)")
 	build_label.text = text
 	build_label.tooltip_text = text
-
-
-# ─────────────────────────────────────────────
-# 마우스 아래 정보
-# ─────────────────────────────────────────────
-
-## 들판 위: 지형 칸 정보 한 줄 (사용자 결정 2026-12-13: 전국 1.4km 지형 칸)
-func _on_field_hovered(cell: Vector2i) -> void:
-	var wb := world_view.field_battle_at(world_view.hover_world)
-	if wb != null:
-		_set_hover(IsoFieldLayer.tile_text(world, wb, world_view.field_battle_tile(world_view.hover_world)))
-		return
-	var p := Vector2(cell) + Vector2(0.5, 0.5)
-	if cell.x < 0 or cell.y < 0 or cell.x >= WorldTerrain.WIDTH or cell.y >= WorldTerrain.HEIGHT:
-		_set_hover("")
-		return
-	var k := WorldTerrain.at(p)
-	_set_hover("들판 (%d, %d) · 지형 %s · 길 행군 속도 %d%% · 들판 이동 %d%% · 숨기 %s" % [cell.x, cell.y, WorldTerrain.NAMES[k],
-		roundi(GameConfig.TERRAIN_ROAD_SPEED[k] * 100), roundi(GameConfig.TERRAIN_FIELD_SPEED[k] * 100),
-		"좋음" if GameConfig.TERRAIN_HIDE[k] <= 0.6 else ("조금" if GameConfig.TERRAIN_HIDE[k] < 1.0 else "없음")])
-
-
-## 마우스 아래 정보 한 줄
-func _on_hover_changed(city_id: int, x: int, y: int) -> void:
-	if city_id < 0:
-		_set_hover("")
-		return
-	var city := world.cities[city_id]
-	if x < 0:
-		_set_hover("%s (%s)" % [city.name, Realms.realm_name(world, city.realm)])
-		return
-	_set_hover(BuildActions.tile_text(world, city_id, x, y))
-
-
-## 지도 구석의 칸 정보 글자를 바꿈 (빈 글이면 숨김)
-func _set_hover(text: String) -> void:
-	hover_label.text = text
-	hover_label.visible = text != ""
-	# 글 길이가 바뀌면 크기를 다시 맞추고 지도 왼쪽 아래 구석에 붙임
-	hover_label.reset_size()
-	hover_label.position = Vector2(0, world_view.size.y - hover_label.size.y)
