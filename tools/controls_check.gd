@@ -180,15 +180,25 @@ func _check_talent() -> void:
 	w.open_window()
 	await _frames(3)
 	var store := world.store
-	_expect("내 세력 인재가 나오고 군주가 맨 위", w._people.get_child_count() > 3 and w._person == world.realms[world.player_realm].ruler_id, "%s, %s" % [w._count.text, w._name.text])
+	_expect("내 세력 인재가 나오고 군주가 맨 위", w._table.ids.size() > 3 and w._person == world.realms[world.player_realm].ruler_id, "%s, %s" % [w._count.text, w._name.text])
 	await _snap("talent-1")
 	w._kinds[TalentRoll.Kind.CIVIL].pressed.emit()
-	var ids := TalentRoll.pick(world, w._ids, w._kind, "admin")
-	_expect("문관만, 행정 높은 순", ids.all(func(id: int) -> bool: return store.role[id] == PopulationStore.Role.OFFICIAL) and store.admin[ids[0]] >= store.admin[ids[-1]], "%d명" % ids.size())
-	w._kinds[TalentRoll.Kind.MILITARY].button_pressed = true
-	w._kinds[TalentRoll.Kind.MILITARY].pressed.emit()
-	w._sort_pick.select(TalentRoll.SORTS.find("judgment"))
-	w._sort_pick.item_selected.emit(0)
+	for key: String in ["admin", "might", "farming", "loyalty", "age"]:
+		await _press(w._table.head, w._table.head_spot(key), MOUSE_BUTTON_LEFT, true)
+		await _press(w._table.head, w._table.head_spot(key), MOUSE_BUTTON_LEFT, false)
+		_expect("열 이름을 누르면 큰 값부터: %s" % key, _in_order(w, key, 1), "")
+		await _press(w._table.head, w._table.head_spot(key), MOUSE_BUTTON_LEFT, true)
+		await _press(w._table.head, w._table.head_spot(key), MOUSE_BUTTON_LEFT, false)
+		_expect("한 번 더 누르면 작은 값부터: %s" % key, _in_order(w, key, -1), "")
+	w._table.sort_asked.emit("name")
+	var ids := w._table.ids
+	_expect("문관만, 이름은 가나다순", ids.size() > 1 and ids.all(func(id: int) -> bool: return store.role[id] == PopulationStore.Role.OFFICIAL) and store.names[ids[0]] <= store.names[ids[-1]], "%d명" % ids.size())
+	await _press(w._table.rows, Vector2(300, TalentTable.ROW_HEIGHT * 1.5), MOUSE_BUTTON_LEFT, true)
+	await _press(w._table.rows, Vector2(300, TalentTable.ROW_HEIGHT * 1.5), MOUSE_BUTTON_LEFT, false)
+	_expect("줄을 누르면 그 사람을 고름", w._person == ids[1] and w._name.text == store.names[ids[1]], w._name.text)
+	w._kinds[TalentRoll.Kind.ALL].button_pressed = true
+	w._kinds[TalentRoll.Kind.ALL].pressed.emit()
+	w._table.sort_asked.emit("leadership")
 	await _snap("talent-2")
 	w._kinds[0].pressed.emit()
 	w._find.text = store.names[ids[0]]
@@ -205,6 +215,19 @@ func _check_talent() -> void:
 	w._go.pressed.emit()
 	await _wait(GameConfig.FLY_TO_SECONDS + 0.3)
 	_expect("[보기]를 누르면 창이 닫히고 그 성으로", not w.visible and iso.visible and iso._city_id == at, "")
+
+
+## 표의 이 열이 큰 값부터(1) / 작은 값부터(-1) 늘어섰는지 (충성이 없는 군주의 "-" 는 건너뜀)
+func _in_order(w: TalentWindow, key: String, sign_of: int) -> bool:
+	var last := INF
+	for id in w._table.ids:
+		var text := w._cell(id, key)
+		if text == "-":
+			continue
+		if int(text) * sign_of > last:
+			return false
+		last = int(text) * sign_of
+	return w._table.sort_key == key
 
 
 # ── 도구 ────────────────────────────────────
