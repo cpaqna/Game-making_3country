@@ -41,7 +41,7 @@ static func cards(world: World) -> Array:
 			lines.append(["구원군이 오고 있습니다", "good" if theirs else "warn"])
 		var opt := {"link": "c%d" % b.city, "tip": "함락 압력: 높을수록 성이 항복하거나 안에서 문을 열기 쉽습니다"}
 		if b.fighting():
-			lines.append(["포위군이 구원군·출격대와 야전 중입니다", "warn"])
+			lines.append(["포위군이 성 앞에서 야전 중입니다", "warn"])
 		elif b.realm == me:
 			opt["actions"] = [{"t": "강습", "link": "k%d" % b.city}, {"t": "포위 풀기", "link": "l%d" % b.city}]
 		elif theirs:

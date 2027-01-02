@@ -6,6 +6,10 @@ extends RefCounted
 ##   (relief_arrive, WarSystem._arrive 가 부름). 포위군 중 싸우고 있지 않은 가장 큰 군대가 맞섬.
 ##   구원군이 이기면 그 포위군은 물러나고, 구원군은 다음 날 다시 성 앞에 서서 남은 포위군과 또 싸우거나 성에 들어감.
 ##   포위군이 이기면 다시 성을 둘러쌈(포위 날짜는 이어짐), 진 구원군은 물러남.
+## [다투는 세력] 같은 성을 노리고 온 다른 세력(동맹이 아닌) 군대도 먼저 온 포위군과 성 앞에서 야전 (contest, 사용자 요청 2027-01-02:
+##   "조조가 도착하면 유총군을 쳐야 되잖아". 전에는 먼저 온 쪽이 끝낼 때까지 몇십 일이고 기다리기만 했음).
+##   새로 온 쪽이 포위군을 모두 물리치면 제가 성을 둘러싸고, 지거나 비기면 물러남.
+##   AI 는 병사가 포위군의 AI_CONTEST_RATIO 배가 안 되면 덤비지 않고 돌아감. 플레이어 군대는 늘 싸움
 ## [출격] 성안 병사가 성문을 열고 나가 포위군과 야전 (sally). 출격대는 성안 병사의 SALLY_SHARE,
 ##   SALLY_FOOD_DAYS 일분 식량만 들고 나가며, 싸움이 끝나면 이기든 지든 살아남은 사람은 성으로 돌아옴.
 ##   플레이어는 전쟁 탭 [출격], AI 는 ai_sally: 성안 병사가 포위군보다 넉넉하면(AI_SALLY_RATIO),
@@ -29,6 +33,36 @@ static func relief_arrive(world: World, army: Army, city_id: int) -> bool:
 	WarSystem.start_field(world, army, foe)
 	world.war.add_log(world, "구원군 도착! %s %d명이 %s를 둘러싼 %s %d명에게 덤벼듦" % [army.label, army.alive_count(),
 			world.cities[city_id].name, Realms.realm_name(world, foe.realm), foe.alive_count()])
+	return true
+
+
+# ─────────────────────────────────────────────
+# 같은 성을 노리는 다른 세력 (2027-01-02)
+# ─────────────────────────────────────────────
+
+## 적 성에 닿았는데 다른 세력이 먼저 둘러싸고 있으면 그 포위군과 야전. 이번 도착 처리가 끝났으면 true,
+## 다툴 포위가 없으면 false (WarSystem._arrive_hostile 이 항복·강습·포위를 이어서 처리)
+static func contest(world: World, army: Army, city_id: int) -> bool:
+	var b := world.war.blockade_at(city_id)
+	if b == null or world.diplomacy.friendly(b.realm, army.realm):
+		return false
+	Blockades.tidy(world, b)
+	if b.armies.is_empty():
+		Blockades.remove(world, b)  # 방금 싸움에 져 모두 물러난 포위: 이제 이 군대의 차례
+		return false
+	var foe := _free_besieger(b)
+	if foe == null:
+		army.state = Army.State.WAIT  # 포위군이 모두 다른 싸움 중: 끝나면 다시
+		return true
+	var city_name := world.cities[city_id].name
+	if army.realm != world.player_realm and army.alive_count() < b.soldiers() * GameConfig.AI_CONTEST_RATIO:
+		world.war.add_log(world, "%s %d명, %s을(를) 먼저 둘러싼 %s %d명을 보고 돌아섬" % [army.label, army.alive_count(),
+				city_name, Realms.realm_name(world, b.realm), b.soldiers()])
+		WarOutcome.retreat(world, army)
+		return true
+	WarSystem.start_field(world, army, foe)
+	world.war.add_log(world, "%s을(를) 두고 다툼: %s %d명이 먼저 둘러싼 %s %d명을 침" % [city_name, army.label, army.alive_count(),
+			Realms.realm_name(world, foe.realm), foe.alive_count()])
 	return true
 
 
@@ -127,6 +161,9 @@ static func after_field(world: World, army: Army, won: bool) -> bool:
 		var b := world.war.blockade_at(army.target_city)
 		if b != null and b.armies.has(army):
 			army.state = Army.State.BLOCKADE  # 이긴 포위군은 다시 성을 둘러쌈
+			return true
+		if army.at_city() and not world.diplomacy.friendly(world.cities[army.from_city()].realm, army.realm):
+			army.state = Army.State.WAIT  # 포위군을 물리친 쪽: 그 성 앞에 남아 남은 포위군과 또 싸우거나 성을 둘러쌈 (contest)
 			return true
 	return false
 

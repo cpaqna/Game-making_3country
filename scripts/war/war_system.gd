@@ -167,7 +167,7 @@ static func _arrive(world: World, army: Army, city_id: int) -> void:
 		WarOutcome.enter_city(world, army, city_id)
 
 
-## 적(또는 주인 없는) 도시 앞: 이미 공성전이 있으면 기다리고, 지키는 병사가 없으면 바로 점령,
+## 적(또는 주인 없는) 도시 앞: 이미 공성전이 있으면 기다리고, 다른 세력이 둘러싸고 있으면 그 포위군과 야전, 지키는 병사가 없으면 바로 점령,
 ## 있으면 성을 둘러싸 포위 (2026-12-19 포위전, Blockades). "도착하면 바로 강습"을 고른 군대만 곧바로 공성전
 static func _arrive_hostile(world: World, army: Army, city_id: int) -> void:
 	var war := world.war
@@ -181,19 +181,17 @@ static func _arrive_hostile(world: World, army: Army, city_id: int) -> void:
 	army.target_city = city_id
 	Muster.on_threat(world, city_id)  # 여기서 모이던 적 병사는 성을 지킴 (2026-12-23)
 	world.diplomacy.mark_war(army.realm, city.realm, world.today)  # 최근에 싸운 세력 (AiStrategy 주적)
+	if BlockadeBattles.contest(world, army, city_id):
+		return  # 다른 세력이 먼저 둘러싸고 있음 → 성보다 그 포위군과 먼저 싸움 (2027-01-02)
 	# 지키는 사람이 없는 성(병사도 민병도 없음)은 바로 점령. 민병만 있는 성은 압도적이거나 백성이 굶으면 항복 (Militia, 2026-12-23)
 	var surrender := Militia.surrenders(city, army.alive_count())
 	if Militia.defenders(city) <= 0 or surrender:
 		var b := war.blockade_at(city_id)
-		if b != null:
-			world.groups.clear()
-			war.blockades.erase(b)  # 남의 포위가 있던 빈 성: 먼저 들어간 쪽이 차지
 		if surrender:
 			war.add_log(world, "%s 백성이 싸우지 않고 항복 (민병 %d명)" % [city.name, Militia.count(city)])
 		WarOutcome.capture(world, army, city_id)
-		return
-	if war.blockade_at(city_id) != null and not Blockades.joinable(world, army, city_id):
-		army.state = Army.State.WAIT  # 다른 세력이 이미 둘러싸고 있음 → 그쪽이 끝나기를 기다림
+		if b != null:
+			Blockades.end_all(world, b)  # 먼저 둘러싸고 있던 우리 편(같은 세력·동맹)은 성에 들어가거나 돌아감
 		return
 	if army.assault_on_arrival and war.blockade_at(city_id) == null:
 		start_siege(world, army, city_id)

@@ -710,6 +710,8 @@ const AI_SALLY_DESPERATE_RATIO := 0.6
 const AI_SALLY_COOLDOWN_DAYS := 30
 ## AI 구원군: (구원군 + 성안 병사 × GARRISON_SHARE) ≥ 포위군 × 이 값이어야 보냄 (모자라면 보내지 않음)
 const AI_RELIEF_RATIO := 1.2
+## 노리던 성을 다른 세력이 먼저 둘러싸고 있을 때, AI 는 병사가 그 포위군의 이 배수 이상이면 싸우고 모자라면 돌아감 (2027-01-02)
+const AI_CONTEST_RATIO := 0.7
 const AI_RELIEF_GARRISON_SHARE := 0.5
 ## AI 구원군을 보낼 도시 수 최대 (가까운 도시부터)
 const AI_RELIEF_MAX_CITIES := 3
