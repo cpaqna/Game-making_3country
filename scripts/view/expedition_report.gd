@@ -81,14 +81,3 @@ static func guard_rows(world: World, members: PackedInt32Array, count: int) -> A
 	if over > 0:
 		return [S.alert("국경 수비대 %s명 중 %s명까지 데려갑니다" % [S.comma(kept), S.comma(mini(over, kept))])]
 	return [S.row("국경에 남는 수비대", "%s명" % S.comma(kept), "", {"tip": "적과 맞닿은 현과 그 뒷줄 현, 요충지 나루에 남아 지킵니다.\n병사를 더 많이 고르면 이들도 데려갑니다"})]
-
-
-## 장군 후보를 채움 (고르던 사람이 아직 있으면 그대로). 항목 번호 = 사람 ID + 1, 0 = 알아서
-static func fill_generals(world: World, general_pick: OptionButton, city_id: int) -> void:
-	var store := world.store
-	var before := general_pick.get_selected_id()
-	general_pick.clear()
-	general_pick.add_item("알아서 (계급 높은 순)" if not BattleCommand.candidates(world, city_id, 1).is_empty() else "천인장 이상이 없음", 0)
-	for id in BattleCommand.candidates(world, city_id, GameConfig.GENERAL_LIST_COUNT):
-		general_pick.add_item("%s · 통솔 %d · %s" % [store.names[id], int(store.leadership[id]), PopulationStore.RANK_NAMES[store.rank[id]]], id + 1)
-	general_pick.select(maxi(general_pick.get_item_index(before), 0))

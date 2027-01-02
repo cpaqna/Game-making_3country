@@ -38,6 +38,7 @@ func _run() -> void:
 	await _check_build()
 	await _check_siege()
 	await _check_stock()
+	await preload("res://tools/view_transport_check.gd").run(self)
 	await _check_field()
 	await _check_supply()
 	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
@@ -181,12 +182,20 @@ func _check_supply() -> void:
 	board._on_player_realm_changed()
 	board._on_expedition_pressed()
 	var p: ExpeditionPanel = board.expedition_panel
+	# 10명 단위 (사용자 요청 2027-01-02): 병사 90·기병(말이 있는 만큼) 20·궁병 30
+	p.count_box.value = 90
+	p.cavalry_box.value = 20
+	p.archer_box.value = 30
+	_expect("병사·기병·궁병을 10명 단위로 고름", [p.count_box.value, p.cavalry_box.value, p.archer_box.value] == [90.0, minf(20, p.cavalry_box.max_value), 30.0] and p.cavalry_box.value > 0 and p.count_box.step == 10,
+			"%s명 · 기병 %s · 궁병 %s" % [p.count_box.value, p.cavalry_box.value, p.archer_box.value])
 	p.provision._days.value = 6
 	_expect("군량을 고치면 [알맞게]가 꺼짐", not p.provision.is_auto() and p.provision.days() <= 6, "%d일분" % p.provision.days())
 	await _snap("8-expedition")
 	await preload("res://tools/view_target_check.gd").run(self, p)
+	await preload("res://tools/view_officer_check.gd").run(self, p)
 	p._on_go()
 	var army: Army = world.war.armies[-1]
+	preload("res://tools/view_officer_check.gd").after(self, p, army)
 	_expect("정한 만큼 싣고 떠남", not army.is_convoy() and absf(army.food_days() - p.provision.days()) < 0.6, "%.1f일분" % army.food_days())
 	army.food = army.daily_food() * 3
 	board.side_panel.war_panel.supply_requested.emit(army)

@@ -864,6 +864,9 @@ const SUPPLY_PICK_NEAR := 8
 const SUPPLY_PICK_RICH := 8
 ## 출정 창 목표 목록에 넣는 가까운 적 성 수 (더 먼 곳은 지도에서 고름, 2027-01-02)
 const TARGET_LIST_COUNT := 12
+## 물자 수송 (Transport, 2027-01-02): 말을 몰고 가는 사람 하나가 돌보는 말 수 (어림) / 수송 창에 늘어놓는 성 수 (나머지는 지도에서 고름)
+const HORSES_PER_HERDER := 10
+const TRANSPORT_LIST_COUNT := 16
 ## 지도에서 목표를 고르기 시작할 때 가장 크게 확대하는 정도
 const TARGET_PICK_ZOOM := 6.0
 
@@ -1456,8 +1459,8 @@ const SQUAD_LEADER_SURPLUS := 1.3
 ## 천인장 / 장군이 쓰러지거나 무너져 달아나면 거느린 백인단이 모두 잃는 사기 (제 백인단은 MORALE_LOSS_COMMANDER 도)
 const MORALE_LOSS_CHILIARCH := 3.0
 const MORALE_LOSS_GENERAL := 5.0
-## 출정 창에서 장군으로 고를 수 있는 후보 수
-const GENERAL_LIST_COUNT := 12
+## 지휘관 창(OfficerWindow)에서 한 자리에 보여 주는 후보 수
+const OFFICER_LIST_COUNT := 40
 ## 용사: 무력이 이 이상인 병사. 자기 십(10명)의 사기만 받침 (아래 십 구역 HERO_SQUAD_*)
 const HERO_MIGHT := 80.0
 ## 부대 지능: 통솔 100 일 때 이만큼(칸) 더 멀어도 노릴 만한 상대 (다른 아군과 싸우는 적의 옆구리 / 궁병 / 무너져 가는 적)
@@ -1655,6 +1658,8 @@ const CAVALRY_WANT_PINNED := 4.0
 
 ## 성에서 이 거리(지도 칸, 18 = 약 25km, 병사가 하루에 걷는 거리) 안을 지나는 적 수송대를 덮침. 숲·산이면 줄어듦
 const RAID_REACH := 18.0
+## 수송대 편 성을 거쳐 가도 곧장 가는 것보다 이 배를 넘지 않으면 그 성이 길목을 막은 것 (18칸 떨어진 수송대면 사이 좌우 약 7칸, ConvoyRaids.screened)
+const RAID_SCREEN_DETOUR := 1.25
 ## 닿는 거리 안에 있는 동안 하루에 덮칠 확률 / 강 위의 배는 이 배로 줄어듦
 const RAID_CHANCE := 0.3
 const RAID_BOAT_MULT := 0.3

@@ -111,6 +111,8 @@ var place := Vector2.ZERO
 var regiment: BattleCommand.Group = null
 var corps: BattleCommand.Group = null
 var chief := false
+## 출정할 때 천인장으로 고른 사람이 이끄는 백인단 (OfficerPlan)
+var regent := false
 ## 십: 십인장이 members 의 몇 번째인지 (-1 = 비어 있음). 백인단: 백부장 자격 없는 사람이 전투 중에 이어받았는지
 var sergeant := -1
 var acting := false

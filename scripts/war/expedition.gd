@@ -9,9 +9,9 @@ extends RefCounted
 ## 5. 군량을 고향 도시 식량에서 덜어 감 (병사 휴대분 + 수레 적재량, 최대 고향 식량의 절반)
 ## 6. 출정 비용: 병사 1명당 군주 비축 식량 DISPATCH_FOOD_PER_SOLDIER (기병은 CAVALRY_FOOD_EXTRA 더). 채비 값
 ##    (사용자 결정 2026-12-12: 병장기 없음, 2026-12-22: 금을 없애고 식량으로 냄)
-## 7. 기병(cavalry 명): 도시의 말을 태워 앞쪽 백인단부터 기병으로 (백인단 하나를 다 태울 말이 있을 때만)
-## 8. 궁병(archers 명): 뒤쪽 백인단부터 궁병으로 (백인단 단위, 화살값 ARCHER_FOOD_EXTRA). 나머지는 창병
-##    (사용자 결정 2026-12-13: 창병·궁병·기병)
+## 7. 기병(cavalry 명): 도시의 말을 태워 앞쪽 부대들을 기병으로
+## 8. 궁병(archers 명): 뒤쪽 부대들을 궁병으로 (화살값 ARCHER_FOOD_EXTRA). 나머지는 창병
+##    (사용자 결정 2026-12-13: 창병·궁병·기병. 사용자 요청 2027-01-02: 백 명이 아니라 10명 단위로 → 병종마다 부대를 따로 꾸림, ArmyBuilder)
 ## 9. 군을 현으로 나눈 곳(2026-12-23 사용자 결정): 병사가 현마다 흩어져 있으니 묶음의 현들에서 끌어모음.
 ##    현마다 제 병사 몫의 비용·군량·짐꾼·말을 내고, 집결지에 다 모인 뒤 떠남 (Muster, Commandery)
 
@@ -80,17 +80,18 @@ static func cost_at(world: World, from_city: int, count: int, cavalry: int = 0, 
 ## 군대를 만들어 떠나보냅니다. 실패하면 null
 ## with_train: 치중대(소 수레) 동행 여부. 동행하면 군량이 넉넉하지만 수레 속도로 느려짐
 ## raid_policy: 적 수송대를 만났을 때의 방식. -1 이면 치중대가 있으면 수레째, 없으면(빠른 기습) 일부만 챙김
-## cavalry: 말을 태울 병사 수 (도시의 말 수까지. 백인단 단위로 태움)
-## archers: 궁병 수 (백인단 단위. 기병이 아닌 뒤쪽 부대부터)
+## cavalry: 말을 태울 병사 수 (묶음의 말 수까지)
+## archers: 궁병 수 (뒤쪽 부대들)
 ## by_boat: 강을 따라 배로 감 (RiverMarch, 2026-12-25). 배가 모자라면 실패
 ## force_ports: 막는 남의 나루를 하나씩 싸워 차지하며 감 (사용자 요청 2026-12-26). 아니면 막힌 곳 앞에서 내려 걸어감
-## general: 장군으로 삼을 병사 (-1 이면 계급·통솔 순으로 저절로, BattleCommand)
+## general: 총지휘로 삼을 병사 (-1 이면 계급·통솔 순으로 저절로, BattleCommand)
+## officers: 총지휘와 함께 천인장·부대마다 백부장까지 고른 명단 (OfficerPlan, 주면 general 은 안 봄). AI 는 안 씀
 ## levy: 병사를 징발할 성들 (플레이어의 [집결] 창, 사용자 요청 2027-01-02). 비우면 묶음의 현 모두(AI). 말·짐꾼·비용·군량도 이 성들이 냄
 ## food_days: 가져갈 군량 일수 (Provisions, 사용자 결정 2027-01-02). 0 이면 닿을 때까지 먹을 만큼 알아서(AI). 정하면 치중대 여부도 이것으로 정해짐
 ## assault: true 면 적 성에 닿자마자 강습(공성전), false 면 먼저 성을 둘러싸 포위 (2026-12-19 포위전, Blockades)
 static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1,
 		cavalry: int = 0, archers: int = 0, assault: bool = false, by_boat: bool = false, force_ports: bool = false,
-		general: int = -1, levy: PackedInt32Array = [], food_days: int = 0) -> Army:
+		general: int = -1, levy: PackedInt32Array = [], food_days: int = 0, officers: OfficerPlan = null) -> Army:
 	if problem(world, from_city, count, target, cavalry, archers, levy) != "":
 		return null
 	if food_days > 0:
@@ -105,15 +106,21 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	# 현에 흩어진 병사를 끌어모음 (2026-12-23 사용자 결정, Muster). 군을 나누지 않은 성은 그 성 병사만
 	var members := sources(world, from_city, levy)
 	var takes := Muster.shares(world, members, count)
-	if general >= 0:
-		var home := world.store.city_id[general]
-		if not members.has(home):
-			members.append(home)  # 징발하지 않는 현에 사는 장군은 혼자 걸어옴
-		_make_room(takes, home)
-	var units := ArmyBuilder.build(world, from_city, count, 0, takes, general)
+	cavalry = mini(cavalry, mini(count, horses_in(world, members)))
+	if officers == null and general >= 0:
+		officers = OfficerPlan.of(general)
+	if officers != null:
+		var homes := {}  # 고른 사람이 사는 성 → 몇 명
+		for id in officers.people():
+			var home := world.store.city_id[id]
+			homes[home] = int(homes.get(home, 0)) + 1
+			if not members.has(home):
+				members.append(home)  # 징발하지 않는 현에 사는 사람은 혼자 걸어옴
+		_make_room(takes, homes)
+	var units := ArmyBuilder.build(world, from_city, count, 0, takes, officers, cavalry, mini(archers, count - cavalry))
 	if units.is_empty():
 		return null
-	_gather_horses(world, from_city, members, mini(cavalry, count))
+	_gather_horses(world, from_city, members, cavalry)
 	mount(city, units, cavalry)
 	arm_archers(units, archers)
 	var n_units := 0
@@ -180,17 +187,21 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	return army
 
 
-## 장군이 사는 현에서 한 명도 안 뽑을 참이면, 가장 많이 뽑는 현의 한 자리를 그 현으로 돌림
-static func _make_room(takes: Dictionary, home: int) -> void:
-	if int(takes.get(home, 0)) > 0:
-		return
-	var most := home
-	for c in takes:
-		if int(takes[c]) > int(takes.get(most, 0)):
-			most = c
-	if most != home:
-		takes[most] -= 1
-		takes[home] = 1
+## 고른 지휘관이 사는 현에서 그 수만큼은 뽑게 함: 가장 넉넉히 뽑는 현의 자리를 하나씩 돌림 (homes: 성 번호 → 꼭 갈 사람 수)
+static func _make_room(takes: Dictionary, homes: Dictionary) -> void:
+	for home: int in homes:
+		while int(takes.get(home, 0)) < homes[home]:
+			var most := -1
+			var spare := 0
+			for c: int in takes:
+				var extra := int(takes[c]) - int(homes.get(c, 0))
+				if extra > spare:
+					spare = extra
+					most = c
+			if most < 0:
+				return
+			takes[most] -= 1
+			takes[home] = int(takes.get(home, 0)) + 1
 
 
 ## 출정 비용을 성마다 제 병사 몫만큼 냄. 제 몫을 못 내는 성이 있으면 나머지 성이 메움

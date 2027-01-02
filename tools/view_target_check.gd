@@ -24,6 +24,27 @@ static func run(c, p: ExpeditionPanel) -> void:
 	await c._frames(2)
 	await c._click(view, view.to_screen(world.cities[goal].world_pos), false)
 	c._expect("지도에서 누른 성이 목표가 됨", window.visible and p.target_pick.city() == goal, TargetPick.title(world, goal))
+	# 떠나는 성도 지도에서 (사용자 요청 2027-01-02): 남의 성은 안 골라지고, 다른 군의 내 성을 누르면 떠나는 군도 바뀌며 목표는 그대로
+	var other := -1
+	for id in Realms.cities_of(world, world.player_realm):
+		if not Commandery.same_group(world, id, from) and world.cities[id].census.soldiers >= 10:
+			other = id
+	if other < 0:  # 군이 하나뿐인 세력이면 같은 군의 다른 현
+		other = p.rally_pick.get_item_id(p.rally_pick.item_count - 1)
+	p.depart_pick.map_requested.emit()
+	await c._frames(3)
+	c._expect("떠나는 성 [지도에서 고르기]: 창이 물러나고 안내가 뜸", not window.visible and stage.target_overlay._text.text.contains("떠날 내 성"), stage.target_overlay._text.text)
+	stage._finish_pick(p.target_pick.listed()[1])
+	c._expect("남의 성은 떠나는 성으로 안 골라짐", stage.target_overlay.visible, "")
+	view.look_at_city(other)
+	await c._frames(3)
+	await _move(c, view, view.to_screen(world.cities[other].world_pos))
+	await c._snap("8-depart-map")
+	await c._click(view, view.to_screen(world.cities[other].world_pos), false)
+	c._expect("지도에서 누른 내 성에서 떠남", window.visible and p._from() == other and p.target_pick.city() == goal
+			and Commandery.same_group(world, p.attacker_pick.get_selected_id(), other), world.cities[other].name)
+	await c._snap("8-depart-picked")
+	p.pick_source(from)
 	# 대상 성의 사정: 정보망 안이면 실제 값, 밖이면 어림
 	var far := -1
 	for city in world.cities:

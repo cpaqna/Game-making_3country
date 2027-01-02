@@ -80,6 +80,9 @@ var carts := 0
 var crew := PackedInt32Array()
 ## 수송대가 실어 나르는 군량 (수송인 자신이 먹을 몫인 food 와 따로)
 var cargo := 0.0
+## 수송대가 몰고 가는 말 / 배 자체가 보낼 짐인지 (플레이어가 말과 배를 다른 성으로 옮길 때, Transport, 2027-01-02)
+var herd := 0
+var ferry := false
 ## 수송대가 군량을 가져다줄 군대 번호 (영채로 가면 -1)
 var supply_for := 0
 ## 수송대가 군량을 가져다줄 영채 번호 (-1 = 영채 아님) / 수비대가 지키는 영채 번호
@@ -251,7 +254,7 @@ func avg_morale() -> float:
 ## 하루 군량 소비량 (병사는 행군 배율, 수송인은 평소만큼, 말은 HORSE_FOOD_PER_DAY)
 func daily_food() -> float:
 	return GameConfig.FOOD_PER_PERSON_PER_DAY * (alive_count() * GameConfig.MARCH_FOOD_MULTIPLIER
-			+ crew.size() * GameConfig.CREW_FOOD_MULTIPLIER) + horses() * GameConfig.HORSE_FOOD_PER_DAY
+			+ crew.size() * GameConfig.CREW_FOOD_MULTIPLIER) + (horses() + herd) * GameConfig.HORSE_FOOD_PER_DAY
 
 
 ## 남은 군량으로 버틸 수 있는 일수
@@ -272,6 +275,11 @@ func speed_factor() -> float:
 
 func is_convoy() -> bool:
 	return kind == Kind.CONVOY
+
+
+## 건네줄 짐(식량·말·배)을 지닌 수송대인지
+func has_load() -> bool:
+	return cargo > 0.0 or herd > 0 or ferry
 
 
 ## 수송대가 찾아갈 도시: 길 위면 가고 있는 도시(곧 닿을 곳), 도시에 있으면 그 도시
@@ -314,5 +322,6 @@ func compact(store: PopulationStore) -> void:
 		u.alive_count = members.size()
 		u.commander = maxi(members.find(commander_pid), 0)
 		u.chief = u.chief and members.has(commander_pid)
+		u.regent = u.regent and members.has(commander_pid)
 		kept.append(u)
 	units = kept

@@ -342,6 +342,8 @@ static func _unload_home(world: World, convoy: Army, city_id: int) -> void:
 	city.move_food(convoy.food + convoy.cargo, FoodBook.Why.RETURNED)
 	convoy.food = 0.0
 	convoy.cargo = 0.0
+	city.horses += convoy.herd  # 건네지 못하고 몰고 돌아온 말
+	convoy.herd = 0
 	ConvoyEscort.release(world, convoy, city_id)
 	Supply.release_train(world, convoy, city_id)
 	convoy.state = Army.State.DONE

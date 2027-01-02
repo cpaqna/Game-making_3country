@@ -15,7 +15,7 @@ static func draw_army(v: WorldView, world: World, army: Army) -> void:
 		return
 	if army.is_convoy():
 		_draw_way(v, world, army)
-		_draw_cart(v, p, color, army.cargo > 0.0)
+		_draw_cart(v, p, color, army.has_load())
 		v.draw_label(p + Vector2(15, -2), SupplyReport.label(world, army), 12, Color(1, 0.9, 0.7))
 		return
 	var dir := (world.cities[army.to_city()].world_pos - world.cities[army.from_city()].world_pos).normalized()
@@ -67,7 +67,7 @@ static func _draw_cart(v: WorldView, p: Vector2, color: Color, loaded: bool) -> 
 
 ## 내 수송대가 갈 남은 길: 점선
 static func _draw_way(v: WorldView, world: World, convoy: Army) -> void:
-	if convoy.realm != world.player_realm or convoy.cargo <= 0.0:
+	if convoy.realm != world.player_realm or not convoy.has_load():
 		return
 	var a := v.to_screen(convoy.world_pos(world))
 	for i in range(convoy.leg + 1, convoy.path.size()):

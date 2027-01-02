@@ -54,7 +54,7 @@ static func _send(world: World, realm: RealmData, b: Blockade) -> bool:
 	for item in plan_list:
 		var count: int = item[1]
 		var cavalry := int(count * GameConfig.AI_CAVALRY_SHARE)
-		var archers := roundi(count * GameConfig.AI_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE
+		var archers := roundi(count * GameConfig.AI_ARCHER_SHARE / GameConfig.EXPEDITION_MIN) * GameConfig.EXPEDITION_MIN
 		var army := Expedition.dispatch(world, item[0], count, b.city, true, -1, cavalry, archers, false,
 				RiverMarch.worth(world, item[0], b.city, count, cavalry))
 		if army != null:

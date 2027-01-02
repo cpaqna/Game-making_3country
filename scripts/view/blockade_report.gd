@@ -45,6 +45,11 @@ static func cards(world: World) -> Array:
 		elif b.realm == me:
 			opt["actions"] = [{"t": "강습", "link": "k%d" % b.city}, {"t": "포위 풀기", "link": "l%d" % b.city}]
 		elif theirs:
-			opt["actions"] = [{"t": "출격", "link": "o%d" % b.city, "tip": "성안 병사 %d%%가 나가 싸웁니다" % int(GameConfig.SALLY_SHARE * 100.0)}]
+			var problem := BlockadeBattles.sally_problem(world, b)
+			if problem == "":
+				opt["actions"] = [{"t": "출격 %d명" % BlockadeBattles.sally_count(world, b), "link": "o%d" % b.city,
+						"tip": "성안 병사 %d%%가 성문을 열고 나가 싸웁니다" % int(GameConfig.SALLY_SHARE * 100.0)}]
+			else:
+				lines.append(["출격 못 함: " + problem, "warn"])
 		out.append(S.card(Realms.realm_color(world, b.realm), city.name, "압력 %d%%" % int(b.pressure * 100.0), lines, opt.merged({"mark": Realms.realm_mark(world, b.realm)})))
 	return out
