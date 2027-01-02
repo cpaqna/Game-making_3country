@@ -171,7 +171,33 @@ func _check_food() -> void:
 	_expect("병사를 늘리면 줄어듦", sum.call() < rich and panel._daily.text.ends_with(ReportStyle.signed(sum.call())), panel._daily.text)
 	await _hover(panel._daily, panel._daily.size / 2.0)
 	await _snap("admin-after")
+	await _check_counties(panel)
 	await _right()
+
+
+## 내정 창: 군을 고르면 딸린 현이 펼쳐지고, 현을 고르면 세금은 그 현만·병사 비율은 군 전체
+func _check_counties(panel: AdminPanel) -> void:
+	var ids := Commandery.group(world, panel._city)
+	_expect("군에 딸린 현이 모두 펼쳐짐", panel._counties.size() == ids.size() and ids.size() > 1, "%d곳" % ids.size())
+	var c: int = panel._counties.keys()[2]
+	var other: int = panel._counties.keys()[3]
+	panel._counties[c].button_pressed = true
+	panel._counties[c].pressed.emit()
+	await _frames(2)
+	_expect("현 하나의 병사 수", panel._counts[PopulationStore.Role.SOLDIER].text == ReportStyle.comma(int(world.cities[c].census.soldiers)), panel._counts[PopulationStore.Role.SOLDIER].text)
+	var mine := world.cities[c].tax_rate
+	var theirs := world.cities[other].tax_rate
+	for city in panel._group():
+		PopulationPolicy.set_tax(city, city.tax_rate - GameConfig.TAX_STEP)
+	panel._set_role("soldier", -0.01)
+	panel.refresh()
+	_expect("세율은 고른 현만, 병사 비율은 군 전체", world.cities[c].tax_rate < mine and world.cities[other].tax_rate == theirs
+			and is_equal_approx(world.cities[c].role_targets.soldier, world.cities[other].role_targets.soldier), "")
+	await _snap("admin-county")
+	panel._cards[panel._city].button_pressed = true
+	panel._cards[panel._city].pressed.emit()
+	await _frames(2)
+	_expect("군 패를 누르면 다시 군 전체", panel._group().size() == ids.size(), "")
 
 
 ## 인재 창: 내 세력 명단, 문관·장수, 정렬, 찾기, 다른 세력, 성으로 가기

@@ -172,6 +172,25 @@ static func card_list(parent: Container, width: float, height: float) -> VBoxCon
 	return list
 
 
+## 큰 숫자와 그 아래 이름. [숫자 Label, 이름 Label]
+static func big_number(parent: Container, title: String, color: Color) -> Array[Label]:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(box)
+	var out: Array[Label] = []
+	for item: Array in [["", 28, color], [title, 15, DIM]]:
+		var l := TipLabel.new()
+		l.text = item[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", item[1])
+		l.add_theme_color_override("font_color", item[2])
+		box.add_child(l)
+		out.append(l)
+	return out
+
+
 ## 상자를 바로 비움 (같은 틀에서 다시 채울 수 있게)
 static func clear(box: Node) -> void:
 	for child in box.get_children():

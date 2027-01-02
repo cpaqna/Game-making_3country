@@ -51,6 +51,16 @@ func _check_data(world: World) -> void:
 				seen[nb] = true
 				todo.append(nb)
 	_expect("모든 성이 길로 이어짐", seen.size() == world.cities.size(), "%d곳" % seen.size())
+	# 같은 군의 현끼리는 그 군 안의 길로 이어짐 (2027-01-02: 위씨·부구가 진류와 끊겨 있었음). 산길이나 100km 넘게 먼 변방 현만 예외
+	var cut := PackedStringArray()
+	for seat in world.commanderies:
+		var joined := _reach_inside(world, seat)
+		for c in world.commanderies[seat]:
+			if not joined.has(c):
+				cut.append(world.cities[c].name)
+	_expect("같은 군의 현끼리 길이 이어짐 (외딴 변방 현 30곳 이하만 예외)", cut.size() <= 30, "%d곳: %s" % [cut.size(), ", ".join(cut)])
+	var whole := Commandery.group(world, JINRYU).size()
+	_expect("진류군은 처음부터 한 묶음", whole == world.commanderies[JINRYU].size(), "%d곳" % whole)
 	_expect("업은 한복, 제남은 한나라가 가지고 시작 (사용자 결정 2027-01-02)", Realms.realm_name(world, world.cities[YE].realm) == "한복군" and world.cities[JENAM].realm == RealmData.NONE)
 	var undivided := world.cities.filter(func(c: CityData) -> bool: return c.seat < 0)
 	_expect("군을 나누지 않은 성이 남지 않음", undivided.is_empty(), "%d곳" % undivided.size())
@@ -70,6 +80,18 @@ func _check_data(world: World) -> void:
 	a.structure[0] = CityMap.Structure.WALL if before != CityMap.Structure.WALL else CityMap.Structure.NONE
 	_expect("현 지도는 저마다 따로 (한 곳을 고쳐도 다른 현은 그대로)", b.structure[0] == before)
 	a.structure[0] = before
+
+
+## 치소에서 그 군의 땅만 지나 닿는 현들
+func _reach_inside(world: World, seat: int) -> Dictionary:
+	var seen := {seat: true}
+	var todo := [seat]
+	while not todo.is_empty():
+		for nb in world.cities[todo.pop_back()].neighbors:
+			if not seen.has(nb) and world.cities[nb].seat == seat:
+				seen[nb] = true
+				todo.append(nb)
+	return seen
 
 
 func _check_rules(world: World) -> void:
