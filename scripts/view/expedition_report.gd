@@ -59,7 +59,7 @@ static func transport_row(world: World, river: Dictionary, need: Dictionary, car
 		return S.row("배", "%d척 · 사공 %d명" % [need.boats, need.boats * GameConfig.BOAT_CREW], sub)
 	if carts > 0:
 		return S.row("치중대", "수레 %d대 · 수송인 %d명" % [carts, carts * GameConfig.CART_CREW], "", {"tip": "짐꾼으로 꾸릴 수 있는 수레는 %d대" % porters})
-	return S.row("치중대", "없음", "병사가 들고 가는 %d일분뿐이라 오래 버티지 못합니다" % GameConfig.SOLDIER_CARRY_DAYS, {"tone": "warn"})
+	return S.row("치중대", "없음", "병사가 군량을 지고 가서 빠릅니다")
 
 
 ## 싸워 차지할 나루 목록과 지키는 병사 어림

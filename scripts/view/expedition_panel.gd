@@ -28,7 +28,8 @@ var cavalry_box: SpinBox
 ## 군을 이끌 장군 (BattleCommand.candidates, 첫 줄 = 알아서)
 var general_pick: OptionButton
 var archer_box: SpinBox
-var train_check: CheckBox
+## 가져갈 군량 일수. 병사가 지고 갈 수 있는 만큼을 넘으면 치중대가 따라감 (사용자 결정 2027-01-02)
+var provision: ProvisionBox
 ## 도착하면 바로 강습할지 (끄면 먼저 성을 둘러싸 포위, 2026-12-19)
 var assault_check: CheckBox
 var raid_pick: OptionButton
@@ -112,14 +113,10 @@ func setup(p_game: GameLoop) -> void:
 	archer_box.value_changed.connect(func(_v: float) -> void: _update_info())
 	grid.add_child(archer_box)
 
-	grid.add_child(_label("치중대"))
-	train_check = CheckBox.new()
-	train_check.text = "수레와 함께 감"
-	train_check.tooltip_text = "군량이 넉넉해지지만 수레 속도로 느려집니다"
-	train_check.button_pressed = true
-	train_check.focus_mode = Control.FOCUS_NONE
-	train_check.toggled.connect(func(_on: bool) -> void: _update_info())
-	grid.add_child(train_check)
+	grid.add_child(_label("군량"))
+	provision = ProvisionBox.new()
+	provision.changed.connect(_update_info)
+	grid.add_child(provision)
 
 	grid.add_child(_label("배"))
 	boat_check = CheckBox.new()
@@ -256,8 +253,8 @@ func _recommend() -> void:
 	var t := target_pick.get_selected_id()
 	var better := a != t and ExpeditionReport.open_better(Supply.flow_soldiers(world, a, t), Supply.open_flow(world, a, t))
 	force_check.set_pressed_no_signal(better)
-	boat_check.set_pressed_no_signal(better and RiverMarch.problem(world, a, t, int(count_box.value),
-			mini(int(cavalry_box.value), int(count_box.value)), train_check.button_pressed, true) == "")
+	var cav := mini(int(cavalry_box.value), int(count_box.value))
+	boat_check.set_pressed_no_signal(better and RiverMarch.problem(world, a, t, int(count_box.value), cav, provision.with_train(int(count_box.value), cav), true) == "")
 	_update_info()
 
 
@@ -269,20 +266,19 @@ func _update_info() -> void:
 	var t := target_pick.get_selected_id()
 	var count := int(count_box.value)
 	var problem := Expedition.problem(world, a, count, t, int(cavalry_box.value), int(archer_box.value), gather_window.cities())
+	var with_train := provision.with_train(count, mini(int(cavalry_box.value), count))
 	# 막는 나루가 있을 때만 "싸워 차지" 를 고를 수 있음
-	var forced := RiverMarch.plan(world, a, t, train_check.button_pressed, true)
+	var forced := RiverMarch.plan(world, a, t, with_train, true)
 	var blocks: Array = forced.get("blocks", [])
 	force_check.visible = not blocks.is_empty()
 	force_check.text = "막는 나루 %d곳을 싸워 차지하며 감" % blocks.size()
 	var force := force_check.visible and force_check.button_pressed
-	var river := forced if force else RiverMarch.plan(world, a, t, train_check.button_pressed)
+	var river := forced if force else RiverMarch.plan(world, a, t, with_train)
 	boat_check.disabled = river.is_empty()
 	if river.is_empty():
 		boat_check.set_pressed_no_signal(false)
 	boat_check.text = "강을 따라 배로 감 " + (("(남의 나루에 막힘)" if force_check.visible else "(이어진 뱃길이나 배 없음)") if river.is_empty() else "(쓸 수 있는 배 %d척)" % river.boats)
 	var by_boat := boat_check.button_pressed
-	if problem == "" and by_boat:
-		problem = RiverMarch.problem(world, a, t, count, mini(int(cavalry_box.value), count), train_check.button_pressed, force)
 	go_button.disabled = problem != ""
 	if problem != "":
 		sheet.set_blocks([S.alert(problem, false)])
@@ -301,9 +297,22 @@ func _update_info() -> void:
 	var cav := mini(int(cavalry_box.value), mini(horses, count))
 	archer_box.max_value = maxi(count - cav, 0)
 	var arc := mini(int(archer_box.value), count - cav)
-	var need := RiverMarch.needs(river, count, cav, train_check.button_pressed) if by_boat else {}
-	var want_carts: int = need.carts if by_boat else (Supply.carts_needed(count, Supply.train_days_for(path, world)) if train_check.button_pressed else 0)
-	var carts := mini(want_carts, porters)
+	var takes := Muster.shares(world, members, count)
+	var gather := Muster.days_of(world, a, takes) if members.size() > 1 else 0
+	# 군량: 한도(수레·배·비축의 절반)와 알맞은 일수를 재고, 정한 일수대로 실어 봄
+	var left := stock - Expedition.cost_at(world, a, count, cav, arc)
+	var used := river if by_boat else {}
+	var most := Provisions.max_days(count, cav, used, porters, left)
+	var provision_days := provision.fit(most, Provisions.suggest(gather + (river.days if by_boat else Realms.path_days(world, path) / GameConfig.CART_SPEED_FACTOR)))
+	var load := Provisions.plan(count, cav, provision_days, used, porters, left)
+	if by_boat:
+		problem = RiverMarch.problem(world, a, t, count, cav, Provisions.needs_train(count, cav, provision_days), force, provision_days)
+		if problem != "":
+			go_button.disabled = true
+			sheet.set_blocks([S.alert(problem, false)])
+			return
+	var need: Dictionary = load.need
+	var carts: int = load.carts
 	var speed := GameConfig.CART_SPEED_FACTOR if carts > 0 else (GameConfig.CAVALRY_MARCH_FACTOR if cav >= count else 1.0)
 	var days := maxi(ceili(Realms.path_days(world, path) / speed), 1)
 	if by_boat:
@@ -311,22 +320,21 @@ func _update_info() -> void:
 	var names := PackedStringArray()
 	for i in path.size():
 		names.append(("(배) " if by_boat and i > 0 and river.sail[i - 1] == 1 else "") + world.cities[path[i]].name)
-	var food_boats: int = need.food_boats if by_boat else 0
-	var food := Supply.starting_food(count, carts + roundi(food_boats * GameConfig.BOAT_CAPACITY / GameConfig.CART_CAPACITY), stock)
-	var crew: int = carts * GameConfig.CART_CREW + (need.boats * GameConfig.BOAT_CREW if by_boat else 0)
-	var daily := GameConfig.FOOD_PER_PERSON_PER_DAY * (count * GameConfig.MARCH_FOOD_MULTIPLIER + crew * GameConfig.CREW_FOOD_MULTIPLIER) \
-			+ cav * GameConfig.HORSE_FOOD_PER_DAY
-	var food_days := int(food / maxf(daily, 1.0))
+	var total := ceili(RiverMarch.arrive_days(world, river, need.boats, gather)) if by_boat else gather + days
+	var food_days := roundi(load.days)
 	var target := world.cities[t]
 	var mine := target.realm == world.player_realm
 	var out := [S.stats([
 		S.stat("떠나는 병사", S.comma(count), "모두 %s명 중" % S.comma(_soldiers())),
 		S.stat("걸리는 날", "%d일" % days, "모이는 날 빼고" if members.size() > 1 else ""),
-		S.stat("군량", "%d일분" % food_days, "떠날 때 %s" % S.comma(int(food)), {"tone": "bad" if food_days < days else ""}),
+		S.stat("군량", "%d일분" % food_days, "닿으면 %d일분 남음" % (food_days - total) if food_days >= total else "식량 %s" % S.short(load.food),
+				{"tone": "bad" if food_days < total else "", "tip": "싣는 식량 %s. 모이고 걷는 %d일 동안 먹고 남는 만큼이 닿은 뒤의 군량입니다" % [S.comma(int(load.food)), total]}),
 		S.stat("비용", S.short(Expedition.cost_at(world, a, count, cav, arc, members)), "비축 %s에서" % S.short(stock)),
 	])]
-	if food_days < days:
-		out.append(S.alert("닿기 전에 군량이 떨어집니다"))
+	if food_days < total:
+		out.append(S.alert("닿기 %d일 전에 군량이 떨어집니다" % (total - food_days)))
+	if provision_days >= most and most < GameConfig.PROVISION_MAX_DAYS:
+		out.append(S.row("군량 한도", "%d일분" % most, "짐꾼·배가 모자라거나, 비축 식량의 절반을 넘습니다", {"tone": "warn"}))
 	if mine:
 		out.append(S.row("목표", "내 성으로 병력 이동"))
 	else:
@@ -336,7 +344,6 @@ func _update_info() -> void:
 		out.append(ExpeditionReport.blocks_row(world, blocks, assault_check.button_pressed))
 	out.append(S.row("길", " → ".join(names)))
 	if members.size() > 1:  # 흩어진 현 병사를 모으는 데 걸리는 날과, 그동안 현에 남는 병사
-		var gather := Muster.days_of(world, a, Muster.shares(world, members, count))
 		out.append(S.row("모이는 데", "약 %d일" % gather if gather > 0 else "바로 떠남", "", {"tip": "현성 %d곳에서 %s로 모이고, 그곳에는 모두 합쳐 %s명이 남습니다" % [
 			members.size(), src.name, S.comma(maxi(_soldiers() - count, 0))]}))
 	out.append_array(ExpeditionReport.guard_rows(world, members, count))
@@ -351,9 +358,9 @@ func _update_info() -> void:
 
 func _on_go() -> void:
 	var army := Expedition.dispatch(game.world, _from(), int(count_box.value), target_pick.get_selected_id(),
-			train_check.button_pressed, raid_pick.get_selected_id() - 1, int(cavalry_box.value), int(archer_box.value),
+			true, raid_pick.get_selected_id() - 1, int(cavalry_box.value), int(archer_box.value),
 			assault_check.button_pressed, boat_check.button_pressed, force_check.visible and force_check.button_pressed,
-			general_pick.get_selected_id() - 1, gather_window.cities())
+			general_pick.get_selected_id() - 1, gather_window.cities(), provision.days())
 	if army != null:
 		dispatched.emit(army)
 	else:

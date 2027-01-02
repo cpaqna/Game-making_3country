@@ -105,6 +105,10 @@ var push_on := -1  # 막는 나루를 차지하며 가는 군대의 마지막 �
 var rest_until := 0  # 배에 타거나 내리느라 이 날까지 움직이지 않음
 ## 이 군대에 수송대를 보낼 수 없다는 소식을 이미 남겼는지 (같은 소식 반복 방지)
 var supply_warned := false
+## 군량이 떨어져 가면 수송대를 저절로 부를지 / 군량이 바닥나 간다고 이미 알렸는지 / (수송대) 플레이어가 직접 보냈는지 (SupplyRequest, 2027-01-02)
+var auto_supply := true
+var food_warned := false
+var by_hand := false
 ## 적 수송대를 덮쳤을 때의 방식
 var raid_policy := RaidPolicy.HAUL
 ## 빼앗아 끌고 가는 적 수레 (병사들이 끌므로 수송인 없음, 행군이 느려짐) / 그 수레로 빼앗은 군량 / 원래 주인 세력

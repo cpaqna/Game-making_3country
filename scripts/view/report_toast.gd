@@ -6,6 +6,8 @@ extends PanelContainer
 
 ## 지도를 이 자리로 옮겨 달라는 요청
 signal fly_requested(world_pos: Vector2)
+## 군량이 바닥나 가는 군대에 수레대를 보내는 창을 열어 달라는 요청 (2027-01-02)
+signal supply_requested(army_id: int)
 
 ## 팝업이 떠 있는 실제 시간(초)
 const SHOW_SECONDS := 6.0
@@ -14,6 +16,8 @@ var _label: Label
 var _seen_serial := 0
 var _left := 0.0
 var _pos := Vector2.ZERO
+var _army := -1
+var _supply: Button
 
 
 func _init() -> void:
@@ -27,6 +31,13 @@ func _init() -> void:
 	_label = Label.new()
 	_label.add_theme_font_size_override("font_size", UiTheme.FONT_BASE)
 	box.add_child(_label)
+	_supply = Button.new()
+	_supply.text = "수레대 보내기"
+	_supply.focus_mode = Control.FOCUS_NONE
+	_supply.pressed.connect(func() -> void:
+		visible = false
+		supply_requested.emit(_army))
+	box.add_child(_supply)
 	var go := Button.new()
 	go.text = "그 자리로"
 	go.focus_mode = Control.FOCUS_NONE
@@ -55,10 +66,16 @@ func check(world: World) -> void:
 	_seen_serial = war.report_serial
 	var r: Dictionary = war.reports[0]
 	_pos = r.pos
+	_army = r.get("army", -1)
+	_supply.visible = _army >= 0
 	_label.text = str(r.text) + (" (외 %d건)" % (fresh - 1) if fresh > 1 else "")
 	_left = SHOW_SECONDS
 	visible = true
 	reset_size()
+	# 명패 오른쪽에 다 안 들어가면 명패 아래로 내려 왼쪽으로 당김
+	var room: float = get_parent_control().size.x
+	var fits := TimeBar.WIDTH - 20 + size.x <= room
+	position = Vector2(TimeBar.WIDTH - 20, 112) if fits else Vector2(maxf(room - size.x - 40, 0), 160)
 
 
 func _process(delta: float) -> void:

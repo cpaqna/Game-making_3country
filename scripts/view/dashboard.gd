@@ -37,6 +37,8 @@ var exam_panel: ExamPanel
 ## 태수 창 (사용자 결정 2026-12-23: 태수만 직접 임명)
 var governor_window: GovernorWindow
 var stock_window: StockWindow
+## 추가 수레대 창 (사용자 결정 2027-01-02)
+var supply_window: SupplyWindow
 ## 마지막으로 저절로 띄운 과거 날 (같은 과거로 창을 다시 띄우지 않음)
 var _exam_shown_day := -1
 ## 지금 보는 도시 ID
@@ -138,7 +140,7 @@ func _build_ui() -> void:
 	expedition_window = PausingWindow.new()
 	add_child(expedition_window)
 	expedition_window.setup(game.time, "출정")
-	expedition_window.add_text("성에 닿으면 둘러싸 굶기고, '바로 강습'을 고르면 곧바로 공격합니다. 지키는 병사가 없으면 백성이 민병으로 맞서지만 우리가 압도적이면 항복합니다. 길에서 적군을 만나면 그 자리에서 싸웁니다. 군량이 %d일분 아래로 줄면 가까운 내 성에서 수송대가 찾아갑니다." % GameConfig.SUPPLY_REORDER_DAYS)
+	expedition_window.add_text("성에 닿으면 둘러싸 굶기고, '바로 강습'을 고르면 곧바로 공격합니다. 지키는 병사가 없으면 백성이 민병으로 맞서지만 우리가 압도적이면 항복합니다. 길에서 적군을 만나면 그 자리에서 싸웁니다. 군량은 며칠분을 가져갈지 정할 수 있고, 떨어져 가면 가까운 내 성에서 수송대가 찾아갑니다. 전쟁 탭의 [추가 수레대]로 직접 보낼 수도 있습니다.")
 	expedition_panel = ExpeditionPanel.new()
 	expedition_panel.setup(game)
 	expedition_panel.dispatched.connect(_on_army_dispatched)
@@ -151,6 +153,12 @@ func _build_ui() -> void:
 	stock_window = StockWindow.new()
 	add_child(stock_window)
 	stock_window.build(game)
+	supply_window = SupplyWindow.new()
+	add_child(supply_window)
+	supply_window.build(game)
+	supply_window.sent.connect(func(_c: Army) -> void: _refresh_all())
+	side_panel.war_panel.supply_requested.connect(supply_window.open_for)
+	stage.report_toast.supply_requested.connect(func(id: int) -> void: supply_window.open_for(world.war.find_army(id)))
 
 	# 과거 창: 3월 과거 날 저절로 뜸 (닫아도 기한 안엔 [과거] 버튼으로 다시 열 수 있음)
 	exam_window = PausingWindow.new()

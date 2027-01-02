@@ -851,6 +851,14 @@ const CONVOY_JOIN_DAYS := 10.0
 const CONVOY_ENOUGH_SHARE := 0.1
 ## 치중대는 목적지에 닿은 뒤에도 이 일수만큼 남도록 싣고 감 (먼 길이면 TRAIN_DAYS 보다 많이, Supply.train_days_for)
 const SUPPLY_ARRIVE_SPARE_DAYS := 10
+## 출정 군량을 직접 정할 때 가장 많은 일수 (이보다 길면 수송인이 먹는 몫이 너무 커짐, Provisions)
+const PROVISION_MAX_DAYS := 90
+## 추가 수레대 (SupplyRequest, 2027-01-02): 군량이 이보다 적고 제때 닿을 수레대가 없으면 알림 / 한 대가 싣는 양 중 닿아야 하는 최소 몫
+const SUPPLY_LOW_DAYS := 7
+const SUPPLY_MIN_NET := 0.1
+## 보낼 성 목록: 가까운 성 수 / 그보다 멀어도 식량에 여유가 있으면 더 보여 줄 수
+const SUPPLY_PICK_NEAR := 8
+const SUPPLY_PICK_RICH := 8
 
 
 # ─────────────────────────────────────────────
