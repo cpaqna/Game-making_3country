@@ -289,7 +289,11 @@ func _check_counties(panel: AdminPanel) -> void:
 	panel._counties[c].button_pressed = true
 	panel._counties[c].pressed.emit()
 	await _frames(2)
-	_expect("현 하나의 병사 수", panel._counts[PopulationStore.Role.SOLDIER].text == ReportStyle.comma(int(world.cities[c].census.soldiers)), panel._counts[PopulationStore.Role.SOLDIER].text)
+	var away := 0  # 앞에서 떠나보낸 군대에 이 현 병사도 있음: 내정 창은 출정한 병사도 셈
+	for id in world.store.people_of([c]):
+		away += int(world.store.role[id] == PopulationStore.Role.SOLDIER and world.store.army_id[id] >= 0)
+	var home: int = world.cities[c].census.soldiers
+	_expect("현 하나의 병사 수", panel._counts[PopulationStore.Role.SOLDIER].text == ReportStyle.comma(home + away), "%s = 성 안 %d + 출정 %d" % [panel._counts[PopulationStore.Role.SOLDIER].text, home, away])
 	var mine := world.cities[c].tax_rate
 	var theirs := world.cities[other].tax_rate
 	for city in panel._group():
