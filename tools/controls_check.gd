@@ -210,6 +210,17 @@ func _check_grain(panel: AdminPanel) -> void:
 	_expect("군 전체에서 세율 막대를 놓으면 모든 현이 17%", list.all(func(c: CityData) -> bool: return is_equal_approx(c.tax_rate, 0.17)) and food._tax.text == "17%", food._tax.text)
 	food._shift_tax(1)
 	_expect("[+]는 1%씩", is_equal_approx(list[0].tax_rate, 0.18) and is_equal_approx(slider.value, 18), food._tax.text)
+	# 치소만 5%로 걸려 있어도 화면은 군 평균과 범위를 보임 (사용자 지적 2027-01-02)
+	PopulationPolicy.set_tax(list[0], GameConfig.TAX_MIN)
+	panel.refresh()
+	var text := food._tax.text
+	_expect("현마다 세율이 다르면 평균과 범위", text.begins_with("약") and food._fair.text.contains("현 5~18%"), text + food._fair.text)
+	await _snap("admin-mixed")
+	food._shift_tax(-1)
+	_expect("치소가 5%에 걸려도 [−]를 누르면 숫자가 바뀜", food._tax.text != text, "%s → %s" % [text, food._tax.text])
+	slider.value = 5
+	_expect("모두 5%면 [−]를 못 누름", food._less.disabled and not food._more.disabled, "")
+	slider.value = 18
 	var from := Vector2(slider.size.x * slider.ratio, slider.size.y / 2.0)
 	await _drag(slider, from, Vector2(slider.size.x * 0.2, 0), MOUSE_BUTTON_LEFT)
 	_expect("마우스로 끌면 세율이 오르고 창은 그대로", list[0].tax_rate > 0.24 and board.admin_window.visible, food._tax.text)

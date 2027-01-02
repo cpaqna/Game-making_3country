@@ -21,6 +21,8 @@ var _ids: PackedInt32Array
 var _tax: Label
 var _fair: Label
 var _tax_slider: MarkSlider
+var _less: Button
+var _more: Button
 var _stock: Label
 var _stock_sub: Label
 var _daily: TipLabel
@@ -51,11 +53,13 @@ func _build_tax() -> void:
 	_fair.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_fair.mouse_filter = Control.MOUSE_FILTER_PASS
 	_fair.tooltip_text = FAIR_TIP
-	row.add_child(_button("−", _shift_tax.bind(-1), TAX_TIP))
+	_less = _button("−", _shift_tax.bind(-1), TAX_TIP)
+	row.add_child(_less)
 	_tax = _label(row, "", 21)
 	_tax.custom_minimum_size.x = 86
 	_tax.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	row.add_child(_button("+", _shift_tax.bind(1), TAX_TIP))
+	_more = _button("+", _shift_tax.bind(1), TAX_TIP)
+	row.add_child(_more)
 	_tax_slider = MarkSlider.new()
 	_tax_slider.min_value = roundi(GameConfig.TAX_MIN * 100.0)
 	_tax_slider.max_value = roundi(GameConfig.TAX_MAX * 100.0)
@@ -121,10 +125,16 @@ func show_city(city_id: int, ids: PackedInt32Array, whole: bool) -> void:
 	# 군 전체를 볼 때는 현마다 다른 값을 사람 수로 고르게 봄
 	var tax := mean(list, func(c: CityData) -> float: return c.tax_rate)
 	var fair := mean(list, func(c: CityData) -> float: return c.subsistence_tax)
-	var mixed := list.any(func(c: CityData) -> bool: return not is_equal_approx(c.tax_rate, list[0].tax_rate))
+	# 치소 세율만 보이면 [−]를 눌러도 숫자는 5% 그대로인데 다른 현이 깎여 적자가 됨 (사용자 지적 2027-01-02) → 평균과 범위를 보임
+	var rates := list.map(func(c: CityData) -> int: return roundi(c.tax_rate * 100))
+	var low: int = rates.min()
+	var high: int = rates.max()
+	var mixed := low != high
 	_tax.text = ("약 %d%%" if mixed else "%d%%") % roundi(tax * 100)
 	_tax.add_theme_color_override("font_color", UiTheme.RED if tax > fair + 0.005 else UiTheme.TEXT)
-	_fair.text = "  균형세율 %d%%" % roundi(fair * 100)
+	_fair.text = "  균형세율 %d%%" % roundi(fair * 100) + (" · 현 %d~%d%%" % [low, high] if mixed else "")
+	_less.disabled = high <= int(_tax_slider.min_value)
+	_more.disabled = low >= int(_tax_slider.max_value)
 	_tax_slider.set_value_no_signal(roundi(tax * 100))
 	_tax_slider.set_mark(fair * 100.0)
 	_show_stock()
