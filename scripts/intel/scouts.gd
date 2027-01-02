@@ -4,8 +4,8 @@ extends RefCounted
 ##
 ## [보내기] send: 살필 자리에서 가장 가까운 내 도시(병사가 있는 곳)가 병사 SCOUT_SIZE 명을 보냄.
 ##   군량 SCOUT_FOOD_DAYS 일분을 도시 식량에서 덜어 감.
-## [하루] daily
-##   - 가는 중·돌아오는 중이면 SCOUT_SPEED 만큼 곧장 움직임
+## [6시간마다] advance (하루의 1/4 만큼씩)
+##   - 가는 중·돌아오는 중이면 하루 SCOUT_SPEED 만큼 곧장 움직임
 ##   - 살피는 중에는 그 자리 둘레(VISION_SCOUT)를 봄 (Vision)
 ##   - 군량이 돌아갈 몫만 남으면 돌아옴. 돌아오면 다시 그 도시 사람이 됨
 ##   - 적 군대·적 도시 SCOUT_CATCH_RANGE 안에 있으면 하루 SCOUT_CATCH_CHANCE 확률로 잡힘 (산 속이면 덜 잡힘)
@@ -49,8 +49,8 @@ static func recall(world: World, scout: Scout) -> void:
 		scout.state = Scout.State.BACK
 
 
-## 하루 진행 (WarSystem.on_day 가 부름)
-static func daily(world: World) -> void:
+## share 일(1 = 하루)만큼 진행 (WarSystem.advance 가 부름)
+static func advance(world: World, share: float) -> void:
 	var war := world.war
 	for s in war.scouts:
 		if s.state == Scout.State.DONE:
@@ -58,7 +58,7 @@ static func daily(world: World) -> void:
 		if s.alive_count(world.store) == 0:
 			s.state = Scout.State.DONE
 			continue
-		s.food -= s.alive_count(world.store) * GameConfig.FOOD_PER_PERSON_PER_DAY
+		s.food -= s.alive_count(world.store) * GameConfig.FOOD_PER_PERSON_PER_DAY * share
 		var home := _home(world, s)
 		if home < 0:
 			_lost(world, s, "돌아갈 내 도시가 없어 흩어짐")
@@ -70,21 +70,21 @@ static func daily(world: World) -> void:
 			s.state = Scout.State.BACK
 		match s.state:
 			Scout.State.GO:
-				s.pos = s.pos.move_toward(s.target, GameConfig.SCOUT_SPEED * WorldTerrain.speed_at(s.pos))  # 산·늪·숲에선 느림
+				s.pos = s.pos.move_toward(s.target, share * GameConfig.SCOUT_SPEED * WorldTerrain.speed_at(s.pos))  # 산·늪·숲에선 느림
 				if s.pos.distance_to(s.target) < 0.01:
 					s.state = Scout.State.WATCH
 					_log(world, s, "%s, 살필 자리에 닿아 숨음" % s.label)
 			Scout.State.BACK:
-				s.pos = s.pos.move_toward(home_pos, GameConfig.SCOUT_SPEED * WorldTerrain.speed_at(s.pos))
+				s.pos = s.pos.move_toward(home_pos, share * GameConfig.SCOUT_SPEED * WorldTerrain.speed_at(s.pos))
 				if s.pos.distance_to(home_pos) < 0.01:
 					_come_home(world, s, home)
 					continue
-		_check_caught(world, s)
+		_check_caught(world, s, share)
 	war.scouts = war.scouts.filter(func(s: Scout) -> bool: return s.state != Scout.State.DONE)
 
 
 ## 적 군대·적 도시 가까이 있으면 잡힐 수 있음. 잡히면 그 세력의 포로가 됨 (Prisoners)
-static func _check_caught(world: World, s: Scout) -> void:
+static func _check_caught(world: World, s: Scout, share: float) -> void:
 	var captor := RealmData.NONE
 	for c in world.cities:
 		if c.world_pos.distance_to(s.pos) <= GameConfig.SCOUT_CATCH_RANGE \
@@ -100,7 +100,7 @@ static func _check_caught(world: World, s: Scout) -> void:
 	if captor == RealmData.NONE:
 		return
 	var chance := GameConfig.SCOUT_CATCH_CHANCE * WorldTerrain.hide_factor(s.pos)  # 숲·산 속이면 덜 잡힘
-	if world.rng.randf() < chance:
+	if world.rng.randf() < 1.0 - pow(1.0 - chance, share):  # 하루 내내 곁에 있으면 꼭 chance 가 되게 나눔
 		_captured(world, s, captor)
 
 

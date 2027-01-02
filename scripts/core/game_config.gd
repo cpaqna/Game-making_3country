@@ -101,13 +101,17 @@ const SOLDIERS_PER_CHILIARCH := 1000
 # 시간 흐름 (설계서 1장 Active Pause)
 # ─────────────────────────────────────────────
 
-## 1배속일 때 하루가 지나는 데 걸리는 실제 시간(초). 1.0 이면 1초에 하루.
-const SECONDS_PER_DAY_AT_1X := 1.0
-## 선택할 수 있는 배속 목록
-const SPEED_LEVELS := [1, 2, 4]
-## 컴퓨터가 잠깐 멈췄다가 돌아왔을 때 한 번에 몰아서 처리할 최대 일수
-## (이 이상 밀린 날은 버려서 화면이 얼어붙지 않게 함)
-const MAX_DAYS_PER_FRAME := 8
+## 시간이 나아가는 가장 작은 걸음 "때". 하루 = 4때 = 6시간씩 (사용자 요청 2027-01-02: 하루씩 지나가니 군대가 너무 빨리 움직임)
+## 군대·수송대·척후·전투는 때마다, 경제·인구 같은 나머지는 하루에 한 번 (Simulation)
+const QUARTERS_PER_DAY := 4
+const QUARTER_NAMES := ["새벽", "아침", "낮", "저녁"]
+## 1배속일 때 한 때(6시간)가 지나는 데 걸리는 실제 시간(초). 1.0 이면 4초에 하루
+const SECONDS_PER_QUARTER_AT_1X := 1.0
+## 선택할 수 있는 배속 목록 (4배 = 1초에 하루로 예전 1배, 16배 = 예전 4배)
+const SPEED_LEVELS := [1, 2, 4, 8, 16]
+## 컴퓨터가 잠깐 멈췄다가 돌아왔을 때 한 번에 몰아서 처리할 최대 때(6시간) 수
+## (이 이상 밀린 때는 버려서 화면이 얼어붙지 않게 함)
+const MAX_QUARTERS_PER_FRAME := 8
 ## 화면 한 장(프레임)을 그리는 사이에 시뮬레이션 계산에 쓸 시간(천분의 1초). 넘으면 나머지는 다음 프레임에 이어 함
 ## (그동안 달력이 조금 느려질 뿐 화면은 멈추지 않고, 결과도 같음. 2026-12-23)
 const SIM_FRAME_BUDGET_MS := 10.0
@@ -461,7 +465,7 @@ const HIT_XP_MIGHT := 0.02
 const WIN_XP_LEADERSHIP := 1.0
 ## 전투가 이 틱 수를 넘으면 무승부로 끝냄 (안전장치)
 const MAX_BATTLE_TICKS := 3000
-## 전투 관전 화면: 1배속에서 1초에 진행하는 틱 수 (배속은 1·2·4)
+## 전투 관전 화면: 1배속에서 1초에 진행하는 틱 수 (배속을 곱함)
 const BATTLE_TICKS_PER_SECOND := 6.0
 ## 출정 창에서 병력을 고르는 단위
 const EXPEDITION_STEP := 100
@@ -617,6 +621,8 @@ const TALENT_SHOW_COUNT := 40
 ## 전투 엔진 몇 틱이 하루인지. 전투는 언제나 하루에 이만큼 진행됩니다 (보든 안 보든 똑같음)
 ## 내 전투가 벌어지는 동안은 세상 전체가 BATTLE_TICKS_PER_SECOND 속도로 느려짐 → 1배속에서 하루 = 10초
 const BATTLE_TICKS_PER_DAY := 60
+## 한 때(6시간)에 진행하는 전투 틱
+const BATTLE_TICKS_PER_QUARTER := BATTLE_TICKS_PER_DAY / QUARTERS_PER_DAY
 ## 한 프레임에 너무 많은 틱을 돌리지 않도록 (느린 컴퓨터 보호)
 const MAX_TICKS_PER_FRAME := 30
 ## 행군 중 식량: 평소의 1.5배 (설계서)

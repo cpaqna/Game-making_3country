@@ -105,8 +105,18 @@ static func daily(world: World) -> void:
 	for depot in war.depots:
 		_duntian(world, depot)
 		_draw(world, depot)
+	_drop_empty(world)
+
+
+## 적군이 영채에 닿았는지 (6시간마다, WarSystem.advance)
+static func watch(world: World) -> void:
+	for depot in world.war.depots:
 		_check_enemies(world, depot)
-	war.depots = war.depots.filter(func(d: Depot) -> bool: return d.food >= 1.0 or d.guard(world) != null)
+	_drop_empty(world)
+
+
+static func _drop_empty(world: World) -> void:
+	world.war.depots = world.war.depots.filter(func(d: Depot) -> bool: return d.food >= 1.0 or d.guard(world) != null)
 
 
 ## 둔전: 오래 머문 수비병이 농사지음
@@ -167,7 +177,8 @@ static func capture(world: World, depot: Depot, raider: Army) -> void:
 
 
 ## 현지 조달: 적(또는 주인 없는) 도시 앞에 머무는 군대가 그 도시 들판에서 곡식을 거둠
-static func forage(world: World, army: Army) -> void:
+## (share 일치, 1 = 하루)
+static func forage(world: World, army: Army, share: float = 1.0) -> void:
 	if army.is_convoy() or not army.at_city():
 		return
 	if army.state != Army.State.WAIT and army.state != Army.State.BATTLE and army.state != Army.State.BLOCKADE:
@@ -176,7 +187,7 @@ static func forage(world: World, army: Army) -> void:
 	if world.diplomacy.friendly(city.realm, army.realm):
 		return
 	var take := minf(army.alive_count() * GameConfig.FORAGE_PER_SOLDIER * GameConfig.FOOD_PER_PERSON_PER_DAY,
-			city.food * GameConfig.FORAGE_MAX_SHARE)
+			city.food * GameConfig.FORAGE_MAX_SHARE) * share
 	if take <= 0.0:
 		return
 	city.move_food(-take, FoodBook.Why.ROBBED)

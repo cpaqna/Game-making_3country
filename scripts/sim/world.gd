@@ -47,6 +47,8 @@ var recluses := {}
 ## 이 기록이 없으면 한 가구가 하루에 한 성씩 연달아 떠돌게 됨. 한 달에 한 번만 옮김 (2026-12-23)
 var moved_on := {}
 var today := 0
+## 오늘 몇 번째 때인지 (0~3, 한 때 = 6시간, 2027-01-02)
+var quarter := 0
 ## 성마다 오늘 날씨 (Weather.Kind, 매일 WeatherSystem. 비어 있으면 모두 맑음)
 var weather := PackedByteArray()
 ## 모든 무작위 계산은 이 rng 하나를 씁니다. 같은 seed 면 언제나 같은 결과가 나옵니다.
@@ -123,3 +125,13 @@ func get_day_of_month() -> int:
 ## 화면 표시용 날짜 글자. 예) "190년 3월 12일"
 func date_text() -> String:
 	return "%d년 %d월 %d일" % [get_year(), get_month(), get_day_of_month()]
+
+
+## 날짜와 때. 예) "190년 3월 12일 아침"
+func time_text() -> String:
+	return "%s %s" % [date_text(), GameConfig.QUARTER_NAMES[quarter]]
+
+
+## 지금 시각을 날 수로. 예) 12일째 낮 = 12.5
+func now() -> float:
+	return today + float(quarter) / GameConfig.QUARTERS_PER_DAY

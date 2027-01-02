@@ -243,7 +243,7 @@ static func retreat(world: World, army: Army, word: String = "물러남") -> voi
 		army.leg = 0
 		army.progress = 0.0
 		army.target_city = dest
-	army.rest_until = 0
+	army.rest_until = 0.0
 	if not army.aboard:
 		RiverMarch.moor(world, army, army.path[0])  # 배에 오르기 전에 물러남: 배는 나루에 그대로
 	army.prev_road_t = army.road_t()
