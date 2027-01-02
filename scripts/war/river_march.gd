@@ -249,7 +249,7 @@ static func attach(world: World, army: Army, route: Dictionary, boats: int) -> v
 # 하루하루 (WarSystem._march 가 부름)
 # ─────────────────────────────────────────────
 
-## 구간을 시작하기 전: 배를 타거나 내림. 오늘 움직이지 못하면 true
+## 구간을 시작하기 전: 배를 타거나 내림. 지금 움직이지 못하면 true
 static func before_leg(world: World, army: Army) -> bool:
 	if army.progress <= 0.0:
 		var by_water := army.sails()
@@ -265,14 +265,14 @@ static func before_leg(world: World, army: Army) -> bool:
 				if army.sail[i] == 0:
 					break
 				fleet = mini(fleet, Waterways.fleet(world, army.path[i], army.path[i + 1]))
-			army.rest_until = maxi(world.today, army.boats_ready) + ceili(GameConfig.EMBARK_DAYS + waves(army.boats, fleet))
+			army.rest_until = maxf(world.now(), army.boats_ready) + GameConfig.EMBARK_DAYS + waves(army.boats, fleet)
 			world.war.add_log(world, "%s, %s 나루에서 배 %d척에 오름" % [army.label, world.cities[army.from_city()].name, army.boats])
 		elif not by_water and army.aboard:
 			army.aboard = false
-			army.rest_until = world.today + ceili(GameConfig.LAND_DAYS)
+			army.rest_until = world.now() + GameConfig.LAND_DAYS
 			world.war.add_log(world, "%s, %s에서 배를 내려 걸어감" % [army.label, world.cities[army.from_city()].name])
 			send_boats_home(world, army, army.boats)
-	return world.today < army.rest_until
+	return world.now() < army.rest_until
 
 
 ## 빈 배 n 척을 사공과 함께 고향 나루로 돌려보냄

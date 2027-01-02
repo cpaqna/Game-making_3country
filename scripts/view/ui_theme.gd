@@ -172,6 +172,25 @@ static func card_list(parent: Container, width: float, height: float) -> VBoxCon
 	return list
 
 
+## 큰 숫자와 그 아래 이름. [숫자 Label, 이름 Label]
+static func big_number(parent: Container, title: String, color: Color) -> Array[Label]:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(box)
+	var out: Array[Label] = []
+	for item: Array in [["", 28, color], [title, 15, DIM]]:
+		var l := TipLabel.new()
+		l.text = item[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", item[1])
+		l.add_theme_color_override("font_color", item[2])
+		box.add_child(l)
+		out.append(l)
+	return out
+
+
 ## 상자를 바로 비움 (같은 틀에서 다시 채울 수 있게)
 static func clear(box: Node) -> void:
 	for child in box.get_children():
@@ -295,6 +314,12 @@ static func _scrollbars(t: Theme) -> void:
 		t.set_stylebox("grabber", kind, box(Color(GOLD, 0.6)))
 		t.set_stylebox("grabber_highlight", kind, box(GOLD))
 		t.set_stylebox("grabber_pressed", kind, box(GOLD))
+	# 끄는 막대 (세율·옮길 양·비축 일수·수레 수): 검은 홈에 금빛, 손잡이는 상아 패
+	t.set_stylebox("slider", "HSlider", box(Color("0b0806"), Color(GOLD, 0.45), 1, Vector2(0, 5)))
+	t.set_stylebox("grabber_area", "HSlider", box(Color(GOLD, 0.75), Color.TRANSPARENT, 0, Vector2(0, 5)))
+	t.set_stylebox("grabber_area_highlight", "HSlider", box(GOLD, Color.TRANSPARENT, 0, Vector2(0, 5)))
+	for state in ["grabber", "grabber_highlight"]:
+		t.set_icon(state, "HSlider", _svg("<path d='M4 1h12v18h-12z' fill='%s' stroke='#3a2410' stroke-width='1.5'/><path d='M8 6v8M12 6v8' stroke='#8a6a3a' stroke-width='1.5'/>" % ("#efe3c0" if state == "grabber" else "#fff6da")))
 
 
 ## 작은 그림 (20×20 자리에 SVG 도형)

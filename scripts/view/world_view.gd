@@ -180,12 +180,12 @@ func _stop_flying() -> void:
 		_fly.kill()
 
 
-## 지도 위 한 점으로 날아가기 (전투 자리 등)
-func fly_to_point(center: Vector2) -> Tween:
+## 지도 위 한 점으로 날아가기 (전투 자리 등). px = 닿았을 때 도시 칸 하나의 화면 크기
+func fly_to_point(center: Vector2, px := GameConfig.FLY_TO_TILE_PX) -> Tween:
 	flying_off.emit()
 	_user_moved = true
 	_stop_flying()
-	var target_zoom := GameConfig.FLY_TO_TILE_PX / GameConfig.CITY_TILE_WORLD_UNITS
+	var target_zoom := px / GameConfig.CITY_TILE_WORLD_UNITS
 	var start_zoom := zoom
 	var start_center := to_world(size / 2.0)
 	_fly = create_tween()

@@ -162,6 +162,7 @@ static func choose_successor(world: World, u: BattleUnit) -> void:
 			best = i
 	u.commander = best
 	u.acting = had and best_score < 1000.0
-	u.chief = false  # 출정 때 정한 장군이 쓰러짐
+	u.chief = false  # 출정 때 정한 총지휘·천인장이 쓰러짐
+	u.regent = false
 	for sq in u.squads:
 		sq.commander = sq.parent_idx.find(best) if best >= 0 else -1

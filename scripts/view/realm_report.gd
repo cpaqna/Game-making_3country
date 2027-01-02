@@ -1,7 +1,7 @@
 class_name RealmReport
 extends RefCounted
 ## 이 파일이 하는 일: 옆 정보창의 [세력]·[인재] 탭 내용 조각(ReportStyle)을 만듭니다. (화면 전용, 데이터를 읽기만 함)
-##   - realm_text: 고른 도시 세력의 군주·도시 표(줄을 누르면 그 도시로) + 모든 세력 비교 표
+##   - realm_text: 고른 도시 세력의 군주·도시 표(줄을 누르면 전국 지도에서 그 도시로) + 모든 세력 비교 표
 ##   - talent_text: 고른 도시의 문관·무관 명단 표와 과거·천거 소식 (잠재력은 숨김)
 
 const S := preload("res://scripts/view/report_style.gd")
@@ -27,7 +27,7 @@ static func realm_cities(world: World, selected_city: int) -> Array:
 	var cut := ruler.find(" (")
 	out.append(S.row("군주", ruler if cut < 0 else ruler.left(cut), "" if cut < 0 else ruler.substr(cut + 2).trim_suffix(")").replace("·", " · ")))
 	out.append_array(_mood(world, realm))
-	out.append(S.section("거느린 성", false, "누르면 그 성으로"))
+	out.append(S.section("거느린 성", false, "누르면 지도 가운데로"))
 	var ids := Realms.cities_of(world, realm)
 	# 군끼리 모아 보이게: 군치소 → 딸린 현 (2026-12-23). 주인 없는 땅은 너무 많아 고른 성의 군만
 	if realm == RealmData.NONE and world.cities[selected_city].seat >= 0:
@@ -61,12 +61,15 @@ static func realm_table(world: World) -> Array:
 		var s := Realms.totals(world, r.id)
 		var name := r.name + (" (나)" if r.id == world.player_realm else "")
 		var opt := {"chip": r.color, "mark": r.mark, "on": r.id == world.player_realm, "n": s.cities}
+		var capital := Realms.capital(world, r.id)
+		if capital >= 0:  # 누르면 수도로 (사용자 요청 2027-01-02)
+			opt.merge({"link": str(capital), "tip": "수도 %s" % world.cities[capital].name})
 		if Intel.knows_realm(world, world.player_realm, r.id):
 			rows.append(S.line([name, s.cities, S.short(s.population), S.comma(s.soldiers), S.short(s.food)], opt))
 		else:  # 정보망 밖 도시가 있으면 도시 수·대략 인구만
 			rows.append(S.line([name, s.cities, Intel.rough_count(s.population), ["?", "dim"], ["?", "dim"]], opt))
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.n > b.n)
-	return [S.section("천하 세력"), S.table(["세력", "성", "인구", "병사", "군량"], rows),
+	return [S.section("천하 세력", false, "누르면 수도로"), S.table(["세력", "성", "인구", "병사", "군량"], rows),
 		S.note("?는 정보망 밖에 있는 성이 있어 모르는 값입니다.")]
 
 

@@ -45,6 +45,20 @@ static func count_of(world: World, realm_id: int) -> int:
 	return n
 
 
+## 세력의 수도: 군주가 사는 성. 군주가 없거나 성 밖에 나가 있으면 사람이 가장 많은 성 (성이 없으면 -1)
+static func capital(world: World, realm_id: int) -> int:
+	var ruler := world.realms[realm_id].ruler_id if realm_id >= 0 and realm_id < world.realms.size() else PopulationStore.NO_ID
+	if ruler != PopulationStore.NO_ID and world.store.alive[ruler] == 1:
+		var home := world.store.city_id[ruler]
+		if home >= 0 and world.cities[home].realm == realm_id:
+			return home
+	var best := -1
+	for c in cities_of(world, realm_id):
+		if best < 0 or world.cities[c].census.population > world.cities[best].census.population:
+			best = c
+	return best
+
+
 ## 세력 이름. 군웅이 차지하지 않은 도시는 아직 망하지 않은 "한나라" 땅 (사용자 결정 2027-01-02)
 static func realm_name(world: World, realm_id: int) -> String:
 	if realm_id < 0 or realm_id >= world.realms.size():
@@ -101,7 +115,14 @@ static func travel_days(world: World, a: int, b: int) -> float:
 	var pa := world.cities[a].world_pos
 	var pb := world.cities[b].world_pos
 	var dist := pa.distance_to(pb) * WorldTerrain.road_factor(pa, pb)
+	if is_track(world, a, b):
+		dist /= GameConfig.TRACK_SPEED
 	return maxf(dist / GameConfig.MAP_UNITS_PER_MARCH_DAY, 0.05)
+
+
+## 두 성을 잇는 것이 도로가 아니라 벌판의 들길인지
+static func is_track(world: World, a: int, b: int) -> bool:
+	return world.tracks.has(Vector2i(mini(a, b), maxi(a, b)))
 
 
 ## 플레이어가 맡을 세력을 바꿉니다. (전국 지도의 [내 세력] 고르기)

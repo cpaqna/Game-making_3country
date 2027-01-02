@@ -160,3 +160,15 @@ func _confirm(city_id: int) -> void:
 	FoodRelief.alert(game.world, city, "exam", ExamSeats.exam_text(game.world, city), 0)
 	rebuild()
 	confirmed.emit()
+
+
+## 과거 창에 [설명] 글과 함께 넣음
+func put_in(window: PausingWindow) -> void:
+	window.add_text("시험 석차 순으로 정원의 %d배수를 후보로 올렸습니다. 석차와 나이, 출신지, 아버지를 보고 급제자를 고르세요. 능력치는 급제 뒤 인재 탭에서 보입니다. 문과 급제자는 문관, 무과 급제자는 백부장이 됩니다. %d일 안에 고르지 않으면 시험관이 석차순으로 뽑습니다." % [
+		GameConfig.EXAM_SHORTLIST_FACTOR, GameConfig.EXAM_DECIDE_DAYS])
+	var scroll := ScrollContainer.new()  # 내 성이 많아져도 창이 화면을 넘지 않게
+	scroll.custom_minimum_size = Vector2(COLUMN_WIDTH * 2 + 40, WINDOW_HEIGHT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	window.body.add_child(scroll)
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(self)

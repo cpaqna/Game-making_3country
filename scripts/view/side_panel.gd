@@ -10,6 +10,8 @@ extends PanelContainer
 
 ## 도시 이름을 눌렀을 때
 signal city_link_clicked(city_id: int)
+## 세력 탭에서 성이나 세력(수도)을 눌렀을 때: 성 안이 아니라 전국 지도에서 그 성을 가운데로 (사용자 요청 2027-01-02)
+signal map_link_clicked(city_id: int)
 ## [성 안 보기] / [전국 지도]
 signal fly_requested(city_id: int)
 signal fit_requested
@@ -67,9 +69,9 @@ func setup(p_game: GameLoop) -> void:
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tabs.tab_changed.connect(func(_t: int) -> void: refresh())
 	box.add_child(tabs)
-	city_sheet = _add_sheet("도시")
-	realm_sheet = _add_sheet("세력")
-	talent_sheet = _add_sheet("인재")
+	city_sheet = _add_sheet("도시", city_link_clicked)
+	realm_sheet = _add_sheet("세력", map_link_clicked)
+	talent_sheet = _add_sheet("인재", city_link_clicked)
 	war_panel = WarPanel.new()
 	war_panel.name = "전쟁"
 	war_panel.setup(game)
@@ -82,9 +84,9 @@ func setup(p_game: GameLoop) -> void:
 
 
 ## 종이 한 장짜리 탭
-func _add_sheet(tab_name: String) -> InfoSheet:
+func _add_sheet(tab_name: String, on_link: Signal) -> InfoSheet:
 	var sheet := InfoSheet.new()
-	sheet.link_clicked.connect(func(key: String) -> void: city_link_clicked.emit(int(key)))
+	sheet.link_clicked.connect(func(key: String) -> void: on_link.emit(int(key)))
 	var scroll := sheet.scrolled()
 	scroll.name = tab_name
 	tabs.add_child(scroll)

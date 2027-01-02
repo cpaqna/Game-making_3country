@@ -15,11 +15,11 @@ extends RefCounted
 ##   (갑자기 많이 죽지는 않음. CIVIL_DEATH_START 를 넘는 심한 굶주림에서만 약한 사람이 조금 죽음)
 ##   병사의 어려움(military_hardship): 비축 식량이 바닥남(봉록도 못 받음)·비축이 줄며 바닥이 보임 → 사기 하락, 탈영 증가
 ## [기본 세율] (사용자 결정 2026-12-13) 게임 시작 때 성마다 "백성이 딱 먹고살 만큼" 남기는 세율로 정함 (init_rates).
-##   성마다 땅·농사 솜씨가 달라 기본 세율이 다름. 이 "먹고살 세율"(subsistence_tax)은 해마다 1월에 다시 어림함
+##   성마다 땅·농사 솜씨가 달라 기본 세율이 다름. 이 "균형세율"(subsistence_tax)은 해마다 1월에 다시 어림함
 ##   (1월은 노역철이라 소출이 가장 적은 달 → 이 세율이면 한 해 내내 먹고살 수 있음).
 ##   여력 있는 성은 세금을 그보다 낮춰 백성 곡식(= 치안)을 쌓아 문화 → 인재·인구 증가 쪽으로 키울 수 있음.
 ## [포위] 둘러싸인 성(CityData.blockaded)은 수확이 BLOCKADE_HARVEST_SHARE 로 줄고, 백성은 집 곡식을 먼저 먹고 그게 떨어지면 창고에서 배급을 받아 비축이 빨리 줄어듦.
-## [세율 효과] 먹고살 세율보다 낮으면 백성 몫이 많아 출산이 늘고(FamilySystem.food_factor), 유민이 몰려오고 덜 떠나며, 백성 곡식이 쌓임.
+## [세율 효과] 균형세율보다 낮으면 백성 몫이 많아 출산이 늘고(FamilySystem.food_factor), 유민이 몰려오고 덜 떠나며, 백성 곡식이 쌓임.
 ##   높으면 비축이 빨리 쌓이지만 백성 살림이 빠듯해짐.
 
 
@@ -121,7 +121,7 @@ static func settle_span(world: World, city: CityData) -> float:
 
 
 ## 한 달 결산 (EconomySystem._apply_month_end 가 사람별 효과 전에 부름)
-## is_new_year: 1월 결산이면 먹고살 세율을 다시 어림 (한겨울 노역철 소출 기준이라 넉넉하게 잡힘)
+## is_new_year: 1월 결산이면 균형세율을 다시 어림 (한겨울 노역철 소출 기준이라 넉넉하게 잡힘)
 static func month_end(world: World, city: CityData, is_new_year: bool) -> void:
 	var days := settle_span(world, city)
 	# 백성 살림
@@ -138,17 +138,17 @@ static func month_end(world: World, city: CityData, is_new_year: bool) -> void:
 		low *= 0.5  # 바닥이 보여도 다시 늘고 있으면 덜 불안
 	city.military_hardship = maxf(starve, low * GameConfig.MIL_LOW_WEIGHT)
 	city.last_month_food = city.food
-	# 먹고살 세율을 해마다 다시 어림 (인구·농지가 바뀌면 달라짐)
+	# 균형세율을 해마다 다시 어림 (인구·농지가 바뀌면 달라짐)
 	if is_new_year:
 		city.subsistence_tax = subsistence(city)
 
 
-## 먹고살 세율보다 얼마나 낮은지 (+ 이면 백성에게 여유를 남김)
+## 균형세율보다 얼마나 낮은지 (+ 이면 백성에게 여유를 남김)
 static func tax_dev(city: CityData) -> float:
 	return city.subsistence_tax - city.tax_rate
 
 
-## 먹고살 세율 = 1 − (백성이 먹을 양 − 목축 소출) ÷ 거둔 식량 (거둔 게 없으면 가장 낮은 세율)
+## 균형세율 = 1 − (백성이 먹을 양 − 목축 소출) ÷ 거둔 식량 (거둔 게 없으면 가장 낮은 세율)
 static func subsistence(city: CityData) -> float:
 	var harvest: float = city.daily.get("harvest", 0.0)
 	var need: float = city.daily.get("civil_need", 0.0) - float(city.daily.get("pasture", 0.0))
@@ -161,7 +161,7 @@ static func subsistence(city: CityData) -> float:
 	return clampf(1.0 - need / harvest, GameConfig.TAX_MIN, GameConfig.TAX_MAX)
 
 
-## 게임 시작: 성마다 세율 = 먹고살 세율 (인구 조사 뒤에 부름)
+## 게임 시작: 성마다 세율 = 균형세율 (인구 조사 뒤에 부름)
 static func init_rates(world: World) -> void:
 	for city in world.cities:
 		city.subsistence_tax = subsistence(city)

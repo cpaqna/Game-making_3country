@@ -4,6 +4,7 @@ extends RefCounted
 ##
 ## [습격] 병사가 있는 적 성에서 RAID_REACH 안을 짐 실은 수송대가 지나가면, 하루 RAID_CHANCE 확률로 성안 병사의 RAID_PARTY_SHARE 가 나와 덮침.
 ##   - 둘러싸인(포위된) 성은 나올 수 없음 → 지나치려면 먼저 빼앗거나, 병사를 남겨 에워싸거나, 수송대에 호위를 붙여야 함
+##   - 수송대와 그 적 성 사이를 수송대 편 성이 가로막고 있으면 그 너머까지는 못 나옴 (screened, 사용자 지적 2027-01-02)
 ##   - 숲·산길은 눈에 덜 띄고(WorldTerrain.hide_factor), 강 위의 배는 덮치기 어려움(RAID_BOAT_MULT)
 ##   - 호위(ConvoyEscort)가 없거나 습격대보다 훨씬 적으면: 수송인은 달아나고 짐은 그 성 창고로 감
 ##   - 습격대가 호위의 RAID_DARE_RATIO 배가 안 되면 덤비지 않음. 그 사이면 길에서 야전 (이기면 짐을 빼앗고, 지거나 비기면 제 성으로 돌아감)
@@ -24,10 +25,11 @@ static func daily(world: World) -> void:
 			continue
 		var pos := convoy.world_pos(world)
 		var reach := GameConfig.RAID_REACH * minf(WorldTerrain.hide_factor(pos), 1.0)
-		for c in near_leg(world, convoy.from_city(), convoy.to_city(), convoy.boats > 0):
+		var near := near_leg(world, convoy.from_city(), convoy.to_city(), convoy.boats > 0)
+		for c in near:
 			var city := world.cities[c]
 			if city.world_pos.distance_to(pos) > reach or world.today < city.next_raid_day or not can_raid(world, c, convoy.realm) \
-					or not PopulationPolicy.is_on(city, "raid"):
+					or not PopulationPolicy.is_on(city, "raid") or screened(world, c, pos, convoy.realm, near):
 				continue
 			var luck := world.rng.randf_range(1.0 - GameConfig.RAID_PARTY_SPREAD / GameConfig.RAID_PARTY_SHARE, 1.0 + GameConfig.RAID_PARTY_SPREAD / GameConfig.RAID_PARTY_SHARE)
 			var party := mini(int(city.census.soldiers * GameConfig.RAID_PARTY_SHARE * luck), GameConfig.RAID_PARTY_MAX)
@@ -41,7 +43,7 @@ static func daily(world: World) -> void:
 
 ## 덮칠 만한 수송대: 짐을 싣고 내 편에게 가는(또는 싣고 돌아가는) 수송대
 static func is_prey(convoy: Army) -> bool:
-	return convoy.is_convoy() and convoy.cargo > 0.0 and convoy.deliver_realm < 0 and convoy.state != Army.State.DONE
+	return convoy.is_convoy() and (convoy.cargo > 0.0 or convoy.herd > 0) and convoy.deliver_realm < 0 and convoy.state != Army.State.DONE
 
 
 ## 이 성이 realm 세력의 수송대를 덮칠 수 있는 처지인지 (주인이 있고, 우리 편이 아니고, 둘러싸이지 않음)
@@ -49,6 +51,21 @@ static func can_raid(world: World, city_id: int, realm: int) -> bool:
 	var owner := world.cities[city_id].realm
 	return owner != RealmData.NONE and not world.diplomacy.friendly(owner, realm) and not world.cities[city_id].blockaded \
 			and not world.war.besieged(city_id)
+
+
+## 적 성 raider 와 pos 에 있는 수송대 사이를 수송대 편 성이 막고 있는지 (near = 그 구간 둘레의 성들, near_leg).
+## 막는 성 = 수송대 편이고, 나설 병사가 있고, 포위되지 않았고, 그 성을 거쳐 가도 곧장 가는 것보다 RAID_SCREEN_DETOUR 배를 넘지 않는 성 (거의 가는 길목)
+static func screened(world: World, raider: int, pos: Vector2, realm: int, near: PackedInt32Array) -> bool:
+	var from := world.cities[raider].world_pos
+	var straight := from.distance_to(pos)
+	for s in near:
+		var city := world.cities[s]
+		var left := city.world_pos.distance_to(pos)
+		if left < straight and city.world_pos.distance_to(from) + left <= straight * GameConfig.RAID_SCREEN_DETOUR \
+				and city.realm != RealmData.NONE and world.diplomacy.friendly(city.realm, realm) \
+				and int(city.census.soldiers) >= GameConfig.RAID_PARTY_MIN and not world.war.besieged(s):
+			return true
+	return false
 
 
 ## 성안 병사가 soldiers 명일 때 나올 것으로 어림하는 습격대 인원 (실제로는 그때그때 조금 다름)
@@ -111,8 +128,11 @@ static func seize(world: World, convoy: Army, city_id: int, how: String) -> void
 	city.move_food(loot, FoodBook.Why.LOOT)
 	city.count("raided_food", int(loot))
 	remember(world, convoy.realm, city_id, loot)
-	_tell(world, convoy, city, "%s! %s" % [how, "%s의 식량 %d을 빼앗김" % [convoy.label, int(loot)] if convoy.cargo > 0.0 else "빈 수레를 버리고 달아남"])
+	city.horses += convoy.herd
+	var lost := " · 말 %d필을 빼앗김" % convoy.herd
+	_tell(world, convoy, city, "%s! %s" % [how, convoy.label + lost if convoy.herd > 0 else "%s의 식량 %d을 빼앗김" % [convoy.label, int(loot)] if convoy.cargo > 0.0 else "빈 수레를 버리고 달아남"])
 	convoy.cargo = 0.0
+	convoy.herd = 0
 	convoy.food = 0.0
 	ConvoyEscort.release(world, convoy, WarOutcome.fallback_city(world, convoy, convoy.from_city()))
 	Supply.scatter_train(world, convoy)
@@ -194,11 +214,7 @@ static func near_leg(world: World, a: int, b: int, by_boat: bool) -> PackedInt32
 	var key := Vector3i(mini(a, b), maxi(a, b), 1 if by_boat else 0)
 	if world.raid_legs.has(key):
 		return world.raid_legs[key]
-	var spots := PackedVector2Array()
-	for i in SAMPLES + 1:
-		var t := float(i) / SAMPLES
-		spots.append(Waterways.point_at(world, key.x, key.y, t) if by_boat and Waterways.has(world, key.x, key.y) \
-				else world.cities[key.x].world_pos.lerp(world.cities[key.y].world_pos, t))
+	var spots := _spots(world, key.x, key.y, by_boat)
 	var step := 0.0  # 잰 자리 사이의 빈틈만큼 넉넉하게 모음 (정확한 거리는 daily 가 다시 봄)
 	for i in SAMPLES:
 		step = maxf(step, spots[i].distance_to(spots[i + 1]))
@@ -212,16 +228,37 @@ static func near_leg(world: World, a: int, b: int, by_boat: bool) -> PackedInt32
 	return out
 
 
+## a~b 구간 위의 자리들 (고르게 SAMPLES + 1 곳)
+static func _spots(world: World, a: int, b: int, by_boat: bool) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var river := by_boat and Waterways.has(world, a, b)
+	for i in SAMPLES + 1:
+		var t := float(i) / SAMPLES
+		out.append(Waterways.point_at(world, a, b, t) if river else world.cities[a].world_pos.lerp(world.cities[b].world_pos, t))
+	return out
+
+
 ## 이 길을 지나는 realm 세력의 수송대를 덮칠 수 있는 적 성들과 병사 수 (아는 만큼만, Intel): {성: 병사}
 static func threats(world: World, path: Array[int], realm: int, by_boat: bool = false) -> Dictionary:
 	var out := {}
 	for i in path.size() - 1:
-		for c in near_leg(world, path[i], path[i + 1], by_boat):
+		var near := near_leg(world, path[i], path[i + 1], by_boat)
+		for c in near:
 			if not out.has(c) and can_raid(world, c, realm):
 				var n := int(Intel.believed_soldiers(world, realm, c))
-				if party_size(n) >= GameConfig.RAID_PARTY_MIN:
+				if party_size(n) >= GameConfig.RAID_PARTY_MIN and _exposed(world, c, path[i], path[i + 1], realm, by_boat, near):
 					out[c] = n
 	return out
+
+
+## 이 구간을 지나는 동안 적 성 c 가 가로막히지 않고 닿을 수 있는 자리가 있는지
+static func _exposed(world: World, c: int, a: int, b: int, realm: int, by_boat: bool, near: PackedInt32Array) -> bool:
+	var spots := _spots(world, a, b, by_boat)
+	var gap := spots[0].distance_to(spots[1]) / 2.0
+	for p in spots:
+		if world.cities[c].world_pos.distance_to(p) <= GameConfig.RAID_REACH + gap and not screened(world, c, p, realm, near):
+			return true
+	return false
 
 
 ## 플레이어와 관계있는 습격만 알림으로 띄움 (내 수송대가 당했거나, 내 성이 덮쳤거나)

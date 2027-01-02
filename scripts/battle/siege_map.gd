@@ -30,7 +30,10 @@ var gate_dirs: Array[Vector2i] = []
 var version := 0
 
 
-func _init(p_map: CityMap) -> void:
+## p_map 이 없으면 빈 채로 만듦 (저장한 게임을 되살릴 때 SaveCodec 이 씀)
+func _init(p_map: CityMap = null) -> void:
+	if p_map == null:
+		return
 	map = p_map
 	moat_work = CastleClass.moat_work(map.castle)
 	gate_full = CastleClass.gate_hp(map.castle)
@@ -47,6 +50,11 @@ func _init(p_map: CityMap) -> void:
 			var bridge: Vector2i = c + dir * moat_r
 			if map.in_bounds(bridge.x, bridge.y) and map.get_structure(bridge.x, bridge.y) == S.ROAD:
 				raised_bridges.append(map.index(bridge.x, bridge.y))
+	rebuild_paths()
+
+
+## 지금 막힌 칸대로 길찾기 판을 다시 만듦 (전투 시작, 저장한 게임을 불러온 뒤)
+func rebuild_paths() -> void:
 	astar.region = Rect2i(0, 0, map.width, map.height)
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	astar.update()

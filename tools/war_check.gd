@@ -65,7 +65,13 @@ func _check_march_and_siege() -> void:
 	_expect("병사 전원 출정, 진류 인구 조사에서 빠짐", jl.census.soldiers == 0 and n > 800, "%d명" % n)
 	_expect("군량을 진류 식량에서 덜어 감", army.food > 0.0 and jl.food < food_before, "군량 %d" % int(army.food))
 	var food0 := army.food
-	sim.step_day()
+	var steps := []
+	for i in GameConfig.QUARTERS_PER_DAY:  # 6시간마다 조금씩 (사용자 요청 2027-01-02)
+		sim.step_quarter()
+		steps.append(army.progress)
+	var per_day := 1.0 / WarSystem.leg_days(world, army)
+	_expect("6시간마다 하루 거리의 1/4 씩 나아감", absf(steps[0] - per_day / 4.0) < 0.001 and steps[0] < steps[1] and steps[1] < steps[2] and steps[2] < steps[3], str(steps))
+	_expect("하루에 걷는 거리는 그대로", absf(army.progress - per_day) < 0.01, "%.3f / %.3f" % [army.progress, per_day])
 	_expect("하루 행군: 길 위에 있음", army.progress > 0.0 and army.progress < 1.0, "%.2f" % army.progress)
 	var expect_food := n * 1.5 + army.crew.size() * GameConfig.CREW_FOOD_MULTIPLIER
 	_expect("하루 군량 = 병사 × 1.5 + 수송인 × 1", absf(food0 - army.food - expect_food) < 1.0, "%.0f" % (food0 - army.food))
@@ -179,10 +185,12 @@ func _check_one_clock() -> void:
 			if mode == 0:
 				sim.step_day()
 			else:
-				# 화면에서 내 전투를 볼 때처럼 틱 하나씩, 하루치가 차면 하루 넘김
-				while world.war.tick_in_day < GameConfig.BATTLE_TICKS_PER_DAY:
-					WarSystem.battle_tick(world)
-				sim.step_day()
+				# 화면에서 내 전투를 볼 때처럼 틱 하나씩, 6시간치가 차면 한 때 넘김
+				var day_over := false
+				while not day_over:
+					while world.war.tick_in_day < sim.ticks_due():
+						WarSystem.battle_tick(world)
+					day_over = sim.step_quarter()
 		results.append("%s|%s|%d" % [Realms.realm_name(world, world.cities[YINGCHUAN].realm),
 				world.war.log[0].get_slice("  ", 1) if not world.war.log.is_empty() else "", world.store.alive_count])
 	print("    하루씩: %s\n    틱씩:   %s" % [results[0], results[1]])

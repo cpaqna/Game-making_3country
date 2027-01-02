@@ -81,7 +81,7 @@ func _check_peacetime_growth() -> void:
 		"출생 %.0f‰, 사망 %.0f‰" % [cbr, cdr])
 
 
-## 진류 세율을 먹고살 세율보다 15%p 높이면: 비축은 쌓이고 병사는 안 굶지만,
+## 진류 세율을 균형세율보다 15%p 높이면: 비축은 쌓이고 병사는 안 굶지만,
 ## 백성은 덜 먹어 치안·일손이 떨어지고 떠나는 사람이 늘어남 (갑자기 많이 죽지는 않음)
 func _check_famine() -> void:
 	var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
@@ -96,7 +96,7 @@ func _check_famine() -> void:
 	var c := city.this_year
 	var c0 := calm.cities[0].this_year
 	_expect("세금이 무거우면 백성 살림이 모자람", city.civil_hunger > 0.0,
-		"세율 %d%% (먹고살 %d%%), 살림 %d%%, 굶주림 %.2f" % [roundi(city.tax_rate * 100), roundi(city.subsistence_tax * 100), roundi(city.civil_food_ratio * 100), city.civil_hunger])
+		"세율 %d%% (균형 %d%%), 살림 %d%%, 굶주림 %.2f" % [roundi(city.tax_rate * 100), roundi(city.subsistence_tax * 100), roundi(city.civil_food_ratio * 100), city.civil_hunger])
 	_expect("치안(백성 곡식)·일손이 떨어짐", city.security < calm.cities[0].security and city.work_factor < 1.0,
 		"치안 %d vs 평시 %d, 일손 %d%%" % [roundi(city.security), roundi(calm.cities[0].security), roundi(city.work_factor * 100)])
 	_expect("떠나는 백성이 늘어남", c.fled > c0.fled, "떠남 %d vs 평시 %d" % [c.fled, c0.fled])
@@ -189,7 +189,7 @@ func _check_hunger_security() -> void:
 	CivilGranary.update_security(city)
 	_expect("시작 백성 곡식이 cities.json 치안에 맞춤", absf(city.security - start) < 1.0, "%.0f → %.1f" % [start, city.security])
 	city.food = 0.0
-	var moved := CivilGranary.levy(city, CivilGranary.step_amount(city))
+	var moved := CivilGranary.levy(city, CivilGranary.levy_amount(city, 30))
 	CivilGranary.update_security(city)
 	var after_levy := city.security
 	_expect("징발: 백성 곡식이 비축으로 가고 치안이 떨어짐", city.food == moved and moved > 0.0 and after_levy < start,

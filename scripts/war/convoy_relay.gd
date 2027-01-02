@@ -13,7 +13,10 @@ static func run(world: World, convoy: Army, node: int) -> void:
 	world.cities[node].move_food(cargo, FoodBook.Why.RECEIVED)
 	convoy.cargo = 0.0
 	if convoy.supply_city >= 0:
+		var before := world.war.armies.size()
 		ReliefConvoys.send(world, node, convoy.supply_city, cargo)
+		for i in range(before, world.war.armies.size()):
+			world.war.armies[i].by_hand = convoy.by_hand
 	else:
 		_relay_to(world, convoy, node, cargo)
 	Convoys._go_home(world, convoy, node)

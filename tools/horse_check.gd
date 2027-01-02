@@ -124,10 +124,10 @@ func _check_expedition(world: World) -> void:
 	_expect("말도 군량을 먹음", army.daily_food() > 300 * GameConfig.FOOD_PER_PERSON_PER_DAY * GameConfig.MARCH_FOOD_MULTIPLIER,
 		"하루 %.0f" % army.daily_food())
 	var mixed := Expedition.dispatch(world, JINLIU, 300, 3, false, -1, 150)
-	_expect("말이 백인단 하나를 다 태울 만큼만 기병", mixed != null and mixed.cavalry_count() == 100 and mixed.speed_factor() == 1.0,
+	_expect("백 명으로 나누어떨어지지 않아도 고른 만큼 기병 (2027-01-02)", mixed != null and mixed.cavalry_count() == 150 and mixed.speed_factor() == 1.0,
 		"기병 %d (말 %d 중 150명 요청)" % [mixed.cavalry_count() if mixed else 0, 200])
 	WarOutcome.enter_city(world, army, JINLIU)
-	_expect("돌아오면 말이 마구간으로", jl.horses == 200 - 100 + 300, "진류 말 %d필" % jl.horses)
+	_expect("돌아오면 말이 마구간으로", jl.horses == 200 - 150 + 300, "진류 말 %d필" % jl.horses)
 
 
 ## 같은 병사라도 기병이면 궁병을 상대로 들판에서 유리 (돌격). 쓰러진 기병의 말 일부도 죽음

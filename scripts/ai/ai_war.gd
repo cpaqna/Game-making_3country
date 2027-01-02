@@ -151,9 +151,9 @@ static func _send(world: World, realm: RealmData, dst: int, w: Dictionary, spare
 	var sent := 0
 	for item in w.plan:
 		var count: int = item[1]
-		# 기병: 가진 말 한도 안에서 AI_CAVALRY_SHARE, 궁병: AI_ARCHER_SHARE (백인단 단위, 사용자 결정 2026-12-13: 병종)
+		# 기병: 가진 말 한도 안에서 AI_CAVALRY_SHARE, 궁병: AI_ARCHER_SHARE (10명 단위, 사용자 결정 2026-12-13: 병종)
 		var cavalry := int(count * GameConfig.AI_CAVALRY_SHARE)
-		var archers := roundi(count * GameConfig.AI_ARCHER_SHARE / GameConfig.UNIT_SIZE) * GameConfig.UNIT_SIZE
+		var archers := roundi(count * GameConfig.AI_ARCHER_SHARE / GameConfig.EXPEDITION_MIN) * GameConfig.EXPEDITION_MIN
 		if Expedition.dispatch(world, item[0], count, dst, true, -1, cavalry, archers, w.assault,
 				RiverMarch.worth(world, item[0], dst, count, cavalry)) != null:
 			sent += count

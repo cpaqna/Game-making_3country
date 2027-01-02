@@ -41,10 +41,15 @@ static func cards(world: World) -> Array:
 			lines.append(["구원군이 오고 있습니다", "good" if theirs else "warn"])
 		var opt := {"link": "c%d" % b.city, "tip": "함락 압력: 높을수록 성이 항복하거나 안에서 문을 열기 쉽습니다"}
 		if b.fighting():
-			lines.append(["포위군이 구원군·출격대와 야전 중입니다", "warn"])
+			lines.append(["포위군이 성 앞에서 야전 중입니다", "warn"])
 		elif b.realm == me:
 			opt["actions"] = [{"t": "강습", "link": "k%d" % b.city}, {"t": "포위 풀기", "link": "l%d" % b.city}]
 		elif theirs:
-			opt["actions"] = [{"t": "출격", "link": "o%d" % b.city, "tip": "성안 병사 %d%%가 나가 싸웁니다" % int(GameConfig.SALLY_SHARE * 100.0)}]
+			var problem := BlockadeBattles.sally_problem(world, b)
+			if problem == "":
+				opt["actions"] = [{"t": "출격 %d명" % BlockadeBattles.sally_count(world, b), "link": "o%d" % b.city,
+						"tip": "성안 병사 %d%%가 성문을 열고 나가 싸웁니다" % int(GameConfig.SALLY_SHARE * 100.0)}]
+			else:
+				lines.append(["출격 못 함: " + problem, "warn"])
 		out.append(S.card(Realms.realm_color(world, b.realm), city.name, "압력 %d%%" % int(b.pressure * 100.0), lines, opt.merged({"mark": Realms.realm_mark(world, b.realm)})))
 	return out

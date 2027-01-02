@@ -21,6 +21,7 @@ func _init() -> void:
 	_pick_place()
 	_check_seize()
 	_check_left_alone()
+	_check_screen()
 	_check_escort()
 	_check_field(true)
 	_check_field(false)
@@ -148,6 +149,37 @@ func _check_left_alone() -> void:
 	_expect("막던 것이 사라지면 다시 덮침", v.state == Army.State.DONE)
 
 
+## 적 성과 수송대 사이에 내 성이 있으면 그 너머로는 못 나옴 (사용자 지적 2027-01-02)
+func _check_screen() -> void:
+	print("[사이에 낀 내 성]")
+	var d := -1
+	for city in world.cities:
+		if city.realm == RealmData.NONE and int(city.census.soldiers) + int(city.census.farmers) > 300:
+			d = city.id
+			break
+	var mid := world.cities[d]
+	var old := mid.world_pos
+	var v := _convoy(false)
+	mid.world_pos = world.cities[c].world_pos.lerp(v.world_pos(world), 0.5)
+	mid.realm = ME
+	_soldiers(d, 50)
+	world.raid_legs.clear()
+	_days(30)
+	_expect("사이에 내 성이 있으면 뒤편 수송대는 못 덮침", v.cargo > 0.0)
+	_soldiers(d, 0)
+	_days(30)
+	_expect("그 성에 병사가 없으면 막지 못함", v.state == Army.State.DONE)
+	_soldiers(d, 50)
+	v = _convoy(false)
+	mid.world_pos = world.cities[c].world_pos * 2.0 - v.world_pos(world)
+	world.raid_legs.clear()
+	_days(30)
+	_expect("적 성 뒤편의 내 성은 막지 못함", v.state == Army.State.DONE)
+	mid.world_pos = old
+	mid.realm = RealmData.NONE
+	world.raid_legs.clear()
+
+
 func _check_escort() -> void:
 	print("[호위]")
 	world.realms[ME].known_soldiers[c] = [100, 0]
@@ -171,9 +203,9 @@ func _check_escort() -> void:
 ## 호위보다 많은 습격대와 야전: 어느 쪽이 이기든 뒷정리가 맞는지. strong = 호위가 이기게 습격대 사기를 꺾음
 func _check_field(strong: bool) -> void:
 	print("[호위와 야전: %s]" % ("호위가 이김" if strong else "습격대가 이김"))
-	_soldiers(c, 80)
+	_soldiers(c, 74)  # 가장 많이 나와도 51명 → 호위 26명이 늘 맞설 만함
 	_soldiers(a, 65)
-	world.realms[ME].known_soldiers[c] = [80, 0]
+	world.realms[ME].known_soldiers[c] = [74, 0]
 	var v := _convoy(true)
 	var load := v.cargo
 	_days(20)

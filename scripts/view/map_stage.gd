@@ -96,6 +96,9 @@ func setup(game: GameLoop) -> void:
 	world_view.add_child(target_overlay)
 	target_overlay.setup(world_view)
 	target_overlay.cancelled.connect(cancel_pick)
+	var mover_tip := MoverTip.new()
+	world_view.add_child(mover_tip)
+	mover_tip.setup(world_view, target_overlay)
 
 	iso_view = IsoCityView.new()
 	add_child(iso_view)
@@ -170,6 +173,19 @@ func go_to_point(p: Vector2) -> void:
 	_quiet = false
 
 
+## 전국 지도에서 이 성을 가운데로. 성 안으로 들어가지 않음 (사용자 요청 2027-01-02: 세력 탭의 성과 세력을 누를 때)
+func center_on_map(city_id: int) -> void:
+	_remember()
+	_quiet = true  # 떠난 화면은 위에서 이미 적어 둠
+	drop_tools()
+	flat_mode = false
+	leave_iso()
+	_update_rows()
+	var zoom := clampf(world_view.zoom, GameConfig.MAP_CENTER_ZOOM_MIN, GameConfig.MAP_CENTER_ZOOM_MAX)
+	world_view.fly_to_point(world.cities[city_id].world_pos, zoom * GameConfig.CITY_TILE_WORLD_UNITS)
+	_quiet = false
+
+
 func show_country() -> void:
 	_leave_all()
 	world_view.fit_all()
@@ -184,13 +200,17 @@ func pick_point() -> void:
 
 
 ## 출정 목표 고르기: 전국 지도에서 떠나는 성 둘레를 보여 주고, 다음에 누르는 성을 target_picked 로 알림 (사용자 요청 2027-01-02)
-func pick_target(from: int, near: PackedInt32Array) -> void:
+## purpose 가 목표가 아니면 내 성을 고르는 것 (hint 를 안내로 보여 주고, 남의 성은 눌러도 그대로)
+## around: 지도를 이 성 둘레로 (-1 이면 from). 떠나는 성을 고를 땐 from = 목표라 길이 목표까지 그려짐
+func pick_target(from: int, near: PackedInt32Array, purpose := TargetOverlay.Purpose.TARGET, hint := "", around := -1) -> void:
 	_remember()  # 오른쪽 클릭을 더 하면 고르기 전 화면으로
 	flat_mode = false
 	drop_tools()
 	leave_iso()
 	_update_rows()
-	target_overlay.look_around(from, near)
+	target_overlay.purpose = purpose
+	target_overlay.hint = hint
+	target_overlay.look_around(around if around >= 0 else from, near)
 	target_overlay.start(from)
 
 
@@ -203,8 +223,10 @@ func cancel_pick() -> bool:
 
 
 func _finish_pick(city_id: int) -> void:
-	if city_id == target_overlay.from:
-		return  # 떠나는 성은 목표가 될 수 없음
+	if city_id >= 0 and city_id == target_overlay.from:
+		return  # 떠나는 성과 닿을 성은 같을 수 없음
+	if city_id >= 0 and target_overlay.purpose != TargetOverlay.Purpose.TARGET and world.cities[city_id].realm != world.player_realm:
+		return
 	target_overlay.stop()
 	target_picked.emit(city_id)
 

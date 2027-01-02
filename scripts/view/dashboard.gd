@@ -18,7 +18,6 @@ var world_seed := 190
 var game: GameLoop
 var world: World
 var time_bar: TimeBar
-## 지도 왼쪽의 명령 단추 줄
 var rail: CommandRail
 var _menu: PopupMenu
 ## 정보창을 접고 펴는 손잡이
@@ -41,6 +40,10 @@ var stock_window: StockWindow
 var talent_window: TalentWindow
 ## 추가 수레대 창 (사용자 결정 2027-01-02)
 var supply_window: SupplyWindow
+## 물자 수송 창 (사용자 요청 2027-01-02)
+var transport_window: TransportWindow
+## 저장과 불러오기, 자동 저장, 시작 화면 (사용자 요청 2027-01-02)
+var desk: SaveDesk
 ## 마지막으로 저절로 띄운 과거 날 (같은 과거로 창을 다시 띄우지 않음)
 var _exam_shown_day := -1
 ## 지금 보는 도시 ID
@@ -56,10 +59,12 @@ func _ready() -> void:
 	game = GameLoop.new()
 	add_child(game)
 	game.world_created.connect(_on_world_created)
+	game.quarters_advanced.connect(_on_quarters_advanced)
 	game.days_advanced.connect(_on_days_advanced)
 	game.ticks_advanced.connect(_on_ticks_advanced)
 	_build_ui()
-	_generate_world()
+	if not desk.offer_start():  # 저장한 천하가 있으면 이어할지 먼저 물음
+		_generate_world()
 
 
 ## 화면 뼈대: 지도(그 위에 명패·명령 단추) | 정보창, 그리고 숨겨 둔 내정·태수·출정·과거 창
@@ -94,11 +99,12 @@ func _build_ui() -> void:
 	rail.add_command("태수", "성을 맡을 사람 임명", func() -> void: governor_window.toggle_window())
 	rail.add_command("인재", "세력의 문관과 장수", func() -> void: talent_window.toggle_window())
 	rail.add_command("비축", "성마다 식량을 며칠분 쌓아 둘지", func() -> void: stock_window.toggle_window())
+	rail.add_command("수송", "내 성끼리 식량, 말, 배 보내기", func() -> void: transport_window.toggle_for(selected_city))
 	rail.add_command("출정", "군대 보내기", _on_expedition_pressed)
 	rail.add_command("과거", "급제자 고르기", _on_exam_pressed)
+	rail.add_command("저장", "저장하기와 불러오기", func() -> void: desk.window.toggle_window())
 	rail.add_command("기능", "새 천하 만들기, 조작법", func() -> void:
-		_menu.position = Vector2i(rail.get_screen_position() + Vector2(CommandRail.WIDTH, rail.size.y - 200))
-		_menu.popup())
+		_menu.popup(Rect2i(Vector2i(rail.get_screen_position() + Vector2(CommandRail.WIDTH, rail.size.y - 200)), Vector2i.ZERO)))
 	_menu = PopupMenu.new()
 	_menu.id_pressed.connect(func(_id: int) -> void: _on_regenerate_pressed())
 	add_child(_menu)
@@ -119,25 +125,21 @@ func _build_ui() -> void:
 	side_panel.city_link_clicked.connect(func(c: int) -> void:
 		select_city(c)
 		stage.go_to_city(c))
+	side_panel.map_link_clicked.connect(func(c: int) -> void:
+		select_city(c)
+		stage.center_on_map(c))
 	side_panel.fly_requested.connect(func(c: int) -> void: stage.go_to_city(c))
 	side_panel.fit_requested.connect(func() -> void: stage.show_country())
 	side_panel.point_requested.connect(func(p: Vector2) -> void: stage.go_to_point(p))
 	side_panel.player_realm_changed.connect(_on_player_realm_changed)
 	side_panel.war_panel.scout_pick_requested.connect(func() -> void: stage.pick_point())
 
-	# 내정 창: 화면 전체를 덮고 가운데에 뜨는 임시 창 (다음 단계에서 내용을 채움)
 	admin_window = PausingWindow.new()
 	add_child(admin_window)
 	admin_window.setup(game.time, "내정")
-	admin_window.add_text("성인 가운데 병사와 문관의 비율을 정하면 나머지는 백성입니다. 새로 뽑힌 사람은 %d일 동안 서툴러 절반만 일합니다. 녹봉을 올리면 유민과 장부에 없는 백성도 병사로 지원하지만 날마다 군주 식량이 더 나갑니다." % GameConfig.ROLE_ADAPT_DAYS, "병사와 문관")
-	admin_window.add_text("세율은 백성이 거둔 식량 중 군주 비축으로 걷는 몫입니다. 병사의 밥, 봉록, 출정, 말, 배, 성벽 값이 모두 여기서 나갑니다. '먹고살 세율'보다 높이면 백성이 굶고 떠나며, 낮추면 아이가 늘고 유민이 모이고 백성 곡식(치안)이 쌓입니다. 구휼을 켜면 군주 식량으로 유민을 먹여 먼 곳의 유민도 찾아옵니다.", "세금과 백성")
-	admin_window.add_text("백성은 휴농기(10~2월)에 노역을 나와 공사를 먼저 하고, 남는 힘으로 성벽을 돌봅니다. 모자라면 성벽이 낡습니다. '식량으로 관리'를 켜면 모자란 만큼 일꾼을 삽니다.", "성벽")
-	admin_window.add_text("말은 기병에 쓰며 시장에서 삽니다. 산지(장안·북평)는 한 필에 식량 %d이고 멀수록 비쌉니다(최대 %.0f배, 한 달 %d필까지). 하루 식량 %.0f을 먹고 해마다 조금씩 늙어 빠집니다. 배는 나루터가 있는 강가 성에서 한 척에 식량 %s으로 만들고(나루터 한 칸에 한 달 %d척), 수레보다 훨씬 많이 나릅니다." % [
-		int(GameConfig.HORSE_FOOD_COST), GameConfig.HORSE_PRICE_MAX_MULT, GameConfig.HORSE_BUY_PER_MONTH, GameConfig.HORSE_FOOD_PER_DAY,
-		ReportStyle.comma(int(GameConfig.BOAT_FOOD_COST)), GameConfig.BOATS_PER_DOCK_PER_MONTH], "말과 배")
 	admin_panel = AdminPanel.new()
 	admin_panel.setup(game)
-	admin_window.body.add_child(admin_panel)
+	admin_panel.put_in(admin_window)
 
 	# 출정 창 (Phase 4-③: 군대가 길을 따라 실시간으로 행군)
 	expedition_window = PausingWindow.new()
@@ -148,9 +150,11 @@ func _build_ui() -> void:
 	expedition_panel.setup(game)
 	expedition_panel.dispatched.connect(_on_army_dispatched)
 	expedition_panel.target_pick.map_requested.connect(_on_target_map)
+	expedition_panel.depart_pick.map_requested.connect(_on_depart_map)
 	stage.target_picked.connect(_on_target_picked)
 	expedition_window.body.add_child(expedition_panel)
 	add_child(expedition_panel.gather_window)  # 출정 창 위에 겹쳐 뜸
+	add_child(expedition_panel.officer_window)
 
 	governor_window = GovernorWindow.new()
 	add_child(governor_window)
@@ -161,6 +165,7 @@ func _build_ui() -> void:
 	talent_window = TalentWindow.new()
 	add_child(talent_window)
 	talent_window.build(game)
+	add_child(talent_window.move_window)  # 인재 창 위에 겹쳐 뜸
 	talent_window.city_requested.connect(func(c: int) -> void:
 		select_city(c)
 		stage.go_to_city(c))
@@ -171,24 +176,31 @@ func _build_ui() -> void:
 	side_panel.war_panel.supply_requested.connect(supply_window.open_for)
 	stage.report_toast.supply_requested.connect(func(id: int) -> void: supply_window.open_for(world.war.find_army(id)))
 
+	transport_window = TransportWindow.new()
+	add_child(transport_window)
+	transport_window.build(game, stage)
+	transport_window.sent.connect(_refresh_all)
+
 	# 과거 창: 3월 과거 날 저절로 뜸 (닫아도 기한 안엔 [과거] 버튼으로 다시 열 수 있음)
 	exam_window = PausingWindow.new()
 	add_child(exam_window)
 	exam_window.setup(game.time, "과거 급제자 선발")
-	exam_window.add_text("시험 석차 순으로 정원의 %d배수를 후보로 올렸습니다. 석차와 나이, 출신지, 아버지를 보고 급제자를 고르세요. 능력치는 급제 뒤 인재 탭에서 보입니다. 문과 급제자는 문관, 무과 급제자는 백부장이 됩니다. %d일 안에 고르지 않으면 시험관이 석차순으로 뽑습니다." % [
-		GameConfig.EXAM_SHORTLIST_FACTOR, GameConfig.EXAM_DECIDE_DAYS])
 	exam_panel = ExamPanel.new()
 	exam_panel.setup(game)
 	exam_panel.confirmed.connect(func() -> void:
 		if not ExamPanel.has_pending(world):
 			exam_window.close_window()
 		_refresh_all())
-	var exam_scroll := ScrollContainer.new()  # 내 성이 많아져도 창이 화면을 넘지 않게
-	exam_scroll.custom_minimum_size = Vector2(ExamPanel.COLUMN_WIDTH * 2 + 40, ExamPanel.WINDOW_HEIGHT)
-	exam_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	exam_window.body.add_child(exam_scroll)
-	exam_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	exam_scroll.add_child(exam_panel)
+	exam_panel.put_in(exam_window)
+
+	desk = SaveDesk.new()
+	add_child(desk)
+	desk.setup(game, self, stage.report_toast)
+	desk.new_requested.connect(_generate_world)
+	desk.resumed.connect(func(seed_kept: int) -> void:
+		world_seed = seed_kept
+		_rebuild_menu()
+		_refresh_all())
 
 
 func _make_button(text: String, on_pressed: Callable) -> Button:
@@ -202,6 +214,7 @@ func _make_button(text: String, on_pressed: Callable) -> Button:
 func _generate_world() -> void:
 	var cover := await LoadingCover.show_over(self, game)  # 오래 걸리므로 먼저 "만드는 중" 화면을 그림
 	game.new_world(world_seed)
+	desk.begin(world_seed)
 	cover.finish()
 	_refresh_all()
 
@@ -210,6 +223,7 @@ func _on_world_created() -> void:
 	_exam_shown_day = -1
 	world = game.world
 	expedition_window.close_window()  # 목표를 고르던 중이면 멈춤도 풂
+	transport_window.close_window()
 	selected_city = mini(selected_city, world.cities.size() - 1)
 	admin_panel.rebuild()
 	expedition_panel.rebuild()
@@ -242,11 +256,15 @@ func _input(event: InputEvent) -> void:
 		stage.back()
 
 
-func _on_days_advanced() -> void:
-	time_bar.set_date_text(world.date_text())  # 날짜는 매번 바로 바꿈 (가벼움)
+## 6시간마다: 날짜와 때, 지도 위의 군대, 새 알림 (가벼운 것만)
+func _on_quarters_advanced() -> void:
+	time_bar.set_date_text(world.time_text())
 	time_bar.set_battle_mode(game.in_battle_time())
-	world_view.queue_redraw()  # 공사 진행 막대·인구 숫자
+	world_view.queue_redraw()
 	stage.report_toast.check(world)  # 백성의 보고 (Phase 4-⑥)
+
+
+func _on_days_advanced() -> void:
 	_check_exam()
 	_needs_refresh = true
 
@@ -299,10 +317,25 @@ func _on_target_map() -> void:
 	stage.pick_target(expedition_panel.rally_pick.get_selected_id(), expedition_panel.target_pick.listed())
 
 
-## 목표를 고름 (-1 = 취소): 고른 것을 들고 출정 창으로 돌아옴
+## [떠나는 성]의 [지도에서 고르기]: 지금 떠나는 성 둘레에서 내 성을 누르게 함 (사용자 요청 2027-01-02)
+func _on_depart_map() -> void:
+	var now := expedition_panel.rally_pick.get_selected_id()
+	if now < 0:
+		return
+	var goal := expedition_panel.target_pick.city()
+	expedition_window.visible = false
+	stage.pick_target(goal, expedition_panel.depart_pick.near(world), TargetOverlay.Purpose.DEPART, "군대가 떠날 내 성을 지도에서 누르세요", now)
+
+
+## 목표나 떠나는 성을 고름 (-1 = 취소): 고른 것을 들고 출정 창으로 돌아옴
 func _on_target_picked(city_id: int) -> void:
+	var purpose := stage.target_overlay.purpose
+	if purpose == TargetOverlay.Purpose.SEND:
+		return  # 수송 창이 고르는 중 (TransportWindow 가 받음)
 	expedition_window.open_window()
-	if city_id >= 0:
+	if city_id >= 0 and purpose == TargetOverlay.Purpose.DEPART:
+		expedition_panel.pick_source(city_id)
+	elif city_id >= 0:
 		expedition_panel.pick_target(city_id)
 
 
@@ -325,6 +358,7 @@ func _on_ticks_advanced() -> void:
 func _on_player_realm_changed() -> void:
 	stage.target_overlay.stop()
 	expedition_window.close_window()
+	transport_window.close_window()
 	admin_panel.rebuild()
 	expedition_panel.rebuild()
 	world_view.queue_redraw()
@@ -342,7 +376,7 @@ func _rebuild_menu() -> void:
 	popup.clear()
 	popup.add_item("새 천하 만들기")
 	popup.add_separator("조작법")
-	for line in ["스페이스바: 멈춤 / 계속", "1 · 2 · 3: 빠르기", "휠: 확대 / 축소", "왼쪽 버튼 끌기: 화면 옮기기",
+	for line in ["스페이스바: 멈춤 / 계속", "1 ~ 5: 빠르기", "휠: 확대 / 축소", "왼쪽 버튼 끌기: 화면 옮기기",
 			"오른쪽 클릭: 이전 화면, 창 닫기",
 			"성 두 번 누르기: 성 안 보기", "Esc: 전국 지도로"]:
 		popup.add_item(line)
@@ -359,7 +393,7 @@ func _on_regenerate_pressed() -> void:
 func _refresh_all() -> void:
 	_needs_refresh = false
 	_since_refresh = 0.0
-	time_bar.set_date_text(world.date_text())
+	time_bar.set_date_text(world.time_text())
 	time_bar.show_realm(world)
 	rail.set_alert("과거", ExamPanel.has_pending(world))
 	rail.set_alert("비축", world.player_realm >= 0 and world.realms[world.player_realm].stock_warned >= 0.0)

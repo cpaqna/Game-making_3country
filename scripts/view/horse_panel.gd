@@ -13,6 +13,7 @@ signal spent
 
 var game: GameLoop
 var _city := -1
+var _ids: PackedInt32Array
 var _horses: Label
 var _boats: Label
 var _buy: Button
@@ -38,12 +39,13 @@ func setup(p_game: GameLoop) -> void:
 	add_child(_port)
 
 
-## 이 성(집결지)의 말과 배를 보임
-func show_city(city_id: int) -> void:
-	if city_id != _city:
+## 이 성들(ids: 현 하나 또는 군 전체)의 말과 배를 보임. 말은 city_id 성에서 삼
+func show_city(city_id: int, ids: PackedInt32Array) -> void:
+	if city_id != _city or ids != _ids:
 		_city = city_id
+		_ids = ids
 		_port.clear()
-		for c in Commandery.group(game.world, city_id):
+		for c in ids:
 			if Boats.monthly_limit(game.world.cities[c]) > 0:
 				_port.add_item("", c)
 	refresh()
@@ -56,7 +58,7 @@ func refresh() -> void:
 	var city := world.cities[_city]
 	var horses := 0
 	var boats := 0
-	for c in Commandery.group(world, _city):
+	for c in _ids:
 		horses += world.cities[c].horses
 		boats += world.cities[c].boats
 	_horses.text = "%d필" % horses
@@ -70,7 +72,7 @@ func refresh() -> void:
 	_port.visible = _port.item_count > 0
 	if _port.item_count == 0:
 		_build.disabled = true
-		_boat_price.text = "나루터가 있는 강가 성이 없음"
+		_boat_price.text = "나루터가 있는 강가 성이 없음" if _ids.size() > 1 else "나루터가 없음"
 		return
 	for i in _port.item_count:
 		var c := world.cities[_port.get_item_id(i)]

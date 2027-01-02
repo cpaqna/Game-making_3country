@@ -13,6 +13,8 @@ func _init() -> void:
 	_check_rank()
 	_check_fall()
 	_check_appoint()
+	_check_officers()
+	_check_plan()
 	_check_impact()
 	print("결과: %s" % ("모두 통과" if failures == 0 else "%d개 실패" % failures))
 	quit(1 if failures > 0 else 0)
@@ -210,7 +212,8 @@ func _check_appoint() -> void:
 				from = c.id
 				target = n
 	var list := BattleCommand.candidates(world, from, 12)
-	var pick := list[list.size() - 1]
+	var seniors := Array(list).filter(func(id): return world.store.rank[id] >= Rank.CHILIARCH)
+	var pick: int = seniors[-1]
 	world.cities[from].food = 1.0e9
 	var army := Expedition.dispatch(world, from, 1200, target, false, -1, 0, 0, false, false, false, pick)
 	_expect("출정함", army != null, Expedition.problem(world, from, 1200, target))
@@ -218,7 +221,121 @@ func _check_appoint() -> void:
 		return
 	var groups := BattleCommand.organize(world.store, army.units)
 	_expect("고른 사람이 장군이나 천인장을 맡음", groups.any(func(g): return g.leader == pick and g.real), world.store.names[pick])
-	_expect("천인장 이상만 고를 수 있음", Array(list).all(func(id): return world.store.rank[id] >= Rank.CHILIARCH), "%d명" % list.size())
+	_expect("백부장 이상만 고를 수 있음", Array(list).all(func(id): return world.store.rank[id] >= Rank.CENTURION), "%d명" % list.size())
+
+
+## 병력에 맞는 만큼만 장교가 따라감 (사용자 지적 2027-01-02: 백 명을 보냈는데 백부장이 거의 다 감)
+func _check_officers() -> void:
+	print("[따라가는 장교 수]")
+	for men: int in [30, 100, 300, 1200]:
+		var world := World.create_new(190, GameConfig.NO_COUNTIES)
+		var store := world.store
+		var best := world.cities[0]
+		for c in world.cities:
+			if c.realm >= 0 and c.census.soldiers > best.census.soldiers:
+				best = c
+		var target: int = best.neighbors[0]
+		best.food = 1.0e9
+		var centurion := -1
+		for id in BattleCommand.candidates(world, best.id, 999):
+			if store.rank[id] == Rank.CENTURION and id != best.governor:
+				centurion = id
+		var army := Expedition.dispatch(world, best.id, men, target, false, -1, 0, 0, false, false, false, centurion if men <= 100 else -1)
+		_expect("%d명 출정함" % men, army != null and army.alive_count() == men, Expedition.problem(world, best.id, men, target))
+		if army == null:
+			continue
+		var n := {}
+		for id in army.member_ids():
+			n[store.rank[id]] = int(n.get(store.rank[id], 0)) + 1
+		var chiefs: int = n.get(Rank.CENTURION, 0) + n.get(Rank.CHILIARCH, 0) + n.get(Rank.GENERAL, 0)
+		_expect("지휘관은 부대마다 하나, 십인장은 열에 하나", chiefs <= army.units.size() and n.get(Rank.SQUAD_LEADER, 0) <= ceili(men / 10.0),
+				"백인단 %d · 장군 %d · 천인장 %d · 백부장 %d · 십인장 %d" % [army.units.size(), n.get(Rank.GENERAL, 0), n.get(Rank.CHILIARCH, 0), n.get(Rank.CENTURION, 0), n.get(Rank.SQUAD_LEADER, 0)])
+		if men <= 100:
+			_expect("고른 백부장이 이끌고 나감", centurion >= 0 and army.units[0].commander_id() == centurion and army.units[0].chief, "")
+		_expect("태수는 성에 남음", store.army_id[best.governor] < 0, "")
+		_expect("백부장이 이끄는 부대", army.units.all(func(u): return store.rank[u.commander_id()] >= Rank.CENTURION), "")
+
+
+## 지휘관을 골라 보냄 (사용자 요청 2027-01-02, OfficerPlan): 부대마다 백부장과 천인장, 비운 자리는 저절로, 다른 현에 사는 사람도
+func _check_plan() -> void:
+	print("[지휘관 고르기]")
+	var world := World.create_new(190, GameConfig.NO_COUNTIES)
+	var store := world.store
+	var best := world.cities[0]
+	for c in world.cities:
+		if c.realm >= 0 and c.census.soldiers > best.census.soldiers:
+			best = c
+	var target: int = best.neighbors[0]
+	best.food = 1.0e9
+	best.horses = 1000
+	var list := BattleCommand.candidates(world, best.id, 999)
+	var low: Array[int] = []  # 통솔이 낮은 백부장들 (저절로는 안 뽑힐 사람)
+	for i in range(list.size() - 1, -1, -1):
+		if store.rank[list[i]] == Rank.CENTURION and low.size() < 3:
+			low.append(list[i])
+	var chiliarch := -1  # 통솔이 가장 낮은 천인장
+	for id in list:
+		if store.rank[id] == Rank.CHILIARCH:
+			chiliarch = id
+	if chiliarch < 0:
+		chiliarch = low.pop_back()
+		store.rank[chiliarch] = Rank.CHILIARCH
+	var plan := OfficerPlan.new()
+	var kinds := ArmyBuilder.unit_kinds(620, 120, 100)
+	plan.set_post(OfficerPlan.Post.CAPTAIN, 1, low[0], kinds.size())
+	plan.set_post(OfficerPlan.Post.CAPTAIN, kinds.size() - 1, low[1], kinds.size())
+	plan.set_post(OfficerPlan.Post.CHILIARCH, 0, chiliarch, kinds.size())
+	var army := Expedition.dispatch(world, best.id, 620, target, false, -1, 120, 100, false, false, false, -1, [], 0, plan)
+	_expect("고른 백부장이 고른 부대를 이끎", army != null and army.units.size() == kinds.size() and army.alive_count() == 620
+			and army.units[1].commander_id() == low[0] and army.units[1].cavalry and army.units[-1].commander_id() == low[1] and army.units[-1].archer,
+			"부대 %d개: %s" % [kinds.size(), ", ".join(kinds)])
+	var regiments := BattleCommand.organize(store, army.units).filter(func(g): return not g.corps)
+	_expect("고른 천인장이 천인대를 맡음", regiments.size() == 1 and regiments[0].leader == chiliarch and regiments[0].real, store.names[regiments[0].leader])
+	_expect("비운 부대는 저절로 백부장이 이끎", army.units.all(func(u): return store.rank[u.commander_id()] >= Rank.CENTURION), "")
+	var officers := 0
+	for id in army.member_ids():
+		officers += 1 if store.rank[id] >= Rank.CENTURION else 0
+	_expect("지휘관은 여전히 부대마다 하나", officers == army.units.size(), "%d명" % officers)
+	# 총지휘와 천인장을 따로 고르면 천인장 자리는 천인장으로 고른 사람 것
+	army.units[0].chief = true
+	store.rank[army.units[0].commander_id()] = Rank.GENERAL
+	var both := BattleCommand.organize(store, army.units)
+	_expect("총지휘와 천인장이 따로 맡음", both[0].leader == army.units[0].commander_id() and both[1].leader == chiliarch, "")
+	# 명단 다루기: 사람이 부대보다 많아지지 않고, 병력이 바뀌면 같은 병종의 부대를 따라감
+	var p := OfficerPlan.of(7)
+	p.set_post(OfficerPlan.Post.CAPTAIN, 0, 8, 1)
+	_expect("부대 하나면 백부장이 곧 이끄는 사람", p.general == -1 and p.captains == {0: 8}, "")
+	p.refit(["창병"], ["기병", "창병", "궁병"], 1)
+	_expect("기병이 더해지면 창병 부대를 따라감", p.captains == {1: 8}, str(p.captains))
+	p.set_post(OfficerPlan.Post.CAPTAIN, 2, 8, 3)
+	_expect("한 사람은 부대 하나만", p.captains == {2: 8}, str(p.captains))
+	p.set_post(OfficerPlan.Post.GENERAL, 0, 9, 3)
+	_expect("총지휘는 비어 있는 앞 부대를 맡음", p.seats(3) == {2: 8, 0: 9}, str(p.seats(3)))
+	# 징발하지 않은 현에 사는 백부장도 혼자 걸어와 이끎
+	var counties := World.create_new(191)
+	for id in Realms.cities_of(counties, 0):
+		var city := counties.cities[id]
+		if city.census.soldiers < 20 or Commandery.group(counties, id).size() < 2:
+			continue
+		var from_other := -1
+		for pid in BattleCommand.candidates(counties, id, 999):
+			if counties.store.city_id[pid] != id:
+				from_other = pid
+		if from_other < 0:
+			continue
+		city.food = 1.0e9
+		var goal := -1
+		for n in counties.cities:
+			if n.realm != city.realm and Realms.route_days(counties, id, n.id) > 0.0:
+				goal = n.id
+				break
+		var one := OfficerPlan.new()
+		one.set_post(OfficerPlan.Post.CAPTAIN, 0, from_other, 1)
+		var small := Expedition.dispatch(counties, id, 20, goal, false, -1, 0, 0, false, false, false, -1, [id], 0, one)
+		_expect("다른 현의 백부장이 걸어와 이끎", small != null and small.alive_count() == 20 and small.units[0].commander_id() == from_other,
+				"%s에서 20명, 백부장은 %s" % [city.name, counties.cities[counties.store.city_id[from_other]].name])
+		return
+	_expect("다른 현의 백부장이 걸어와 이끎", false, "시험할 현을 못 찾음")
 
 
 ## 같은 병사 1500 대 1500, 장군 통솔만 90 대 20. 자리를 바꿔 가며 12번

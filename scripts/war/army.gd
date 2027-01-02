@@ -66,9 +66,9 @@ var units: Array[BattleUnit] = []
 var path: Array[int] = []
 var leg := 0
 var progress := 0.0
-## 어제의 길 위 위치 (마주침 판정: 서로 지나쳤는지)
+## 지난 때(6시간 전)의 길 위 위치 (마주침 판정: 서로 지나쳤는지)
 var prev_road_t := 0.0
-## 오늘 끝까지 지나온 구간들 [떠난 성, 닿은 성, 배인지]. 하루에 여러 구간을 가면 그 사이에 마주친 적을 찾는 데 씀 (passed, 2027-01-02)
+## 이번 때에 끝까지 지나온 구간들 [떠난 성, 닿은 성, 배인지]. 한 번에 여러 구간을 가면 그 사이에 마주친 적을 찾는 데 씀 (passed, 2027-01-02)
 var trail: Array[Vector3i] = []
 ## 들고 다니는 군량
 var food := 0.0
@@ -80,6 +80,9 @@ var carts := 0
 var crew := PackedInt32Array()
 ## 수송대가 실어 나르는 군량 (수송인 자신이 먹을 몫인 food 와 따로)
 var cargo := 0.0
+## 수송대가 몰고 가는 말 / 배 자체가 보낼 짐인지 (플레이어가 말과 배를 다른 성으로 옮길 때, Transport, 2027-01-02)
+var herd := 0
+var ferry := false
 ## 수송대가 군량을 가져다줄 군대 번호 (영채로 가면 -1)
 var supply_for := 0
 ## 수송대가 군량을 가져다줄 영채 번호 (-1 = 영채 아님) / 수비대가 지키는 영채 번호
@@ -102,7 +105,7 @@ var port := -1  # 배를 타는 나루
 var aboard := false  # 배에 올랐는지 (목적지 나루에 내려 싸우는 동안에도 배가 곁에 있으면 true)
 var boats_ready := 0  # 배가 타는 나루에 다 모이는 날
 var push_on := -1  # 막는 나루를 차지하며 가는 군대의 마지막 목적지 (-1 = 아님, 사용자 요청 2026-12-26, RiverMarch.go_on)
-var rest_until := 0  # 배에 타거나 내리느라 이 날까지 움직이지 않음
+var rest_until := 0.0  # 배에 타거나 내리느라 이 시각(World.now)까지 움직이지 않음
 ## 이 군대에 수송대를 보낼 수 없다는 소식을 이미 남겼는지 (같은 소식 반복 방지)
 var supply_warned := false
 ## 군량이 떨어져 가면 수송대를 저절로 부를지 / 군량이 바닥나 간다고 이미 알렸는지 / (수송대) 플레이어가 직접 보냈는지 (SupplyRequest, 2027-01-02)
@@ -143,8 +146,8 @@ func sails() -> bool:
 	return leg < sail.size() and sail[leg] == 1 and is_on_road()
 
 
-## 오늘 밟은 구간 전부 (다 지난 것 + 지금 있는 것)
-func legs_today() -> Array[Vector3i]:
+## 이번 때에 밟은 구간 전부 (다 지난 것 + 지금 있는 것)
+func legs_now() -> Array[Vector3i]:
 	var out := trail.duplicate()
 	if is_on_road():
 		out.append(_leg_key())
@@ -163,12 +166,12 @@ func finish_leg() -> void:
 	prev_road_t = road_t()
 
 
-## 두 군대가 오늘 같은 길을 마주 걸었고 어느 한쪽이 그 길을 끝까지 지났으면, 가는 사이에 마주친 것
+## 두 군대가 이번 때에 같은 길을 마주 걸었고 어느 한쪽이 그 길을 끝까지 지났으면, 가는 사이에 마주친 것
 static func passed(a: Army, b: Army) -> bool:
 	if a.trail.is_empty() and b.trail.is_empty():
 		return false
-	var theirs := b.legs_today()
-	for e in a.legs_today():
+	var theirs := b.legs_now()
+	for e in a.legs_now():
 		var back := Vector3i(e.y, e.x, e.z)
 		if theirs.has(back) and (a.trail.has(e) or b.trail.has(back)):
 			return true
@@ -251,7 +254,7 @@ func avg_morale() -> float:
 ## 하루 군량 소비량 (병사는 행군 배율, 수송인은 평소만큼, 말은 HORSE_FOOD_PER_DAY)
 func daily_food() -> float:
 	return GameConfig.FOOD_PER_PERSON_PER_DAY * (alive_count() * GameConfig.MARCH_FOOD_MULTIPLIER
-			+ crew.size() * GameConfig.CREW_FOOD_MULTIPLIER) + horses() * GameConfig.HORSE_FOOD_PER_DAY
+			+ crew.size() * GameConfig.CREW_FOOD_MULTIPLIER) + (horses() + herd) * GameConfig.HORSE_FOOD_PER_DAY
 
 
 ## 남은 군량으로 버틸 수 있는 일수
@@ -272,6 +275,11 @@ func speed_factor() -> float:
 
 func is_convoy() -> bool:
 	return kind == Kind.CONVOY
+
+
+## 건네줄 짐(식량·말·배)을 지닌 수송대인지
+func has_load() -> bool:
+	return cargo > 0.0 or herd > 0 or ferry
 
 
 ## 수송대가 찾아갈 도시: 길 위면 가고 있는 도시(곧 닿을 곳), 도시에 있으면 그 도시
@@ -314,5 +322,6 @@ func compact(store: PopulationStore) -> void:
 		u.alive_count = members.size()
 		u.commander = maxi(members.find(commander_pid), 0)
 		u.chief = u.chief and members.has(commander_pid)
+		u.regent = u.regent and members.has(commander_pid)
 		kept.append(u)
 	units = kept

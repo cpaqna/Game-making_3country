@@ -11,9 +11,8 @@ const GRADE_RULER := 9
 const GRADE_GOVERNOR := 4
 
 enum Kind { ALL, CIVIL, MILITARY }
-## 정렬: 지위, 또는 능력치 이름 (PopulationStore 의 열 이름)
-const SORTS := ["grade", "leadership", "might", "politics", "admin", "judgment", "loyalty", "merits"]
-const SORT_NAMES := ["지위 높은 순", "통솔 높은 순", "무력 높은 순", "모사 높은 순", "행정 높은 순", "용인 높은 순", "충성 낮은 순", "공적 많은 순"]
+## 처음 누르면 작은 것부터(가나다순) 늘어놓는 정렬. 나머지는 큰 것부터
+const SORT_UP := ["name", "city"]
 
 
 ## 이 세력의 인재 ID 전부
@@ -43,41 +42,53 @@ static func ruler_of(world: World, realm: int) -> int:
 	return world.realms[realm].ruler_id if realm >= 0 else PopulationStore.NO_ID
 
 
-## 명부에서 골라 정렬. find = 이름에 든 글자 (비우면 모두)
-static func pick(world: World, ids: PackedInt32Array, kind: Kind, sort: String, find := "") -> Array[int]:
+## 명부에서 골라 정렬. find = 이름에 든 글자 (비우면 모두), up = 작은 것부터
+## sort = "name"(이름)·"grade"(지위)·"city"(있는 성)·"age"(나이), 나머지는 PopulationStore 의 열 이름 그대로
+static func pick(world: World, ids: PackedInt32Array, kind: Kind, sort: String, find := "", up := false) -> Array[int]:
 	var store := world.store
 	var governors := Governors.all_ids(world)
 	var rulers := {}
 	for r in world.realms:
 		rulers[r.ruler_id] = true
-	var scored: Array[Array] = []
+	var scored: Array[Array] = []  # [정렬 값, 가장 높은 능력치, ID, 맨 뒤로 보낼지]
 	for id in ids:
 		if (kind == Kind.CIVIL and not is_civil(store, id)) or (kind == Kind.MILITARY and not is_military(store, id)):
 			continue
 		if find != "" and not store.names[id].contains(find):
 			continue
 		var best := maxf(maxf(store.leadership[id], store.might[id]), maxf(store.politics[id], store.admin[id]))
-		var score := 0.0
-		if sort == "grade":
-			var g: int = GRADE.get(store.rank[id], 0)
-			if rulers.has(id):
-				g = GRADE_RULER
-			elif governors.has(id) and not Governors.is_county(world.cities[governors[id]]):
-				g = maxi(g, GRADE_GOVERNOR)
-			score = g * 1000.0
-		elif sort == "loyalty":
-			score = -float(store.loyalty[id]) if not rulers.has(id) else -INF
-		else:
-			score = float(store.get(sort)[id])
-		scored.append([score, best, id])
+		var score: Variant
+		match sort:
+			"name":
+				score = store.names[id]
+			"city":
+				score = world.cities[store.city_id[id]].name
+			"age":
+				score = float(-store.birth_day[id])
+			"grade":
+				score = _grade(world, id, rulers, governors)
+			_:
+				score = float(int(store.get(sort)[id]))  # 화면에 보이는 정수로 견줌
+		scored.append([score, best, id, sort == "loyalty" and rulers.has(id)])  # 군주는 충성이 없어 늘 맨 뒤
 	scored.sort_custom(func(a: Array, b: Array) -> bool:
+		if a[3] != b[3]:
+			return b[3]
 		if a[0] != b[0]:
-			return a[0] > b[0]
+			return a[0] < b[0] if up else a[0] > b[0]
 		return a[1] > b[1] if a[1] != b[1] else a[2] < b[2])
 	var out: Array[int] = []
 	for s in scored:
 		out.append(s[2])
 	return out
+
+
+static func _grade(world: World, id: int, rulers: Dictionary, governors: Dictionary) -> float:
+	if rulers.has(id):
+		return GRADE_RULER
+	var g: int = GRADE.get(world.store.rank[id], 0)
+	if governors.has(id) and not Governors.is_county(world.cities[governors[id]]):
+		g = maxi(g, GRADE_GOVERNOR)
+	return g
 
 
 ## "장군", "진류 태수", "군주" 같은 자리 이름

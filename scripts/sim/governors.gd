@@ -92,28 +92,28 @@ static func appoint(world: World, city: CityData, id: int) -> String:
 	city.governor_from = world.today + travel_days(world, from, city.id)
 	if from != city.id:
 		store.set_city(id, city.id)
-		_move_in_census(world, id, from, city.id)
+		count_in_census(world, id, from, -1)
+		count_in_census(world, id, city.id, 1)
 		Registry.refresh(world, old_post)
 	Registry.refresh(world, city)
 	return ""
 
 
-## 옮긴 한 사람을 두 성의 인구 조사 값에 바로 반영 (성 전체를 다시 세지 않으려고. 정확한 값은 다음 결산일에)
-static func _move_in_census(world: World, id: int, from: int, to: int) -> void:
+## 떠난(-1) 사람이나 닿은(+1) 사람 하나를 그 성의 인구 조사 값에 바로 반영 (성 전체를 다시 세지 않으려고. 정확한 값은 다음 결산일에)
+static func count_in_census(world: World, id: int, city_id: int, step: int) -> void:
 	var civil := world.store.role[id] == PopulationStore.Role.OFFICIAL
-	for pair in [[from, -1], [to, 1]]:
-		var c := world.cities[pair[0]].census
-		var step: int = pair[1]
-		c.population += step
-		c.adults += step
+	var c := world.cities[city_id].census
+	c.population += step
+	c.adults += step
+	if civil or world.store.role[id] == PopulationStore.Role.SOLDIER:
 		c["officials" if civil else "soldiers"] += step
-		if civil:
-			var ids: PackedInt32Array = c.get("official_ids", PackedInt32Array())
-			if step > 0:
-				ids.append(id)
-			elif ids.has(id):
-				ids.remove_at(ids.find(id))
-			c.official_ids = ids
+	if civil:
+		var ids: PackedInt32Array = c.get("official_ids", PackedInt32Array())
+		if step > 0:
+			ids.append(id)
+		elif ids.has(id):
+			ids.remove_at(ids.find(id))
+		c.official_ids = ids
 
 
 ## 태수 자리를 비움. reason 이 있고 내 성이면 알림

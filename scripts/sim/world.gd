@@ -18,6 +18,8 @@ var realms: Array[RealmData] = []
 var roads: Array[Vector2i] = []
 ## 배로 갈 수 있는 물길: Vector2i(작은 도시 ID, 큰 도시 ID) → 물길 사전 (Waterways.from_row). 현까지 있는 지도는 counties.json, 옛 지도는 waterways.json
 var waterways := {}
+## roads 가운데 벌판의 들길인 것: Vector2i(작은 번호, 큰 번호) → true (도로보다 느림, 사용자 결정 2027-01-02)
+var tracks := {}
 ## 도시 ID → 배로 바로 갈 수 있는 나루들, Vector2i(떠나는 곳, 닿는 곳) → 뱃길 일수 (Waterways.link 가 한 번 채움)
 var water_links := {}
 var water_days := {}
@@ -46,7 +48,12 @@ var recluses := {}
 ## 유민 가구가 마지막으로 다른 성으로 옮긴 날: 가장 ID → 날짜 (MigrationSystem). 성마다 결산일이 달라서,
 ## 이 기록이 없으면 한 가구가 하루에 한 성씩 연달아 떠돌게 됨. 한 달에 한 번만 옮김 (2026-12-23)
 var moved_on := {}
+## 다른 성으로 옮겨 가는 중인 인재들과, 옮겨 온 사람 → 성 번호 (TalentMoves, 2027-01-02)
+var talent_moves: Array[Dictionary] = []
+var posted := {}
 var today := 0
+## 오늘 몇 번째 때인지 (0~3, 한 때 = 6시간, 2027-01-02)
+var quarter := 0
 ## 성마다 오늘 날씨 (Weather.Kind, 매일 WeatherSystem. 비어 있으면 모두 맑음)
 var weather := PackedByteArray()
 ## 모든 무작위 계산은 이 rng 하나를 씁니다. 같은 seed 면 언제나 같은 결과가 나옵니다.
@@ -67,6 +74,8 @@ static func create_new(seed: int, city_limit: int = 0) -> World:
 	if city_limit == 0:
 		w.roads = CountyLoader.merge_roads(w.roads, w.cities)
 		w.waterways = CountyLoader.load_waterways()
+		for t in CountyLoader.load_tracks():
+			w.tracks[t] = true
 	Waterways.link(w)
 	Commandery.link(w)
 	w.realms = DataLoader.load_realms(city_limit == 0)
@@ -123,3 +132,13 @@ func get_day_of_month() -> int:
 ## 화면 표시용 날짜 글자. 예) "190년 3월 12일"
 func date_text() -> String:
 	return "%d년 %d월 %d일" % [get_year(), get_month(), get_day_of_month()]
+
+
+## 날짜와 때. 예) "190년 3월 12일 아침"
+func time_text() -> String:
+	return "%s %s" % [date_text(), GameConfig.QUARTER_NAMES[quarter]]
+
+
+## 지금 시각을 날 수로. 예) 12일째 낮 = 12.5
+func now() -> float:
+	return today + float(quarter) / GameConfig.QUARTERS_PER_DAY

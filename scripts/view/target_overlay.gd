@@ -18,6 +18,11 @@ signal cancelled
 
 var view: WorldView
 var from := -1
+## 무엇을 고르는 중인지: 출정 목표 / 물자 수송 창의 내 성 / 출정할 때 떠나는 내 성. 목표 말고는 내 성만 고를 수 있음
+enum Purpose { TARGET, SEND, DEPART }
+var purpose := Purpose.TARGET
+## 내 성을 고를 때의 안내 글
+var hint := ""
 var _hover := -1
 var _path: Array[int] = []
 var _banner: PanelContainer
@@ -90,7 +95,7 @@ func _on_hover(city_id: int) -> void:
 		return
 	_hover = city_id
 	_path = []
-	if city_id >= 0 and city_id != from:
+	if city_id >= 0 and from >= 0 and city_id != from:
 		_path = Realms.find_path(view.world, from, city_id)
 	_text.text = _describe()
 
@@ -98,6 +103,14 @@ func _on_hover(city_id: int) -> void:
 ## 안내 띠의 글: 성 위가 아니면 고르는 방법, 성 위면 그 성까지
 func _describe() -> String:
 	var world := view.world
+	if purpose != Purpose.TARGET:
+		if _hover < 0 or world.cities[_hover].realm != world.player_realm:
+			return hint
+		var c := world.cities[_hover]
+		if purpose == Purpose.DEPART:
+			var road := " · %s까지 걸어서 %s일" % [world.cities[from].name, S.days(Realms.path_days(world, _path))] if not _path.is_empty() else ""
+			return "%s에서 떠남 · 병사 %s · 말 %d · 식량 %s%s" % [c.name, S.comma(c.census.soldiers), c.horses, S.short(c.food), road]
+		return "%s · 식량 %s · 말 %d · 배 %d" % [c.name, S.short(c.food), c.horses, c.boats]
 	if _hover < 0:
 		return "%s에서 떠나 칠 성을 지도에서 누르세요. 내 성을 누르면 병력을 옮깁니다" % world.cities[from].name
 	if _hover == from:
@@ -111,7 +124,7 @@ func _describe() -> String:
 
 
 func _draw() -> void:
-	if from < 0 or view.world == null:
+	if view.world == null:
 		return
 	var cities := view.world.cities
 	for pass_i in 2:  # 어두운 테를 먼저, 그 위에 밝은 길

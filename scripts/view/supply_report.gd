@@ -16,6 +16,11 @@ static func coming_text(world: World, army: Army) -> String:
 	return "수레대 %d개 오는 중 · 군량 %d일분 · %s" % [list.size(), int(food / maxf(army.daily_food(), 0.001)), when("첫 도착", first)]
 
 
+## 수송대의 짐: "식량 1,200" / "말 30필" / "배 5척"
+static func load_text(convoy: Army) -> String:
+	return "식량 %s" % ReportStyle.comma(int(convoy.cargo)) if convoy.cargo > 0.0 else Transport.load_text(convoy)
+
+
 static func when(what: String, days: float) -> String:
 	if days == INF:
 		return "길이 막힘"
@@ -27,8 +32,12 @@ static func label(world: World, convoy: Army) -> String:
 	var text := "%s %d" % ["배" if convoy.boats > 0 else "수레대", convoy.boats if convoy.boats > 0 else convoy.carts]
 	if convoy.alive_count() > 0:
 		text += " · 호위 %d" % convoy.alive_count()
-	if convoy.cargo <= 0.0:
+	if convoy.herd > 0:
+		text = text.replace("수레대 0", "말 %d필" % convoy.herd)
+	elif not convoy.has_load():
 		return text + " (빈 수레)" if convoy.boats <= 0 else text + " (빈 배)"
+	if convoy.ferry:
+		text += " (빈 배 옮김)"
 	if convoy.realm == world.player_realm:
 		text += " · %d일 뒤" % maxi(ceili(SupplyRequest.days_left(world, convoy)), 1)
 	return text

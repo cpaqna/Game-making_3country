@@ -9,16 +9,24 @@ extends RefCounted
 const S := preload("res://scripts/view/report_style.gd")
 
 
+## 이 성의 민병 수. 정보망 밖이면 병사를 어림한 값으로 셈 (도시 정보와 같이 씀)
+static func militia(world: World, t: int) -> int:
+	var city := world.cities[t]
+	if Intel.knows_city(world, world.player_realm, t):
+		return Militia.count(city)
+	return roundi(Militia.believed_extra(city, Intel.believed_soldiers(world, world.player_realm, t)) / GameConfig.MILITIA_STRENGTH)
+
+
 ## 출정 창: 대상 성 묶음. members = 병사를 내는 우리 성들 (훈련도를 견주어 보임)
 static func blocks(world: World, t: int, members: PackedInt32Array) -> Array:
 	var city := world.cities[t]
 	var mine := city.realm == world.player_realm
 	var known := Intel.knows_city(world, world.player_realm, t)
 	var soldiers := Intel.believed_soldiers(world, world.player_realm, t)
-	var militia := 0 if mine else Militia.count(city) if known else roundi(Militia.believed_extra(city, soldiers) / GameConfig.MILITIA_STRENGTH)
+	var helpers := 0 if mine else militia(world, t)
 	var out := [S.section("%s %s" % ["옮겨 갈 성" if mine else "대상", TargetPick.title(world, t)])]
 	var men := S.stat("병사", S.comma(roundi(soldiers)) if known else "약 %s" % S.comma(roundi(soldiers)),
-		"민병 %s" % S.comma(militia) if militia > 0 else ("" if known else "어림"),
+		"민병 %s" % S.comma(helpers) if helpers > 0 else ("" if known else "어림"),
 		{"tip": "민병은 병사가 모자랄 때 성을 지키러 나서는 백성입니다. 민병만 있는 성은 우리가 압도적이면 항복합니다"})
 	if not known:
 		out.append(S.stats([men, S.stat("군량", "모름"), S.stat("훈련도", "모름"), S.stat("성벽", "모름")]))
