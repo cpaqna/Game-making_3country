@@ -85,10 +85,9 @@ func setup(p_game: GameLoop) -> void:
 
 	grid.add_child(_label("병사"))
 	count_box = SpinBox.new()
-	count_box.step = 1
-	count_box.min_value = 1
+	count_box.step = GameConfig.EXPEDITION_MIN  # 병사·기병·궁병 모두 10명 단위 (사용자 요청 2027-01-02)
+	count_box.min_value = 0
 	count_box.custom_minimum_size.x = 160
-	count_box.custom_arrow_step = GameConfig.EXPEDITION_MIN
 	count_box.value_changed.connect(func(_v: float) -> void: _update_info())
 	grid.add_child(count_box)
 
@@ -100,7 +99,7 @@ func setup(p_game: GameLoop) -> void:
 
 	grid.add_child(_label("그중 기병"))
 	cavalry_box = SpinBox.new()
-	cavalry_box.step = GameConfig.UNIT_SIZE  # 백인단 단위로 말을 태움
+	cavalry_box.step = GameConfig.EXPEDITION_MIN
 	cavalry_box.min_value = 0
 	cavalry_box.custom_minimum_size.x = 160
 	cavalry_box.value_changed.connect(func(_v: float) -> void: _update_info())
@@ -108,7 +107,7 @@ func setup(p_game: GameLoop) -> void:
 
 	grid.add_child(_label("그중 궁병"))
 	archer_box = SpinBox.new()
-	archer_box.step = GameConfig.UNIT_SIZE  # 백인단 단위
+	archer_box.step = GameConfig.EXPEDITION_MIN
 	archer_box.min_value = 0
 	archer_box.custom_minimum_size.x = 160
 	archer_box.value_changed.connect(func(_v: float) -> void: _update_info())
@@ -239,8 +238,13 @@ func refresh() -> void:
 	var levy := gather_window.cities()
 	gather_button.text = "집결: 이 성 병사만" if levy.size() == 1 else "집결: 현성 %d곳에서" % levy.size()
 	gather_button.disabled = Commandery.group(game.world, _from()).size() == 1
-	count_box.max_value = maxi(_soldiers(), 1)
+	count_box.max_value = _tens(_soldiers())
 	_update_info()
+
+
+## 10명 단위로 내림
+func _tens(n: int) -> int:
+	return n / GameConfig.EXPEDITION_MIN * GameConfig.EXPEDITION_MIN
 
 
 ## 떠나는 성이나 징발할 성이 바뀜: 병사 수를 국경·나루 수비대를 뺀 만큼으로 다시 맞춤
@@ -250,7 +254,7 @@ func _reset_count() -> void:
 		return
 	var levy := gather_window.cities()
 	var free := _soldiers() - Muster.kept_in(game.world, levy)
-	count_box.value = free if free >= GameConfig.EXPEDITION_MIN else _soldiers()
+	count_box.value = _tens(free) if free >= GameConfig.EXPEDITION_MIN else _tens(_soldiers())
 	_recommend()
 
 
@@ -308,9 +312,7 @@ func _update_info() -> void:
 	var porters := 0
 	for c in members:
 		porters += Supply.porter_carts(world.cities[c])
-	for box: SpinBox in [cavalry_box, archer_box]:  # 백인단 단위 (백 명이 안 되는 군대는 모두 한 부대)
-		box.step = clampi(count, 1, GameConfig.UNIT_SIZE)
-	cavalry_box.max_value = mini(horses, count)
+	cavalry_box.max_value = _tens(mini(horses, count))
 	var cav := mini(int(cavalry_box.value), mini(horses, count))
 	archer_box.max_value = maxi(count - cav, 0)
 	var arc := mini(int(archer_box.value), count - cav)

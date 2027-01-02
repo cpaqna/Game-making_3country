@@ -1655,6 +1655,8 @@ const CAVALRY_WANT_PINNED := 4.0
 
 ## 성에서 이 거리(지도 칸, 18 = 약 25km, 병사가 하루에 걷는 거리) 안을 지나는 적 수송대를 덮침. 숲·산이면 줄어듦
 const RAID_REACH := 18.0
+## 수송대 편 성을 거쳐 가도 곧장 가는 것보다 이 배를 넘지 않으면 그 성이 길목을 막은 것 (18칸 떨어진 수송대면 사이 좌우 약 7칸, ConvoyRaids.screened)
+const RAID_SCREEN_DETOUR := 1.25
 ## 닿는 거리 안에 있는 동안 하루에 덮칠 확률 / 강 위의 배는 이 배로 줄어듦
 const RAID_CHANCE := 0.3
 const RAID_BOAT_MULT := 0.3

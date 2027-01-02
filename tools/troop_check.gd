@@ -11,6 +11,7 @@ func _init() -> void:
 	_check_matchups()
 	_check_mixed()
 	_check_dispatch()
+	_check_small()
 	_check_siege()
 	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
 	quit(1 if failures > 0 else 0)
@@ -134,6 +135,57 @@ func _check_dispatch() -> void:
 	last_is_archer = army.units[army.units.size() - 1].archer
 	_expect("백인단 단위로 궁병 편성 (뒤쪽 부대부터)", archer_units == 3 and archers == 300 and last_is_archer, "궁병 %d명 (%d개 부대)" % [archers, archer_units])
 	_expect("나머지는 창병", army.units[0].kind_name() == "창병", army.units[0].kind_name())
+
+
+## 몇십 명짜리 출정 (사용자 요청 2027-01-02): 10명 단위로 병종을 섞고, 들판에서 끝까지 싸우고, 머릿수가 맞는지
+func _check_small() -> void:
+	print("[10명 단위 출정과 전투]")
+	var draws := 0
+	var wrong := []
+	var odd := []
+	var wins := [0, 0]
+	var t := 0
+	for mix: Array in [[10, 0, 0], [10, 10, 0], [10, 0, 10], [30, 10, 10], [47, 20, 10], [70, 20, 20], [90, 0, 30], [150, 30, 40], [230, 130, 20]]:
+		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
+		EconomySystem.take_census(world)
+		var armies: Array[Army] = []
+		for c in 2:
+			world.cities[c].realm = c
+			world.cities[c].food = 1000000.0
+			world.cities[c].horses = 200
+		for c in 2:
+			var a := Expedition.dispatch(world, c, mix[0], 1 - c, false, -1, mix[1], mix[2])
+			var got := [0, 0, 0]
+			for u in a.units:
+				got[0] += u.alive_count
+				got[1] += u.alive_count if u.cavalry else 0
+				got[2] += u.alive_count if u.archer else 0
+			if got != mix or a.horses() != mix[1]:
+				wrong.append([mix, got])
+			armies.append(a)
+		WarSystem.start_field(world, armies[0], armies[1])
+		var b: Battle = world.war.battles[0].battle
+		while not b.finished and b.tick < GameConfig.MAX_BATTLE_TICKS:
+			b.step()
+		t = maxi(t, b.tick)
+		if b.winner >= 0:
+			wins[b.winner] += 1
+		else:
+			draws += 1
+		for side in 2:
+			if b.killed[side] > mix[0] or b.killed[side] < 0:
+				odd.append([mix, b.killed])
+	_expect("고른 인원 그대로 병종이 섞임", wrong.is_empty(), str(wrong))
+	_expect("작은 들판 전투도 승부가 남", draws <= 2 and t < GameConfig.MAX_BATTLE_TICKS, "승 %s · 무승부 %d · 가장 긴 전투 %d틱" % [wins, draws, t])
+	_expect("전사자가 보낸 인원을 넘지 않음", odd.is_empty(), str(odd))
+	# 몇십 명으로 성을 바로 강습해도 끝이 남
+	for men: int in [30, 70]:
+		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
+		EconomySystem.take_census(world)
+		var b := SiegeBattle.create_siege_from_units(world, 0, ArmyBuilder.build(world, 0, men, 0, {}, -1, 0, 10), 2)
+		while not b.finished and b.tick < GameConfig.MAX_BATTLE_TICKS:
+			b.step()
+		_expect("%d명의 공성전도 끝남" % men, b.finished and b.tick < GameConfig.MAX_BATTLE_TICKS, b.summary())
 
 
 ## 공성전 궁병 (2026-12-15): 수비 병사 일부가 궁병, 공격측 궁병은 매립하지 않고 성벽 위를 쏨 (성가퀴 뒤라 덜 맞음)
