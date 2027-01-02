@@ -7,6 +7,7 @@ extends RefCounted
 ## 정보창 새 디자인 (2026-12-29): 가장 궁금한 넷(인구·병사·군량·치안)만 크게, 설명은 마우스를 올리면 뜨게.
 
 const S := preload("res://scripts/view/report_style.gd")
+const MILITIA_TIP := "민병은 성이 공격받을 때 함께 지키러 나서는 백성입니다. 출정에는 데려갈 수 없습니다"
 
 
 ## 창 맨 위 요약 (인구 조사 값이라 가벼움)
@@ -16,16 +17,22 @@ static func city_brief(world: World, city_id: int) -> Array:
 		Realms.realm_mark(world, city.realm), Realms.realm_name(world, city.realm), city.description)]
 	if not Intel.knows_city(world, world.player_realm, city_id):
 		# 정보망 밖: 누구나 아는 것(주인·대략 인구)만 (Phase 4-⑥)
-		out.append(S.stats([S.stat("인구", Intel.rough_count(city.census.population), "어림")]))
+		var few := TargetReport.militia(world, city_id)  # 민병은 인구로 어림할 수 있음 (2027-01-02)
+		var seen := [S.stat("인구", Intel.rough_count(city.census.population), "어림")]
+		if few > 0:
+			seen.append(S.stat("민병", "약 %s" % S.comma(few), "어림", {"tip": MILITIA_TIP}))
+		out.append(S.stats(seen))
 		out.append(S.note("정보망 밖이라 병력과 군량을 모릅니다. 척후를 보내면 볼 수 있습니다."))
 		return out
 	var food_days := int(city.food_reserve_days())
 	var net := int(FoodBook.total(FoodBook.pace(city)))
+	var militia := Militia.count(city)  # 공성전이 벌어지면 병사에 더해질 백성 (사용자 요청 2027-01-02)
+	var morale := "사기 %d" % int(city.census.get("soldier_morale", 100.0)) if city.census.soldiers > 0 else "지키는 이 없음"
 	out.append(S.stats([
 		S.stat("인구", S.comma(city.census.population), "한계 %s" % S.comma(city.pop_cap),
 			{"ratio": city.census.population / maxf(city.pop_cap, 1.0), "tip": "막대가 가득 차면 이 땅이 먹여 살릴 수 있는 만큼 찬 것입니다"}),
-		S.stat("병사", S.comma(city.census.soldiers), "사기 %d" % int(city.census.get("soldier_morale", 100.0)) if city.census.soldiers > 0 else "지키는 이 없음",
-			{"tip": "이 성에 있는 병사입니다. 출정할 때는 같은 군의 현들이 함께 모읍니다"}),
+		S.stat("병사", S.comma(city.census.soldiers), "+ 민병 %s" % S.comma(militia) if militia > 0 else morale,
+			{"tip": "이 성에 있는 병사입니다. 출정할 때는 같은 군의 현들이 함께 모읍니다" + ("\n" + MILITIA_TIP if militia > 0 else "")}),
 		S.stat("군량", "%s일" % S.comma(food_days), "하루 %s%s" % ["+" if net >= 0 else "", S.comma(net)],
 			{"tone": S.low(food_days, 30, 90), "tip": FoodTip.city(world, city)}),
 		S.stat("치안", str(int(city.security)), "백성 곡식 %s일" % S.comma(int(CivilGranary.days(city))),
@@ -88,6 +95,12 @@ static func _army(world: World, city: CityData) -> Array:
 		var n := Commandery.group(world, city.id).size()
 		out.append(S.row("출정할 수 있는 병사", "%s명" % S.comma(Commandery.soldiers(world, city.id)),
 			"같은 군의 현성 %d곳을 모두 집결했을 때" % n if n > 1 else ""))
+	var militia := Militia.count(city)
+	if militia > 0:
+		out.append(S.row("성을 지킬 사람", "%s명" % S.comma(Militia.defenders(city)),
+			"병사 %s + 민병 %s" % [S.comma(city.census.soldiers), S.comma(militia)], {"tip": MILITIA_TIP}))
+		if city.census.soldiers > 0:  # 맨 위 병사 칸에는 민병이 대신 보이므로 사기는 여기에
+			out.append(S.row("병사 사기", str(int(city.census.get("soldier_morale", 100.0)))))
 	out.append(S.row("병사 무력", str(int(city.census.get("soldier_might", 0.0))), "", {"tip": "병사들의 평균 무력"}))
 	out.append(S.row("병사 경험", str(int(city.census.get("soldier_xp", 0.0))), "", {"tip": "훈련과 실전으로 쌓은 전투 경험(0~100). 훈련만으로는 %d까지 오릅니다" % int(GameConfig.TRAIN_BATTLE_XP_CAP)}))
 	out.append(S.row("성벽", "%d%%" % int(city.wall_condition), "", {"tone": S.low(city.wall_condition, 40, 70)}))

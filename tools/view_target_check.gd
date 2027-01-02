@@ -60,6 +60,27 @@ static func run(c, p: ExpeditionPanel) -> void:
 	var hidden := str(TargetReport.blocks(world, far, [from]))
 	c._expect("모르는 성은 군량·훈련도를 감춤", hidden.contains("모름") and not hidden.contains("일분"), TargetReport.line(world, far))
 	await c._snap("8-target-info")
+	# 도시 정보의 민병 (사용자 요청 2027-01-02): 병사 옆에 민병, 군사 묶음에 합계
+	var hc: CityData = null  # 아는 남의 현 하나를 잠깐 한나라 땅으로 (한나라 성에는 민병이 모두 더해짐)
+	for city in world.cities:
+		if city.realm != world.player_realm and city.census.soldiers > 0 and city.census.population > 300 and Intel.knows_city(world, world.player_realm, city.id):
+			hc = city
+			break
+	var lord := hc.realm
+	hc.realm = RealmData.NONE
+	var helpers := Militia.count(hc)
+	var brief := str(CityReport.city_brief(world, hc.id))
+	var army := str(CityReport._army(world, hc))
+	c._expect("도시 정보에 병사와 민병이 함께 보임", helpers > 0 and brief.contains("+ 민병 %s" % ReportStyle.comma(helpers))
+		and army.contains("%s명" % ReportStyle.comma(Militia.defenders(hc))), "%s: 병사 %d, 민병 %d" % [hc.name, hc.census.soldiers, helpers])
+	c._expect("정보망 밖의 성은 민병도 어림", TargetReport.militia(world, far) <= 0 or str(CityReport.city_brief(world, far)).contains("약 "), world.cities[far].name)
+	window.visible = false
+	board.select_city(hc.id)
+	await c._frames(5)
+	await c._snap("8-militia")
+	hc.realm = lord
+	board.select_city(from)
+	window.visible = true
 	# 그 성을 빼앗은 것처럼 주인을 바꾸고 창을 다시 엶
 	window.close_window()
 	var owner := world.cities[goal].realm

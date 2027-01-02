@@ -13,7 +13,8 @@ extends IsoStageView
 ## 공성전 (2026-12-18): 이 도시에서 공성전이 벌어지면 십마다 병사 무리로 보이고(IsoBattleLayer·IsoTroop),
 ##   화살·전령·불길·매립/성문 막대, 메운 해자·부서진 성문·불탄 자리가 그려집니다. 위쪽에 전투 한 줄 요약.
 ##   부대에 마우스를 올리면 병력·사기·상태가 보입니다. 명령은 함께 보이는 옆 패널 전쟁 탭에서 내립니다.
-##   남의 전투는 내 시야 안일 때만 보입니다 (Vision). 포위 중이면 위쪽에 포위 한 줄.
+##   남의 전투는 내 시야 안일 때만 보입니다 (Vision).
+## 포위 (2027-01-02): 내가 아는 포위면 성을 둘러싼 군대와 막사·성벽 위 수비(IsoCampLayer), 위쪽에 포위 한 줄.
 ## 화면만 다루고 데이터는 바꾸지 않습니다. 누른 칸은 tile_clicked 신호로 알리고, 처리는 Dashboard 가 BuildActions 로 합니다.
 
 ## 건설 도구를 든 채 칸을 눌렀을 때
@@ -31,6 +32,7 @@ var _ground: TileMapLayer
 var _objects: TileMapLayer
 var _overlay: IsoOverlay
 var _battle_layer: IsoBattleLayer
+var _camp_layer: IsoCampLayer  # 공성전 없이 둘러싸고만 있는 군대
 ## 지금 보여 주는 공성전과 그 바뀐 칸 지문 (달라지면 칸을 다시 깖)
 var _siege: WarBattle
 var _siege_key := -1
@@ -54,6 +56,10 @@ func _init() -> void:
 	_battle_layer.layer = _ground
 	_battle_layer.troop_parent = _objects
 	_stage.add_child(_battle_layer)
+	_camp_layer = IsoCampLayer.new()
+	_camp_layer.layer = _ground
+	_camp_layer.troop_parent = _objects
+	_stage.add_child(_camp_layer)
 	_overlay = IsoOverlay.new()
 	_overlay.layer = _ground
 	_stage.add_child(_overlay)
@@ -88,6 +94,7 @@ func open(world: World, city_id: int) -> void:
 	_build_message = ""
 	_siege = null  # 다른 성에서 바로 넘어왔으면 그 성의 공성전 흔적을 버림
 	_battle_layer.clear_troops()
+	_camp_layer.clear_camp()
 	_pan.cancel()
 	visible = true
 	_update_title()
@@ -101,6 +108,7 @@ func close_view() -> void:
 	_ground.clear()
 	_objects.clear()
 	_battle_layer.clear_troops()
+	_camp_layer.clear_camp()
 	_siege = null
 
 
@@ -135,11 +143,12 @@ func _update_status() -> void:
 func _update_hover(screen_pos: Vector2) -> void:
 	_mouse = screen_pos
 	var map: CityMap = _world.cities[_city_id].map
-	var u := _battle_layer.unit_at(_screen_to_stage(screen_pos)) if _siege != null else null
+	var u := _unit_at(screen_pos)
 	_battle_layer.hovered = u
+	_camp_layer.hovered = u
 	if u != null:
 		_hover_label.visible = true
-		_hover_label.text = IsoBattleLayer.unit_text(_world, _siege.battle as SiegeBattle, u)
+		_hover_label.text = IsoBattleLayer.unit_text(_world, _siege.battle as SiegeBattle, u) if _siege != null else _camp_layer.unit_text(u)
 		_overlay.hover = Vector2i(-1, -1)
 		_overlay.queue_redraw()
 		return
@@ -153,6 +162,18 @@ func _update_hover(screen_pos: Vector2) -> void:
 	_hover_label.visible = cell.x >= 0
 	if cell.x >= 0:
 		_hover_label.text = BuildActions.tile_text(_world, _city_id, cell.x, cell.y)
+
+
+## 화면 자리의 부대: 공성전의 십 또는 둘러싼 군대의 십 (없으면 null)
+func _unit_at(screen_pos: Vector2) -> BattleUnit:
+	var shown: IsoTroopLayer = _battle_layer if _siege != null else _camp_layer
+	return shown.unit_at(_screen_to_stage(screen_pos))
+
+
+## 이 도시를 둘러싼 포위 (공성전 중이 아니고 내가 아는 것만, 없으면 null)
+func _find_blockade() -> Blockade:
+	var b := _world.war.blockade_at(_city_id)
+	return b if b != null and _siege == null and BlockadeReport.seen(_world, b) else null
 
 
 ## 이 도시에서 벌어지는 공성전 (내 시야 안의 것만, 없으면 null)
@@ -178,12 +199,12 @@ func _update_battle(delta: float) -> void:
 		_siege_key = -1
 		_lay_tiles()  # 공성전 흔적을 붙이거나 떼어냄
 	_battle_layer.sync(_siege.battle if _siege != null else null, delta)
+	_camp_layer.show_blockade(_world, _find_blockade() if IsoAtlas.texture != null else null, delta)
 	_battle_label.text = IsoBattleLayer.battle_text(_world, _siege) if _siege != null else BlockadeReport.line(_world, _city_id)
 	_battle_label.visible = _battle_label.text != ""
 	# 부대가 움직이므로 마우스 아래 부대를 매 프레임 다시 봄
-	if _mouse.x >= 0 and _siege != null:
-		var u := _battle_layer.unit_at(_screen_to_stage(_mouse))
-		if u != null or _battle_layer.hovered != null:
+	if _mouse.x >= 0:
+		if _unit_at(_mouse) != null or _battle_layer.hovered != null:
 			_overlay.hover = Vector2i(-1, -1)  # 부대에서 벗어나면 칸 정보를 다시 씀
 			_update_hover(_mouse)
 
