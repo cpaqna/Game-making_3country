@@ -752,7 +752,7 @@ const AI_STRATEGY_MULT_MAX := 3.0
 const AI_INTERIOR_KEEP := 0.3
 ## AI 출정: 병력을 모을 내 성 수 최대 / 가장 가까운 성보다 이 일수 넘게 먼 성은 빼서 비슷한 때 닿게 함 (2026-12-20)
 const AI_ATTACK_MAX_CITIES := 3
-const AI_ATTACK_JOIN_DAYS := 10
+const AI_ATTACK_JOIN_DAYS := 13  # 하루 행군을 25km 에서 19km 로 고치며 10일에서 늘림 (2027-01-02, 같은 거리)
 ## AI 출정 기회 (2026-12-20 사용자 결정, AiOpportunity): 기준(AI_ATTACK_RATIO_*)에 곱해 낮춤
 ## ① 내 국력 ≥ 상대 세력 국력 × DOMINANT_RATIO 이고 목표 성 인구 ≥ PRIZE_POPULATION
 const AI_DOMINANT_RATIO := 2.0
