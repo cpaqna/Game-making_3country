@@ -104,7 +104,7 @@ var daily := {"food_in": 0.0, "food_out": 0.0, "food_spoiled": 0.0, "work": 0.0}
 var tax_rate := GameConfig.TAX_DEFAULT
 ## 병사 녹봉 배수 (1 = 보통, 후할수록 병사가 잘 모임. Recruitment 2026-12-24)
 var soldier_pay := 1.0
-## 먹고살 세율: 백성이 딱 먹고살 만큼 남기는 세율 (시작 세율, 세율 효과의 기준. Taxation)
+## 균형세율 (사용자가 지은 이름 2027-01-02, 전에는 먹고살 세율): 백성이 딱 먹고살 만큼 남기는 세율 (시작 세율, 세율 효과의 기준. Taxation)
 var subsistence_tax := GameConfig.TAX_DEFAULT
 ## 월간 결산일 (1~30): 이 성의 인구 조사·경험치·출산·유민 등을 하는 날 (SettleDays 가 정함)
 var settle_day := 1

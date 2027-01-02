@@ -9,6 +9,7 @@ extends VBoxContainer
 
 const S := preload("res://scripts/view/report_style.gd")
 const TAX_TIP := "낮추면 아이와 유민이 늘고 백성 곡식이 쌓입니다. 높이면 비축이 늘지만 백성이 굶고 떠납니다"
+const FAIR_TIP := "백성이 거둔 곡식에서 먹을 만큼을 빼고 남는 비율입니다.\n땅과 농사 솜씨, 인구에 따라 성마다 다르고 해마다 1월에 다시 셉니다"
 
 ## 세율을 바꾸거나 곡식을 옮긴 뒤 (내정 창이 숫자를 다시 씀)
 signal changed
@@ -48,6 +49,8 @@ func _build_tax() -> void:
 	_label(row, "세율")
 	_fair = _label(row, "", 16, UiTheme.DIM)
 	_fair.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fair.mouse_filter = Control.MOUSE_FILTER_PASS
+	_fair.tooltip_text = FAIR_TIP
 	row.add_child(_button("−", _shift_tax.bind(-1), TAX_TIP))
 	_tax = _label(row, "", 21)
 	_tax.custom_minimum_size.x = 86
@@ -56,7 +59,7 @@ func _build_tax() -> void:
 	_tax_slider = MarkSlider.new()
 	_tax_slider.min_value = roundi(GameConfig.TAX_MIN * 100.0)
 	_tax_slider.max_value = roundi(GameConfig.TAX_MAX * 100.0)
-	_tax_slider.tooltip_text = "끌어서 1%씩 정합니다. 흰 눈금을 넘으면 백성이 먹고살기 어렵습니다"
+	_tax_slider.tooltip_text = "끌어서 1%씩 정합니다. 흰 눈금이 균형세율입니다. 넘으면 백성이 먹고살기 어렵습니다"
 	_tax_slider.value_changed.connect(_on_tax)
 	add_child(_tax_slider)
 
@@ -121,7 +124,7 @@ func show_city(city_id: int, ids: PackedInt32Array, whole: bool) -> void:
 	var mixed := list.any(func(c: CityData) -> bool: return not is_equal_approx(c.tax_rate, list[0].tax_rate))
 	_tax.text = ("약 %d%%" if mixed else "%d%%") % roundi(tax * 100)
 	_tax.add_theme_color_override("font_color", UiTheme.RED if tax > fair + 0.005 else UiTheme.TEXT)
-	_fair.text = "  먹고살 세율 %d%%" % roundi(fair * 100)
+	_fair.text = "  균형세율 %d%%" % roundi(fair * 100)
 	_tax_slider.set_value_no_signal(roundi(tax * 100))
 	_tax_slider.set_mark(fair * 100.0)
 	_show_stock()

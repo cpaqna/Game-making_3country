@@ -1143,7 +1143,7 @@ const ALERT_COOLDOWN_DAYS := 90
 ## AI: 땅 압박이 이 값 이상이면(또는 백성이 굶으면) 유민을 막음
 const AI_POLICY_REFUSE_PRESSURE := 0.95
 ## AI 세율: 치안이 이 값 미만이면(또는 백성이 굶으면) 내림 / 비축 식량이 이 일수 미만이면 올림
-## / 평소엔 먹고살 세율 쪽으로 / 이 세율보다 높이지는 않음
+## / 평소엔 균형세율 쪽으로 / 이 세율보다 높이지는 않음
 const AI_TAX_CUT_SECURITY := 30.0
 const AI_TAX_RAISE_FOOD_DAYS := 120.0
 const AI_TAX_MAX := 0.35
