@@ -24,20 +24,30 @@ var _owed := 0
 
 ## 새 게임 세계를 만듭니다. seed 가 같으면 같은 세계가 만들어집니다.
 func new_world(seed: int) -> void:
-	world = World.create_new(seed)
+	_start(World.create_new(seed), true)
+
+
+## 저장해 둔 세계를 이어서 합니다. (SaveGame.read 가 되살린 세계, 2027-01-02)
+func resume_world(saved: World) -> void:
+	_start(saved, false)
+
+
+func _start(p_world: World, fresh: bool) -> void:
+	world = p_world
 	simulation = Simulation.new(world)
 	_owed = 0
-	_register_systems()
+	_register_systems(fresh)
 	world_created.emit()
 
 
 ## 시뮬레이션 시스템들을 등록하는 곳. (다음 단계부터 여기에 한 줄씩 추가)
-func _register_systems() -> void:
+## fresh: 새로 만든 세계면 첫 인구 조사를 함 (저장한 세계는 저장할 때의 값 그대로 이어야 결과가 달라지지 않음)
+func _register_systems(fresh := true) -> void:
 	simulation.add_system(WeatherSystem.new())    # 날씨: 성마다 맑음·비·큰비·눈 (전투·행군에 영향)
 	simulation.add_system(LifecycleSystem.new())  # 나이·성인 발현·사망 (새해 집계 정리도 먼저)
 	simulation.add_system(FamilySystem.new())     # 결혼·출산
 	simulation.add_system(SuccessionSystem.new())  # 군주가 죽으면 아들이 이음 (2026-12-22)
-	simulation.add_system(EconomySystem.new(world))  # 식량·물자·금, 직업 경험치, 월간 직업 인원 맞추기
+	simulation.add_system(EconomySystem.new(world if fresh else null))  # 식량·물자·금, 직업 경험치, 월간 직업 인원 맞추기
 	simulation.add_system(HorseSystem.new())      # 말: 산지는 새끼를 치고, 굶으면 줄어듦
 	simulation.add_system(NaturalGrowthSystem.new())  # 농경지·이방·관시·나루터·병영·군창이 인구에 맞춰 저절로 생김
 	simulation.add_system(FoodReliefSystem.new())  # 같은 세력 안 식량 자동 이송, 식량·땅 징조 알림

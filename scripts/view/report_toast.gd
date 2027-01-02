@@ -18,6 +18,7 @@ var _left := 0.0
 var _pos := Vector2.ZERO
 var _army := -1
 var _supply: Button
+var _go: Button
 
 
 func _init() -> void:
@@ -38,7 +39,8 @@ func _init() -> void:
 		visible = false
 		supply_requested.emit(_army))
 	box.add_child(_supply)
-	var go := Button.new()
+	_go = Button.new()
+	var go := _go
 	go.text = "그 자리로"
 	go.focus_mode = Control.FOCUS_NONE
 	go.pressed.connect(func() -> void: fly_requested.emit(_pos))
@@ -68,7 +70,19 @@ func check(world: World) -> void:
 	_pos = r.pos
 	_army = r.get("army", -1)
 	_supply.visible = _army >= 0
-	_label.text = str(r.text) + (" (외 %d건)" % (fresh - 1) if fresh > 1 else "")
+	_go.visible = true
+	_pop(str(r.text) + (" (외 %d건)" % (fresh - 1) if fresh > 1 else ""))
+
+
+## 자리가 없는 알림 한 줄 (자동 저장 실패 등)
+func note(text: String) -> void:
+	_supply.visible = false
+	_go.visible = false
+	_pop(text)
+
+
+func _pop(text: String) -> void:
+	_label.text = text
 	_left = SHOW_SECONDS
 	visible = true
 	reset_size()

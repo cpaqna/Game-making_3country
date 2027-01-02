@@ -1728,3 +1728,12 @@ const STOCK_LOG_MONTHS := 13
 const AI_STOCK_SHARE := 0.7
 const AI_STOCK_MIN_MULT := 0.5
 const AI_STOCK_MAX_MULT := 2.5
+
+# ─────────────────────────────────────────────
+# 저장과 불러오기 (2027-01-02, SaveGame)
+# ─────────────────────────────────────────────
+## 직접 저장하는 자리 수 / 자동 저장이 돌아가며 쓰는 자리 수
+const SAVE_SLOTS := 10
+const SAVE_AUTO_SLOTS := 3
+## 자동 저장 간격: 시간이 흐른 실제 시간(초). 저장할 때마다 화면이 1~2초 멈춤
+const AUTOSAVE_SECONDS := 300.0

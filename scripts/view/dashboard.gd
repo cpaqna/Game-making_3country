@@ -18,7 +18,6 @@ var world_seed := 190
 var game: GameLoop
 var world: World
 var time_bar: TimeBar
-## 지도 왼쪽의 명령 단추 줄
 var rail: CommandRail
 var _menu: PopupMenu
 ## 정보창을 접고 펴는 손잡이
@@ -43,6 +42,8 @@ var talent_window: TalentWindow
 var supply_window: SupplyWindow
 ## 물자 수송 창 (사용자 요청 2027-01-02)
 var transport_window: TransportWindow
+## 저장과 불러오기, 자동 저장, 시작 화면 (사용자 요청 2027-01-02)
+var desk: SaveDesk
 ## 마지막으로 저절로 띄운 과거 날 (같은 과거로 창을 다시 띄우지 않음)
 var _exam_shown_day := -1
 ## 지금 보는 도시 ID
@@ -62,7 +63,8 @@ func _ready() -> void:
 	game.days_advanced.connect(_on_days_advanced)
 	game.ticks_advanced.connect(_on_ticks_advanced)
 	_build_ui()
-	_generate_world()
+	if not desk.offer_start():  # 저장한 천하가 있으면 이어할지 먼저 물음
+		_generate_world()
 
 
 ## 화면 뼈대: 지도(그 위에 명패·명령 단추) | 정보창, 그리고 숨겨 둔 내정·태수·출정·과거 창
@@ -100,9 +102,9 @@ func _build_ui() -> void:
 	rail.add_command("수송", "내 성끼리 식량, 말, 배 보내기", func() -> void: transport_window.toggle_for(selected_city))
 	rail.add_command("출정", "군대 보내기", _on_expedition_pressed)
 	rail.add_command("과거", "급제자 고르기", _on_exam_pressed)
+	rail.add_command("저장", "저장하기와 불러오기", func() -> void: desk.window.toggle_window())
 	rail.add_command("기능", "새 천하 만들기, 조작법", func() -> void:
-		_menu.position = Vector2i(rail.get_screen_position() + Vector2(CommandRail.WIDTH, rail.size.y - 200))
-		_menu.popup())
+		_menu.popup(Rect2i(Vector2i(rail.get_screen_position() + Vector2(CommandRail.WIDTH, rail.size.y - 200)), Vector2i.ZERO)))
 	_menu = PopupMenu.new()
 	_menu.id_pressed.connect(func(_id: int) -> void: _on_regenerate_pressed())
 	add_child(_menu)
@@ -132,19 +134,12 @@ func _build_ui() -> void:
 	side_panel.player_realm_changed.connect(_on_player_realm_changed)
 	side_panel.war_panel.scout_pick_requested.connect(func() -> void: stage.pick_point())
 
-	# 내정 창: 화면 전체를 덮고 가운데에 뜨는 임시 창 (다음 단계에서 내용을 채움)
 	admin_window = PausingWindow.new()
 	add_child(admin_window)
 	admin_window.setup(game.time, "내정")
-	admin_window.add_text("성인 가운데 병사와 문관의 비율을 정하면 나머지는 백성입니다. 새로 뽑힌 사람은 %d일 동안 서툴러 절반만 일합니다. 녹봉을 올리면 유민과 장부에 없는 백성도 병사로 지원하지만 날마다 군주 식량이 더 나갑니다." % GameConfig.ROLE_ADAPT_DAYS, "병사와 문관")
-	admin_window.add_text("세율은 백성이 거둔 식량 중 군주 비축으로 걷는 몫입니다. 병사의 밥, 봉록, 출정, 말, 배, 성벽 값이 모두 여기서 나갑니다. 균형세율(거둔 곡식에서 백성이 먹을 만큼을 뺀 비율)보다 높이면 백성이 굶고 떠나며, 낮추면 아이가 늘고 유민이 모이고 백성 곡식(치안)이 쌓입니다. 구휼을 켜면 군주 식량으로 유민을 먹여 먼 곳의 유민도 찾아옵니다.", "세금과 백성")
-	admin_window.add_text("백성은 휴농기(10~2월)에 노역을 나와 공사를 먼저 하고, 남는 힘으로 성벽을 돌봅니다. 모자라면 성벽이 낡습니다. '식량으로 관리'를 켜면 모자란 만큼 일꾼을 삽니다.", "성벽")
-	admin_window.add_text("말은 기병에 쓰며 시장에서 삽니다. 산지(장안·북평)는 한 필에 식량 %d이고 멀수록 비쌉니다(최대 %.0f배, 한 달 %d필까지). 하루 식량 %.0f을 먹고 해마다 조금씩 늙어 빠집니다. 배는 나루터가 있는 강가 성에서 한 척에 식량 %s으로 만들고(나루터 한 칸에 한 달 %d척), 수레보다 훨씬 많이 나릅니다." % [
-		int(GameConfig.HORSE_FOOD_COST), GameConfig.HORSE_PRICE_MAX_MULT, GameConfig.HORSE_BUY_PER_MONTH, GameConfig.HORSE_FOOD_PER_DAY,
-		ReportStyle.comma(int(GameConfig.BOAT_FOOD_COST)), GameConfig.BOATS_PER_DOCK_PER_MONTH], "말과 배")
 	admin_panel = AdminPanel.new()
 	admin_panel.setup(game)
-	admin_window.body.add_child(admin_panel)
+	admin_panel.put_in(admin_window)
 
 	# 출정 창 (Phase 4-③: 군대가 길을 따라 실시간으로 행군)
 	expedition_window = PausingWindow.new()
@@ -190,20 +185,22 @@ func _build_ui() -> void:
 	exam_window = PausingWindow.new()
 	add_child(exam_window)
 	exam_window.setup(game.time, "과거 급제자 선발")
-	exam_window.add_text("시험 석차 순으로 정원의 %d배수를 후보로 올렸습니다. 석차와 나이, 출신지, 아버지를 보고 급제자를 고르세요. 능력치는 급제 뒤 인재 탭에서 보입니다. 문과 급제자는 문관, 무과 급제자는 백부장이 됩니다. %d일 안에 고르지 않으면 시험관이 석차순으로 뽑습니다." % [
-		GameConfig.EXAM_SHORTLIST_FACTOR, GameConfig.EXAM_DECIDE_DAYS])
 	exam_panel = ExamPanel.new()
 	exam_panel.setup(game)
 	exam_panel.confirmed.connect(func() -> void:
 		if not ExamPanel.has_pending(world):
 			exam_window.close_window()
 		_refresh_all())
-	var exam_scroll := ScrollContainer.new()  # 내 성이 많아져도 창이 화면을 넘지 않게
-	exam_scroll.custom_minimum_size = Vector2(ExamPanel.COLUMN_WIDTH * 2 + 40, ExamPanel.WINDOW_HEIGHT)
-	exam_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	exam_window.body.add_child(exam_scroll)
-	exam_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	exam_scroll.add_child(exam_panel)
+	exam_panel.put_in(exam_window)
+
+	desk = SaveDesk.new()
+	add_child(desk)
+	desk.setup(game, self, stage.report_toast)
+	desk.new_requested.connect(_generate_world)
+	desk.resumed.connect(func(seed_kept: int) -> void:
+		world_seed = seed_kept
+		_rebuild_menu()
+		_refresh_all())
 
 
 func _make_button(text: String, on_pressed: Callable) -> Button:
@@ -217,6 +214,7 @@ func _make_button(text: String, on_pressed: Callable) -> Button:
 func _generate_world() -> void:
 	var cover := await LoadingCover.show_over(self, game)  # 오래 걸리므로 먼저 "만드는 중" 화면을 그림
 	game.new_world(world_seed)
+	desk.begin(world_seed)
 	cover.finish()
 	_refresh_all()
 
