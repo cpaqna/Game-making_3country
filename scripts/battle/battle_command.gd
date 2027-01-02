@@ -55,10 +55,11 @@ static func organize(store: PopulationStore, companies: Array[BattleUnit]) -> Ar
 	return out + regiments
 
 
-## 이 사람의 백인단이 먼저인지: 출정 때 정한 장군 → 계급 → 통솔 (같으면 사람 번호로 늘 같은 순서)
-static func _before(store: PopulationStore, a: BattleUnit, b: BattleUnit) -> bool:
-	if a.chief != b.chief:
-		return a.chief
+## 이 사람의 백인단이 먼저인지: 출정 때 고른 사람(_chosen) → 계급 → 통솔 (같으면 사람 번호로 늘 같은 순서)
+## need: 이 직을 맡길 사람을 고를 때 그 계급. 0 이면 묶음마다 나눠 담는 순서
+static func _before(store: PopulationStore, a: BattleUnit, b: BattleUnit, need: int = 0) -> bool:
+	if _chosen(a, need) != _chosen(b, need):
+		return _chosen(a, need) > _chosen(b, need)
 	var x := a.commander_id()
 	var y := b.commander_id()
 	if store.rank[x] != store.rank[y]:
@@ -66,6 +67,14 @@ static func _before(store: PopulationStore, a: BattleUnit, b: BattleUnit) -> boo
 	if store.leadership[x] != store.leadership[y]:
 		return store.leadership[x] > store.leadership[y]
 	return x < y
+
+
+## 출정 때 고른 사람의 우선순위 (OfficerPlan, 사용자 요청 2027-01-02). 천인장 자리는 천인장으로 고른 사람부터,
+## 장군 자리는 총지휘부터이고 천인장으로 고른 사람은 맨 나중. 나눠 담을 때는 총지휘 → 천인장 순이라 천인대마다 하나씩 들어감
+static func _chosen(u: BattleUnit, need: int) -> int:
+	if u.regent:
+		return 3 if need == Rank.CHILIARCH else (-1 if need == Rank.GENERAL else 1)
+	return 2 if u.chief else 0
 
 
 ## 정렬된 백인단을 최대 cap 개씩의 묶음에 카드 돌리듯 나눔
@@ -93,9 +102,9 @@ static func _appoint(store: PopulationStore, g: Group, skip: BattleUnit) -> void
 		if c.state != State.ADVANCE:
 			continue
 		if not fit:
-			if other == null or _before(store, c, other):
+			if other == null or _before(store, c, other, need):
 				other = c
-		elif able == null or able == skip or (c != skip and _before(store, c, able)):
+		elif able == null or able == skip or (c != skip and _before(store, c, able, need)):
 			able = c
 	g.manned = g.manned or able != null
 	g.real = able != null
@@ -288,7 +297,7 @@ static func release(b: Battle) -> void:
 		g.company = null
 
 
-## 출정 때 총지휘로 고를 수 있는 사람: 그 묶음(Commandery)의 병사 중 백부장 이상 (사용자 요청 2027-01-02:
+## 출정 때 지휘관으로 고를 수 있는 사람: 그 묶음(Commandery)의 병사 중 백부장 이상 (사용자 요청 2027-01-02:
 ## 작은 군대는 백부장도 이끌고 나감. 큰 군대의 장군·천인장 자리는 여전히 그 계급이라야 맡음). 계급 높은 순, 같으면 통솔 순
 static func candidates(world: World, from_city: int, limit: int) -> PackedInt32Array:
 	var store := world.store

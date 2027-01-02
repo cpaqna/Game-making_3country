@@ -155,6 +155,7 @@ func _build_ui() -> void:
 	stage.target_picked.connect(_on_target_picked)
 	expedition_window.body.add_child(expedition_panel)
 	add_child(expedition_panel.gather_window)  # 출정 창 위에 겹쳐 뜸
+	add_child(expedition_panel.officer_window)
 
 	governor_window = GovernorWindow.new()
 	add_child(governor_window)

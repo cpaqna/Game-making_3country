@@ -1456,8 +1456,8 @@ const SQUAD_LEADER_SURPLUS := 1.3
 ## 천인장 / 장군이 쓰러지거나 무너져 달아나면 거느린 백인단이 모두 잃는 사기 (제 백인단은 MORALE_LOSS_COMMANDER 도)
 const MORALE_LOSS_CHILIARCH := 3.0
 const MORALE_LOSS_GENERAL := 5.0
-## 출정 창에서 장군으로 고를 수 있는 후보 수
-const GENERAL_LIST_COUNT := 12
+## 지휘관 창(OfficerWindow)에서 한 자리에 보여 주는 후보 수
+const OFFICER_LIST_COUNT := 40
 ## 용사: 무력이 이 이상인 병사. 자기 십(10명)의 사기만 받침 (아래 십 구역 HERO_SQUAD_*)
 const HERO_MIGHT := 80.0
 ## 부대 지능: 통솔 100 일 때 이만큼(칸) 더 멀어도 노릴 만한 상대 (다른 아군과 싸우는 적의 옆구리 / 궁병 / 무너져 가는 적)

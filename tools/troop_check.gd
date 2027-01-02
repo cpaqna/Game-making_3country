@@ -182,7 +182,7 @@ func _check_small() -> void:
 	for men: int in [30, 70]:
 		var world := World.create_new(190, GameConfig.TESTBED_CITY_COUNT)
 		EconomySystem.take_census(world)
-		var b := SiegeBattle.create_siege_from_units(world, 0, ArmyBuilder.build(world, 0, men, 0, {}, -1, 0, 10), 2)
+		var b := SiegeBattle.create_siege_from_units(world, 0, ArmyBuilder.build(world, 0, men, 0, {}, null, 0, 10), 2)
 		while not b.finished and b.tick < GameConfig.MAX_BATTLE_TICKS:
 			b.step()
 		_expect("%d명의 공성전도 끝남" % men, b.finished and b.tick < GameConfig.MAX_BATTLE_TICKS, b.summary())

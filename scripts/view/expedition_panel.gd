@@ -4,9 +4,7 @@ extends HBoxContainer
 ##
 ## [출정!] 을 누르면 군대가 만들어져 길을 따라 실시간으로 행군합니다. (Expedition.dispatch)
 ##   - 치중대(소 수레)를 데려가면 군량이 넉넉하지만 수레 속도로 느려짐 (Supply)
-##   - 가는 길에 다른 세력 군대와 마주치면 그 자리에서 야전
-##   - 목표 도시에 닿으면 성을 둘러싸 포위(Blockades), "바로 강습"을 고르면 그 도시 지도 위에서 공성전
-##     (병사가 없으면 싸우지 않고 점령)
+##   - 가는 길에 다른 세력 군대와 마주치면 그 자리에서 야전. 목표 도시에 닿으면 성을 둘러싸 포위(Blockades), "바로 강습"을 고르면 공성전 (지키는 사람이 없으면 점령)
 ##   - 이기면 도시를 차지하고 성안에 주둔, 지면 고향으로 퇴각
 ## 이 패널은 고르고 요청만 합니다. 계산은 Expedition / WarSystem 이 합니다.
 
@@ -28,8 +26,9 @@ var gather_button: Button
 var target_pick: TargetPick
 var count_box: SpinBox
 var cavalry_box: SpinBox
-## 군을 이끌 장군 (BattleCommand.candidates, 첫 줄 = 알아서)
-var general_pick: OptionButton
+## [지휘관]: 총지휘·천인장·부대마다 백부장을 고르는 창 (사용자 요청 2027-01-02)
+var officer_window: OfficerWindow
+var officer_button: Button
 var archer_box: SpinBox
 ## 가져갈 군량 일수. 병사가 지고 갈 수 있는 만큼을 넘으면 치중대가 따라감 (사용자 결정 2027-01-02)
 var provision: ProvisionBox
@@ -86,34 +85,26 @@ func setup(p_game: GameLoop) -> void:
 	gather_window.changed.connect(_reset_count)
 
 	grid.add_child(_label("병사"))
-	count_box = SpinBox.new()
-	count_box.step = GameConfig.EXPEDITION_MIN  # 병사·기병·궁병 모두 10명 단위 (사용자 요청 2027-01-02)
-	count_box.min_value = 0
-	count_box.custom_minimum_size.x = 160
-	count_box.value_changed.connect(func(_v: float) -> void: _update_info())
+	count_box = _tens_box()
 	grid.add_child(count_box)
 
-	grid.add_child(_label("총지휘"))
-	general_pick = OptionButton.new()
-	general_pick.focus_mode = Control.FOCUS_NONE
-	general_pick.tooltip_text = "군대를 이끌 사람을 고릅니다. 백 명 안팎이면 백부장으로 충분하고, 장군은 최대 5천 명, 천인장은 1천 명의 전투력·사기·대열에 통솔이 미칩니다.\n계급이 모자라면 큰 군대의 장군·천인장 자리는 맡지 못합니다. [알아서]면 병력에 맞는 만큼만 장교가 따라갑니다. 쓰러지면 거느린 부대가 모두 흔들립니다"
-	grid.add_child(general_pick)
-
 	grid.add_child(_label("그중 기병"))
-	cavalry_box = SpinBox.new()
-	cavalry_box.step = GameConfig.EXPEDITION_MIN
-	cavalry_box.min_value = 0
-	cavalry_box.custom_minimum_size.x = 160
-	cavalry_box.value_changed.connect(func(_v: float) -> void: _update_info())
+	cavalry_box = _tens_box()
 	grid.add_child(cavalry_box)
 
 	grid.add_child(_label("그중 궁병"))
-	archer_box = SpinBox.new()
-	archer_box.step = GameConfig.EXPEDITION_MIN
-	archer_box.min_value = 0
-	archer_box.custom_minimum_size.x = 160
-	archer_box.value_changed.connect(func(_v: float) -> void: _update_info())
+	archer_box = _tens_box()
 	grid.add_child(archer_box)
+
+	grid.add_child(_label("지휘관"))
+	officer_button = Button.new()
+	officer_button.tooltip_text = "총지휘와 천인장, 부대마다 이끌 백부장을 고릅니다. 비워 둔 자리는 병력에 맞는 계급의 사람이 저절로 따라갑니다"
+	officer_button.focus_mode = Control.FOCUS_NONE
+	officer_button.pressed.connect(func() -> void: officer_window.show_posts())
+	grid.add_child(officer_button)
+	officer_window = OfficerWindow.new()
+	officer_window.build(game)
+	officer_window.changed.connect(_update_info)
 
 	grid.add_child(_label("군량"))
 	provision = ProvisionBox.new()
@@ -229,7 +220,6 @@ func refresh() -> void:
 		return
 	if not Commandery.same_group(game.world, attacker_pick.get_selected_id(), _from()) or game.world.cities[_from()].realm != game.world.player_realm:
 		depart_pick.fill(game.world, attacker_pick.get_selected_id())
-	ExpeditionReport.fill_generals(game.world, general_pick, _from())
 	gather_window.set_rally(_from())
 	target_pick.fill(game.world, _from())
 	var levy := gather_window.cities()
@@ -277,6 +267,7 @@ func _update_info() -> void:
 		return
 	var world := game.world
 	var a := _from()
+	_fit_officers()
 	var t := target_pick.city()
 	if t < 0:
 		go_button.disabled = true
@@ -314,7 +305,7 @@ func _update_info() -> void:
 	archer_box.max_value = maxi(count - cav, 0)
 	var arc := mini(int(archer_box.value), count - cav)
 	var takes := Muster.shares(world, members, count)
-	var gather := Muster.days_of(world, a, takes) if members.size() > 1 else 0
+	var gather := maxi(Muster.days_of(world, a, takes) if members.size() > 1 else 0, officer_window.walk_days())  # 다른 현의 지휘관도 기다림
 	# 군량: 한도(수레·배·비축의 절반)와 알맞은 일수를 재고, 정한 일수대로 실어 봄
 	var left := stock - Expedition.cost_at(world, a, count, cav, arc)
 	var used := river if by_boat else {}
@@ -340,7 +331,7 @@ func _update_info() -> void:
 	var food_days := roundi(load.days)
 	var out := [S.stats([
 		S.stat("떠나는 병사", S.comma(count), "모두 %s명 중" % S.comma(_soldiers())),
-		S.stat("걸리는 날", "%d일" % days, "모이는 날 빼고" if members.size() > 1 else ""),
+		S.stat("걸리는 날", "%d일" % days, "모이는 날 빼고" if gather > 0 else ""),
 		S.stat("군량", "%d일분" % food_days, "닿으면 %d일분 남음" % (food_days - total) if food_days >= total else "식량 %s" % S.short(load.food),
 				{"tone": "bad" if food_days < total else "", "tip": "싣는 식량 %s. 모이고 걷는 %d일 동안 먹고 남는 만큼이 닿은 뒤의 군량입니다" % [S.comma(int(load.food)), total]}),
 		S.stat("비용", S.short(Expedition.cost_at(world, a, count, cav, arc, members)), "비축 %s에서" % S.short(stock)),
@@ -354,7 +345,7 @@ func _update_info() -> void:
 	if by_boat and force:
 		out.append(ExpeditionReport.blocks_row(world, blocks, assault_check.button_pressed))
 	out.append(S.row("길", " → ".join(names)))
-	if members.size() > 1:  # 흩어진 현 병사를 모으는 데 걸리는 날과, 그동안 현에 남는 병사
+	if members.size() > 1 or gather > 0:  # 흩어진 현 병사를 모으는 데 걸리는 날과, 그동안 현에 남는 병사
 		out.append(S.row("모이는 데", "약 %d일" % gather if gather > 0 else "바로 떠남", "", {"tip": "현성 %d곳에서 %s로 모이고, 그곳에는 모두 합쳐 %s명이 남습니다" % [
 			members.size(), src.name, S.comma(maxi(_soldiers() - count, 0))]}))
 	out.append_array(ExpeditionReport.guard_rows(world, members, count))
@@ -371,11 +362,20 @@ func _on_go() -> void:
 	var army := Expedition.dispatch(game.world, _from(), int(count_box.value), target_pick.city(),
 			true, raid_pick.get_selected_id() - 1, int(cavalry_box.value), int(archer_box.value),
 			assault_check.button_pressed, boat_check.button_pressed, force_check.visible and force_check.button_pressed,
-			general_pick.get_selected_id() - 1, gather_window.cities(), provision.days())
+			-1, gather_window.cities(), provision.days(), officer_window.plan)
 	if army != null:
 		dispatched.emit(army)
 	else:
 		sheet.set_blocks([S.alert("출정하지 못했습니다")])
+
+
+## 지휘관 명단을 지금 고른 성·병력·병종에 맞춤 (기병은 말이 있는 만큼, Expedition.dispatch 와 같은 셈)
+func _fit_officers() -> void:
+	var count := int(count_box.value)
+	var cav := mini(int(cavalry_box.value), mini(count, Expedition.horses_in(game.world, gather_window.cities())))
+	officer_window.fit(_from(), count, cav, mini(int(archer_box.value), count - cav))
+	officer_button.text = officer_window.summary()
+	officer_button.disabled = officer_window.kinds.is_empty()
 
 
 ## 징발하는 성들에 있는 병사
@@ -387,3 +387,13 @@ func _label(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
 	return l
+
+
+## 병사·기병·궁병 수를 고르는 칸. 모두 10명 단위 (사용자 요청 2027-01-02)
+func _tens_box() -> SpinBox:
+	var box := SpinBox.new()
+	box.step = GameConfig.EXPEDITION_MIN
+	box.min_value = 0
+	box.custom_minimum_size.x = 160
+	box.value_changed.connect(func(_v: float) -> void: _update_info())
+	return box

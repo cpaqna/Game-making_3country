@@ -5,7 +5,7 @@ extends RefCounted
 ## "출정 시 1백명 보냈는데, 백인장이 거의 다 가버렸더라"
 ## 전에는 계급이 높은 사람부터 뽑아서 백 명만 보내도 그 성의 백부장과 십인장이 모두 따라갔음. 지금은
 ## 1. 지휘관은 부대마다 한 명: 백부장. 백인단이 많아 천인장·장군 자리가 필요한 군대(BattleCommand)에만 그 자리 수만큼 천인장·장군
-##    (총지휘로 고른 사람은 늘 감). 그 성의 태수·현령은 다른 사람이 있으면 남음
+##    (플레이어가 고른 총지휘·천인장·백부장은 늘 감, OfficerPlan). 그 성의 태수·현령은 다른 사람이 있으면 남음
 ## 2. 십인장은 열 명에 한 명
 ## 3. 나머지는 평병사 (무력·통솔이 좋은 사람부터). 평병사가 모자라면 남은 장교를 계급이 낮은 쪽부터 채움
 ## 들판·성 밖 출격·호위·습격대 모두, 플레이어와 AI 가 똑같은 규칙을 씀.
@@ -13,8 +13,8 @@ extends RefCounted
 const Rank := PopulationStore.Rank
 
 
-## here: 성 번호 → 그 성의 병사 ID 배열, takes: 성 번호 → 뽑을 인원, sizes: 부대마다 인원 (ArmyBuilder.sizes)
-static func pick(world: World, here: Dictionary, takes: Dictionary, sizes: PackedInt32Array, general: int) -> Array[int]:
+## here: 성 번호 → 그 성의 병사 ID 배열, takes: 성 번호 → 뽑을 인원, sizes: 부대마다 인원 (ArmyBuilder.unit_sizes), chosen: 꼭 데려갈 지휘관
+static func pick(world: World, here: Dictionary, takes: Dictionary, sizes: PackedInt32Array, chosen: PackedInt32Array) -> Array[int]:
 	var store := world.store
 	var governors := {}
 	var left := {}   # 성마다 더 뽑을 수 있는 인원
@@ -26,7 +26,7 @@ static func pick(world: World, here: Dictionary, takes: Dictionary, sizes: Packe
 		left[c] = mini(int(takes[c]), here[c].size())
 		governors[world.cities[c].governor] = true
 		for id: int in here[c]:
-			if id == general and left[c] > 0:
+			if left[c] > 0 and chosen.has(id):
 				out.append(id)
 				left[c] -= 1
 			else:
@@ -34,12 +34,11 @@ static func pick(world: World, here: Dictionary, takes: Dictionary, sizes: Packe
 	for r in ranks:
 		ranks[r].sort_custom(func(a: int, b: int) -> bool: return _before(store, governors, a, b))
 	var need := posts(sizes)
-	if not out.is_empty():  # 총지휘로 고른 사람이 제 계급의 자리 하나를 채움
-		var r := store.rank[general]
-		for k in [Rank.GENERAL, Rank.CHILIARCH, Rank.CENTURION]:
-			if k <= r and need[k] > 0:
-				need[k] -= 1
-				break
+	for id in out:  # 고른 사람마다 제 계급의 자리 하나를 채움 (그런 자리가 없으면 남은 자리 중 낮은 것)
+		var open := [Rank.GENERAL, Rank.CHILIARCH, Rank.CENTURION].filter(func(k: int) -> bool: return need[k] > 0)
+		var fit := open.filter(func(k: int) -> bool: return k <= store.rank[id])
+		if not open.is_empty():
+			need[fit[0] if not fit.is_empty() else open[-1]] -= 1
 	for r in [Rank.GENERAL, Rank.CHILIARCH, Rank.CENTURION, Rank.SQUAD_LEADER]:
 		need[r] -= _take(store, ranks[r], need[r], left, out)
 		if need[r] > 0 and r == Rank.GENERAL or need[r] > 0 and r == Rank.CHILIARCH:

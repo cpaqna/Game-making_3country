@@ -84,13 +84,14 @@ static func cost_at(world: World, from_city: int, count: int, cavalry: int = 0, 
 ## archers: 궁병 수 (뒤쪽 부대들)
 ## by_boat: 강을 따라 배로 감 (RiverMarch, 2026-12-25). 배가 모자라면 실패
 ## force_ports: 막는 남의 나루를 하나씩 싸워 차지하며 감 (사용자 요청 2026-12-26). 아니면 막힌 곳 앞에서 내려 걸어감
-## general: 장군으로 삼을 병사 (-1 이면 계급·통솔 순으로 저절로, BattleCommand)
+## general: 총지휘로 삼을 병사 (-1 이면 계급·통솔 순으로 저절로, BattleCommand)
+## officers: 총지휘와 함께 천인장·부대마다 백부장까지 고른 명단 (OfficerPlan, 주면 general 은 안 봄). AI 는 안 씀
 ## levy: 병사를 징발할 성들 (플레이어의 [집결] 창, 사용자 요청 2027-01-02). 비우면 묶음의 현 모두(AI). 말·짐꾼·비용·군량도 이 성들이 냄
 ## food_days: 가져갈 군량 일수 (Provisions, 사용자 결정 2027-01-02). 0 이면 닿을 때까지 먹을 만큼 알아서(AI). 정하면 치중대 여부도 이것으로 정해짐
 ## assault: true 면 적 성에 닿자마자 강습(공성전), false 면 먼저 성을 둘러싸 포위 (2026-12-19 포위전, Blockades)
 static func dispatch(world: World, from_city: int, count: int, target: int, with_train: bool = true, raid_policy: int = -1,
 		cavalry: int = 0, archers: int = 0, assault: bool = false, by_boat: bool = false, force_ports: bool = false,
-		general: int = -1, levy: PackedInt32Array = [], food_days: int = 0) -> Army:
+		general: int = -1, levy: PackedInt32Array = [], food_days: int = 0, officers: OfficerPlan = null) -> Army:
 	if problem(world, from_city, count, target, cavalry, archers, levy) != "":
 		return null
 	if food_days > 0:
@@ -105,13 +106,18 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	# 현에 흩어진 병사를 끌어모음 (2026-12-23 사용자 결정, Muster). 군을 나누지 않은 성은 그 성 병사만
 	var members := sources(world, from_city, levy)
 	var takes := Muster.shares(world, members, count)
-	if general >= 0:
-		var home := world.store.city_id[general]
-		if not members.has(home):
-			members.append(home)  # 징발하지 않는 현에 사는 장군은 혼자 걸어옴
-		_make_room(takes, home)
 	cavalry = mini(cavalry, mini(count, horses_in(world, members)))
-	var units := ArmyBuilder.build(world, from_city, count, 0, takes, general, cavalry, mini(archers, count - cavalry))
+	if officers == null and general >= 0:
+		officers = OfficerPlan.of(general)
+	if officers != null:
+		var homes := {}  # 고른 사람이 사는 성 → 몇 명
+		for id in officers.people():
+			var home := world.store.city_id[id]
+			homes[home] = int(homes.get(home, 0)) + 1
+			if not members.has(home):
+				members.append(home)  # 징발하지 않는 현에 사는 사람은 혼자 걸어옴
+		_make_room(takes, homes)
+	var units := ArmyBuilder.build(world, from_city, count, 0, takes, officers, cavalry, mini(archers, count - cavalry))
 	if units.is_empty():
 		return null
 	_gather_horses(world, from_city, members, cavalry)
@@ -181,17 +187,21 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	return army
 
 
-## 장군이 사는 현에서 한 명도 안 뽑을 참이면, 가장 많이 뽑는 현의 한 자리를 그 현으로 돌림
-static func _make_room(takes: Dictionary, home: int) -> void:
-	if int(takes.get(home, 0)) > 0:
-		return
-	var most := home
-	for c in takes:
-		if int(takes[c]) > int(takes.get(most, 0)):
-			most = c
-	if most != home:
-		takes[most] -= 1
-		takes[home] = 1
+## 고른 지휘관이 사는 현에서 그 수만큼은 뽑게 함: 가장 넉넉히 뽑는 현의 자리를 하나씩 돌림 (homes: 성 번호 → 꼭 갈 사람 수)
+static func _make_room(takes: Dictionary, homes: Dictionary) -> void:
+	for home: int in homes:
+		while int(takes.get(home, 0)) < homes[home]:
+			var most := -1
+			var spare := 0
+			for c: int in takes:
+				var extra := int(takes[c]) - int(homes.get(c, 0))
+				if extra > spare:
+					spare = extra
+					most = c
+			if most < 0:
+				return
+			takes[most] -= 1
+			takes[home] = int(takes.get(home, 0)) + 1
 
 
 ## 출정 비용을 성마다 제 병사 몫만큼 냄. 제 몫을 못 내는 성이 있으면 나머지 성이 메움
