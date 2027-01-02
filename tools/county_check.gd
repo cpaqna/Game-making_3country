@@ -59,6 +59,17 @@ func _check_data(world: World) -> void:
 			if not joined.has(c):
 				cut.append(world.cities[c].name)
 	_expect("같은 군의 현끼리 길이 이어짐 (외딴 변방 현 30곳 이하만 예외)", cut.size() <= 30, "%d곳: %s" % [cut.size(), ", ".join(cut)])
+	var slow := 0  # 들길: 도로와 겹치지 않고, 도로로 도는 것보다 빠른 곳만
+	var by_road := RouteFinder.new()
+	var bare := World.new()
+	bare.cities = DataLoader.load_cities(0)
+	for t: Vector2i in world.tracks:
+		bare.cities[t.x].neighbors.erase(t.y)
+		bare.cities[t.y].neighbors.erase(t.x)
+	for t: Vector2i in world.tracks:
+		if by_road.days_to(bare, t.x, t.y) < Realms.travel_days(world, t.x, t.y) * 0.97:  # 지형을 재는 간격이 조금 다름
+			slow += 1
+	_expect("벌판의 들길은 도로로 도는 것보다 빠름", world.tracks.size() > 200 and slow == 0, "들길 %d개, 느린 곳 %d" % [world.tracks.size(), slow])
 	var whole := Commandery.group(world, JINRYU).size()
 	_expect("진류군은 처음부터 한 묶음", whole == world.commanderies[JINRYU].size(), "%d곳" % whole)
 	_expect("업은 한복, 제남은 한나라가 가지고 시작 (사용자 결정 2027-01-02)", Realms.realm_name(world, world.cities[YE].realm) == "한복군" and world.cities[JENAM].realm == RealmData.NONE)

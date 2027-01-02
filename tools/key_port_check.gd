@@ -78,7 +78,10 @@ func _check_muster() -> void:
 	var have: int = world.cities[port].census.soldiers
 	var hold := KeyPorts.garrison(world, port)
 	var total := Commandery.soldiers(world, port)
-	var some := Muster.shares(world, members, int((total - hold) * 0.7))
+	# 국경 현에도 수비대가 남으므로(BorderGuard.hold), 수비대를 뺀 병사까지만 부름. 들길로 국경 현이 늘어 7할이 그보다 많아짐 (2027-01-02)
+	var ask := mini(int((total - hold) * 0.7), total - Muster.kept_in(world, members))
+	var some := Muster.shares(world, members, ask)
+	_expect("수비대를 빼고도 묶음 병사의 반은 떠날 수 있음", ask > total / 2, "%d / %d" % [ask, total])
 	_expect("출정해도 요충지 수비대는 남음", have - int(some[port]) >= hold, "%d명 중 %d명만 뽑힘" % [have, some[port]])
 	var all := Muster.shares(world, members, total)
 	var n := 0

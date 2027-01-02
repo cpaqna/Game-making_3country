@@ -101,7 +101,14 @@ static func travel_days(world: World, a: int, b: int) -> float:
 	var pa := world.cities[a].world_pos
 	var pb := world.cities[b].world_pos
 	var dist := pa.distance_to(pb) * WorldTerrain.road_factor(pa, pb)
+	if is_track(world, a, b):
+		dist /= GameConfig.TRACK_SPEED
 	return maxf(dist / GameConfig.MAP_UNITS_PER_MARCH_DAY, 0.05)
+
+
+## 두 성을 잇는 것이 도로가 아니라 벌판의 들길인지
+static func is_track(world: World, a: int, b: int) -> bool:
+	return world.tracks.has(Vector2i(mini(a, b), maxi(a, b)))
 
 
 ## 플레이어가 맡을 세력을 바꿉니다. (전국 지도의 [내 세력] 고르기)

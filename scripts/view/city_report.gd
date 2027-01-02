@@ -133,7 +133,7 @@ static func _supplies(world: World, city: CityData) -> Array:
 static func _near(world: World, city: CityData) -> Array:
 	var roads := []
 	for n in city.neighbors:
-		roads.append({"t": world.cities[n].name, "sub": "%dkm %s일" % [
+		roads.append({"t": world.cities[n].name, "sub": ("들길 " if Realms.is_track(world, city.id, n) else "") + "%dkm %s일" % [
 			roundi(city.world_pos.distance_to(world.cities[n].world_pos) * GameConfig.KM_PER_MAP_UNIT), S.days(Realms.travel_days(world, city.id, n))], "link": str(n)})
 	var out := [S.section("가까운 성"), S.chips("걸어서", roads)]
 	var ways := []  # 강을 따라 바로 다음 나루까지 (수송선이 다님, Waterways)
