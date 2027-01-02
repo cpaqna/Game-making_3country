@@ -119,6 +119,9 @@ func _build_ui() -> void:
 	side_panel.city_link_clicked.connect(func(c: int) -> void:
 		select_city(c)
 		stage.go_to_city(c))
+	side_panel.map_link_clicked.connect(func(c: int) -> void:
+		select_city(c)
+		stage.center_on_map(c))
 	side_panel.fly_requested.connect(func(c: int) -> void: stage.go_to_city(c))
 	side_panel.fit_requested.connect(func() -> void: stage.show_country())
 	side_panel.point_requested.connect(func(p: Vector2) -> void: stage.go_to_point(p))

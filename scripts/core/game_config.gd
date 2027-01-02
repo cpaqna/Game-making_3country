@@ -606,6 +606,9 @@ const ISO_LEAVE_TILE_PX := 2.4
 ## 도시로 날아가기(두 번 클릭) 할 때 도시 칸 하나의 화면 크기와 걸리는 시간(초)
 const FLY_TO_TILE_PX := 12.0
 const FLY_TO_SECONDS := 0.6
+## 정보창의 거느린 성·천하 세력을 눌러 전국 지도에서 그 성을 가운데로 볼 때의 확대 범위 (지도 1칸의 픽셀. 이 안이면 보던 확대를 그대로 둠)
+const MAP_CENTER_ZOOM_MIN := 5.0
+const MAP_CENTER_ZOOM_MAX := 16.0
 ## 인재 명단에 보여줄 최대 인원
 const TALENT_SHOW_COUNT := 40
 

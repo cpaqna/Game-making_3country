@@ -34,6 +34,8 @@ func _run() -> void:
 	await _frames(20)
 	await _check_drag()
 	await _check_back()
+	await _check_realm_tab()
+	await _check_movers()
 	await _check_food()
 	await _check_talent()
 	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
@@ -134,6 +136,108 @@ func _check_back() -> void:
 	await _right()
 	_expect("창이 닫히고 뒤 화면은 그대로", not board.governor_window.visible and iso.visible, "")
 	stage.show_country()
+
+
+## 세력 탭: 거느린 성을 누르면 전국 지도 가운데로(성 안으로 안 들어감), 천하 세력을 누르면 그 수도로
+func _check_realm_tab() -> void:
+	var panel: SidePanel = board.side_panel
+	panel.tabs.current_tab = SidePanel.Tab.REALM
+	board.select_city(Realms.cities_of(world, world.player_realm)[0])
+	await _frames(3)
+	var sheet := panel.realm_sheet
+	stage.enter_city(3)
+	await _frames(3)
+	var links := sheet._hits.filter(func(h: Dictionary) -> bool: return h.link.is_valid_int())  # 지금 고른 성(3)의 세력이 거느린 성
+	var city := int(links[1].link)
+	await _press(sheet, links[1].rect.get_center(), MOUSE_BUTTON_LEFT, true)
+	await _press(sheet, links[1].rect.get_center(), MOUSE_BUTTON_LEFT, false)
+	await _wait(GameConfig.FLY_TO_SECONDS + 0.3)
+	_expect("거느린 성을 누르면 전국 지도 가운데로", _centered(city) and board.selected_city == city, world.cities[city].name)
+	await _snap("realm-city")
+	await _right()
+	_expect("오른쪽 클릭: 보던 성 안으로", iso.visible and iso._city_id == 3, "")
+	for r in world.realms:
+		if r.id == world.player_realm or Realms.count_of(world, r.id) == 0:
+			continue
+		var capital := Realms.capital(world, r.id)
+		var rows := sheet._hits.filter(func(h: Dictionary) -> bool: return h.tip == "수도 %s" % world.cities[capital].name)
+		_expect("천하 세력 줄에 수도", not rows.is_empty() and int(rows[0].link) == capital and world.cities[capital].realm == r.id, "%s → %s" % [r.name, world.cities[capital].name])
+		sheet._on_link(rows[0].link)
+		await _wait(GameConfig.FLY_TO_SECONDS + 0.3)
+		_expect("누르면 그 수도가 가운데로", _centered(capital), "")
+		await _snap("realm-capital")
+		break
+	_expect("수도는 군주가 사는 성", world.store.city_id[world.realms[world.player_realm].ruler_id] == Realms.capital(world, world.player_realm), "")
+	panel.tabs.current_tab = SidePanel.Tab.CITY
+
+
+## 전국 지도에서 이 성이 가운데인지 (성 안도 격자 화면도 아님)
+func _centered(city: int) -> bool:
+	return not iso.visible and not view.is_detailed() and view.to_screen(world.cities[city].world_pos).distance_to(view.size / 2.0) < 2.0
+
+
+## 내 군대·집결하는 병사·수송대·적 군대·적 목격에 커서를 대면 설명, 빈 땅에서는 안 뜸
+func _check_movers() -> void:
+	var me := world.player_realm
+	var base: int = Commandery.bases_of(world, me)[0]
+	var target := -1
+	for c in world.cities:
+		if c.realm != me and target < 0 or (c.realm != me and world.cities[base].world_pos.distance_to(c.world_pos) < world.cities[base].world_pos.distance_to(world.cities[target].world_pos)):
+			target = c.id
+	var army := Expedition.dispatch(world, base, mini(1500, Commandery.soldiers(world, base)), target)
+	stage.center_on_map(base)
+	await _wait(GameConfig.FLY_TO_SECONDS + 0.3)
+	if army.state == Army.State.MUSTER:
+		await _mover("집결하는 병사", ArmyPainter.muster_pos(world, army, army.contingents[-1]) , "떠난 성")
+		await _snap("mover-muster")
+	for i in 60:
+		if army.state == Army.State.MARCH and army.progress > 0.0:
+			break
+		world.war.battles.clear()
+		board.game.simulation.step_day()
+	army.state = Army.State.MARCH
+	army.progress = 0.5
+	await _mover("내 행군 대열", army.world_pos(world), "군량")
+	await _snap("mover-own")
+	army.realm = world.cities[target].realm
+	army.progress = 0.02  # 내 성루에서 보이는 자리
+	await _mover("적 군대는 보이는 것만", army.world_pos(world), "가는 쪽")
+	_expect("적의 군량은 안 나옴", not str(_tip().shown).contains("일분"), "")
+	army.realm = me
+	var cart := Army.new()
+	cart.kind = Army.Kind.CONVOY
+	cart.mission = Army.Mission.SUPPLY
+	cart.realm = me
+	cart.label = "점검 수송대"
+	cart.supply_for = army.id
+	cart.carts = 12
+	cart.cargo = 9000.0
+	cart.path = army.path.duplicate()
+	cart.target_city = target
+	cart.progress = 0.1
+	world.war.armies.append(cart)
+	await _mover("내 수송대", cart.world_pos(world), "받는 쪽")
+	await _snap("mover-convoy")
+	world.war.armies.erase(cart)
+	var spot := world.cities[base].world_pos + Vector2(9, 9)
+	world.war.reports.push_front({"day": world.today, "city": base, "realm": me, "pos": spot, "seen_day": world.today - 2, "foe": world.cities[target].realm,
+		"text": "%s 백성의 보고: 남동쪽 반나절 거리에 %s 군사 약 3백" % [world.cities[base].name, Realms.realm_name(world, world.cities[target].realm)]})
+	await _mover("적 목격", spot, "본 날")
+	await _snap("mover-sighting")
+	world.war.reports.pop_front()
+	await _hover(view, Vector2(view.size.x / 2.0, 8))
+	_expect("빈 땅에서는 안 뜸", not _tip().visible, str(_tip().shown))
+
+
+func _mover(what: String, at: Vector2, key: String) -> void:
+	view.look_at_point(at, 0.5)
+	await _frames(2)
+	await _hover(view, view.to_screen(at) + Vector2(3, -6))
+	_expect("커서 설명: " + what, _tip().visible and str(_tip().shown).contains(key), str(_tip().shown))
+
+
+func _tip() -> MoverTip:
+	return view.find_children("*", "MoverTip", true, false)[0]
 
 
 ## 식량에 커서를 올리면 까닭별 표, 내정 창의 하루 변동

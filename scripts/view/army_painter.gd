@@ -122,16 +122,19 @@ static func _draw_muster(v: WorldView, world: World, army: Army, color: Color) -
 		if int(part.arrive) <= world.today:
 			continue
 		coming += int(part.count)
-		var from := world.cities[int(part.city)].world_pos
-		var to := world.cities[army.path[0]].world_pos
-		var share := clampf(float(world.today - int(part.from)) / maxf(int(part.arrive) - int(part.from), 1.0), 0.0, 1.0)
-		var q := v.to_screen(from.lerp(to, share))
+		var q := v.to_screen(muster_pos(world, army, part))
 		v.draw_line(q, q + Vector2(0, -12), Color(0.2, 0.15, 0.1), 1.5)
 		v.draw_rect(Rect2(q + Vector2(0, -12), Vector2(9, 6)), color)
 		if v.zoom >= WorldView.COUNTY_LABEL_ZOOM:
 			v.draw_label(q + Vector2(11, -6), str(int(part.count)), 11, Color.WHITE)
 	var all := army.alive_count()
 	return "%d/%d (집결 %d일 남음)" % [maxi(all - coming, 0), all, maxi(army.muster_until - world.today, 0)]
+
+
+## 집결지로 걸어오는 한 현 병사들의 지금 자리
+static func muster_pos(world: World, army: Army, part: Dictionary) -> Vector2:
+	var share := clampf(float(world.today - int(part.from)) / maxf(int(part.arrive) - int(part.from), 1.0), 0.0, 1.0)
+	return world.cities[int(part.city)].world_pos.lerp(world.cities[army.path[0]].world_pos, share)
 
 
 ## 영채: 나무 울타리 네모 + 세력 색 테두리 + 창고 군량 (수비대가 없으면 회색)
@@ -181,17 +184,25 @@ static func draw_battle_icon(v: WorldView, world: World, wb: WarBattle, p: Vecto
 
 ## 길 위의 군대(내 시야 안), 내 척후, 백성이 알려 온 적의 자리
 static func draw_movers(view: WorldView, world: World) -> void:
-	var me := world.player_realm
-	for army in world.war.armies:
-		if army.state in [Army.State.MARCH, Army.State.WAIT, Army.State.CAMP, Army.State.BLOCKADE, Army.State.MUSTER] \
-				and Vision.sees_army(world, me, army):
-			draw_army(view, world, army)
+	for army in shown_armies(world):
+		draw_army(view, world, army)
 	for scout in world.war.scouts:
-		if scout.realm == me:
+		if scout.realm == world.player_realm:
 			draw_scout(view, scout)
-	for r in world.war.reports:
-		if r.get("kind", "") != "domestic":  # 식량·기근 알림은 적 표시가 아니므로 지도에 안 그림
-			draw_report(view, world, r)
+	for r in shown_reports(world):
+		draw_report(view, world, r)
+
+
+## 지도에 깃발로 나오는 군대: 내 편이거나 내 시야 안 (커서 설명 MoverTip 도 이것만 봄)
+static func shown_armies(world: World) -> Array[Army]:
+	return world.war.armies.filter(func(a: Army) -> bool:
+		return a.state in [Army.State.MARCH, Army.State.WAIT, Army.State.CAMP, Army.State.BLOCKADE, Army.State.MUSTER] \
+				and Vision.sees_army(world, world.player_realm, a))
+
+
+## 지도에 느낌표로 나오는 보고. 식량·기근 알림은 적 표시가 아니므로 뺌
+static func shown_reports(world: World) -> Array[Dictionary]:
+	return world.war.reports.filter(func(r: Dictionary) -> bool: return r.get("kind", "") != "domestic")
 
 
 ## 내 시야 안의 전투: 멀리서는 ⚔ 표시, 가까이(평면 보기)서는 블록

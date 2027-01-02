@@ -46,7 +46,7 @@ static func _spot(world: World, realm: int) -> void:
 			war.last_sighting[key] = world.today
 			war.pending_reports.append({
 				"day": world.today + maxi(ceili(d / GameConfig.FARMER_RUN_SPEED), 1),
-				"city": c.id, "realm": realm, "pos": pos, "seen_day": world.today,
+				"city": c.id, "realm": realm, "pos": pos, "seen_day": world.today, "foe": a.realm,
 				"text": _report_text(world, a, c, pos)})
 
 

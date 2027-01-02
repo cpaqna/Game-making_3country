@@ -96,6 +96,9 @@ func setup(game: GameLoop) -> void:
 	world_view.add_child(target_overlay)
 	target_overlay.setup(world_view)
 	target_overlay.cancelled.connect(cancel_pick)
+	var mover_tip := MoverTip.new()
+	world_view.add_child(mover_tip)
+	mover_tip.setup(world_view, target_overlay)
 
 	iso_view = IsoCityView.new()
 	add_child(iso_view)
@@ -167,6 +170,19 @@ func go_to_point(p: Vector2) -> void:
 	_quiet = true  # 입체 화면을 떠나며 이미 적어 둠
 	leave_iso()
 	world_view.fly_to_point(p)
+	_quiet = false
+
+
+## 전국 지도에서 이 성을 가운데로. 성 안으로 들어가지 않음 (사용자 요청 2027-01-02: 세력 탭의 성과 세력을 누를 때)
+func center_on_map(city_id: int) -> void:
+	_remember()
+	_quiet = true  # 떠난 화면은 위에서 이미 적어 둠
+	drop_tools()
+	flat_mode = false
+	leave_iso()
+	_update_rows()
+	var zoom := clampf(world_view.zoom, GameConfig.MAP_CENTER_ZOOM_MIN, GameConfig.MAP_CENTER_ZOOM_MAX)
+	world_view.fly_to_point(world.cities[city_id].world_pos, zoom * GameConfig.CITY_TILE_WORLD_UNITS)
 	_quiet = false
 
 
