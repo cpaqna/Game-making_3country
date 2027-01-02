@@ -112,6 +112,11 @@ func _get_tooltip(at_position: Vector2) -> String:
 	return _hits[i].tip if i >= 0 else ""
 
 
+## 곡식 내역처럼 칸이 나뉜 설명은 표로 (LedgerTip)
+func _make_custom_tooltip(for_text: String) -> Object:
+	return LedgerTip.make(for_text)
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_set_hover(_hit_at(event.position, true))

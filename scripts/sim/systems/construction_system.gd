@@ -71,7 +71,7 @@ static func order(world: World, city_id: int, x: int, y: int, structure: int) ->
 		return reason
 	if city.food < info.food:
 		return "식량이 모자랍니다 (식량 %d 필요)." % int(info.food)
-	city.food -= info.food
+	city.move_food(-float(info.food), FoodBook.Why.BUILD)
 	var i := m.index(x, y)
 	m.site_structure[i] = structure
 	m.site_progress[i] = 0.0
@@ -109,7 +109,7 @@ static func cancel(world: World, city_id: int, x: int, y: int) -> bool:
 		return false
 	var i := m.index(x, y)
 	var info := BuildingCatalog.info(m.site_structure[i])
-	city.food += float(info.get("food", 0.0)) * 0.5
+	city.move_food(float(info.get("food", 0.0)) * 0.5, FoodBook.Why.BUILD)
 	m.site_structure[i] = S.NONE
 	m.site_progress[i] = 0.0
 	m.site_queue.erase(i)

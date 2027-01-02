@@ -171,7 +171,7 @@ static func _send(world: World, realm: int, from: Dictionary, depot: Depot, amou
 	convoy.prev_road_t = convoy.road_t()
 	convoy.food = load.crew * n
 	convoy.cargo = load.net * n
-	city.food -= convoy.food + convoy.cargo
+	city.move_food(-(convoy.food + convoy.cargo), FoodBook.Why.CONVOY)
 	ConvoyEscort.attach(world, convoy, from.leg_days)
 	convoy.label = "%s %s 수송대%s" % [Realms.realm_name(world, realm), city.name, " (배)" if by_boat else ""]
 	world.war.armies.append(convoy)
@@ -340,7 +340,7 @@ static func _go_home(world: World, convoy: Army, node: int) -> void:
 
 static func _unload_home(world: World, convoy: Army, city_id: int) -> void:
 	var city := world.cities[city_id]
-	city.food += convoy.food + convoy.cargo
+	city.move_food(convoy.food + convoy.cargo, FoodBook.Why.RETURNED)
 	convoy.food = 0.0
 	convoy.cargo = 0.0
 	ConvoyEscort.release(world, convoy, city_id)

@@ -88,7 +88,7 @@ static func buy(city: CityData, n: int) -> int:
 	n = mini(n, can_buy(city))
 	if n <= 0:
 		return 0
-	city.food -= n * price(city)
+	city.move_food(-n * price(city), FoodBook.Why.HORSE_BUY)
 	city.horses += n
 	city.horses_bought += n
 	return n

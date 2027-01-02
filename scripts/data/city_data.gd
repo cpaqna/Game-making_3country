@@ -152,8 +152,19 @@ var start_population := 0
 ## 성인 중 직업 비율 (초기 생성에만 사용). 키: soldier, refugee (그 밖의 키는 무시. 문관은 START_OFFICIAL_SHARE)
 var start_role_ratio: Dictionary = {}
 
+## 식량 장부: 군주 식량이 늘고 준 까닭별 양 (FoodBook.Why 순서). 어제 하루·이번 달·지난달 (2027-01-02)
+var food_day := FoodBook.empty()
+var food_month := FoodBook.empty()
+var food_last := FoodBook.empty()
+
 ## 이 성만 따로 정한 비축 일수 (-1 = 세력의 비축 정책을 따름, StockPolicy, 2027-01-01)
 var stock_days := -1.0
+
+## 군주 식량을 늘리거나(+) 줄이고(-) 까닭을 장부에 적음. 군주 식량은 늘 이 함수로 바꿀 것
+func move_food(amount: float, why: FoodBook.Why) -> void:
+	food += amount
+	food_month[why] += amount
+
 
 ## 지금 식량으로 며칠을 버틸 수 있는지 (어제 소비량 기준)
 func food_reserve_days() -> float:

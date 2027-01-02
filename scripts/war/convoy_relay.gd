@@ -10,7 +10,7 @@ static func run(world: World, convoy: Army, node: int) -> void:
 		Convoys._go_home(world, convoy, node)  # 나루가 넘어가거나 포위됨 → 싣고 돌아감
 		return
 	var cargo := convoy.cargo
-	world.cities[node].food += cargo
+	world.cities[node].move_food(cargo, FoodBook.Why.RECEIVED)
 	convoy.cargo = 0.0
 	if convoy.supply_city >= 0:
 		ReliefConvoys.send(world, node, convoy.supply_city, cargo)

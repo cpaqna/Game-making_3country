@@ -63,7 +63,7 @@ static func sally(world: World, b: Blockade, share: float = GameConfig.SALLY_SHA
 	var n := army.alive_count()
 	# 며칠분 식량만 들고 나감 (싸움이 하루를 넘겨도 굶지 않게)
 	var food := minf(army.daily_food() * GameConfig.SALLY_FOOD_DAYS, maxf(city.food, 0.0))
-	city.food -= food
+	city.move_food(-food, FoodBook.Why.ARMY)
 	army.food = food
 	city.census.population -= n
 	city.census.adults -= n

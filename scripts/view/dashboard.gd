@@ -37,6 +37,8 @@ var exam_panel: ExamPanel
 ## 태수 창 (사용자 결정 2026-12-23: 태수만 직접 임명)
 var governor_window: GovernorWindow
 var stock_window: StockWindow
+## 인재 창 (사용자 요청 2027-01-02: 세력 인재를 한눈에)
+var talent_window: TalentWindow
 ## 마지막으로 저절로 띄운 과거 날 (같은 과거로 창을 다시 띄우지 않음)
 var _exam_shown_day := -1
 ## 지금 보는 도시 ID
@@ -88,6 +90,7 @@ func _build_ui() -> void:
 	stage.add_child(rail)
 	rail.add_command("내정", "병사와 문관, 세금, 성벽, 말과 배", _on_admin_pressed)
 	rail.add_command("태수", "성을 맡을 사람 임명", func() -> void: governor_window.toggle_window())
+	rail.add_command("인재", "세력의 문관과 장수", func() -> void: talent_window.toggle_window())
 	rail.add_command("비축", "성마다 식량을 며칠분 쌓아 둘지", func() -> void: stock_window.toggle_window())
 	rail.add_command("출정", "군대 보내기", _on_expedition_pressed)
 	rail.add_command("과거", "급제자 고르기", _on_exam_pressed)
@@ -150,6 +153,12 @@ func _build_ui() -> void:
 	stock_window = StockWindow.new()
 	add_child(stock_window)
 	stock_window.build(game)
+	talent_window = TalentWindow.new()
+	add_child(talent_window)
+	talent_window.build(game)
+	talent_window.city_requested.connect(func(c: int) -> void:
+		select_city(c)
+		stage.go_to_city(c))
 
 	# 과거 창: 3월 과거 날 저절로 뜸 (닫아도 기한 안엔 [과거] 버튼으로 다시 열 수 있음)
 	exam_window = PausingWindow.new()
@@ -203,6 +212,22 @@ func select_city(city_id: int) -> void:
 	selected_city = city_id
 	stage.select_city(city_id)
 	side_panel.show_city(city_id)
+
+
+## 오른쪽 클릭은 어디서나 "이전 화면" (사용자 결정 2027-01-02): 열린 창 → 들고 있는 건설 도구 → 지나온 화면 순
+func _input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb == null or mb.button_index != MOUSE_BUTTON_RIGHT or world == null:
+		return
+	get_viewport().set_input_as_handled()
+	if not mb.pressed:
+		return
+	var window := PausingWindow.top(get_tree())
+	if window != null:
+		window.step_back()
+		_refresh_all()
+	else:
+		stage.back()
 
 
 func _on_days_advanced() -> void:
@@ -288,7 +313,8 @@ func _rebuild_menu() -> void:
 	popup.clear()
 	popup.add_item("새 천하 만들기")
 	popup.add_separator("조작법")
-	for line in ["스페이스바: 멈춤 / 계속", "1 · 2 · 3: 빠르기", "휠: 확대 / 축소", "오른쪽 버튼 끌기: 지도 옮기기",
+	for line in ["스페이스바: 멈춤 / 계속", "1 · 2 · 3: 빠르기", "휠: 확대 / 축소", "왼쪽 버튼 끌기: 화면 옮기기",
+			"오른쪽 클릭: 이전 화면, 창 닫기",
 			"성 두 번 누르기: 성 안 보기", "Esc: 전국 지도로"]:
 		popup.add_item(line)
 		popup.set_item_disabled(popup.item_count - 1, true)

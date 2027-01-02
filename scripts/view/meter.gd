@@ -37,6 +37,10 @@ func set_mark(at: float, text: String) -> void:
 	queue_redraw()
 
 
+func _make_custom_tooltip(for_text: String) -> Object:
+	return LedgerTip.make(for_text)
+
+
 func _draw() -> void:
 	draw_string(UiTheme.body(), Vector2(0, 20), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiTheme.DIM)
 	draw_string(UiTheme.strong(), Vector2(0, 21), value, HORIZONTAL_ALIGNMENT_RIGHT, size.x, 21, color)

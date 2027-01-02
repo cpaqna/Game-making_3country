@@ -32,7 +32,7 @@ static func send(world: World, realm: int, target: Vector2) -> String:
 	s.pos = city.world_pos
 	s.target = target
 	s.food = minf(float(GameConfig.SCOUT_FOOD_DAYS * ids.size()), maxf(city.food, 0.0))
-	city.food -= s.food
+	city.move_food(-s.food, FoodBook.Why.ARMY)
 	s.label = "%s 척후 %d호" % [city.name, s.id]
 	for pid in ids:
 		world.store.set_army(pid, s.id)
@@ -140,7 +140,7 @@ static func _come_home(world: World, s: Scout, city_id: int) -> void:
 		if world.store.alive[pid] == 1 and world.store.army_id[pid] == s.id:
 			world.store.set_army(pid, PopulationStore.NO_ID)
 			world.store.set_city(pid, city_id)
-	world.cities[city_id].food += maxf(s.food, 0.0)
+	world.cities[city_id].move_food(maxf(s.food, 0.0), FoodBook.Why.RETURNED)
 	s.state = Scout.State.DONE
 	_log(world, s, "%s, %s로 돌아옴" % [s.label, world.cities[city_id].name])
 

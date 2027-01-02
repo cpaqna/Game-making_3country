@@ -7,8 +7,8 @@ extends Control
 ##   (도시 칸 하나가 CITY_DETAIL_MIN_TILE_PX 픽셀보다 커질 때부터)
 ## 좌표: 전국 지도 좌표(1칸 = 1.4km, 크기는 world_map.json 의 size). 도시 지도는 도시 위치를 가운데로 하여
 ##       칸 하나 = GameConfig.CITY_TILE_WORLD_UNITS 크기로 놓입니다.
-## 조작: 휠 = 확대/축소(마우스 위치 기준), 오른쪽·가운데 버튼 끌기 = 이동,
-##       왼쪽 클릭 = 도시 고르기 / 확대된 도시 칸 누르기(건설),
+## 조작: 휠 = 확대/축소(마우스 위치 기준), 왼쪽(또는 가운데) 버튼 끌기 = 이동 (DragPan),
+##       왼쪽 클릭 = 도시 고르기 / 확대된 도시 칸 누르기(건설), 오른쪽 클릭 = 이전 화면 (MapStage.back),
 ##       성 위에서 더 확대하거나 두 번 클릭 = 입체 성 화면으로, 들판 전투도 같음 (MapStage)
 ## 군대(Phase 4-③): 길 위의 세력 색 깃발 + 인원. 전투: 멀리서는 ⚔ 표시, 가까이서는 입체 화면, [평면 보기]면 블록(BattlePainter)
 ## World 를 읽기만 하고, 누른 것은 신호로만 알립니다.
@@ -17,6 +17,8 @@ extends Control
 signal city_clicked(city_id: int)
 ## 성 위에서 충분히 확대했거나 성으로 날아가 닿았을 때 (입체 성 화면으로, MapStage)
 signal city_entered(city_id: int)
+## 어디론가 날아가기 직전 (돌아올 자리를 적어 둠, MapStage)
+signal flying_off
 ## 들판 전투 자리에서 충분히 확대했거나 그 전투로 날아가 닿았을 때 (입체 들판 화면으로, MapStage)
 signal battle_entered(wb: WarBattle)
 ## 확대했다가 도시 격자가 안 보일 만큼 물러났을 때
@@ -50,7 +52,7 @@ var origin := Vector2.ZERO
 var map_size := Vector2(1000, 700)
 ## 지형(바탕 그림·강·호수·지명)을 그리는 붓
 var _terrain := TerrainPainter.new()
-var _dragging := false
+var _pan := DragPan.new()
 var _hover_city := -1
 var _hover_tile := Vector2i(-1, -1)
 var _hover_cell := Vector2i(-1, -1)
@@ -60,6 +62,8 @@ var hover_world := Vector2.ZERO
 var _user_moved := false
 ## 날아가는 중인 움직임 (새로 움직이면 멈춤)
 var _fly: Tween
+## 마지막 city_entered·battle_entered 가 날아가 닿은 것인지 (아니면 휠 확대)
+var flew := false
 ## true 면 다음 왼쪽 클릭이 도시 고르기 대신 point_picked 를 보냄 (척후 자리 고르기)
 var pick_point_mode := false
 
@@ -128,6 +132,7 @@ func fit_all() -> void:
 ## 마우스 위치를 기준으로 확대/축소 (마우스 아래 땅이 제자리에 있도록)
 func zoom_at(screen_pos: Vector2, factor: float) -> void:
 	_user_moved = true
+	flew = false
 	_stop_flying()
 	var anchor := to_world(screen_pos)
 	zoom = clampf(zoom * factor, _min_zoom(), GameConfig.WORLD_ZOOM_MAX)
@@ -146,11 +151,15 @@ func zoom_at(screen_pos: Vector2, factor: float) -> void:
 
 ## 도시로 부드럽게 날아가기 (그 도시가 화면 가운데, 도시 칸이 FLY_TO_TILE_PX 크기)
 func fly_to(city_id: int) -> void:
-	fly_to_point(world.cities[city_id].world_pos).finished.connect(func() -> void: city_entered.emit(city_id))
+	fly_to_point(world.cities[city_id].world_pos).finished.connect(func() -> void:
+		flew = true
+		city_entered.emit(city_id))
 
 
 func fly_to_battle(wb: WarBattle) -> void:
-	fly_to_point(wb.world_pos).finished.connect(func() -> void: battle_entered.emit(wb))
+	fly_to_point(wb.world_pos).finished.connect(func() -> void:
+		flew = true
+		battle_entered.emit(wb))
 
 
 ## 이 성을 가운데에 두고 봄 (날아가지 않고 바로). 기본은 입체로 넘어가기 직전 크기
@@ -173,6 +182,7 @@ func _stop_flying() -> void:
 
 ## 지도 위 한 점으로 날아가기 (전투 자리 등)
 func fly_to_point(center: Vector2) -> Tween:
+	flying_off.emit()
 	_user_moved = true
 	_stop_flying()
 	var target_zoom := GameConfig.FLY_TO_TILE_PX / GameConfig.CITY_TILE_WORLD_UNITS
@@ -221,6 +231,34 @@ func pick(screen_pos: Vector2) -> Vector3i:
 	return Vector3i(-1, -1, -1)
 
 
+## 끌지 않고 눌렀다 뗌: 척후 자리, 전투, 도시, 도시 안 칸
+func _on_click(at: Vector2) -> void:
+	if pick_point_mode:
+		pick_point_mode = false
+		point_picked.emit(to_world(at))
+		return
+	var wb := battle_at(at)
+	if wb != null:
+		battle_clicked.emit(wb)
+		return
+	var hit := pick(at)
+	if hit.x >= 0:
+		city_clicked.emit(hit.x)
+		if hit.y >= 0:
+			tile_clicked.emit(hit.x, hit.y, hit.z)
+
+
+## 두 번 누름: 전투나 성으로 날아감 (고르기는 첫 번째 누르기에서 이미 함)
+func _on_double_click(at: Vector2) -> void:
+	var wb := battle_at(at)
+	if wb != null and wb.kind != WarBattle.Kind.SIEGE:
+		fly_to_battle(wb)
+		return
+	var city := wb.city if wb != null else pick(at).x
+	if city >= 0:
+		fly_to(city)
+
+
 func _gui_input(event: InputEvent) -> void:
 	if world == null:
 		return
@@ -230,36 +268,22 @@ func _gui_input(event: InputEvent) -> void:
 			zoom_at(mb.position, GameConfig.WORLD_ZOOM_STEP)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			zoom_at(mb.position, 1.0 / GameConfig.WORLD_ZOOM_STEP)
-		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
-			_dragging = mb.pressed
+		elif mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE] and mb.pressed:
 			_stop_flying()
-		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and pick_point_mode:
-			pick_point_mode = false
-			point_picked.emit(to_world(mb.position))
-		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			var wb := battle_at(mb.position)
-			if wb != null:
-				battle_clicked.emit(wb)
-				if mb.double_click:
-					if wb.kind == WarBattle.Kind.SIEGE:
-						fly_to(wb.city)
-					else:
-						fly_to_battle(wb)
-				accept_event()
-				return
-			var hit := pick(mb.position)
-			if hit.x >= 0:
-				if mb.double_click:
-					fly_to(hit.x)
-				city_clicked.emit(hit.x)
-				if hit.y >= 0:
-					tile_clicked.emit(hit.x, hit.y, hit.z)
+			_pan.press(mb.position)
+			if mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT:
+				_pan.cancel()
+				_on_double_click(mb.position)
+		elif mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE]:
+			if _pan.release() and mb.button_index == MOUSE_BUTTON_LEFT:
+				_on_click(mb.position)
 		accept_event()
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		if _dragging:
+		var shift := _pan.move(mm.position, mm.relative)
+		if shift != Vector2.ZERO:
 			_user_moved = true
-			origin += mm.relative
+			origin += shift
 			queue_redraw()
 		var hit := pick(mm.position)
 		var tile := Vector2i(hit.y, hit.z)
@@ -294,7 +318,7 @@ func _draw() -> void:
 	var detailed := is_detailed()
 	if detailed:
 		for city in world.cities:
-			_draw_city_detail(city)
+			CityIconPainter.draw_detail(self, world, city)
 	else:
 		for city in world.cities:
 			CityIconPainter.draw_far(self, world, city, city.id == selected_city, city.id == _hover_city)
@@ -306,40 +330,20 @@ func _draw() -> void:
 	for depot in world.war.depots:
 		if Vision.sees_depot(world, me, depot):
 			ArmyPainter.draw_depot(self, world, depot)
-	for wb in world.war.battles:
-		if Vision.sees_battle(world, me, wb):
-			_draw_battle(wb, detailed)
-	for army in world.war.armies:
-		if (army.state == Army.State.MARCH or army.state == Army.State.WAIT or army.state == Army.State.CAMP
-				or army.state == Army.State.BLOCKADE or army.state == Army.State.MUSTER) \
-				and Vision.sees_army(world, me, army):
-			ArmyPainter.draw_army(self, world, army)
-	# 척후(내 것만)와 백성이 알려 온 적의 자리 (Phase 4-⑥)
-	for scout in world.war.scouts:
-		if scout.realm == me:
-			ArmyPainter.draw_scout(self, scout)
-	for r in world.war.reports:
-		if r.get("kind", "") != "domestic":  # 식량·기근 알림은 적 표시가 아니므로 지도에 안 그림
-			ArmyPainter.draw_report(self, world, r)
+	ArmyPainter.draw_battles(self, world, detailed)
+	ArmyPainter.draw_movers(self, world)
 
 
-## 가까이서: 도시 격자 지도 + 세력 색 테두리 + 위쪽에 이름
-func _draw_city_detail(city: CityData) -> void:
-	var tile := tile_px()
-	var top_left := to_screen(city_map_origin(city))
-	var rect := Rect2(top_left, Vector2(city.map.width, city.map.height) * tile)
-	var view_rect := Rect2(Vector2.ZERO, size)
-	if not rect.intersects(view_rect):
-		return
-	CityTilePainter.draw_map(self, city.map, top_left, tile, view_rect, get_theme_default_font())
-	var frame := Realms.realm_color(world, city.realm)
-	if city.realm == world.player_realm:
-		frame = PLAYER_RING_COLOR
-	draw_rect(rect, frame, false, 3.0 if city.id == selected_city else 1.5)
-	if city.id == _hover_city and city.map.in_bounds(_hover_tile.x, _hover_tile.y):
-		draw_rect(Rect2(top_left + Vector2(_hover_tile) * tile, Vector2.ONE * tile), Color.WHITE, false, 2.0)
-	draw_label(rect.position + Vector2(4, -8), "%s (%s) 인구 %s명" % [city.name, Realms.realm_name(world, city.realm),
-			ReportStyle.comma(city.census.population)], 18, Color.WHITE)
+## 지금 보는 자리 (돌아올 때 쓰는 확대 정도와 위치)
+func camera() -> Dictionary:
+	return {"zoom": zoom, "origin": origin}
+
+
+func set_camera(c: Dictionary) -> void:
+	_stop_flying()
+	zoom = c.zoom
+	origin = c.origin
+	queue_redraw()
 
 
 func draw_label(pos: Vector2, text: String, font_size: int, color: Color) -> void:
@@ -389,12 +393,3 @@ func field_battle_at(w: Vector2) -> WarBattle:
 		if local.x >= 0 and local.y >= 0 and local.x < wb.battle.width and local.y < wb.battle.height:
 			return wb
 	return null
-
-
-func _draw_battle(wb: WarBattle, detailed: bool) -> void:
-	if detailed:
-		var top_left := to_screen(battle_origin(wb))  # 화면 밖 전투는 그리지 않음 (좌표가 너무 커서 작은 도형이 깨짐)
-		if Rect2(top_left, Vector2(wb.battle.width, wb.battle.height) * tile_px()).intersects(Rect2(Vector2.ZERO, size)):
-			BattlePainter.draw_battle(self, wb.battle, top_left, tile_px())
-		return
-	ArmyPainter.draw_battle_icon(self, world, wb, to_screen(wb.world_pos) + _BATTLE_ICON_OFFSET)

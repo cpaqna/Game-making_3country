@@ -130,7 +130,7 @@ static func dispatch(world: World, from_city: int, count: int, target: int, with
 	for c in members:
 		var src := world.cities[c]
 		var food := Supply.starting_food(came[c], roundi(float(loads) * came[c] / n), src.food)
-		src.food -= food
+		src.move_food(-food, FoodBook.Why.ARMY)
 		army.food += food
 		# 도시 인구 조사 숫자에서 바로 빼 둠 (다음 달 인구 조사 때 다시 정확히 셈)
 		src.census.population -= came[c]
@@ -167,11 +167,11 @@ static func _pay(world: World, members: PackedInt32Array, came: Dictionary, n: i
 	var left := fee
 	for c in members:
 		var part := minf(fee * came[c] / n, maxf(world.cities[c].food, 0.0))
-		world.cities[c].food -= part
+		world.cities[c].move_food(-part, FoodBook.Why.DISPATCH)
 		left -= part
 	for c in members:
 		var more := minf(left, maxf(world.cities[c].food, 0.0))
-		world.cities[c].food -= more
+		world.cities[c].move_food(-more, FoodBook.Why.DISPATCH)
 		left -= more
 
 

@@ -65,7 +65,7 @@ static func monthly(world: World) -> void:
 ## 노략 (성 치안은 건드리지 않음, 사용자 결정 2026-12-21: 도적은 성안이 아니라 둘레 소성의 일 — 소성이 생기면 그쪽에 반영)
 static func _harm(world: World, city: CityData, n: int) -> void:
 	var loot := minf(city.food, n * GameConfig.BANDIT_LOOT_FOOD)
-	city.food -= loot
+	city.move_food(-loot, FoodBook.Why.ROBBED)
 	city.bandit_loot += loot
 	if city.realm == world.player_realm and n >= GameConfig.BANDIT_ALERT_COUNT:
 		FoodRelief.alert(world, city, "bandits", "%s 둘레에 도적 %d명이 들끓습니다 (식량 노략). 병사를 성에 두면 토벌합니다" % [city.name, n])

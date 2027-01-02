@@ -50,7 +50,7 @@ func open(world: World, wb: WarBattle) -> void:
 	shown = wb
 	_layer.clear_troops()
 	_terrain.clear()
-	_dragging = false
+	_pan.cancel()
 	_mouse = Vector2(-1, -1)
 	_hover_label.visible = false
 	visible = true

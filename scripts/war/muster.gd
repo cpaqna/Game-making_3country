@@ -145,7 +145,7 @@ static func disband(world: World, army: Army) -> void:
 	RiverMarch.moor(world, army, rally)
 	for c in Supply.release_train(world, army, rally):
 		touched[c] = true
-	here.food += army.food
+	here.move_food(army.food, FoodBook.Why.RETURNED)
 	army.food = 0.0
 	army.contingents = []
 	army.state = Army.State.DONE

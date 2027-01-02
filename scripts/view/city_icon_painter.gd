@@ -127,3 +127,22 @@ static func draw(ci: CanvasItem, p: Vector2, r: float, color: Color, mark: Strin
 		BronzeBox.shield(ci.get_canvas_item(), p, r * 1.6, color, Color("3a3122"))
 	else:
 		SheetCanvas.draw_shield(ci, p, r * 2.3, color, mark)
+
+
+## 가까이서: 도시 격자 지도 + 세력 색 테두리 + 위쪽에 이름
+static func draw_detail(v: WorldView, world: World, city: CityData) -> void:
+	var tile := v.tile_px()
+	var top_left := v.to_screen(WorldView.city_map_origin(city))
+	var rect := Rect2(top_left, Vector2(city.map.width, city.map.height) * tile)
+	var view_rect := Rect2(Vector2.ZERO, v.size)
+	if not rect.intersects(view_rect):
+		return
+	CityTilePainter.draw_map(v, city.map, top_left, tile, view_rect, v.get_theme_default_font())
+	var frame := Realms.realm_color(world, city.realm)
+	if city.realm == world.player_realm:
+		frame = WorldView.PLAYER_RING_COLOR
+	v.draw_rect(rect, frame, false, 3.0 if city.id == v.selected_city else 1.5)
+	if city.id == v._hover_city and city.map.in_bounds(v._hover_tile.x, v._hover_tile.y):
+		v.draw_rect(Rect2(top_left + Vector2(v._hover_tile) * tile, Vector2.ONE * tile), Color.WHITE, false, 2.0)
+	v.draw_label(rect.position + Vector2(4, -8), "%s (%s) 인구 %s명" % [city.name, Realms.realm_name(world, city.realm),
+			ReportStyle.comma(city.census.population)], 18, Color.WHITE)

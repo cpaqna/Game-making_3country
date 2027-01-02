@@ -6,6 +6,7 @@ extends Control
 ##   전국 지도 → 입체: 성 위에서 휠로 확대하거나, 성을 두 번 누르거나, 옆 패널의 도시 이름·공성전을 누름
 ##                    들판 전투도 똑같이: 그 자리에서 확대, ⚔ 를 두 번 누르기, 옆 패널의 전투 이름
 ##   입체 → 전국 지도: 휠로 끝까지 축소, Esc, [전국 지도로]
+##   오른쪽 클릭: 바로 앞에 보던 화면으로 (back, 사용자 결정 2027-01-02). 지나온 화면은 _past 에 쌓고, 전국 지도로 나가면 비움
 ##   [평면 보기]: 예전처럼 위에서 내려다본 격자 지도 (멀리 물러나면 풀리고, 다시 확대하면 입체)
 ## 옆 정보창은 그대로 보이므로, 입체 화면을 보면서 전쟁 탭에서 전령 명령을 내릴 수 있습니다.
 ## 화면만 다루고 데이터는 바꾸지 않습니다. 건설은 BuildActions 에 요청만 합니다.
@@ -16,6 +17,8 @@ signal battle_picked(wb: WarBattle)
 
 ## 두 지도 위치가 같은 곳인지 보는 거리 (지도 좌표)
 const SAME_PLACE := 0.01
+## 오른쪽 클릭으로 되짚어 갈 수 있는 화면 수
+const PAST_MAX := 20
 
 var world: World
 var world_view: WorldView
@@ -34,6 +37,10 @@ var flat_mode := false
 var _flat: VBoxContainer
 var _legend: MapLegend
 var _build_message := ""
+## 지나온 화면들 (_here 의 모양)
+var _past: Array[Dictionary] = []
+## true 면 화면을 옮겨도 _past 에 쌓지 않음 (이미 쌓았거나 되돌아가는 중)
+var _quiet := false
 
 
 ## 화면을 엮음 (Dashboard 가 한 번 부름)
@@ -47,11 +54,14 @@ func setup(game: GameLoop) -> void:
 	world_view.city_clicked.connect(func(c: int) -> void: city_picked.emit(c))
 	world_view.city_entered.connect(_on_city_entered)
 	world_view.battle_entered.connect(_on_battle_entered)
+	world_view.flying_off.connect(_remember)
 	world_view.tile_clicked.connect(_on_tile_clicked)
 	world_view.hover_changed.connect(_on_hover_changed)
 	world_view.field_hovered.connect(_on_field_hovered)
 	world_view.battle_clicked.connect(func(wb: WarBattle) -> void: battle_picked.emit(wb))
 	world_view.zoomed_out.connect(func() -> void:
+		if flat_mode:
+			_past.clear()  # 평면 보기에서 멀리 물러남 = 전국 지도로 나감
 		flat_mode = false
 		drop_tools()
 		_update_rows())
@@ -79,11 +89,11 @@ func setup(game: GameLoop) -> void:
 	add_child(iso_view)
 	iso_view.setup(game.time)
 	iso_view.tile_clicked.connect(_on_iso_tile_clicked)
-	iso_view.leave_requested.connect(leave_iso)
+	iso_view.leave_requested.connect(_leave_all)
 	iso_view.flat_requested.connect(func(c: int) -> void: _show_flat(world.cities[c].world_pos))
 	field_view = IsoFieldView.new()
 	add_child(field_view)
-	field_view.leave_requested.connect(leave_iso)
+	field_view.leave_requested.connect(_leave_all)
 	field_view.flat_requested.connect(func(wb: WarBattle) -> void: _show_flat(wb.world_pos))
 	report_toast = ReportToast.new()
 	report_toast.fly_requested.connect(go_to_point)
@@ -94,7 +104,7 @@ func setup(game: GameLoop) -> void:
 func show_world(p_world: World) -> void:
 	world = p_world
 	flat_mode = false
-	leave_iso()
+	_leave_all()
 	world_view.show_world(world)
 	world_view.fit_all()
 	report_toast.reset(world)
@@ -116,6 +126,8 @@ func select_city(city_id: int) -> void:
 func go_to_city(city_id: int) -> void:
 	flat_mode = false
 	if in_iso():
+		if _here() != {"city": city_id}:
+			_remember()
 		enter_city(city_id)
 	else:
 		world_view.fly_to(city_id)
@@ -132,21 +144,28 @@ func go_to_point(p: Vector2) -> void:
 		if IsoFieldView.can_show(world, wb):
 			flat_mode = false
 			if in_iso():
+				if field_view.shown != wb or not field_view.visible:
+					_remember()
 				enter_battle(wb)
 			else:
 				world_view.fly_to_battle(wb)
 			return
+	_remember()
+	_quiet = true  # 입체 화면을 떠나며 이미 적어 둠
 	leave_iso()
 	world_view.fly_to_point(p)
+	_quiet = false
 
 
 func show_country() -> void:
-	leave_iso()
+	_leave_all()
 	world_view.fit_all()
 
 
 ## 척후 보낼 자리 고르기: 전국 지도에서 고름
 func pick_point() -> void:
+	if in_iso():
+		_remember()
 	leave_iso()
 	world_view.pick_point_mode = true
 
@@ -190,20 +209,88 @@ func leave_iso() -> void:
 	world_view.queue_redraw()
 
 
+## 전국 지도로 아주 나감 (되짚어 갈 화면도 비움)
+func _leave_all() -> void:
+	_past.clear()
+	leave_iso()
+
+
+# ─────────────────────────────────────────────
+# 오른쪽 클릭 = 바로 앞 화면 (2027-01-02)
+# ─────────────────────────────────────────────
+
+## 지금 보는 화면: 성(city) / 들판 전투(battle) / 지도(camera 와 평면 보기인지)
+func _here() -> Dictionary:
+	if iso_view.visible:
+		return {"city": iso_view._city_id}
+	if field_view.visible:
+		return {"battle": field_view.shown}
+	return {"camera": world_view.camera(), "flat": flat_mode}
+
+
+func _remember() -> void:
+	if _quiet:
+		return
+	_past.append(_here())
+	if _past.size() > PAST_MAX:
+		_past.pop_front()
+
+
+## 휠로 확대해 들어올 때: 돌아올 자리는 입체로 넘어가기 직전보다 한 걸음 물러난 지도 (날아온 것이면 떠난 자리가 이미 적혀 있음)
+func _remember_zoom() -> void:
+	if not world_view.flew:
+		_past.append({})
+
+
+## 한 단계 뒤로. 되돌릴 것이 없으면 false
+func back() -> bool:
+	if has_method(&"cancel_pick") and call(&"cancel_pick"):  # 출정할 성을 지도에서 고르는 중이면 그것부터 그만둠 (출정 쪽 작업이 더하는 함수)
+		return true
+	if world_view.pick_point_mode:  # 척후 자리 고르기를 그만둠
+		world_view.pick_point_mode = false
+		return true
+	if palette.tool != BuildPalette.NO_TOOL or iso_view.palette.tool != BuildPalette.NO_TOOL:
+		drop_tools()
+		return true
+	if _past.is_empty():
+		var inside := in_iso()
+		leave_iso()
+		return inside
+	var to: Dictionary = _past.pop_back()
+	if to.has("battle") and not (world.war.battles.has(to.battle) and IsoFieldView.can_show(world, to.battle)):
+		return back()  # 그사이 끝나 사라진 전투는 건너뜀
+	if to.has("city"):
+		flat_mode = false
+		enter_city(to.city)
+	elif to.has("battle"):
+		flat_mode = false
+		enter_battle(to.battle)
+	else:
+		flat_mode = to.get("flat", false)
+		leave_iso()
+		if to.has("camera"):
+			world_view.set_camera(to.camera)
+		_update_rows()
+	return true
+
+
 ## 성 위에서 확대했거나 성으로 날아가 닿음
 func _on_city_entered(city_id: int) -> void:
 	if not flat_mode and not in_iso():
+		_remember_zoom()
 		enter_city(city_id)
 
 
 ## 들판 전투 자리에서 확대했거나 그 전투로 날아가 닿음 (날아가는 사이 끝나 사라졌으면 그대로 전국 지도)
 func _on_battle_entered(wb: WarBattle) -> void:
 	if not flat_mode and not in_iso() and world.war.battles.has(wb) and IsoFieldView.can_show(world, wb):
+		_remember_zoom()
 		enter_battle(wb)
 
 
 ## 입체 화면의 [평면 보기]
 func _show_flat(at: Vector2) -> void:
+	_remember()
 	flat_mode = true
 	leave_iso()
 	world_view.look_at_point(at, GameConfig.FLY_TO_TILE_PX)

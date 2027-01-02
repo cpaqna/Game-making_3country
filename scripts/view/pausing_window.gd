@@ -10,7 +10,12 @@ extends Control
 ##
 ## 긴 설명은 add_text() 로 넣으면 평소엔 숨어 있고, 창 아래 [설명] 버튼을 누를 때만 내용 자리에 보입니다. (새 디자인 2026-12-29)
 
+const GROUP := "pausing_windows"
+## 창을 연 순서 (나중에 연 창이 위. 오른쪽 클릭으로 닫을 때 씀)
+static var _opened := 0
+
 var time: TimeManager
+var _order := 0
 ## 일시정지 사유 이름. 창마다 달라야 합니다. 예) "내정창"
 var pause_reason := ""
 var body: VBoxContainer
@@ -22,6 +27,7 @@ var _help_text: VBoxContainer
 
 ## 창을 만듭니다. title 은 창 제목이자 일시정지 사유 이름으로도 씁니다.
 func setup(p_time: TimeManager, title: String) -> void:
+	add_to_group(GROUP)
 	time = p_time
 	pause_reason = title
 	visible = false
@@ -90,12 +96,31 @@ func _show_help(on: bool) -> void:
 
 func open_window() -> void:
 	visible = true
+	_opened += 1
+	_order = _opened
 	time.request_pause(pause_reason)
 
 
 func close_window() -> void:
 	visible = false
 	time.release_pause(pause_reason)
+
+
+## 오른쪽 클릭 = 한 단계 뒤로 (사용자 결정 2027-01-02): [설명]을 보는 중이면 설명만 접고, 아니면 창을 닫음
+func step_back() -> void:
+	if _help.visible:
+		_help_button.button_pressed = false
+	else:
+		close_window()
+
+
+## 지금 열려 있는 창 가운데 가장 위의 것 (없으면 null)
+static func top(tree: SceneTree) -> PausingWindow:
+	var best: PausingWindow = null
+	for w: PausingWindow in tree.get_nodes_in_group(GROUP):
+		if w.visible and (best == null or w._order > best._order):
+			best = w
+	return best
 
 
 ## 열려 있으면 닫고, 닫혀 있으면 엽니다.

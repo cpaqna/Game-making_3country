@@ -366,15 +366,14 @@ func finish() -> void:
 	if winner == 0:  # 함락: 이긴 쪽이 군주 식량 일부를 빼앗음
 		var loser := world.cities[side_city[1]]
 		var taker := world.cities[side_city[0]]
-		for key in ["food"]:
-			var amount: float = loser.get(key) * GameConfig.PLUNDER_RATIO
-			loser.set(key, loser.get(key) - amount)
-			taker.set(key, taker.get(key) + amount)
-			plunder[key] = amount
+		var amount := loser.food * GameConfig.PLUNDER_RATIO
+		loser.move_food(-amount, FoodBook.Why.ROBBED)
+		taker.move_food(amount, FoodBook.Why.LOOT)
+		plunder["food"] = amount
 		# 백성 집 곡식도 약탈당함 (2026-12-22: 함락 때 치안을 깎던 규칙 대신. 치안은 백성 곡식 일수로 정해짐)
 		var civil_loot := loser.civil_food * GameConfig.PLUNDER_RATIO
 		loser.civil_food -= civil_loot
-		taker.food += civil_loot
+		taker.move_food(civil_loot, FoodBook.Why.LOOT)
 		plunder["civil"] = civil_loot
 	Facilities.refresh(world.cities[side_city[1]])
 

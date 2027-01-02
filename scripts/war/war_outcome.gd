@@ -98,6 +98,7 @@ static func capture(world: World, army: Army, city_id: int) -> void:
 	# 구휼·녹봉도 군대를 보낸 곳과 같게 (옛 주인이 정한 값이 남지 않게, 2026-12-24)
 	city.policy["relief"] = PopulationPolicy.is_on(world.cities[army.home_city], "relief")
 	city.policy["stockpile"] = false
+	FoodBook.clear(city)
 	city.stock_days = -1.0  # 옛 주인이 따로 정한 비축은 없어지고 새 주인의 비축 정책을 따름 (2027-01-01)
 	for key in ["escort", "raid"]:
 		city.policy[key] = PopulationPolicy.is_on(world.cities[army.home_city], key)
@@ -179,7 +180,7 @@ static func enter_city(world: World, army: Army, city_id: int, stay: bool = fals
 	for c in Supply.release_train(world, army, home):
 		touched[c] = true
 	touched[home] = true
-	city.food += army.food
+	city.move_food(army.food, FoodBook.Why.RETURNED)
 	army.food = 0.0
 	army.state = Army.State.DONE
 	# 사람이 옮겨졌으니 이 성과 짐꾼이 돌아간 성의 인구 조사를 다시 함 (다른 성은 제 결산일에)
