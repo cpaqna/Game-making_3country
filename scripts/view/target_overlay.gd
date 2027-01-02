@@ -18,6 +18,8 @@ signal cancelled
 
 var view: WorldView
 var from := -1
+## 물자 수송 창이 성을 고르는 중이면 그 안내 글 (내 성만 고를 수 있음). 비어 있으면 출정 목표
+var send_hint := ""
 var _hover := -1
 var _path: Array[int] = []
 var _banner: PanelContainer
@@ -98,6 +100,11 @@ func _on_hover(city_id: int) -> void:
 ## 안내 띠의 글: 성 위가 아니면 고르는 방법, 성 위면 그 성까지
 func _describe() -> String:
 	var world := view.world
+	if send_hint != "":
+		if _hover < 0 or world.cities[_hover].realm != world.player_realm:
+			return send_hint
+		var c := world.cities[_hover]
+		return "%s · 식량 %s · 말 %d · 배 %d" % [c.name, S.short(c.food), c.horses, c.boats]
 	if _hover < 0:
 		return "%s에서 떠나 칠 성을 지도에서 누르세요. 내 성을 누르면 병력을 옮깁니다" % world.cities[from].name
 	if _hover == from:

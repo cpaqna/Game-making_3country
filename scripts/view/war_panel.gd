@@ -298,7 +298,11 @@ func _armies() -> Array:
 				goal = "%s: %s" % [Army.MISSION_NAMES[a.mission], to.label]
 				if own:
 					goal += " · " + SupplyReport.when("도착", SupplyRequest.eta(world, a, to))
-			value = "식량 %s" % _S.comma(int(a.cargo))
+			elif a.supply_city >= 0 and a.mission == Army.Mission.SUPPLY:
+				goal = "%s: %s" % [Army.MISSION_NAMES[a.mission], world.cities[a.supply_city].name]
+				if own:
+					goal += " · " + SupplyReport.when("도착" if not a.relay else "갈아 싣기", SupplyRequest.days_left(world, a))
+			value = SupplyReport.load_text(a) if a.has_load() else "빈 수레"
 			lines = [goal, "%s · 수송인 %d명%s" % [("배 %d척" % a.boats) if a.boats > 0 else ("수레 %d대" % a.carts), a.crew.size(),
 				" · 호위 %d명" % a.alive_count() if a.alive_count() > 0 else ""]]
 		else:

@@ -271,6 +271,9 @@ static func raid(world: World, convoy: Army, raider: Army) -> void:
 			text = "군량 %d만 챙기고 수레 %d대 불태움" % [int(taken), convoy.carts]
 		_:
 			text = "수레 %d대와 군량 %d 모두 불태움" % [convoy.carts, int(seized)]
+	if convoy.herd > 0:
+		text += ", 말 %d필은 흩어져 잃음" % convoy.herd
+		convoy.herd = 0
 	raider.food += taken
 	world.war.add_log(world, "%s, %s에게 약탈당함! %s" % [convoy.label, Realms.realm_name(world, raider.realm), text])
 	convoy.cargo = 0.0

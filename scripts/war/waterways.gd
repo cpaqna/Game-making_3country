@@ -92,8 +92,9 @@ static func point_at(world: World, a: int, b: int, t: float) -> Vector2:
 	return pts[pts.size() - 1]
 
 
-## 짐을 부린 배가 돌아갈 뱃길: 고향 나루(내 땅이고 포위되지 않음), 안 되면 가장 가까운 내 나루까지. 없으면 빈 배열
-static func home_path(world: World, from: int, home: int, realm: int) -> Array[int]:
+## 짐을 부린 배가 돌아갈 뱃길: 고향 나루(내 땅이고 포위되지 않음), 안 되면 가장 가까운 내 나루까지. 없으면 빈 배열.
+## mine_only = 내 나루만 지나감 (배를 다른 성으로 옮길 때, Transport)
+static func home_path(world: World, from: int, home: int, realm: int, mine_only := false) -> Array[int]:
 	var dist := {from: 0.0}
 	var prev := {}
 	var open := [from]
@@ -110,6 +111,8 @@ static func home_path(world: World, from: int, home: int, realm: int) -> Array[i
 				break
 			if best < 0:
 				best = c
+		elif mine_only and c != from:
+			continue
 		for nb in neighbors(world, c):
 			var d: float = dist[c] + days(world, c, nb)
 			if d < dist.get(nb, INF):

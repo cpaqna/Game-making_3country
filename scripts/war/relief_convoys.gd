@@ -31,19 +31,30 @@ static func send(world: World, from_id: int, to_id: int, amount: float, deliver_
 	return out
 
 
+## 한 가지 수단으로 보낼 수 있는 것: {"leg": 길, "load": 한 대(척) 몫, "limit": 갈아 싣는 나루가 받아 낼 양, "room": 식량과 강이 허락하는 대(척) 수}.
+## 수송인이 오가는 동안 거의 다 먹을 만큼 멀거나 길이 없으면 빈 사전. 짐꾼과 배 수는 아직 따지지 않음 (Supply.attach_train 이 봄)
+static func offer(world: World, from_id: int, route: SupplyRoute, mode: int, food: float) -> Dictionary:
+	if route.days(from_id, mode) == INF:
+		return {}
+	var leg := route.leg(from_id, mode)
+	var load := Convoys.load_of(leg.boat, maxf(leg.days, 1.0))
+	if leg.path.size() < 2 or load.net < load.cap * GameConfig.RELIEF_MIN_NET_SHARE:
+		return {}
+	return {"leg": leg, "load": load, "limit": route.hub_limit(leg), "room": mini(int(food / load.cap), leg.fleet)}
+
+
 ## 한 가지 수단으로 수송대 하나를 보내고 out 에 더함
 static func _send_by(world: World, from_id: int, to_id: int, amount: float, deliver_realm: int, route: SupplyRoute, mode: int, out: Dictionary) -> void:
 	var city := world.cities[from_id]
-	var leg := route.leg(from_id, mode)
+	var o := offer(world, from_id, route, mode, city.food)
+	if o.is_empty():
+		return
+	var leg: Dictionary = o.leg
+	var load: Dictionary = o.load
 	var path: Array[int] = leg.path
 	var by_boat: bool = leg.boat
-	# 수송인이 오가는 동안 먹을 몫을 빼고 한 대(척)가 건넬 수 있는 양
-	var load := Convoys.load_of(by_boat, maxf(leg.days, 1.0))
-	if path.size() < 2 or load.net < load.cap * GameConfig.RELIEF_MIN_NET_SHARE:
-		return  # 너무 멀어 수송인이 거의 다 먹음
-	amount = minf(amount, route.hub_limit(leg))
-	var want := mini(ceili(amount / load.net), int(city.food / load.cap))
-	want = mini(want, leg.fleet)  # 중간 강은 한 번에 몇 척까지만
+	amount = minf(amount, o.limit)
+	var want := mini(ceili(amount / load.net), o.room)
 	if want <= 0:
 		return
 	var convoy := Army.new()
@@ -78,6 +89,10 @@ static func arrive(world: World, convoy: Army, node: int) -> void:
 	var city := world.cities[node]
 	var owner := convoy.realm if convoy.deliver_realm < 0 else convoy.deliver_realm
 	if node == convoy.supply_city and city.realm == owner and not world.war.besieged(node):
+		if convoy.cargo <= 0.0:
+			Transport.unload(world, convoy, city)  # 플레이어가 보낸 말이나 배
+			Convoys._go_home(world, convoy, node)
+			return
 		city.move_food(convoy.cargo, FoodBook.Why.RECEIVED)
 		if city.realm == world.player_realm or convoy.realm == world.player_realm:
 			world.war.add_log(world, "%s → %s 식량 %d 도착 (이제 %d일분)" % [convoy.label, city.name, int(convoy.cargo),

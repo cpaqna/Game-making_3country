@@ -184,12 +184,14 @@ func pick_point() -> void:
 
 
 ## 출정 목표 고르기: 전국 지도에서 떠나는 성 둘레를 보여 주고, 다음에 누르는 성을 target_picked 로 알림 (사용자 요청 2027-01-02)
-func pick_target(from: int, near: PackedInt32Array) -> void:
+## send_hint 를 주면 물자 수송 창이 내 성을 고르는 것 (그 글을 안내로 보여 주고, 남의 성은 눌러도 그대로)
+func pick_target(from: int, near: PackedInt32Array, send_hint := "") -> void:
 	_remember()  # 오른쪽 클릭을 더 하면 고르기 전 화면으로
 	flat_mode = false
 	drop_tools()
 	leave_iso()
 	_update_rows()
+	target_overlay.send_hint = send_hint
 	target_overlay.look_around(from, near)
 	target_overlay.start(from)
 
@@ -205,6 +207,8 @@ func cancel_pick() -> bool:
 func _finish_pick(city_id: int) -> void:
 	if city_id == target_overlay.from:
 		return  # 떠나는 성은 목표가 될 수 없음
+	if city_id >= 0 and target_overlay.send_hint != "" and world.cities[city_id].realm != world.player_realm:
+		return
 	target_overlay.stop()
 	target_picked.emit(city_id)
 

@@ -861,6 +861,9 @@ const SUPPLY_PICK_NEAR := 8
 const SUPPLY_PICK_RICH := 8
 ## 출정 창 목표 목록에 넣는 가까운 적 성 수 (더 먼 곳은 지도에서 고름, 2027-01-02)
 const TARGET_LIST_COUNT := 12
+## 물자 수송 (Transport, 2027-01-02): 말을 몰고 가는 사람 하나가 돌보는 말 수 (어림) / 수송 창에 늘어놓는 성 수 (나머지는 지도에서 고름)
+const HORSES_PER_HERDER := 10
+const TRANSPORT_LIST_COUNT := 16
 ## 지도에서 목표를 고르기 시작할 때 가장 크게 확대하는 정도
 const TARGET_PICK_ZOOM := 6.0
 

@@ -41,6 +41,8 @@ var stock_window: StockWindow
 var talent_window: TalentWindow
 ## 추가 수레대 창 (사용자 결정 2027-01-02)
 var supply_window: SupplyWindow
+## 물자 수송 창 (사용자 요청 2027-01-02)
+var transport_window: TransportWindow
 ## 마지막으로 저절로 띄운 과거 날 (같은 과거로 창을 다시 띄우지 않음)
 var _exam_shown_day := -1
 ## 지금 보는 도시 ID
@@ -94,6 +96,7 @@ func _build_ui() -> void:
 	rail.add_command("태수", "성을 맡을 사람 임명", func() -> void: governor_window.toggle_window())
 	rail.add_command("인재", "세력의 문관과 장수", func() -> void: talent_window.toggle_window())
 	rail.add_command("비축", "성마다 식량을 며칠분 쌓아 둘지", func() -> void: stock_window.toggle_window())
+	rail.add_command("수송", "내 성끼리 식량, 말, 배 보내기", func() -> void: transport_window.toggle_for(selected_city))
 	rail.add_command("출정", "군대 보내기", _on_expedition_pressed)
 	rail.add_command("과거", "급제자 고르기", _on_exam_pressed)
 	rail.add_command("기능", "새 천하 만들기, 조작법", func() -> void:
@@ -171,6 +174,11 @@ func _build_ui() -> void:
 	side_panel.war_panel.supply_requested.connect(supply_window.open_for)
 	stage.report_toast.supply_requested.connect(func(id: int) -> void: supply_window.open_for(world.war.find_army(id)))
 
+	transport_window = TransportWindow.new()
+	add_child(transport_window)
+	transport_window.build(game, stage)
+	transport_window.sent.connect(_refresh_all)
+
 	# 과거 창: 3월 과거 날 저절로 뜸 (닫아도 기한 안엔 [과거] 버튼으로 다시 열 수 있음)
 	exam_window = PausingWindow.new()
 	add_child(exam_window)
@@ -210,6 +218,7 @@ func _on_world_created() -> void:
 	_exam_shown_day = -1
 	world = game.world
 	expedition_window.close_window()  # 목표를 고르던 중이면 멈춤도 풂
+	transport_window.close_window()
 	selected_city = mini(selected_city, world.cities.size() - 1)
 	admin_panel.rebuild()
 	expedition_panel.rebuild()
@@ -301,6 +310,8 @@ func _on_target_map() -> void:
 
 ## 목표를 고름 (-1 = 취소): 고른 것을 들고 출정 창으로 돌아옴
 func _on_target_picked(city_id: int) -> void:
+	if stage.target_overlay.send_hint != "":
+		return  # 수송 창이 고르는 중 (TransportWindow 가 받음)
 	expedition_window.open_window()
 	if city_id >= 0:
 		expedition_panel.pick_target(city_id)
@@ -325,6 +336,7 @@ func _on_ticks_advanced() -> void:
 func _on_player_realm_changed() -> void:
 	stage.target_overlay.stop()
 	expedition_window.close_window()
+	transport_window.close_window()
 	admin_panel.rebuild()
 	expedition_panel.rebuild()
 	world_view.queue_redraw()

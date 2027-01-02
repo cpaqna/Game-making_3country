@@ -41,7 +41,7 @@ static func daily(world: World) -> void:
 
 ## 덮칠 만한 수송대: 짐을 싣고 내 편에게 가는(또는 싣고 돌아가는) 수송대
 static func is_prey(convoy: Army) -> bool:
-	return convoy.is_convoy() and convoy.cargo > 0.0 and convoy.deliver_realm < 0 and convoy.state != Army.State.DONE
+	return convoy.is_convoy() and (convoy.cargo > 0.0 or convoy.herd > 0) and convoy.deliver_realm < 0 and convoy.state != Army.State.DONE
 
 
 ## 이 성이 realm 세력의 수송대를 덮칠 수 있는 처지인지 (주인이 있고, 우리 편이 아니고, 둘러싸이지 않음)
@@ -111,8 +111,11 @@ static func seize(world: World, convoy: Army, city_id: int, how: String) -> void
 	city.move_food(loot, FoodBook.Why.LOOT)
 	city.count("raided_food", int(loot))
 	remember(world, convoy.realm, city_id, loot)
-	_tell(world, convoy, city, "%s! %s" % [how, "%s의 식량 %d을 빼앗김" % [convoy.label, int(loot)] if convoy.cargo > 0.0 else "빈 수레를 버리고 달아남"])
+	city.horses += convoy.herd
+	var lost := " · 말 %d필을 빼앗김" % convoy.herd
+	_tell(world, convoy, city, "%s! %s" % [how, convoy.label + lost if convoy.herd > 0 else "%s의 식량 %d을 빼앗김" % [convoy.label, int(loot)] if convoy.cargo > 0.0 else "빈 수레를 버리고 달아남"])
 	convoy.cargo = 0.0
+	convoy.herd = 0
 	convoy.food = 0.0
 	ConvoyEscort.release(world, convoy, WarOutcome.fallback_city(world, convoy, convoy.from_city()))
 	Supply.scatter_train(world, convoy)

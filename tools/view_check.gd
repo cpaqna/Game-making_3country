@@ -38,6 +38,7 @@ func _run() -> void:
 	await _check_build()
 	await _check_siege()
 	await _check_stock()
+	await preload("res://tools/view_transport_check.gd").run(self)
 	await _check_field()
 	await _check_supply()
 	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
