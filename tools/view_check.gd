@@ -39,6 +39,7 @@ func _run() -> void:
 	await _check_siege()
 	await _check_stock()
 	await _check_field()
+	await _check_supply()
 	print("결과: ", "모두 통과" if failures == 0 else "%d개 실패" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -172,6 +173,30 @@ func _check_siege() -> void:
 	await _snap("4-siege")
 	iso.focus_center(0.5)
 	await _snap("5-siege-near")
+
+
+## 출정 창 군량 칸과 추가 수레대 창 (2027-01-02)
+func _check_supply() -> void:
+	stage.show_country()
+	board._on_player_realm_changed()
+	board._on_expedition_pressed()
+	var p: ExpeditionPanel = board.expedition_panel
+	p.provision._days.value = 6
+	_expect("군량을 고치면 [알맞게]가 꺼짐", not p.provision.is_auto() and p.provision.days() <= 6, "%d일분" % p.provision.days())
+	await _snap("8-expedition")
+	await preload("res://tools/view_target_check.gd").run(self, p)
+	p._on_go()
+	var army: Army = world.war.armies[-1]
+	_expect("정한 만큼 싣고 떠남", not army.is_convoy() and absf(army.food_days() - p.provision.days()) < 0.6, "%.1f일분" % army.food_days())
+	army.food = army.daily_food() * 3
+	board.side_panel.war_panel.supply_requested.emit(army)
+	await _frames(3)
+	var w: SupplyWindow = board.supply_window
+	_expect("추가 수레대 창이 열리고 보낼 성이 나옴", w.visible and not w._options.is_empty(), "%d곳" % w._options.size())
+	w._on_go()
+	_expect("[수레대 보내기]로 수송대가 떠남", SupplyRequest.incoming(world, army).size() == 1, "")
+	await _snap("9-supply")
+	w.close_window()
 
 
 ## 들판 전투: 확대·전투 이름으로 들어가기, 병사 수, 명령, 지형 높이, 평면 보기, 시야, 끝난 뒤

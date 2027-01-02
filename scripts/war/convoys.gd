@@ -15,13 +15,13 @@ const NO_TARGET := -1
 
 static func order_convoys(world: World) -> void:
 	for army in world.war.armies:
-		if army.is_convoy() or army.sally or army.state == Army.State.DONE or army.mission != Army.Mission.ATTACK:
+		if army.is_convoy() or army.sally or army.state == Army.State.DONE or army.mission != Army.Mission.ATTACK or not army.auto_supply:
 			continue
 		# 수송대가 닿는 데 걸리는 날만큼 미리 주문 (멀리 있는 군대가 수송대를 기다리며 굶지 않게, 2026-12-19)
 		if army.food_days() >= GameConfig.SUPPLY_REORDER_DAYS + GameConfig.SUPPLY_LEAD_MAX_DAYS \
 				or _has_convoy(world, army.id, NO_TARGET):
 			continue
-		if army.food_days() >= GameConfig.SUPPLY_REORDER_DAYS + lead_days(world, army):
+		if SupplyRequest.expected_days(world, army) >= GameConfig.SUPPLY_REORDER_DAYS + lead_days(world, army):
 			continue
 		if Depots.nearest_with_food(world, army) != null:
 			continue  # 가까운 영채에서 꺼내 먹음
@@ -44,7 +44,7 @@ static func lead_days(world: World, army: Army) -> float:
 
 static func _has_convoy(world: World, army_id: int, depot_id: int) -> bool:
 	for a in world.war.armies:
-		if not a.is_convoy() or a.state == Army.State.DONE or a.mission != Army.Mission.SUPPLY:
+		if not a.is_convoy() or a.by_hand or a.state == Army.State.DONE or a.mission != Army.Mission.SUPPLY:
 			continue
 		if (army_id != NO_TARGET and a.supply_for == army_id) or (depot_id != NO_TARGET and a.supply_depot == depot_id):
 			return true
@@ -84,7 +84,7 @@ static func _dispatch(world: World, realm: int, ends: Array[int], depot: Depot, 
 		if limit == INF:
 			limit = float(from.days) + GameConfig.CONVOY_JOIN_DAYS
 		var load := load_of(from.boat, from.leg_days)
-		if load.net < load.cap * 0.1:
+		if load.net < load.cap * GameConfig.SUPPLY_MIN_NET:
 			why = "보급선이 너무 길어 (%s에서 왕복 %d일)" % [world.cities[from.src].name, int(2.0 * from.leg_days)]
 			break
 		left -= _send(world, realm, from, depot, left, load, army_id, who)

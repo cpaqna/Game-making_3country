@@ -13,9 +13,13 @@ extends Control
 ## 도시를 골랐을 때 / 전투를 골랐을 때
 signal city_picked(city_id: int)
 signal battle_picked(wb: WarBattle)
+## 출정 목표를 지도에서 골랐을 때 (-1 = 취소)
+signal target_picked(city_id: int)
 
 ## 두 지도 위치가 같은 곳인지 보는 거리 (지도 좌표)
 const SAME_PLACE := 0.01
+## 출정 목표를 고를 때 성들을 지도 가장자리의 명패·명령 단추에서 떼어 두는 여백 (픽셀)
+const TARGET_MARGIN := Vector2(190, 170)
 
 var world: World
 var world_view: WorldView
@@ -27,6 +31,8 @@ var report_toast: ReportToast
 var palette: BuildPalette
 var build_label: Label
 var hover_label: Label
+## 출정 목표를 지도에서 고르는 동안의 안내 (보이는 동안 = 고르는 중)
+var target_overlay: TargetOverlay
 var selected_city := 0
 ## 평면 지도를 쓰는 중 (성 위에서 확대해도 입체로 넘어가지 않음)
 var flat_mode := false
@@ -44,13 +50,21 @@ func setup(game: GameLoop) -> void:
 	add_child(_flat)
 	world_view = WorldView.new()
 	world_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	world_view.city_clicked.connect(func(c: int) -> void: city_picked.emit(c))
+	world_view.city_clicked.connect(func(c: int) -> void:
+		if target_overlay.visible:
+			_finish_pick(c)
+		else:
+			city_picked.emit(c))
 	world_view.city_entered.connect(_on_city_entered)
 	world_view.battle_entered.connect(_on_battle_entered)
 	world_view.tile_clicked.connect(_on_tile_clicked)
 	world_view.hover_changed.connect(_on_hover_changed)
 	world_view.field_hovered.connect(_on_field_hovered)
-	world_view.battle_clicked.connect(func(wb: WarBattle) -> void: battle_picked.emit(wb))
+	world_view.battle_clicked.connect(func(wb: WarBattle) -> void:
+		if not target_overlay.visible:
+			battle_picked.emit(wb)
+		elif wb.kind == WarBattle.Kind.SIEGE:  # 공성전이 벌어지는 성을 목표로
+			_finish_pick(wb.city))
 	world_view.zoomed_out.connect(func() -> void:
 		flat_mode = false
 		drop_tools()
@@ -74,6 +88,10 @@ func setup(game: GameLoop) -> void:
 	hover_label.add_theme_stylebox_override("normal", UiTheme.float_box())
 	hover_label.visible = false
 	world_view.add_child(hover_label)
+	target_overlay = TargetOverlay.new()
+	world_view.add_child(target_overlay)
+	target_overlay.setup(world_view)
+	target_overlay.cancelled.connect(cancel_pick)
 
 	iso_view = IsoCityView.new()
 	add_child(iso_view)
@@ -94,6 +112,7 @@ func setup(game: GameLoop) -> void:
 func show_world(p_world: World) -> void:
 	world = p_world
 	flat_mode = false
+	target_overlay.stop()
 	leave_iso()
 	world_view.show_world(world)
 	world_view.fit_all()
@@ -151,6 +170,41 @@ func pick_point() -> void:
 	world_view.pick_point_mode = true
 
 
+## 출정 목표 고르기: 전국 지도에서 떠나는 성 둘레를 보여 주고, 다음에 누르는 성을 target_picked 로 알림 (사용자 요청 2027-01-02)
+func pick_target(from: int, near: PackedInt32Array) -> void:
+	flat_mode = false
+	drop_tools()
+	leave_iso()
+	_update_rows()
+	# 떠나는 성과 가까운 적 성들이 한눈에 들어오게. 현 이름이 안 보일 만큼 물러나야 하면 거기까지만 담음
+	var box := Rect2(world.cities[from].world_pos, Vector2.ZERO)
+	var zoom := GameConfig.TARGET_PICK_ZOOM
+	for c in near:
+		var wider := box.expand(world.cities[c].world_pos)
+		var room := (world_view.size - TARGET_MARGIN * 2.0) / wider.size.max(Vector2.ONE)
+		if minf(room.x, room.y) < WorldView.COUNTY_LABEL_ZOOM:
+			break
+		box = wider
+		zoom = minf(zoom, minf(room.x, room.y))
+	world_view.look_at_point(box.get_center(), zoom * GameConfig.CITY_TILE_WORLD_UNITS)
+	target_overlay.start(from)
+
+
+## 목표 고르기를 그만둠. 고르는 중이었으면 true (우클릭·Esc·[취소]·[출정] 단추)
+func cancel_pick() -> bool:
+	if not target_overlay.visible:
+		return false
+	_finish_pick(-1)
+	return true
+
+
+func _finish_pick(city_id: int) -> void:
+	if city_id == target_overlay.from:
+		return  # 떠나는 성은 목표가 될 수 없음
+	target_overlay.stop()
+	target_picked.emit(city_id)
+
+
 ## 입체 화면(성 또는 들판 전투)을 보는 중인지
 func in_iso() -> bool:
 	return iso_view.visible or field_view.visible
@@ -192,13 +246,13 @@ func leave_iso() -> void:
 
 ## 성 위에서 확대했거나 성으로 날아가 닿음
 func _on_city_entered(city_id: int) -> void:
-	if not flat_mode and not in_iso():
+	if not flat_mode and not in_iso() and not target_overlay.visible:
 		enter_city(city_id)
 
 
 ## 들판 전투 자리에서 확대했거나 그 전투로 날아가 닿음 (날아가는 사이 끝나 사라졌으면 그대로 전국 지도)
 func _on_battle_entered(wb: WarBattle) -> void:
-	if not flat_mode and not in_iso() and world.war.battles.has(wb) and IsoFieldView.can_show(world, wb):
+	if not flat_mode and not in_iso() and not target_overlay.visible and world.war.battles.has(wb) and IsoFieldView.can_show(world, wb):
 		enter_battle(wb)
 
 

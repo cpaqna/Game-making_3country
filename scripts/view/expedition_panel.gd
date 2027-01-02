@@ -22,13 +22,15 @@ var rally_pick: OptionButton
 ## [집결]: 병사를 함께 징발할 현성을 고르는 창 (GatherWindow). 기본은 떠나는 성의 병사만 (사용자 요청 2027-01-02)
 var gather_window: GatherWindow
 var gather_button: Button
-var target_pick: OptionButton
+## 목표: 가까운 적 성 목록 + [지도에서 고르기] (TargetPick, 사용자 요청 2027-01-02)
+var target_pick: TargetPick
 var count_box: SpinBox
 var cavalry_box: SpinBox
 ## 군을 이끌 장군 (BattleCommand.candidates, 첫 줄 = 알아서)
 var general_pick: OptionButton
 var archer_box: SpinBox
-var train_check: CheckBox
+## 가져갈 군량 일수. 병사가 지고 갈 수 있는 만큼을 넘으면 치중대가 따라감 (사용자 결정 2027-01-02)
+var provision: ProvisionBox
 ## 도착하면 바로 강습할지 (끄면 먼저 성을 둘러싸 포위, 2026-12-19)
 var assault_check: CheckBox
 var raid_pick: OptionButton
@@ -67,8 +69,8 @@ func setup(p_game: GameLoop) -> void:
 	grid.add_child(rally_pick)
 
 	grid.add_child(_label("목표"))
-	target_pick = OptionButton.new()
-	target_pick.item_selected.connect(func(_i: int) -> void: _recommend())
+	target_pick = TargetPick.new()
+	target_pick.changed.connect(_recommend)
 	grid.add_child(target_pick)
 
 	grid.add_child(_label("징발할 성"))
@@ -112,14 +114,10 @@ func setup(p_game: GameLoop) -> void:
 	archer_box.value_changed.connect(func(_v: float) -> void: _update_info())
 	grid.add_child(archer_box)
 
-	grid.add_child(_label("치중대"))
-	train_check = CheckBox.new()
-	train_check.text = "수레와 함께 감"
-	train_check.tooltip_text = "군량이 넉넉해지지만 수레 속도로 느려집니다"
-	train_check.button_pressed = true
-	train_check.focus_mode = Control.FOCUS_NONE
-	train_check.toggled.connect(func(_on: bool) -> void: _update_info())
-	grid.add_child(train_check)
+	grid.add_child(_label("군량"))
+	provision = ProvisionBox.new()
+	provision.changed.connect(_update_info)
+	grid.add_child(provision)
 
 	grid.add_child(_label("배"))
 	boat_check = CheckBox.new()
@@ -163,44 +161,52 @@ func setup(p_game: GameLoop) -> void:
 	add_child(scroll)
 
 
-## 세계가 새로 만들어졌을 때(또는 내 세력이 바뀌었을 때) 도시 목록을 다시 채움
-## 출정할 도시 = 내 세력 도시, 목표 = 그 밖의 모든 도시 (내 도시면 병력 이동)
+## 세계·내 세력이 바뀌었을 때와 창을 열 때 떠나는 군 목록을 다시 채움 (그사이 빼앗거나 잃은 성을 반영). 고르던 군은 그대로
+## 목표 목록은 떠나는 성에서 가까운 적 성 (TargetPick.fill)
 func rebuild() -> void:
 	var world := game.world
+	var before := attacker_pick.get_selected_id()
 	attacker_pick.clear()
-	target_pick.clear()
 	for city in world.cities:
 		if city.realm == world.player_realm:
 			# 군을 현으로 나눈 곳은 집결지 하나로 (흩어진 현 병사를 모아 보냄, Muster)
 			if Commandery.base(world, city.id) == city.id:
 				attacker_pick.add_item(Commandery.label(world, city.id), city.id)
-	for city in world.cities:
-		var place := city.name if city.seat < 0 else "%s %s" % [city.commandery, city.name]
-		target_pick.add_item("%s (%s)" % [place, Realms.realm_name(world, city.realm)], city.id)
 	if attacker_pick.item_count > 0:
-		attacker_pick.select(0)
-		# 처음엔 길로 이어진 이웃 다른 세력 도시를 목표로
-		for c in Commandery.group(world, attacker_pick.get_selected_id()):
-			for n in world.cities[c].neighbors:
-				if world.cities[n].realm != world.player_realm:
-					target_pick.select(target_pick.get_item_index(n))
+		attacker_pick.select(maxi(attacker_pick.get_item_index(before), 0))
 		_fill_rally(attacker_pick.get_selected_id())
 	_reset_count()
 
 
-## 지도에서 고른 내 성을 떠나는 성으로 (창을 열 때 대시보드가 부름). 내 성이 아니면 그대로 둠
+## 창을 열 때 대시보드가 부름. 지도에서 고른 성이 내 성이면 떠나는 성으로, 남의 성이면 목표로.
+## 그사이 내 성이 된 목표는 목록에서 빠짐
+func open_with(city_id: int) -> void:
+	var world := game.world
+	rebuild()
+	if attacker_pick.item_count == 0:
+		refresh()
+		return
+	target_pick.fill(world, _from(), true)
+	if city_id >= 0 and world.cities[city_id].realm == world.player_realm:
+		pick_city(city_id)
+	elif city_id >= 0:
+		target_pick.choose(world, city_id)
+	_reset_count()
+
+
+## 지도에서 고른 목표
+func pick_target(city_id: int) -> void:
+	target_pick.choose(game.world, city_id)
+	_recommend()
+
+
+## 떠나는 성을 이 성으로
 func pick_city(city_id: int) -> void:
 	var world := game.world
-	if city_id < 0 or world.cities[city_id].realm != world.player_realm:
-		return
 	var at := attacker_pick.get_item_index(Commandery.base(world, city_id))
-	if at < 0:
-		rebuild()  # 그사이 묶음이 바뀜
-		at = attacker_pick.get_item_index(Commandery.base(world, city_id))
 	attacker_pick.select(at)
 	_fill_rally(attacker_pick.get_selected_id())
 	rally_pick.select(rally_pick.get_item_index(city_id))
-	_reset_count()
 
 
 ## 떠나는 성 = 그 묶음의 현들 (치소가 맨 앞, 나머지는 치소에서 가까운 순). 고르던 곳이 아직 있으면 그대로
@@ -227,8 +233,9 @@ func refresh() -> void:
 		return
 	if not Commandery.same_group(game.world, attacker_pick.get_selected_id(), _from()) or game.world.cities[_from()].realm != game.world.player_realm:
 		_fill_rally(attacker_pick.get_selected_id())
-	_fill_generals(_from())
+	ExpeditionReport.fill_generals(game.world, general_pick, _from())
 	gather_window.set_rally(_from())
+	target_pick.fill(game.world, _from())
 	var levy := gather_window.cities()
 	gather_button.text = "집결: 이 성 병사만" if levy.size() == 1 else "집결: 현성 %d곳에서" % levy.size()
 	gather_button.disabled = Commandery.group(game.world, _from()).size() == 1
@@ -253,11 +260,14 @@ func _recommend() -> void:
 		return
 	var world := game.world
 	var a := _from()
-	var t := target_pick.get_selected_id()
+	var t := target_pick.city()
+	if t < 0:
+		_update_info()
+		return
 	var better := a != t and ExpeditionReport.open_better(Supply.flow_soldiers(world, a, t), Supply.open_flow(world, a, t))
 	force_check.set_pressed_no_signal(better)
-	boat_check.set_pressed_no_signal(better and RiverMarch.problem(world, a, t, int(count_box.value),
-			mini(int(cavalry_box.value), int(count_box.value)), train_check.button_pressed, true) == "")
+	var cav := mini(int(cavalry_box.value), int(count_box.value))
+	boat_check.set_pressed_no_signal(better and RiverMarch.problem(world, a, t, int(count_box.value), cav, provision.with_train(int(count_box.value), cav), true) == "")
 	_update_info()
 
 
@@ -266,23 +276,26 @@ func _update_info() -> void:
 		return
 	var world := game.world
 	var a := _from()
-	var t := target_pick.get_selected_id()
+	var t := target_pick.city()
+	if t < 0:
+		go_button.disabled = true
+		sheet.set_blocks([S.alert("[지도에서 고르기]로 목표를 고르세요", false)])
+		return
 	var count := int(count_box.value)
 	var problem := Expedition.problem(world, a, count, t, int(cavalry_box.value), int(archer_box.value), gather_window.cities())
+	var with_train := provision.with_train(count, mini(int(cavalry_box.value), count))
 	# 막는 나루가 있을 때만 "싸워 차지" 를 고를 수 있음
-	var forced := RiverMarch.plan(world, a, t, train_check.button_pressed, true)
+	var forced := RiverMarch.plan(world, a, t, with_train, true)
 	var blocks: Array = forced.get("blocks", [])
 	force_check.visible = not blocks.is_empty()
 	force_check.text = "막는 나루 %d곳을 싸워 차지하며 감" % blocks.size()
 	var force := force_check.visible and force_check.button_pressed
-	var river := forced if force else RiverMarch.plan(world, a, t, train_check.button_pressed)
+	var river := forced if force else RiverMarch.plan(world, a, t, with_train)
 	boat_check.disabled = river.is_empty()
 	if river.is_empty():
 		boat_check.set_pressed_no_signal(false)
 	boat_check.text = "강을 따라 배로 감 " + (("(남의 나루에 막힘)" if force_check.visible else "(이어진 뱃길이나 배 없음)") if river.is_empty() else "(쓸 수 있는 배 %d척)" % river.boats)
 	var by_boat := boat_check.button_pressed
-	if problem == "" and by_boat:
-		problem = RiverMarch.problem(world, a, t, count, mini(int(cavalry_box.value), count), train_check.button_pressed, force)
 	go_button.disabled = problem != ""
 	if problem != "":
 		sheet.set_blocks([S.alert(problem, false)])
@@ -301,9 +314,22 @@ func _update_info() -> void:
 	var cav := mini(int(cavalry_box.value), mini(horses, count))
 	archer_box.max_value = maxi(count - cav, 0)
 	var arc := mini(int(archer_box.value), count - cav)
-	var need := RiverMarch.needs(river, count, cav, train_check.button_pressed) if by_boat else {}
-	var want_carts: int = need.carts if by_boat else (Supply.carts_needed(count, Supply.train_days_for(path, world)) if train_check.button_pressed else 0)
-	var carts := mini(want_carts, porters)
+	var takes := Muster.shares(world, members, count)
+	var gather := Muster.days_of(world, a, takes) if members.size() > 1 else 0
+	# 군량: 한도(수레·배·비축의 절반)와 알맞은 일수를 재고, 정한 일수대로 실어 봄
+	var left := stock - Expedition.cost_at(world, a, count, cav, arc)
+	var used := river if by_boat else {}
+	var most := Provisions.max_days(count, cav, used, porters, left)
+	var provision_days := provision.fit(most, Provisions.suggest(gather + (river.days if by_boat else Realms.path_days(world, path) / GameConfig.CART_SPEED_FACTOR)))
+	var load := Provisions.plan(count, cav, provision_days, used, porters, left)
+	if by_boat:
+		problem = RiverMarch.problem(world, a, t, count, cav, Provisions.needs_train(count, cav, provision_days), force, provision_days)
+		if problem != "":
+			go_button.disabled = true
+			sheet.set_blocks([S.alert(problem, false)])
+			return
+	var need: Dictionary = load.need
+	var carts: int = load.carts
 	var speed := GameConfig.CART_SPEED_FACTOR if carts > 0 else (GameConfig.CAVALRY_MARCH_FACTOR if cav >= count else 1.0)
 	var days := maxi(ceili(Realms.path_days(world, path) / speed), 1)
 	if by_boat:
@@ -311,32 +337,25 @@ func _update_info() -> void:
 	var names := PackedStringArray()
 	for i in path.size():
 		names.append(("(배) " if by_boat and i > 0 and river.sail[i - 1] == 1 else "") + world.cities[path[i]].name)
-	var food_boats: int = need.food_boats if by_boat else 0
-	var food := Supply.starting_food(count, carts + roundi(food_boats * GameConfig.BOAT_CAPACITY / GameConfig.CART_CAPACITY), stock)
-	var crew: int = carts * GameConfig.CART_CREW + (need.boats * GameConfig.BOAT_CREW if by_boat else 0)
-	var daily := GameConfig.FOOD_PER_PERSON_PER_DAY * (count * GameConfig.MARCH_FOOD_MULTIPLIER + crew * GameConfig.CREW_FOOD_MULTIPLIER) \
-			+ cav * GameConfig.HORSE_FOOD_PER_DAY
-	var food_days := int(food / maxf(daily, 1.0))
-	var target := world.cities[t]
-	var mine := target.realm == world.player_realm
+	var total := ceili(RiverMarch.arrive_days(world, river, need.boats, gather)) if by_boat else gather + days
+	var food_days := roundi(load.days)
 	var out := [S.stats([
 		S.stat("떠나는 병사", S.comma(count), "모두 %s명 중" % S.comma(_soldiers())),
 		S.stat("걸리는 날", "%d일" % days, "모이는 날 빼고" if members.size() > 1 else ""),
-		S.stat("군량", "%d일분" % food_days, "떠날 때 %s" % S.comma(int(food)), {"tone": "bad" if food_days < days else ""}),
+		S.stat("군량", "%d일분" % food_days, "닿으면 %d일분 남음" % (food_days - total) if food_days >= total else "식량 %s" % S.short(load.food),
+				{"tone": "bad" if food_days < total else "", "tip": "싣는 식량 %s. 모이고 걷는 %d일 동안 먹고 남는 만큼이 닿은 뒤의 군량입니다" % [S.comma(int(load.food)), total]}),
 		S.stat("비용", S.short(Expedition.cost_at(world, a, count, cav, arc, members)), "비축 %s에서" % S.short(stock)),
 	])]
-	if food_days < days:
-		out.append(S.alert("닿기 전에 군량이 떨어집니다"))
-	if mine:
-		out.append(S.row("목표", "내 성으로 병력 이동"))
-	else:
-		out.append(S.row("%s의 수비" % target.name, "병사 약 %s명" % S.comma(roundi(Intel.believed_soldiers(world, world.player_realm, t))),
-			"", {"tip": "병사가 모자라면 백성이 민병으로 맞서고, 우리가 압도적이면 항복합니다"}))
+	if food_days < total:
+		out.append(S.alert("닿기 %d일 전에 군량이 떨어집니다" % (total - food_days)))
+	if provision_days >= most and most < GameConfig.PROVISION_MAX_DAYS:
+		out.append(S.row("군량 한도", "%d일분" % most, "짐꾼·배가 모자라거나, 비축 식량의 절반을 넘습니다", {"tone": "warn"}))
+	out.append_array(TargetReport.blocks(world, t, members))
+	out.append(S.section("가는 길과 보급"))
 	if by_boat and force:
 		out.append(ExpeditionReport.blocks_row(world, blocks, assault_check.button_pressed))
 	out.append(S.row("길", " → ".join(names)))
 	if members.size() > 1:  # 흩어진 현 병사를 모으는 데 걸리는 날과, 그동안 현에 남는 병사
-		var gather := Muster.days_of(world, a, Muster.shares(world, members, count))
 		out.append(S.row("모이는 데", "약 %d일" % gather if gather > 0 else "바로 떠남", "", {"tip": "현성 %d곳에서 %s로 모이고, 그곳에는 모두 합쳐 %s명이 남습니다" % [
 			members.size(), src.name, S.comma(maxi(_soldiers() - count, 0))]}))
 	out.append_array(ExpeditionReport.guard_rows(world, members, count))
@@ -350,25 +369,14 @@ func _update_info() -> void:
 
 
 func _on_go() -> void:
-	var army := Expedition.dispatch(game.world, _from(), int(count_box.value), target_pick.get_selected_id(),
-			train_check.button_pressed, raid_pick.get_selected_id() - 1, int(cavalry_box.value), int(archer_box.value),
+	var army := Expedition.dispatch(game.world, _from(), int(count_box.value), target_pick.city(),
+			true, raid_pick.get_selected_id() - 1, int(cavalry_box.value), int(archer_box.value),
 			assault_check.button_pressed, boat_check.button_pressed, force_check.visible and force_check.button_pressed,
-			general_pick.get_selected_id() - 1, gather_window.cities())
+			general_pick.get_selected_id() - 1, gather_window.cities(), provision.days())
 	if army != null:
 		dispatched.emit(army)
 	else:
 		sheet.set_blocks([S.alert("출정하지 못했습니다")])
-
-
-## 장군 후보를 채움 (고르던 사람이 아직 있으면 그대로). 항목 번호 = 사람 ID + 1, 0 = 알아서
-func _fill_generals(city_id: int) -> void:
-	var store := game.world.store
-	var before := general_pick.get_selected_id()
-	general_pick.clear()
-	general_pick.add_item("알아서 (계급 높은 순)" if not BattleCommand.candidates(game.world, city_id, 1).is_empty() else "천인장 이상이 없음", 0)
-	for id in BattleCommand.candidates(game.world, city_id, GameConfig.GENERAL_LIST_COUNT):
-		general_pick.add_item("%s · 통솔 %d · %s" % [store.names[id], int(store.leadership[id]), PopulationStore.RANK_NAMES[store.rank[id]]], id + 1)
-	general_pick.select(maxi(general_pick.get_item_index(before), 0))
 
 
 ## 징발하는 성들에 있는 병사
