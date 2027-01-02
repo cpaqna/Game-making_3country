@@ -75,7 +75,7 @@ static func travel_days(world: World, from: int, to: int) -> int:
 	if from == to:
 		return 0
 	var path := Realms.find_path(world, from, to)
-	return -1 if path.is_empty() else Realms.path_days(world, path)
+	return -1 if path.is_empty() else ceili(Realms.path_days(world, path))
 
 
 ## 태수로 임명. 할 수 없으면 이유를, 했으면 빈 글자를 돌려줌

@@ -45,10 +45,10 @@ static func count_of(world: World, realm_id: int) -> int:
 	return n
 
 
-## 세력 이름. 주인 없는 도시는 "공백지"
+## 세력 이름. 군웅이 차지하지 않은 도시는 아직 망하지 않은 "한나라" 땅 (사용자 결정 2027-01-02)
 static func realm_name(world: World, realm_id: int) -> String:
 	if realm_id < 0 or realm_id >= world.realms.size():
-		return "공백지"
+		return "한나라"
 	return world.realms[realm_id].name
 
 
@@ -95,13 +95,13 @@ static func has_road(world: World, a: int, b: int) -> bool:
 	return world.cities[a].neighbors.has(b)
 
 
-## 두 도시 사이 지도 거리를 행군 일수로 바꿉니다 (길 하나 기준, 최소 1일)
+## 두 도시 사이 길을 수레 없는 보병이 가는 데 걸리는 날 (길 하나 기준, 소수점까지. 2027-01-02 사용자 결정: 실제 거리만큼)
 ## 길이 지나는 지형(산·늪·숲·구릉·강)만큼 더 걸림 (WorldTerrain.road_factor, 사용자 결정 2026-12-13)
-static func travel_days(world: World, a: int, b: int) -> int:
+static func travel_days(world: World, a: int, b: int) -> float:
 	var pa := world.cities[a].world_pos
 	var pb := world.cities[b].world_pos
 	var dist := pa.distance_to(pb) * WorldTerrain.road_factor(pa, pb)
-	return maxi(1, ceili(dist / GameConfig.MAP_UNITS_PER_MARCH_DAY))
+	return maxf(dist / GameConfig.MAP_UNITS_PER_MARCH_DAY, 0.05)
 
 
 ## 플레이어가 맡을 세력을 바꿉니다. (전국 지도의 [내 세력] 고르기)
@@ -118,13 +118,13 @@ static func find_path(world: World, a: int, b: int, through_realm: int = ANY_REA
 
 
 ## a → b 로 가는 가장 짧은 길의 행군 일수 합 (find_path + path_days 와 같은 값을 바로 꺼냄). 갈 수 없으면 -1
-static func route_days(world: World, a: int, b: int) -> int:
+static func route_days(world: World, a: int, b: int) -> float:
 	return world.routes.days_to(world, a, b)
 
 
 ## 길 순서대로 갈 때 걸리는 행군 일수 합
-static func path_days(world: World, path: Array[int]) -> int:
-	var total := 0
+static func path_days(world: World, path: Array[int]) -> float:
+	var total := 0.0
 	for i in path.size() - 1:
 		total += travel_days(world, path[i], path[i + 1])
 	return total

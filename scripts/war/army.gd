@@ -68,6 +68,8 @@ var leg := 0
 var progress := 0.0
 ## 어제의 길 위 위치 (마주침 판정: 서로 지나쳤는지)
 var prev_road_t := 0.0
+## 오늘 끝까지 지나온 구간들 [떠난 성, 닿은 성, 배인지]. 하루에 여러 구간을 가면 그 사이에 마주친 적을 찾는 데 씀 (passed, 2027-01-02)
+var trail: Array[Vector3i] = []
 ## 들고 다니는 군량
 var food := 0.0
 ## 이름표. 예) "조조군 진류 출진"
@@ -135,6 +137,38 @@ func is_on_road() -> bool:
 ## 지금 구간이 병사가 배로 가는 뱃길인지
 func sails() -> bool:
 	return leg < sail.size() and sail[leg] == 1 and is_on_road()
+
+
+## 오늘 밟은 구간 전부 (다 지난 것 + 지금 있는 것)
+func legs_today() -> Array[Vector3i]:
+	var out := trail.duplicate()
+	if is_on_road():
+		out.append(_leg_key())
+	return out
+
+
+func _leg_key() -> Vector3i:
+	return Vector3i(from_city(), to_city(), 1 if sails() else 0)
+
+
+## 지금 구간을 다 가서 다음 성에 닿음
+func finish_leg() -> void:
+	trail.append(_leg_key())
+	leg += 1
+	progress = 0.0
+	prev_road_t = road_t()
+
+
+## 두 군대가 오늘 같은 길을 마주 걸었고 어느 한쪽이 그 길을 끝까지 지났으면, 가는 사이에 마주친 것
+static func passed(a: Army, b: Army) -> bool:
+	if a.trail.is_empty() and b.trail.is_empty():
+		return false
+	var theirs := b.legs_today()
+	for e in a.legs_today():
+		var back := Vector3i(e.y, e.x, e.z)
+		if theirs.has(back) and (a.trail.has(e) or b.trail.has(back)):
+			return true
+	return false
 
 
 ## 전국 지도 위 위치

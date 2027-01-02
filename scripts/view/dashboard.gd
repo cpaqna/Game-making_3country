@@ -252,6 +252,7 @@ func _on_expedition_pressed() -> void:
 	expedition_window.toggle_window()
 	if expedition_window.visible:
 		expedition_panel.refresh()
+		expedition_panel.pick_city(selected_city)
 
 
 ## 출정 창에서 [출정!] → 창을 닫고, 떠나는 군대가 보이도록 고향 도시 쪽으로 지도를 옮김

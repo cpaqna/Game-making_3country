@@ -6,6 +6,7 @@ extends RefCounted
 ##
 ## 1. 출정을 명하면(Expedition.dispatch) 묶음(Commandery.group)의 현마다 가진 병사 수에 비례해 뽑음 (shares, 요충지 나루의 수비대는 마지막에)
 ##    → 그날로 현 수비가 줄어듦. 출정 비용·군량·짐꾼·말도 현마다 제 몫을 냄
+## (집결지는 보통 치소지만, 플레이어는 출정 창에서 묶음의 아무 현이나 고를 수 있음, 2027-01-02)
 ## 2. 현마다 집결지까지 내 땅 길로 걸어옴. 가장 먼 현의 병사가 닿을 때까지 군대는 집결지에서 기다림 (Army.State.MUSTER)
 ## 3. 다 모이면 떠남 (daily)
 ## 4. 모이는 동안 집결지에 적이 닿거나 집결지를 잃으면 흩어짐 (disband): 이미 닿은 병사는 그 성을 지키고, 오던 병사는 제 현으로 돌아감
@@ -14,21 +15,41 @@ extends RefCounted
 
 ## 병사 count 명을 현마다 몇 명씩 뽑을지: 가진 병사 수에 비례. 결과: 성 번호 → 인원
 ## 요충지 나루의 수비대(KeyPorts)는 다른 병사로 모자랄 때만 뽑음 (2026-12-26)
-static func shares(world: World, members: PackedInt32Array, count: int) -> Dictionary:
+## near_to 를 주면(성 번호) 고르게 뽑지 않고 그 성에서 가까운 현의 병사부터 다 뽑음: 먼 현을 기다리지 않아 빨리 떠남 (사용자 요청 2027-01-02)
+static func shares(world: World, members: PackedInt32Array, count: int, near_to: int = -1) -> Dictionary:
 	var free := {}  # 성 번호 → 뽑아도 되는 병사
 	var held := {}  # 성 번호 → 요충지에 남길 병사
 	for c in members:
 		var have := int(world.cities[c].census.soldiers)
 		held[c] = mini(KeyPorts.garrison(world, c), have)
 		free[c] = have - held[c]
-	var out := _split(members, free, count)
+	var order := by_distance(world, members, near_to) if near_to >= 0 else members
+	var out := _take_near(order, free, count) if near_to >= 0 else _split(members, free, count)
 	var n := 0
 	for c in out:
 		n += out[c]
 	if n < count:
-		var more := _split(members, held, count - n)
+		var more := _take_near(order, held, count - n) if near_to >= 0 else _split(members, held, count - n)
 		for c in more:
 			out[c] = int(out.get(c, 0)) + more[c]
+	return out
+
+
+## 집결지에서 가까운 순서 (걷는 날이 같으면 번호 순)
+static func by_distance(world: World, members: PackedInt32Array, rally: int) -> PackedInt32Array:
+	var days := world.routes.days_within(world, rally, world.cities[rally].realm)
+	var list := Array(members)
+	list.sort_custom(func(a: int, b: int) -> bool: return days[a] < days[b] if days[a] != days[b] else a < b)
+	return PackedInt32Array(list)
+
+
+## 앞에 있는 현부터 count 명이 찰 때까지 다 뽑음
+static func _take_near(order: PackedInt32Array, have: Dictionary, count: int) -> Dictionary:
+	var out := {}
+	var left := count
+	for c in order:
+		out[c] = mini(int(have[c]), left)
+		left -= out[c]
 	return out
 
 
@@ -70,11 +91,20 @@ static func days(world: World, rally: int, members: PackedInt32Array) -> int:
 	return ThinkMemo.keep(key, most)
 
 
+## takes(성 번호 → 인원)대로 뽑으면 모일 때까지 걸리는 날
+static func days_of(world: World, rally: int, takes: Dictionary) -> int:
+	var most := 0
+	for c in takes:
+		if int(takes[c]) > 0:
+			most = maxi(most, walk_days(world, c, rally))
+	return most
+
+
 ## 현 c 에서 집결지까지 걷는 날 (내 땅 길로)
 static func walk_days(world: World, c: int, rally: int) -> int:
 	if c == rally:
 		return 0
-	return Realms.path_days(world, Realms.find_path(world, c, rally, world.cities[rally].realm))
+	return ceili(Realms.path_days(world, Realms.find_path(world, c, rally, world.cities[rally].realm)))
 
 
 ## 출정한 군대에 "모이는 중"을 적음. from_counts: 성 번호 → 뽑힌 인원

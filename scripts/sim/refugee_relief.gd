@@ -32,13 +32,13 @@ static func refresh(world: World) -> void:
 static func pull(world: World, city_id: int) -> float:
 	if world.relief_call.is_empty():
 		return 0.0
-	var days: int = world.relief_call.days[city_id]
-	return 0.0 if days <= 0 else maxf(1.0 - float(days) / GameConfig.RELIEF_CALL_DAYS, 0.0)
+	var days: float = world.relief_call.days[city_id]
+	return 0.0 if days <= 0 else maxf(1.0 - days / GameConfig.RELIEF_CALL_DAYS, 0.0)
 
 
 ## 소문을 따라 한 달에 걸어갈 수 있는 곳. 쉬어 갈 수 없는 성(둘러싸였거나 유민을 막는 성)은 지나침. 갈 곳이 없으면 -1
 static func walk_to(world: World, from: int) -> int:
-	var days: PackedInt32Array = world.relief_call.days
+	var days: PackedFloat32Array = world.relief_call.days
 	var next: PackedInt32Array = world.relief_call.next
 	var best := -1
 	var at := next[from]

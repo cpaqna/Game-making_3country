@@ -28,7 +28,7 @@ static func _send(world: World, realm: RealmData, b: Blockade) -> bool:
 	# 가까운 내 도시부터
 	var sources: Array = []
 	for c in Commandery.bases_of(world, realm.id):  # 집결지마다 흩어진 현 병사를 모아 보냄 (2026-12-23)
-		if c == b.city or world.war.besieged(c) or _army_out_from(world, c):
+		if c == b.city or world.war.besieged(c):
 			continue
 		var p := Realms.find_path(world, c, b.city)
 		if not p.is_empty():
@@ -41,7 +41,7 @@ static func _send(world: World, realm: RealmData, b: Blockade) -> bool:
 			break
 		var c: int = s[1]
 		# 포위당한 성을 구하는 일은 급하니, 이웃의 위협이 있어도 평소 남길 비율(AI_GARRISON_KEEP)만 남김
-		var count := Supply.reach_count(world, c, b.city, int(Commandery.soldiers(world, c) * (1.0 - GameConfig.AI_GARRISON_KEEP)))
+		var count := Supply.reach_count(world, c, b.city, AiWar.can_spare(world, c, GameConfig.AI_GARRISON_KEEP))
 		count = mini(count, Commandery.soldiers(world, c) - KeyPorts.group_garrison(world, c))  # 요충지 나루의 수비대는 남김
 		count = mini(count, AiWar.affordable(world, c, GameConfig.AI_RELIEF_RESERVE_DAYS))
 		count = count / GameConfig.EXPEDITION_STEP * GameConfig.EXPEDITION_STEP
@@ -61,10 +61,3 @@ static func _send(world: World, realm: RealmData, b: Blockade) -> bool:
 			army.label = "%s %s 구원군" % [Realms.realm_name(world, realm.id), world.cities[item[0]].name]
 	world.war.add_log(world, "%s, 포위된 %s에 구원군 %d명을 보냄 (포위군 %d명)" % [realm.name, city.name, total, b.soldiers()])
 	return true
-
-
-static func _army_out_from(world: World, city_id: int) -> bool:
-	for a in world.war.armies:
-		if a.home_city == city_id and a.mission == Army.Mission.ATTACK and not a.is_convoy():
-			return true
-	return false

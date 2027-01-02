@@ -18,5 +18,5 @@ static func draw(v: WorldView, world: World) -> void:
 		var small := world.cities[road.x].seat >= 0 and world.cities[road.y].seat >= 0  # 현과 현을 잇는 길
 		v.draw_line(a, b, ROAD_COLOR, width * (1.0 if show_county or not small else 0.5), true)
 		if show_days and (show_county or not small):
-			v.draw_string(font, (a + b) / 2.0 + Vector2(-8, 4), "%d일" % Realms.travel_days(world, road.x, road.y),
+			v.draw_string(font, (a + b) / 2.0 + Vector2(-8, 4), "%s일" % ReportStyle.days(Realms.travel_days(world, road.x, road.y)),
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LABEL_COLOR)
