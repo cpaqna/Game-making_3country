@@ -164,6 +164,7 @@ func _build_ui() -> void:
 	talent_window = TalentWindow.new()
 	add_child(talent_window)
 	talent_window.build(game)
+	add_child(talent_window.move_window)  # 인재 창 위에 겹쳐 뜸
 	talent_window.city_requested.connect(func(c: int) -> void:
 		select_city(c)
 		stage.go_to_city(c))

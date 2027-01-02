@@ -310,6 +310,29 @@ func _check_talent() -> void:
 	_expect("이름으로 찾음", w._name.text == store.names[ids[0]], w._name.text)
 	var mine := TalentRoll.members(world, world.player_realm)
 	_expect("모두 내 성 사람", Array(mine).all(func(id: int) -> bool: return world.cities[store.city_id[id]].realm == world.player_realm), "%d명" % mine.size())
+	# 옮기기: 같은 성의 두 사람을 가까운 성으로
+	w._find.text = ""
+	w._find.text_changed.emit("")
+	w._table.picked.emit(world.realms[world.player_realm].ruler_id)
+	w._move.pressed.emit()
+	await _frames(3)
+	var m := w.move_window
+	_expect("옮기기 창이 인재 창 위에 뜸", PausingWindow.top(self) == m and m._send.disabled, m._summary.text)
+	m._people_box.get_child(0).button_pressed = false  # 군주는 빼고
+	m._people_box.get_child(1).button_pressed = true
+	m._people_box.get_child(2).button_pressed = true
+	var goal: int = m._cities.keys()[0]
+	m._cities[goal].button_pressed = true
+	m._cities[goal].pressed.emit()
+	await _snap("talent-move")
+	var going: Array = m._people.keys()
+	m._send.pressed.emit()
+	await _frames(2)
+	_expect("보내면 떠난 것으로 나옴", not m.visible and w.visible and going.size() == 2 and world.talent_moves.size() == 1 and w._cell(going[0], "city").begins_with("→"), w._cell(going[0], "city"))
+	w._table.picked.emit(going[0])
+	_expect("가는 중인 사람은 또 못 보냄", w._move.disabled, w._facts.text)
+	await _snap("talent-going")
+	w._table.picked.emit(world.realms[world.player_realm].ruler_id)
 	var hidden := 0
 	for r in world.realms:
 		for id in TalentRoll.members(world, r.id):

@@ -46,6 +46,9 @@ var recluses := {}
 ## 유민 가구가 마지막으로 다른 성으로 옮긴 날: 가장 ID → 날짜 (MigrationSystem). 성마다 결산일이 달라서,
 ## 이 기록이 없으면 한 가구가 하루에 한 성씩 연달아 떠돌게 됨. 한 달에 한 번만 옮김 (2026-12-23)
 var moved_on := {}
+## 다른 성으로 옮겨 가는 중인 인재들과, 옮겨 온 사람 → 성 번호 (TalentMoves, 2027-01-02)
+var talent_moves: Array[Dictionary] = []
+var posted := {}
 var today := 0
 ## 성마다 오늘 날씨 (Weather.Kind, 매일 WeatherSystem. 비어 있으면 모두 맑음)
 var weather := PackedByteArray()

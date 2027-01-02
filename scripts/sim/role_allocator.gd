@@ -134,9 +134,12 @@ static func _rebalance(world: World, city: CityData, by_role: Dictionary, by_com
 			continue
 		var role: int = RULES[key].role
 		var target := int(round(_target(world, city, key, workers)))
-		var excess: int = by_role[role].size() - target
+		var pool: Array = by_role[role]
+		if key == "official" and not world.posted.is_empty():  # 옮겨 온 문관은 정원과 따로 셈 (TalentMoves, 2027-01-02)
+			pool = pool.filter(func(id: int) -> bool: return not TalentMoves.is_posted(world, id, city.id))
+		var excess: int = pool.size() - target
 		if excess > 0:
-			var ranked := _rank_by_fit(world, by_role[role], key)  # 잘 맞는 순
+			var ranked := _rank_by_fit(world, pool, key)  # 잘 맞는 순
 			for i in excess:
 				var id: int = ranked[ranked.size() - 1 - i]  # 가장 안 맞는 사람부터
 				_change_role(world, id, Role.FARMER)

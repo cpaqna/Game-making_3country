@@ -3,8 +3,8 @@ extends PausingWindow
 ## 인재 창: 한 세력의 문관과 장수를 한자리에서 봅니다 (사용자 요청 2027-01-02: 세력 인재를 볼 수 있는 창).
 ##
 ## 위: 세력·문관/장수·이름 찾기 / 가운데: 능력치마다 열이 있는 표 (TalentTable, 열 이름을 누르면 정렬, 한 번 더 누르면 거꾸로)
-## 아래: 고른 사람의 이력과 [있는 성 보기]
-## 명부는 TalentRoll 이 뽑고, 이 창은 보여 주기만 합니다. 옆 정보창의 [인재] 탭은 고른 성 하나만 보여 줍니다.
+## 아래: 고른 사람의 이력과 [다른 성으로 옮기기](TalentMoveWindow, 내 세력만)·[있는 성 보기]
+## 명부는 TalentRoll 이 뽑고, 옮기는 일은 TalentMoves 가 합니다. 옆 정보창의 [인재] 탭은 고른 성 하나만 보여 줍니다.
 
 ## 있는 성으로 가 달라는 요청
 signal city_requested(city_id: int)
@@ -20,6 +20,8 @@ var _count: Label
 var _name: Label
 var _facts: Label
 var _go: Button
+var _move: Button
+var move_window: TalentMoveWindow
 var _sort := "grade"
 var _up := false
 var _governors := {}
@@ -35,6 +37,7 @@ func build(p_game: GameLoop) -> void:
 	add_text("문관과 백부장 이상 장수가 나옵니다. 재주가 있어도 아직 벼슬하지 않은 사람은 과거(3월)나 천거로 나와야 보입니다. 다른 세력은 정보망 안에 있는 성의 사람만 알 수 있습니다.")
 	add_text("통솔은 부대의 대열과 사기, 무력은 싸움, 모사는 세력의 계책, 행정은 호구 장부와 세금, 용인은 사람을 알아보는 눈입니다. 충성이 %d보다 낮으면 계책을 내지 않고 태수도 맡길 수 없습니다." % GameConfig.LOYALTY_COUNCIL_MIN, "능력치")
 	add_text("표의 열 이름을 누르면 그 열로 정렬하고, 한 번 더 누르면 차례가 뒤집힙니다.", "정렬")
+	add_text("고른 사람을 다른 내 성으로 옮깁니다. 같은 성의 여러 사람을 함께 보낼 수 있습니다. 길을 걷는 동안은 일하지 못하고, 태수가 떠나면 그 자리는 빕니다. 둘러싸인 성은 드나들지 못합니다. 군주가 옮기면 그 성이 수도가 됩니다.", "옮기기")
 	var picks := HBoxContainer.new()
 	picks.add_theme_constant_override("separation", 8)
 	body.add_child(picks)
@@ -91,6 +94,15 @@ func _build_detail() -> void:
 	_facts.clip_text = true
 	_facts.add_theme_color_override("font_color", UiTheme.DIM)
 	row.add_child(_facts)
+	_move = Button.new()
+	_move.text = "다른 성으로 옮기기"
+	_move.focus_mode = Control.FOCUS_NONE
+	_move.custom_minimum_size.x = 190
+	_move.pressed.connect(func() -> void: move_window.open_for(_person))
+	row.add_child(_move)
+	move_window = TalentMoveWindow.new()
+	move_window.build(game)
+	move_window.moved.connect(_fill)
 	_go = Button.new()
 	_go.focus_mode = Control.FOCUS_NONE
 	_go.custom_minimum_size.x = 190
@@ -162,6 +174,9 @@ func _cell(id: int, key: String) -> String:
 		"grade":
 			return TalentRoll.post(world, id, _governors)
 		"city":
+			var going := TalentMoves.find(world, id) if store.army_id[id] >= 0 else {}
+			if not going.is_empty():
+				return "→ " + world.cities[going.to].name
 			return world.cities[store.city_id[id]].name
 		"age":
 			return str(store.get_age(id, world.today))
@@ -177,12 +192,19 @@ func _show() -> void:
 	var store := world.store
 	var id := _person
 	_go.visible = id >= 0
+	_move.visible = id >= 0 and _realm == world.player_realm
 	_name.text = store.names[id] if id >= 0 else "아무도 없습니다"
 	_facts.text = ""
 	if id < 0:
 		return
 	var city := world.cities[store.city_id[id]]
 	var facts := PackedStringArray([TalentRoll.post(world, id, _governors), "%s에 %s" % [city.name, "적을 둔 채 출정 중" if store.army_id[id] >= 0 else "있음"]])
+	var going := TalentMoves.find(world, id)
+	if not going.is_empty():
+		facts[1] = "%s에서 떠나 %s에 %d일 뒤 도착" % [city.name, world.cities[going.to].name, maxi(int(going.arrive) - world.today, 1)]
+	var why := TalentMoves.problem(world, _realm, id)
+	_move.disabled = why != ""
+	_move.tooltip_text = why
 	if store.origin[id] != PopulationStore.Origin.NONE:
 		facts.append("%s 출신" % PopulationStore.ORIGIN_NAMES[store.origin[id]])
 	if store.father_id[id] >= 0:
