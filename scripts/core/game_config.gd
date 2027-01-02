@@ -1537,8 +1537,8 @@ const NO_COUNTIES := -1
 const COUNTY_EDUCATION_SHARE := 0.5
 ## 군웅이 차지하지 않은 현은 아직 망하지 않은 한나라 관리가 지킴 (사용자 결정 2027-01-02: "일정수의 수비병력은 있는거지").
 ## 한나라 수비병 (성인 중 비율): 군치소 / 딸린 현. 모자라면 군주의 성처럼 결산일에 백성에서 채우고, 백성도 민병으로 거듦 (Militia)
-const HAN_SEAT_SOLDIERS := 0.10
-const HAN_COUNTY_SOLDIERS := 0.06
+const HAN_SEAT_SOLDIERS := 0.06
+const HAN_COUNTY_SOLDIERS := 0.03
 ## 매달 병사를 현마다 나눌 때, 제 몫과 이 비율(과 최소 인원) 넘게 차이 나는 현만 옮김
 const SPREAD_TOLERANCE := 0.1
 const SPREAD_MIN_MOVE := 5

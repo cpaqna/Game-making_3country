@@ -80,7 +80,7 @@ func show_cards() -> void:
 	for c in Muster.by_distance(world, Commandery.group(world, rally), rally):
 		var have := int(world.cities[c].census.soldiers)
 		var kept := Muster.kept(world, c)
-		var sub := "떠나는 성" if c == rally else "걸어서 %s" % S.days(float(days[c]) / RouteFinder.PER_DAY)
+		var sub := "떠나는 성" if c == rally else "걸어서 %s" % S.days(float(days[c]) / RouteFinder.PER_DAY) + "일"
 		if kept > 0:
 			sub += " · 수비대 %d" % kept
 		var card := PickCard.make(world.cities[c].name, sub, [["병사", S.comma(have)]], 270)
