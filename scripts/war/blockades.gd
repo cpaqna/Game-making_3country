@@ -17,6 +17,7 @@ extends RefCounted
 ##       포위군 세력의 신의가 높을수록 "항복"(성문을 열고 넘어옴, 수비병은 새 주인의 병사)
 ##       아니면 "내응"(누군가 밤에 성문을 엶 → 성문이 부서진 채로 강습 공성전, 수비 사기 꺾임)
 ##   - AI 포위군은 병력이 넉넉하면 강습하고, 사기가 무너지면 포위를 풂 (_ai_decide)
+##   - 같은 성을 노리는 다른 세력이 닿으면 먼저 둘러싼 포위군과 야전 (BlockadeBattles.contest, 2027-01-02)
 ##   - 구원군이 닿거나 성안 군대가 출격하면 포위군과 야전 (BlockadeBattles). 야전 중에는 함락·강습 판단을 쉼
 ## [명령] 플레이어는 전쟁 탭에서 [강습](assault)·[포위 풀기](lift)를 고름.
 
@@ -63,13 +64,13 @@ static func joinable(world: World, army: Army, city_id: int) -> bool:
 static func daily(world: World) -> void:
 	var war := world.war
 	for b in war.blockades.duplicate():
-		_tidy(world, b)
+		tidy(world, b)
 		if b.armies.is_empty():
-			_remove(world, b)
+			remove(world, b)
 			continue
 		var city := world.cities[b.city]
 		if world.diplomacy.friendly(city.realm, b.realm):
-			_end_all(world, b)  # 다른 길로 우리 편이 이미 차지함
+			end_all(world, b)  # 다른 길로 우리 편이 이미 차지함
 			continue
 		if b.fighting():
 			continue  # 구원군·출격대와 야전 중: 끝날 때까지 함락·강습 판단을 미룸
@@ -122,17 +123,17 @@ static func relief_coming(world: World, city_id: int) -> bool:
 
 ## 강습: 주력 군대가 성벽에 붙어 공성전을 시작함. 나머지 군대는 공성전이 끝나기를 기다림
 static func assault(world: World, b: Blockade, gates_open: bool = false) -> WarBattle:
-	_tidy(world, b)
+	tidy(world, b)
 	if b.fighting():
 		return null  # 구원군·출격대와 야전 중에는 성벽에 붙지 못함
 	if b.armies.is_empty():
-		_remove(world, b)
+		remove(world, b)
 		return null
 	var main := b.armies[0]
 	for a in b.armies:
 		if a.alive_count() > main.alive_count():
 			main = a
-	_remove(world, b)
+	remove(world, b)
 	for a in b.armies:
 		a.state = Army.State.WAIT  # 공성전이 끝나면 WarSystem 이 다시 도착 처리 (지면 다시 포위)
 	var wb := WarSystem.start_siege(world, main, b.city)
@@ -143,10 +144,10 @@ static func assault(world: World, b: Blockade, gates_open: bool = false) -> WarB
 
 ## 포위 풀기: 모든 포위군이 물러남
 static func lift(world: World, b: Blockade) -> void:
-	_tidy(world, b)
+	tidy(world, b)
 	if b.fighting():
 		return  # 야전 중에는 물러나지 못함 (싸움이 끝난 뒤에)
-	_remove(world, b)
+	remove(world, b)
 	for a in b.armies:
 		WarOutcome.retreat(world, a)
 	world.war.add_log(world, "%s 포위를 풂 (%d일)" % [world.cities[b.city].name, b.days(world)])
@@ -172,7 +173,7 @@ static func _fall(world: World, b: Blockade) -> void:
 
 ## 싸우지 않고 성을 차지: 주력 군대가 들어가고(나머지도 들어감), 성안 병사는 새 주인의 병사가 됨
 static func _take(world: World, b: Blockade, text: String) -> void:
-	_remove(world, b)
+	remove(world, b)
 	world.war.add_log(world, text)
 	var first := true
 	for a in b.armies:
@@ -224,15 +225,15 @@ static func _ai_decide(world: World, b: Blockade) -> void:
 # ─────────────────────────────────────────────
 
 ## 전멸했거나 다른 일로 떠난 군대를 포위에서 뺌
-static func _tidy(world: World, b: Blockade) -> void:
+static func tidy(world: World, b: Blockade) -> void:
 	b.armies = b.armies.filter(func(a: Army) -> bool:
 		return (a.state == Army.State.BLOCKADE or a.state == Army.State.BATTLE) and not a.units.is_empty() \
 				and world.war.armies.has(a))
 
 
 ## 포위가 끝난 군대들: 우리 편이 성을 가졌으면 들어가고, 아니면 물러남
-static func _end_all(world: World, b: Blockade) -> void:
-	_remove(world, b)
+static func end_all(world: World, b: Blockade) -> void:
+	remove(world, b)
 	for a in b.armies:
 		if RiverMarch.go_on(world, a, b.city):
 			continue
@@ -242,7 +243,7 @@ static func _end_all(world: World, b: Blockade) -> void:
 			WarOutcome.retreat(world, a)
 
 
-static func _remove(world: World, b: Blockade) -> void:
+static func remove(world: World, b: Blockade) -> void:
 	world.war.blockades.erase(b)
 	world.groups.clear()
 	world.cities[b.city].blockaded = world.war.besieged(b.city)
