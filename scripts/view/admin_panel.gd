@@ -31,6 +31,8 @@ var _counts: Dictionary = {}  # 직업 → 큰 숫자 Label
 var _steps: Dictionary = {}  # "soldier"·"official"·"pay"·"tax" → 값 Label
 var _tax_bar: Meter
 var _stock: Label
+var _stock_sub: Label
+var _daily: TipLabel
 var _civil: Label
 var _civil_sub: Label
 var _toggles: Dictionary = {}  # 정책 이름·"wall_food" → PickCard
@@ -95,7 +97,15 @@ func _build_food(box: VBoxContainer) -> void:
 	flow.add_theme_constant_override("separation", 12)
 	flow.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(flow)
-	_stock = _big_number(flow, "군주 비축", UiTheme.TEXT)[0]
+	var lord := _big_number(flow, "군주 비축", UiTheme.TEXT)
+	_stock = lord[0]
+	_stock_sub = lord[1]
+	_daily = TipLabel.new()  # 하루 변동: 세율·병사·녹봉·말을 바꾸면 바로 달라짐 (사용자 요청 2027-01-02)
+	_daily.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_daily.add_theme_font_size_override("font_size", 21)
+	_stock.get_parent().add_child(_daily)
+	for l: Label in [_stock, _stock_sub, _daily]:
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
 	var moves := VBoxContainer.new()
 	moves.alignment = BoxContainer.ALIGNMENT_CENTER
 	flow.add_child(moves)
@@ -159,7 +169,8 @@ func refresh() -> void:
 		return
 	_summaries = PopulationStats.summarize(game.world)
 	for id: int in _cards:
-		_cards[id].set_numbers([["병사", S.comma(_count(id, Role.SOLDIER))]])
+		_cards[id].set_numbers([["병사", S.comma(_count(id, Role.SOLDIER))],
+			["하루", S.signed(FoodBook.total(FoodBook.sum(game.world, Commandery.group(game.world, id)).day))]])
 	_show()
 
 
@@ -187,7 +198,7 @@ func _show() -> void:
 	_tax_bar.label = "백성이 먹고살 수 있는 세율"
 	_tax_bar.show_value("%d%%" % roundi(city.subsistence_tax * 100), city.tax_rate / GameConfig.TAX_MAX, UiTheme.RED if heavy else UiTheme.GOLD)
 	_tax_bar.set_mark(city.subsistence_tax / GameConfig.TAX_MAX, "")
-	_stock.text = S.short(Commandery.food(game.world, _city))
+	_show_stock()
 	_civil.text = "%d일분" % int(CivilGranary.days(city))
 	_civil_sub.text = "백성 곡식 · 치안 %d" % int(city.security)
 	for key: String in PopulationPolicy.KEYS:
@@ -196,6 +207,20 @@ func _show() -> void:
 	for item: Array in [["wall", city.wall_condition / 100.0], ["gate", city.gate_condition / 100.0], ["upkeep", float(city.daily.get("upkeep", 1.0))]]:
 		_walls[item[0]].show_value("%d%%" % int(item[1] * 100.0 + 0.001), item[1], UiTheme.RED if item[1] < 0.5 else UiTheme.GOLD)
 	_horses.show_city(_city)
+
+
+## 군주 비축과 하루 변동 (묶음 전체). 줄고 있으면 며칠 뒤 바닥나는지
+func _show_stock() -> void:
+	var world := game.world
+	var have := Commandery.food(world, _city)
+	var day: PackedFloat64Array = FoodBook.sum(world, Commandery.group(world, _city)).day
+	var net := FoodBook.total(day)
+	_stock.text = S.short(have)
+	_stock_sub.text = "군주 비축 · %d일 뒤 바닥" % int(have / -net) if net <= -1.0 else "군주 비축"
+	_daily.text = "하루 " + S.signed(net)
+	_daily.add_theme_color_override("font_color", UiTheme.RED if net <= -0.5 else UiTheme.GOOD)
+	for l: Label in [_stock, _stock_sub, _daily]:
+		l.tooltip_text = FoodTip.group(world, _city)
 
 
 ## 묶음 전체의 이 직업 사람 수
@@ -267,7 +292,7 @@ func _big_number(parent: Container, title: String, color: Color) -> Array[Label]
 	parent.add_child(box)
 	var out: Array[Label] = []
 	for item: Array in [["", 28, color], [title, 15, UiTheme.DIM]]:
-		var l := Label.new()
+		var l := TipLabel.new()
 		l.text = item[0]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_font_size_override("font_size", item[1])

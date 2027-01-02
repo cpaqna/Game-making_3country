@@ -88,7 +88,7 @@ func open(world: World, city_id: int) -> void:
 	_build_message = ""
 	_siege = null  # 다른 성에서 바로 넘어왔으면 그 성의 공성전 흔적을 버림
 	_battle_layer.clear_troops()
-	_dragging = false
+	_pan.cancel()
 	visible = true
 	_update_title()
 	_update_status()
@@ -259,14 +259,13 @@ func _process(delta: float) -> void:
 		_update_status()
 
 
-## 건설 도구를 든 동안 왼쪽 클릭 = 칸 누르기 (끌어 옮기기는 오른쪽·가운데 버튼)
-func _on_left_press(screen_pos: Vector2) -> bool:
+## 건설 도구를 든 동안 왼쪽 클릭 = 칸 누르기 (누른 채 끌면 화면이 옮겨짐)
+func _on_left_click(screen_pos: Vector2) -> void:
 	if palette.tool == BuildPalette.NO_TOOL:
-		return false
+		return
 	_update_hover(screen_pos)
 	if _overlay.hover.x >= 0:
 		tile_clicked.emit(_city_id, _overlay.hover.x, _overlay.hover.y)
-	return true
 
 
 ## Esc: 건설 도구를 들었으면 먼저 내려놓고, 아니면 전국 지도로

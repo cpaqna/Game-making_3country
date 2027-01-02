@@ -9,6 +9,8 @@ extends Control
 const S := preload("res://scripts/view/report_style.gd")
 const ROUTE_COLOR := Color(1.0, 0.82, 0.35, 0.95)
 const ROUTE_SHADE := Color(0.05, 0.04, 0.03, 0.7)
+## 성들을 지도 가장자리의 명패·명령 단추에서 떼어 두는 여백 (픽셀)
+const MARGIN := Vector2(190, 170)
 const BANNER_BOTTOM := 56.0  # 지도 왼쪽 아래의 칸 정보 줄을 비킴
 
 ## [취소] 또는 Esc
@@ -42,6 +44,20 @@ func setup(p_view: WorldView) -> void:
 	cancel.pressed.connect(func() -> void: cancelled.emit())
 	row.add_child(cancel)
 	view.hover_changed.connect(func(c: int, _x: int, _y: int) -> void: _on_hover(c))
+
+
+## 떠나는 성과 가까운 적 성들이 한눈에 들어오게. 현 이름이 안 보일 만큼 물러나야 하면 거기까지만 담음
+func look_around(from_city: int, near: PackedInt32Array) -> void:
+	var box := Rect2(view.world.cities[from_city].world_pos, Vector2.ZERO)
+	var zoom := GameConfig.TARGET_PICK_ZOOM
+	for c in near:
+		var wider := box.expand(view.world.cities[c].world_pos)
+		var room := (view.size - MARGIN * 2.0) / wider.size.max(Vector2.ONE)
+		if minf(room.x, room.y) < WorldView.COUNTY_LABEL_ZOOM:
+			break
+		box = wider
+		zoom = minf(zoom, minf(room.x, room.y))
+	view.look_at_point(box.get_center(), zoom * GameConfig.CITY_TILE_WORLD_UNITS)
 
 
 func start(from_city: int) -> void:

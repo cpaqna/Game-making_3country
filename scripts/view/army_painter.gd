@@ -177,3 +177,31 @@ static func draw_battle_icon(v: WorldView, world: World, wb: WarBattle, p: Vecto
 	v.draw_arc(p, 12.0, 0, TAU, 24, Color.WHITE, 2.0, true)
 	v.draw_string(v.get_theme_default_font(), p + Vector2(-8, 6), "⚔", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 	v.draw_label(p + Vector2(15, 5), wb.title(world), 13, Color(1, 0.85, 0.8))
+
+
+## 길 위의 군대(내 시야 안), 내 척후, 백성이 알려 온 적의 자리
+static func draw_movers(view: WorldView, world: World) -> void:
+	var me := world.player_realm
+	for army in world.war.armies:
+		if army.state in [Army.State.MARCH, Army.State.WAIT, Army.State.CAMP, Army.State.BLOCKADE, Army.State.MUSTER] \
+				and Vision.sees_army(world, me, army):
+			draw_army(view, world, army)
+	for scout in world.war.scouts:
+		if scout.realm == me:
+			draw_scout(view, scout)
+	for r in world.war.reports:
+		if r.get("kind", "") != "domestic":  # 식량·기근 알림은 적 표시가 아니므로 지도에 안 그림
+			draw_report(view, world, r)
+
+
+## 내 시야 안의 전투: 멀리서는 ⚔ 표시, 가까이(평면 보기)서는 블록
+static func draw_battles(v: WorldView, world: World, detailed: bool) -> void:
+	for wb in world.war.battles:
+		if not Vision.sees_battle(world, world.player_realm, wb):
+			continue
+		if not detailed:
+			draw_battle_icon(v, world, wb, v.to_screen(wb.world_pos) + WorldView._BATTLE_ICON_OFFSET)
+			continue
+		var top_left := v.to_screen(v.battle_origin(wb))  # 화면 밖 전투는 그리지 않음 (좌표가 너무 커서 작은 도형이 깨짐)
+		if Rect2(top_left, Vector2(wb.battle.width, wb.battle.height) * v.tile_px()).intersects(Rect2(Vector2.ZERO, v.size)):
+			BattlePainter.draw_battle(v, wb.battle, top_left, v.tile_px())

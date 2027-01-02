@@ -97,7 +97,7 @@ static func _sortie(world: World, city_id: int, count: int, convoy: Army) -> Arm
 		world.store.set_army(pid, army.id)
 	var n := army.alive_count()
 	army.food = minf(army.daily_food() * GameConfig.SALLY_FOOD_DAYS, maxf(city.food, 0.0))
-	city.food -= army.food
+	city.move_food(-army.food, FoodBook.Why.ARMY)
 	for key in ["population", "adults", "soldiers"]:
 		city.census[key] -= n
 	world.war.armies.append(army)
@@ -108,7 +108,7 @@ static func _sortie(world: World, city_id: int, count: int, convoy: Army) -> Arm
 static func seize(world: World, convoy: Army, city_id: int, how: String) -> void:
 	var city := world.cities[city_id]
 	var loot := convoy.cargo + convoy.food
-	city.food += loot
+	city.move_food(loot, FoodBook.Why.LOOT)
 	city.count("raided_food", int(loot))
 	remember(world, convoy.realm, city_id, loot)
 	_tell(world, convoy, city, "%s! %s" % [how, "%s의 식량 %d을 빼앗김" % [convoy.label, int(loot)] if convoy.cargo > 0.0 else "빈 수레를 버리고 달아남"])

@@ -21,7 +21,7 @@ static func realm_cities(world: World, selected_city: int) -> Array:
 		S.stat("성", "%d곳" % s.cities),
 		S.stat("인구", S.short(s.population) if known else Intel.rough_count(s.population)),
 		S.stat("병사", S.comma(s.soldiers) if known else "?", "" if known else "정보망 밖"),
-		S.stat("군량", S.short(s.food) if known else "?", "" if known else "정보망 밖"),
+		S.stat("군량", S.short(s.food) if known else "?", "" if known else "정보망 밖", {"tip": FoodTip.realm(world, realm)} if known else {}),
 	])]
 	var ruler := Realms.ruler_text(world, realm)
 	var cut := ruler.find(" (")

@@ -26,7 +26,7 @@ static func build(city: CityData, n: int) -> int:
 	n = mini(n, can_build(city))
 	if n <= 0:
 		return 0
-	city.food -= n * GameConfig.BOAT_FOOD_COST
+	city.move_food(-n * GameConfig.BOAT_FOOD_COST, FoodBook.Why.BOATS)
 	city.boats += n
 	city.boats_built += n
 	return n

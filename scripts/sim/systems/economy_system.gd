@@ -35,6 +35,7 @@ func _init(world: World = null) -> void:
 
 ## 매달 1일: 이달의 노역 비율을 모든 성에 적용 (사람을 훑지 않고 지난 인구 조사 값으로)
 func on_month_start(world: World) -> void:
+	FoodBook.roll(world)  # 식량 장부: 이번 달 칸을 지난달로 (2027-01-02)
 	var share := corvee_share(world)
 	for city in world.cities:
 		apply_corvee(city, share)

@@ -179,5 +179,5 @@ static func forage(world: World, army: Army) -> void:
 			city.food * GameConfig.FORAGE_MAX_SHARE)
 	if take <= 0.0:
 		return
-	city.food -= take
+	city.move_food(-take, FoodBook.Why.ROBBED)
 	army.food += take

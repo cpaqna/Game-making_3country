@@ -85,6 +85,11 @@ static func comma(n: int) -> String:
 	return ("-" if n < 0 else "") + s + out
 
 
+## 늘고 준 양: "+1,234", "−3.2만"
+static func signed(n: float) -> String:
+	return ("−" if n <= -0.5 else "+") + short(absf(n))
+
+
 ## 큰 수를 짧게: 1,000,435 → "100만", 145,094 → "14.5만"
 static func short(n: float) -> String:
 	if absf(n) < 10000.0:

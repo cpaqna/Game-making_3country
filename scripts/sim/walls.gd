@@ -37,7 +37,7 @@ static func daily(city: CityData, free_work: float) -> void:
 	if done < need and city.wall_upkeep_food:
 		var food_need := (need - done) * GameConfig.WALL_UPKEEP_FOOD_PER_WORK
 		food_used = minf(food_need, city.food)
-		city.food -= food_used
+		city.move_food(-food_used, FoodBook.Why.WALLS)
 		done += food_used / GameConfig.WALL_UPKEEP_FOOD_PER_WORK
 	var ratio := clampf(done / need, 0.0, 1.0)
 	city.daily["upkeep"] = ratio

@@ -40,14 +40,14 @@ static func init_start(city: CityData) -> void:
 static func levy(city: CityData, amount: float) -> float:
 	var moved := clampf(amount, 0.0, city.civil_food)
 	city.civil_food -= moved
-	city.food += moved
+	city.move_food(moved, FoodBook.Why.LEVY)
 	return moved
 
 
 ## 풀기: 비축 amount 를 백성 곡식으로. 실제로 옮긴 양을 돌려줌
 static func release(city: CityData, amount: float) -> float:
 	var moved := clampf(amount, 0.0, city.food)
-	city.food -= moved
+	city.move_food(-moved, FoodBook.Why.RELIEF)
 	city.civil_food += moved
 	return moved
 

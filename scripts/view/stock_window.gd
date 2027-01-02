@@ -172,7 +172,7 @@ func _show_land(world: World, realm: RealmData, o: Dictionary) -> void:
 	_flow.show_value("+%s / −%s" % [ReportStyle.short(o.income), ReportStyle.short(o.spend)], o.income / most,
 			UiTheme.GOLD if o.income >= o.spend else UiTheme.RED)
 	_flow.set_mark(o.spend / most, "")
-	_flow.tooltip_text = "막대는 세금으로 들어오는 식량, 흰 눈금은 병사와 문관, 말이 쓰는 식량"
+	_flow.tooltip_text = FoodTip.realm(world, realm.id)
 	var month := "아직 기록 없음" if not o.known else "%s%s" % ["+" if o.month >= 0.0 else "−", ReportStyle.short(absf(o.month))]
 	_facts.text = "전체 식량 %s     목표 합계 %s     지난 한 달 변동 %s" % [ReportStyle.short(o.have), ReportStyle.short(o.need), month]
 	var left := StockPolicy.months_left(o)

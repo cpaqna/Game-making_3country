@@ -30,12 +30,11 @@ static func daily(city: CityData) -> void:
 	var f := city.facilities
 	var t := city.tax_rate
 	var work := city.work_factor
-	# 백성이 거둔 것 (세금 전)
-	var harvest: float = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city) * work
+	# 백성이 거둔 것 (세금 전, 포위되면 줄어 있음)
+	var harvest := harvest_of(city)
 	# 목축지 소출 (2026-12-22): 목자가 친 가축은 세금 없이 백성 곡식으로
 	var pasture: float = c.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.pasture_efficiency(city) * work
 	if city.blockaded:
-		harvest *= GameConfig.BLOCKADE_HARVEST_SHARE  # 포위: 성 밖 들판은 적 차지, 성안 텃밭만 (Blockades)
 		pasture *= GameConfig.BLOCKADE_HARVEST_SHARE
 	# 세금 → 성 비축
 	d.harvest = harvest
@@ -58,16 +57,20 @@ static func daily(city: CityData) -> void:
 		city.civil_food -= from_home
 		own += from_home
 	# 포위된 성: 집 곡식까지 떨어진 뒤에야 성 창고에서 배급 (모자란 몫의 BLOCKADE_CIVIL_RATION, 나머지는 굶음)
+	var ration := 0.0
 	if city.blockaded and own < need:
-		var ration := minf((need - own) * GameConfig.BLOCKADE_CIVIL_RATION, maxf(city.food + d.food_in - d.food_out, 0.0))
+		ration = minf((need - own) * GameConfig.BLOCKADE_CIVIL_RATION, maxf(city.food + d.food_in - d.food_out, 0.0))
 		own += ration
 		d.food_out += ration
 	d.civil_food = own
 	d.civil_need = need
+	d.civil_taxed = harvest * (1.0 - t)
+	d.civil_hidden = hidden * GameConfig.REGISTRY_HIDDEN_HOME_SHARE
 	city.civil_ratio_sum += minf(own / need, GameConfig.CIVIL_RATIO_CAP) if need > 0.0 else 1.0
 	city.civil_ratio_days += 1
 	# 비축 식량
 	city.food += d.food_in - d.food_out
+	var short := maxf(-city.food, 0.0)
 	if city.food < 0.0:
 		city.food = 0.0
 		city.starving_days += 1
@@ -75,6 +78,41 @@ static func daily(city: CityData) -> void:
 	if city.food > f.food_capacity:  # 군창·관아 저장 한도를 넘는 군주 비축은 조금씩 썩음
 		d.food_spoiled = (city.food - f.food_capacity) * GameConfig.FOOD_SPOIL_RATE_PER_DAY
 		city.food -= d.food_spoiled
+	_book(city, ration, short)
+
+
+## 하루에 거두는 곡식 (세금 전). 포위되면 성 밖 들판은 적 차지라 성안 텃밭만 (Blockades)
+static func harvest_of(city: CityData) -> float:
+	var n: float = city.census.farm_power * GameConfig.FOOD_PER_FARMING_POINT * Facilities.farm_efficiency(city) * city.work_factor
+	return n * GameConfig.BLOCKADE_HARVEST_SHARE if city.blockaded else n
+
+
+## 지금 형편(사람·세율·녹봉·말)으로 하루에 군주 비축이 들고 나는 양, 까닭별 (FoodBook.Why).
+## 내정 창에서 값을 바꾸면 날짜가 안 가도 바로 달라짐 (사용자 요청 2027-01-02: 징병·물자 구매 계획)
+static func flow(city: CityData) -> PackedFloat64Array:
+	var W := FoodBook.Why
+	var out := FoodBook.empty()
+	var c := city.census
+	out[W.TAX] = harvest_of(city) * city.tax_rate * city.registered * (1.0 - float(city.registry.graft))
+	out[W.SOLDIER_FOOD] = -c.soldiers * GameConfig.FOOD_PER_PERSON_PER_DAY
+	out[W.SOLDIER_PAY] = -c.soldiers * GameConfig.SOLDIER_PAY_FOOD_PER_DAY * city.soldier_pay
+	out[W.OFFICIALS] = -c.officials * (GameConfig.FOOD_PER_PERSON_PER_DAY + GameConfig.OFFICIAL_PAY_FOOD_PER_DAY)
+	out[W.HORSES] = -city.horses * GameConfig.HORSE_FOOD_PER_DAY
+	return out
+
+
+## 오늘 들고 난 것을 식량 장부에 적음 (FoodBook). ration = 포위 중 백성 배급, short = 바닥나서 못 준 몫
+static func _book(city: CityData, ration: float, short: float) -> void:
+	var W := FoodBook.Why
+	var day := flow(city)
+	day[W.RATION] = -ration
+	day[W.SHORT] = short
+	day[W.SPOILED] = -city.daily.food_spoiled
+	var month := city.food_month
+	for i in FoodBook.DAILY:
+		month[i] += day[i]
+	city.food_day = day
+	city.food_month = month
 
 
 ## 지난 결산 뒤 지난 날 수 (보통 30일, 게임 첫 결산만 더 길 수 있음)

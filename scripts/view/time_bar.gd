@@ -23,8 +23,9 @@ var time: TimeManager
 var date_label: Label
 var pause_button: Button
 var status_label: Label
-## 내 세력 합계 (인구·병사·군량)
+## 내 세력 합계 (인구·병사)와 군량. 군량에 커서를 올리면 까닭별 내역 (FoodTip)
 var totals_label: Label
+var food_label: TipLabel
 var _face := Color.GRAY
 var _mark := ""
 var speed_buttons: Array[Button] = []
@@ -40,9 +41,12 @@ func setup(p_time: TimeManager) -> void:
 	size = custom_minimum_size
 
 	date_label = _text(Vector2(TEXT_X, 13), 25, UiTheme.serif(), UiTheme.TEXT)
-	totals_label = _text(Vector2(TEXT_X, 79), 16, UiTheme.body(), UiTheme.TEXT)
+	totals_label = _text(Vector2(TEXT_X + 126, 52), 15, UiTheme.body(), UiTheme.TEXT)
 	totals_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	totals_label.tooltip_text = "내 세력 모두를 더한 숫자"
+	food_label = TipLabel.new()
+	_style(food_label, Vector2(TEXT_X, 79), 16, UiTheme.body(), UiTheme.TEXT)
+	food_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	status_label = _text(Vector2(278, 121), 15, UiTheme.body(), UiTheme.GOLD)
 	status_label.add_theme_constant_override("outline_size", 5)
 	status_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -71,13 +75,17 @@ func setup(p_time: TimeManager) -> void:
 
 func _text(pos: Vector2, font_size: int, font: Font, color: Color) -> Label:
 	var l := Label.new()
+	_style(l, pos, font_size, font, color)
+	return l
+
+
+func _style(l: Label, pos: Vector2, font_size: int, font: Font, color: Color) -> void:
 	l.position = pos
 	l.add_theme_font_override("font", font)
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(l)
-	return l
 
 
 func _make_button(text: String, on_pressed: Callable) -> Button:
@@ -105,7 +113,12 @@ func show_realm(world: World) -> void:
 	_face = Realms.realm_color(world, world.player_realm)
 	_mark = Realms.realm_mark(world, world.player_realm)
 	var mine := Realms.totals(world, world.player_realm)
-	totals_label.text = "인구 %s   병사 %s   군량 %s" % [ReportStyle.short(mine.population), ReportStyle.comma(mine.soldiers), ReportStyle.short(mine.food)]
+	totals_label.text = "인구 %s   병사 %s" % [ReportStyle.short(mine.population), ReportStyle.comma(mine.soldiers)]
+	var a_day := FoodBook.total(FoodBook.sum(world, Realms.cities_of(world, world.player_realm)).day)
+	food_label.text = "군량 %s   하루 %s" % [ReportStyle.short(mine.food), ReportStyle.signed(a_day)]
+	food_label.add_theme_color_override("font_color", UiTheme.TEXT if a_day >= 0.0 else UiTheme.RED)
+	food_label.tooltip_text = FoodTip.realm(world, world.player_realm)
+	food_label.reset_size()
 	queue_redraw()
 
 

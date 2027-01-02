@@ -31,7 +31,7 @@ static func attach(world: World, convoy: Army, days: float) -> int:
 		city.census[key] -= n
 	# 호위가 오가며 먹을 군량도 함께 실음
 	var food := minf(n * GameConfig.MARCH_FOOD_MULTIPLIER * GameConfig.FOOD_PER_PERSON_PER_DAY * 2.0 * days, maxf(city.food, 0.0))
-	city.food -= food
+	city.move_food(-food, FoodBook.Why.CONVOY)
 	convoy.food += food
 	return n
 

@@ -2,7 +2,7 @@ class_name IsoStageView
 extends Control
 ## 이 파일이 하는 일: 입체 화면의 공통 바탕입니다. 성 화면(IsoCityView)과 들판 전투 화면(IsoFieldView)이 이어받습니다. (2026-12-28)
 ##
-##   - 무대(_stage)와 그 안의 땅·물건 층을 담고, 휠 확대·축소, 끌어서 이동, 끝까지 축소·Esc 로 나가기를 맡음
+##   - 무대(_stage)와 그 안의 땅·물건 층을 담고, 휠 확대·축소, 왼쪽 버튼으로 끌어서 이동(DragPan), 끝까지 축소·Esc 로 나가기를 맡음 (오른쪽 클릭 = 이전 화면은 MapStage.back)
 ##   - 위쪽: 제목, 도움말, [전국 지도로] [평면 보기], 전투 한 줄. 아래쪽: 마우스 아래 정보
 ## 이어받는 화면은 _whole_zoom(전체가 보이는 크기), _update_hover(마우스 아래 정보), _on_atlas_ready(그림 준비됨)를 채웁니다.
 
@@ -28,7 +28,7 @@ var _hover_label: Label
 var _bottom: VBoxContainer
 ## 마지막 마우스 위치 (움직이는 부대 아래에 있는지 매 프레임 다시 봄)
 var _mouse := Vector2(-1, -1)
-var _dragging := false
+var _pan := DragPan.new()
 
 
 func _init() -> void:
@@ -113,9 +113,9 @@ func _update_hover(screen_pos: Vector2) -> void:
 	_mouse = screen_pos
 
 
-## 왼쪽 버튼을 눌렀을 때. true 를 돌려주면 끌어서 이동하지 않음 (건설 도구)
-func _on_left_press(_screen_pos: Vector2) -> bool:
-	return false
+## 끌지 않고 왼쪽 버튼을 눌렀다 뗐을 때 (건설 도구)
+func _on_left_click(_screen_pos: Vector2) -> void:
+	pass
 
 
 ## Esc 를 눌렀을 때
@@ -151,14 +151,15 @@ func _gui_input(event: InputEvent) -> void:
 			_zoom_at(mb.position, ZOOM_STEP)
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_zoom_at(mb.position, 1.0 / ZOOM_STEP)
-		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and _on_left_press(mb.position):
-			pass
-		elif mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
-			_dragging = mb.pressed
+		elif mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE]:
+			if mb.pressed:
+				_pan.press(mb.position)
+			elif _pan.release() and mb.button_index == MOUSE_BUTTON_LEFT:
+				_on_left_click(mb.position)
 		accept_event()
 	elif event is InputEventMouseMotion:
-		if _dragging:
-			_stage.position += (event as InputEventMouseMotion).relative
+		var mm := event as InputEventMouseMotion
+		_stage.position += _pan.move(mm.position, mm.relative)
 		if _world != null:
 			_update_hover((event as InputEventMouseMotion).position)
 		accept_event()

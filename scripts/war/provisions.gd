@@ -80,12 +80,12 @@ static func load_food(world: World, army: Army, members: PackedInt32Array, came:
 		var food := Supply.starting_food(came[c], roundi(float(loads) * came[c] / n), city.food)
 		if days > 0:
 			food = minf(goal * came[c] / n, limit[c])
-		city.food -= food
+		city.move_food(-food, FoodBook.Why.ARMY)
 		army.food += food
 		limit[c] -= food
 	if days <= 0:
 		return
 	for c in members:
 		var more := clampf(goal - army.food, 0.0, maxf(limit[c], 0.0))
-		world.cities[c].food -= more
+		world.cities[c].move_food(-more, FoodBook.Why.ARMY)
 		army.food += more

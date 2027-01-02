@@ -20,16 +20,16 @@ static func city_brief(world: World, city_id: int) -> Array:
 		out.append(S.note("정보망 밖이라 병력과 군량을 모릅니다. 척후를 보내면 볼 수 있습니다."))
 		return out
 	var food_days := int(city.food_reserve_days())
-	var net := int(city.daily.food_in) - int(city.daily.food_out)
+	var net := int(FoodBook.total(FoodBook.pace(city)))
 	out.append(S.stats([
 		S.stat("인구", S.comma(city.census.population), "한계 %s" % S.comma(city.pop_cap),
 			{"ratio": city.census.population / maxf(city.pop_cap, 1.0), "tip": "막대가 가득 차면 이 땅이 먹여 살릴 수 있는 만큼 찬 것입니다"}),
 		S.stat("병사", S.comma(city.census.soldiers), "사기 %d" % int(city.census.get("soldier_morale", 100.0)) if city.census.soldiers > 0 else "지키는 이 없음",
 			{"tip": "이 성에 있는 병사입니다. 출정할 때는 같은 군의 현들이 함께 모읍니다"}),
 		S.stat("군량", "%s일" % S.comma(food_days), "하루 %s%s" % ["+" if net >= 0 else "", S.comma(net)],
-			{"tone": S.low(food_days, 30, 90), "tip": "군주 비축 식량으로 지금처럼 먹이고 버틸 수 있는 날수"}),
+			{"tone": S.low(food_days, 30, 90), "tip": FoodTip.city(world, city)}),
 		S.stat("치안", str(int(city.security)), "백성 곡식 %s일" % S.comma(int(CivilGranary.days(city))),
-			{"ratio": city.security / 100.0, "tone": S.low(city.security, 25, 45), "tip": "백성이 쌓아 둔 곡식이 많을수록 치안이 높습니다"}),
+			{"ratio": city.security / 100.0, "tone": S.low(city.security, 25, 45), "tip": FoodTip.civil(city)}),
 	]))
 	out.append_array(_alerts(city))
 	return out
@@ -115,9 +115,9 @@ static func _army(world: World, city: CityData) -> Array:
 ## 곡식과 물자: 보유 · 하루 들어옴 · 하루 나감 (2026-12-22: 군주 식량·백성 곡식·말·배)
 static func _supplies(world: World, city: CityData) -> Array:
 	var d := city.daily
-	var out := [S.section("곡식과 물자"), S.table(["", "가진 것", "하루 들어옴", "하루 나감"], [
-		S.line(["군주 식량", S.comma(int(city.food)), ["+" + S.comma(int(d.food_in)), "good"], ["−" + S.comma(int(d.food_out)), "bad"]]),
-		S.line(["백성 곡식", S.comma(int(city.civil_food)), "", ""]),
+	var out := [S.section("곡식과 물자", false, "커서를 올리면 까닭별 내역"), S.table(["", "가진 것", "하루 들어옴", "하루 나감"], [
+		S.line(["군주 식량", S.comma(int(city.food)), ["+" + S.comma(int(d.food_in)), "good"], ["−" + S.comma(int(d.food_out)), "bad"]], {"tip": FoodTip.city(world, city)}),
+		S.line(["백성 곡식", S.comma(int(city.civil_food)), "", ""], {"tip": FoodTip.civil(city)}),
 		S.line(["말", "%d필" % city.horses, "", ["식량 %d" % int(city.horses * GameConfig.HORSE_FOOD_PER_DAY), "dim"]],
 			{"tip": "말 산지입니다" if city.horse_land else ""}),
 		S.line(["배", "%d척" % city.boats, "", ""]),

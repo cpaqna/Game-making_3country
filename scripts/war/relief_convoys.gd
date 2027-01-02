@@ -65,7 +65,7 @@ static func _send_by(world: World, from_id: int, to_id: int, amount: float, deli
 	convoy.prev_road_t = convoy.road_t()
 	convoy.food = load.crew * n
 	convoy.cargo = minf(load.net * n, amount)
-	city.food -= convoy.food + convoy.cargo
+	city.move_food(-(convoy.food + convoy.cargo), FoodBook.Why.SENT if deliver_realm < 0 else FoodBook.Why.GIFT)
 	ConvoyEscort.attach(world, convoy, leg.days)
 	convoy.label = "%s %s 식량 수송대%s" % [Realms.realm_name(world, city.realm), city.name, " (배)" if by_boat else ""]
 	world.war.armies.append(convoy)
@@ -78,7 +78,7 @@ static func arrive(world: World, convoy: Army, node: int) -> void:
 	var city := world.cities[node]
 	var owner := convoy.realm if convoy.deliver_realm < 0 else convoy.deliver_realm
 	if node == convoy.supply_city and city.realm == owner and not world.war.besieged(node):
-		city.food += convoy.cargo
+		city.move_food(convoy.cargo, FoodBook.Why.RECEIVED)
 		if city.realm == world.player_realm or convoy.realm == world.player_realm:
 			world.war.add_log(world, "%s → %s 식량 %d 도착 (이제 %d일분)" % [convoy.label, city.name, int(convoy.cargo),
 					int(city.food_reserve_days())])

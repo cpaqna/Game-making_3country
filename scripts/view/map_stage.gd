@@ -6,6 +6,7 @@ extends Control
 ##   전국 지도 → 입체: 성 위에서 휠로 확대하거나, 성을 두 번 누르거나, 옆 패널의 도시 이름·공성전을 누름
 ##                    들판 전투도 똑같이: 그 자리에서 확대, ⚔ 를 두 번 누르기, 옆 패널의 전투 이름
 ##   입체 → 전국 지도: 휠로 끝까지 축소, Esc, [전국 지도로]
+##   오른쪽 클릭: 바로 앞에 보던 화면으로 (back, 사용자 결정 2027-01-02). 지나온 화면은 _past 에 쌓고, 전국 지도로 나가면 비움
 ##   [평면 보기]: 예전처럼 위에서 내려다본 격자 지도 (멀리 물러나면 풀리고, 다시 확대하면 입체)
 ## 옆 정보창은 그대로 보이므로, 입체 화면을 보면서 전쟁 탭에서 전령 명령을 내릴 수 있습니다.
 ## 화면만 다루고 데이터는 바꾸지 않습니다. 건설은 BuildActions 에 요청만 합니다.
@@ -18,8 +19,8 @@ signal target_picked(city_id: int)
 
 ## 두 지도 위치가 같은 곳인지 보는 거리 (지도 좌표)
 const SAME_PLACE := 0.01
-## 출정 목표를 고를 때 성들을 지도 가장자리의 명패·명령 단추에서 떼어 두는 여백 (픽셀)
-const TARGET_MARGIN := Vector2(190, 170)
+## 오른쪽 클릭으로 되짚어 갈 수 있는 화면 수
+const PAST_MAX := 20
 
 var world: World
 var world_view: WorldView
@@ -30,7 +31,7 @@ var report_toast: ReportToast
 ## 평면 지도의 건설 도구와 공사 현황 줄, 마우스 아래 정보
 var palette: BuildPalette
 var build_label: Label
-var hover_label: Label
+var hover_label: MapHover
 ## 출정 목표를 지도에서 고르는 동안의 안내 (보이는 동안 = 고르는 중)
 var target_overlay: TargetOverlay
 var selected_city := 0
@@ -40,6 +41,10 @@ var flat_mode := false
 var _flat: VBoxContainer
 var _legend: MapLegend
 var _build_message := ""
+## 지나온 화면들 (_here 의 모양)
+var _past: Array[Dictionary] = []
+## true 면 화면을 옮겨도 _past 에 쌓지 않음 (이미 쌓았거나 되돌아가는 중)
+var _quiet := false
 
 
 ## 화면을 엮음 (Dashboard 가 한 번 부름)
@@ -57,15 +62,16 @@ func setup(game: GameLoop) -> void:
 			city_picked.emit(c))
 	world_view.city_entered.connect(_on_city_entered)
 	world_view.battle_entered.connect(_on_battle_entered)
+	world_view.flying_off.connect(_remember)
 	world_view.tile_clicked.connect(_on_tile_clicked)
-	world_view.hover_changed.connect(_on_hover_changed)
-	world_view.field_hovered.connect(_on_field_hovered)
 	world_view.battle_clicked.connect(func(wb: WarBattle) -> void:
 		if not target_overlay.visible:
 			battle_picked.emit(wb)
 		elif wb.kind == WarBattle.Kind.SIEGE:  # 공성전이 벌어지는 성을 목표로
 			_finish_pick(wb.city))
 	world_view.zoomed_out.connect(func() -> void:
+		if flat_mode:
+			_past.clear()  # 평면 보기에서 멀리 물러남 = 전국 지도로 나감
 		flat_mode = false
 		drop_tools()
 		_update_rows())
@@ -83,11 +89,9 @@ func setup(game: GameLoop) -> void:
 	build_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_flat.add_child(build_label)
 	# 마우스 아래 칸 정보는 지도 왼쪽 아래 구석에 겹쳐 띄움
-	hover_label = Label.new()
-	hover_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hover_label.add_theme_stylebox_override("normal", UiTheme.float_box())
-	hover_label.visible = false
+	hover_label = MapHover.new()
 	world_view.add_child(hover_label)
+	hover_label.setup(world_view)
 	target_overlay = TargetOverlay.new()
 	world_view.add_child(target_overlay)
 	target_overlay.setup(world_view)
@@ -97,11 +101,11 @@ func setup(game: GameLoop) -> void:
 	add_child(iso_view)
 	iso_view.setup(game.time)
 	iso_view.tile_clicked.connect(_on_iso_tile_clicked)
-	iso_view.leave_requested.connect(leave_iso)
+	iso_view.leave_requested.connect(_leave_all)
 	iso_view.flat_requested.connect(func(c: int) -> void: _show_flat(world.cities[c].world_pos))
 	field_view = IsoFieldView.new()
 	add_child(field_view)
-	field_view.leave_requested.connect(leave_iso)
+	field_view.leave_requested.connect(_leave_all)
 	field_view.flat_requested.connect(func(wb: WarBattle) -> void: _show_flat(wb.world_pos))
 	report_toast = ReportToast.new()
 	report_toast.fly_requested.connect(go_to_point)
@@ -113,7 +117,7 @@ func show_world(p_world: World) -> void:
 	world = p_world
 	flat_mode = false
 	target_overlay.stop()
-	leave_iso()
+	_leave_all()
 	world_view.show_world(world)
 	world_view.fit_all()
 	report_toast.reset(world)
@@ -135,6 +139,8 @@ func select_city(city_id: int) -> void:
 func go_to_city(city_id: int) -> void:
 	flat_mode = false
 	if in_iso():
+		if _here() != {"city": city_id}:
+			_remember()
 		enter_city(city_id)
 	else:
 		world_view.fly_to(city_id)
@@ -151,42 +157,40 @@ func go_to_point(p: Vector2) -> void:
 		if IsoFieldView.can_show(world, wb):
 			flat_mode = false
 			if in_iso():
+				if field_view.shown != wb or not field_view.visible:
+					_remember()
 				enter_battle(wb)
 			else:
 				world_view.fly_to_battle(wb)
 			return
+	_remember()
+	_quiet = true  # 입체 화면을 떠나며 이미 적어 둠
 	leave_iso()
 	world_view.fly_to_point(p)
+	_quiet = false
 
 
 func show_country() -> void:
-	leave_iso()
+	_leave_all()
 	world_view.fit_all()
 
 
 ## 척후 보낼 자리 고르기: 전국 지도에서 고름
 func pick_point() -> void:
+	if in_iso():
+		_remember()
 	leave_iso()
 	world_view.pick_point_mode = true
 
 
 ## 출정 목표 고르기: 전국 지도에서 떠나는 성 둘레를 보여 주고, 다음에 누르는 성을 target_picked 로 알림 (사용자 요청 2027-01-02)
 func pick_target(from: int, near: PackedInt32Array) -> void:
+	_remember()  # 오른쪽 클릭을 더 하면 고르기 전 화면으로
 	flat_mode = false
 	drop_tools()
 	leave_iso()
 	_update_rows()
-	# 떠나는 성과 가까운 적 성들이 한눈에 들어오게. 현 이름이 안 보일 만큼 물러나야 하면 거기까지만 담음
-	var box := Rect2(world.cities[from].world_pos, Vector2.ZERO)
-	var zoom := GameConfig.TARGET_PICK_ZOOM
-	for c in near:
-		var wider := box.expand(world.cities[c].world_pos)
-		var room := (world_view.size - TARGET_MARGIN * 2.0) / wider.size.max(Vector2.ONE)
-		if minf(room.x, room.y) < WorldView.COUNTY_LABEL_ZOOM:
-			break
-		box = wider
-		zoom = minf(zoom, minf(room.x, room.y))
-	world_view.look_at_point(box.get_center(), zoom * GameConfig.CITY_TILE_WORLD_UNITS)
+	target_overlay.look_around(from, near)
 	target_overlay.start(from)
 
 
@@ -244,20 +248,88 @@ func leave_iso() -> void:
 	world_view.queue_redraw()
 
 
+## 전국 지도로 아주 나감 (되짚어 갈 화면도 비움)
+func _leave_all() -> void:
+	_past.clear()
+	leave_iso()
+
+
+# ─────────────────────────────────────────────
+# 오른쪽 클릭 = 바로 앞 화면 (2027-01-02)
+# ─────────────────────────────────────────────
+
+## 지금 보는 화면: 성(city) / 들판 전투(battle) / 지도(camera 와 평면 보기인지)
+func _here() -> Dictionary:
+	if iso_view.visible:
+		return {"city": iso_view._city_id}
+	if field_view.visible:
+		return {"battle": field_view.shown}
+	return {"camera": world_view.camera(), "flat": flat_mode}
+
+
+func _remember() -> void:
+	if _quiet:
+		return
+	_past.append(_here())
+	if _past.size() > PAST_MAX:
+		_past.pop_front()
+
+
+## 휠로 확대해 들어올 때: 돌아올 자리는 입체로 넘어가기 직전보다 한 걸음 물러난 지도 (날아온 것이면 떠난 자리가 이미 적혀 있음)
+func _remember_zoom() -> void:
+	if not world_view.flew:
+		_past.append({})
+
+
+## 한 단계 뒤로. 되돌릴 것이 없으면 false
+func back() -> bool:
+	if cancel_pick():  # 출정할 성을 지도에서 고르는 중이면 그것부터 그만둠
+		return true
+	if world_view.pick_point_mode:  # 척후 자리 고르기를 그만둠
+		world_view.pick_point_mode = false
+		return true
+	if palette.tool != BuildPalette.NO_TOOL or iso_view.palette.tool != BuildPalette.NO_TOOL:
+		drop_tools()
+		return true
+	if _past.is_empty():
+		var inside := in_iso()
+		leave_iso()
+		return inside
+	var to: Dictionary = _past.pop_back()
+	if to.has("battle") and not (world.war.battles.has(to.battle) and IsoFieldView.can_show(world, to.battle)):
+		return back()  # 그사이 끝나 사라진 전투는 건너뜀
+	if to.has("city"):
+		flat_mode = false
+		enter_city(to.city)
+	elif to.has("battle"):
+		flat_mode = false
+		enter_battle(to.battle)
+	else:
+		flat_mode = to.get("flat", false)
+		leave_iso()
+		if to.has("camera"):
+			world_view.set_camera(to.camera)
+		_update_rows()
+	return true
+
+
 ## 성 위에서 확대했거나 성으로 날아가 닿음
 func _on_city_entered(city_id: int) -> void:
 	if not flat_mode and not in_iso() and not target_overlay.visible:
+		_remember_zoom()
 		enter_city(city_id)
 
 
 ## 들판 전투 자리에서 확대했거나 그 전투로 날아가 닿음 (날아가는 사이 끝나 사라졌으면 그대로 전국 지도)
 func _on_battle_entered(wb: WarBattle) -> void:
 	if not flat_mode and not in_iso() and not target_overlay.visible and world.war.battles.has(wb) and IsoFieldView.can_show(world, wb):
+		_remember_zoom()
 		enter_battle(wb)
 
 
 ## 입체 화면의 [평면 보기]
 func _show_flat(at: Vector2) -> void:
+	_remember()
 	flat_mode = true
 	leave_iso()
 	world_view.look_at_point(at, GameConfig.FLY_TO_TILE_PX)
@@ -305,44 +377,3 @@ func update_build_label() -> void:
 			"건물 버튼을 고른 뒤 확대한 내 도시 칸을 누르면 착공 (건설 모드 동안 일시정지)")
 	build_label.text = text
 	build_label.tooltip_text = text
-
-
-# ─────────────────────────────────────────────
-# 마우스 아래 정보
-# ─────────────────────────────────────────────
-
-## 들판 위: 지형 칸 정보 한 줄 (사용자 결정 2026-12-13: 전국 1.4km 지형 칸)
-func _on_field_hovered(cell: Vector2i) -> void:
-	var wb := world_view.field_battle_at(world_view.hover_world)
-	if wb != null:
-		_set_hover(IsoFieldLayer.tile_text(world, wb, world_view.field_battle_tile(world_view.hover_world)))
-		return
-	var p := Vector2(cell) + Vector2(0.5, 0.5)
-	if cell.x < 0 or cell.y < 0 or cell.x >= WorldTerrain.WIDTH or cell.y >= WorldTerrain.HEIGHT:
-		_set_hover("")
-		return
-	var k := WorldTerrain.at(p)
-	_set_hover("들판 (%d, %d) · 지형 %s · 길 행군 속도 %d%% · 들판 이동 %d%% · 숨기 %s" % [cell.x, cell.y, WorldTerrain.NAMES[k],
-		roundi(GameConfig.TERRAIN_ROAD_SPEED[k] * 100), roundi(GameConfig.TERRAIN_FIELD_SPEED[k] * 100),
-		"좋음" if GameConfig.TERRAIN_HIDE[k] <= 0.6 else ("조금" if GameConfig.TERRAIN_HIDE[k] < 1.0 else "없음")])
-
-
-## 마우스 아래 정보 한 줄
-func _on_hover_changed(city_id: int, x: int, y: int) -> void:
-	if city_id < 0:
-		_set_hover("")
-		return
-	var city := world.cities[city_id]
-	if x < 0:
-		_set_hover("%s (%s)" % [city.name, Realms.realm_name(world, city.realm)])
-		return
-	_set_hover(BuildActions.tile_text(world, city_id, x, y))
-
-
-## 지도 구석의 칸 정보 글자를 바꿈 (빈 글이면 숨김)
-func _set_hover(text: String) -> void:
-	hover_label.text = text
-	hover_label.visible = text != ""
-	# 글 길이가 바뀌면 크기를 다시 맞추고 지도 왼쪽 아래 구석에 붙임
-	hover_label.reset_size()
-	hover_label.position = Vector2(0, world_view.size.y - hover_label.size.y)

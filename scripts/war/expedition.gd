@@ -198,11 +198,11 @@ static func _pay(world: World, members: PackedInt32Array, came: Dictionary, n: i
 	var left := fee
 	for c in members:
 		var part := minf(fee * came[c] / n, maxf(world.cities[c].food, 0.0))
-		world.cities[c].food -= part
+		world.cities[c].move_food(-part, FoodBook.Why.DISPATCH)
 		left -= part
 	for c in members:
 		var more := minf(left, maxf(world.cities[c].food, 0.0))
-		world.cities[c].food -= more
+		world.cities[c].move_food(-more, FoodBook.Why.DISPATCH)
 		left -= more
 
 
