@@ -1240,6 +1240,8 @@ const PATRON_FLATTERY_SCALE := 2.0       # 아첨 1이 능력 몇 점으로 보�
 const PATRON_NOISE := 30.0               # 눈에 드는 데 섞이는 운 (±)
 const PATRON_KEEP_SCORE := 20.0          # 빼앗은 성의 남은 관리를 계속 쓰는 기용 점수 하한 (능력은 두 능력치 평균)
 const PATRON_PROMOTE_FLATTERY_REF := 40.0  # 용인술 낮은 군주가 공적 찬 사람을 올려 줄 때: 아첨 이만큼이면 반드시
+const PATRON_RULER_SHARE := 0.3         # 성 안 인사(요직·과거 석차·천거)와 천인장·장군 승진에서 군주 용인술의 몫. 나머지는 태수 (사용자 결정 2027-01-01: 둘을 합침)
+const PATRON_MERITS_WORTH := 10.0        # 천인장·장군을 고를 때 공적 1이 실력(통솔·무력·전투 경험 평균) 몇 점인지 (OfficerRanks.favored)
 const PATRON_FLATTERER_RECOMMEND := 0.6  # 특채가 아첨꾼에게 갈 확률 = (1 - 용인) × 이 값
 const PATRON_FLATTERER_MIN := 30.0       # 특채로 뽑힐 만한 아첨꾼의 아첨 하한
 ## 태수 (사용자 결정 2026-12-23: 성마다 태수만 직접 임명하고 나머지 문관은 저절로 일함, 태수의 용인술이 중요. Governors)

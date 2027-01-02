@@ -1,7 +1,7 @@
 extends SceneTree
 ## 용인술과 아첨(2026-12-22, Patronage) + 잠재력 총량 배분 점검 도구.
 ## 능력치 한계 = 잠재력 총량을 무작위로 나눔·아첨이 높으면 다른 한계가 낮음·역사 인물은 지금 모양대로
-## + 과거: 용인술 높은 군주는 능력자, 낮은 군주는 아첨꾼 · 참모 고르기 · 빼앗은 성 관리 계속 쓰기 · 공적 승진 · 아첨꾼 특채
+## + 과거: 용인술 높은 군주는 능력자, 낮은 군주는 아첨꾼 · 참모 고르기 · 빼앗은 성 관리 계속 쓰기 · 공적 승진 · 천인장과 장군 빈자리 · 아첨꾼 특채
 ## 실행: godot --headless --path . --script res://tools/patronage_check.gd   (약 30초, 실패 시 종료코드 1)
 ##
 ## 전국 지도(seed 190). 조조군(진류·제남)과 원술군(완·수춘)의 군주 용인술을 바꿔 가며 봄.
@@ -19,6 +19,8 @@ func _init() -> void:
 	_check_exams(world)
 	_check_council(world)
 	_check_keep_and_promote(world)
+	_check_seniors(world)
+	_check_city_judgment(world)
 	print("결과: %s" % ("모두 통과" if _failed == 0 else "%d개 실패" % _failed))
 	quit(1 if _failed > 0 else 0)
 
@@ -161,16 +163,16 @@ func _check_keep_and_promote(world: World) -> void:
 	_expect("용인술 높은 군주: 유능한 관리는 쓰고 무능한 아첨꾼은 내침", able_wise >= 190 and dull_wise <= 10, "%d · %d /200" % [able_wise, dull_wise])
 	_expect("용인술 낮은 군주: 아첨꾼을 더 쓰고 유능한 사람도 운에 맡김", dull_fool > able_fool, "아첨꾼 %d · 유능 %d /200" % [dull_fool, able_fool])
 	# 공적 승진: 용인술 낮은 군주는 아첨 없는 사람을 잘 안 올려 줌
-	_set_judgment(world, cao, 10.0)
+	store.judgment.fill(10.0)  # 태수와 군주 모두
 	store.flattery[id] = 0.0
 	var plain := 0
 	for t in 200:
-		if Patronage.promotes(world, cao, id):
+		if Patronage.promotes(world, id):
 			plain += 1
 	store.flattery[id] = GameConfig.PATRON_PROMOTE_FLATTERY_REF
 	var liked := 0
 	for t in 200:
-		if Patronage.promotes(world, cao, id):
+		if Patronage.promotes(world, id):
 			liked += 1
 	_expect("용인술 낮은 군주는 공이 있어도 아첨꾼부터 올림", liked > plain + 100, "아첨꾼 %d · 보통 %d /200" % [liked, plain])
 	# 특채가 아첨꾼에게 감
@@ -181,3 +183,52 @@ func _check_keep_and_promote(world: World) -> void:
 		if pick >= 0 and store.flattery[pick] >= GameConfig.PATRON_FLATTERER_MIN:
 			flat += 1
 	_expect("용인술 낮은 군주에게는 아첨꾼이 천거됨", flat >= 6, "%d/20번" % flat)
+
+
+## 천인장·장군 빈자리는 태수와 군주를 합친 용인술대로 (사용자 결정 2027-01-01)
+func _check_seniors(world: World) -> void:
+	print("[천인장·장군 빈자리]")
+	var store := world.store
+	var rulers0 := store.judgment.duplicate()
+	var rank0 := store.rank.duplicate()
+	var found := {}  # 용인술 → [(실력 평균, 아첨 평균), 사람 수]
+	for j in [95.0, 10.0]:
+		store.rank = rank0.duplicate()
+		store.judgment.fill(j)  # 태수와 군주 모두 (한 세력에는 천인장이 두엇뿐이라 모든 세력을 함께 봄)
+		for id in store.special_ids():  # 모든 세력의 백부장 이상을 모두 비우고 처음부터 다시 채움
+			if store.alive[id] == 1 and store.role[id] == Role.SOLDIER and world.cities[store.city_id[id]].realm >= 0 \
+					and store.rank[id] >= PopulationStore.Rank.CENTURION and store.rank[id] <= PopulationStore.Rank.GENERAL:
+				store.set_rank(id, PopulationStore.Rank.SQUAD_LEADER)
+		for t in 12:
+			OfficerRanks.fill(world)
+		var sum := Vector2.ZERO
+		var n := 0
+		for id in store.special_ids():
+			if store.alive[id] == 0 or store.role[id] != Role.SOLDIER or world.cities[store.city_id[id]].realm < 0:
+				continue
+			var r := store.rank[id]
+			if r == PopulationStore.Rank.CHILIARCH or r == PopulationStore.Rank.GENERAL:
+				sum += Vector2((store.leadership[id] + store.might[id] + store.experience[id]) / 3.0, store.flattery[id])
+				n += 1
+		found[j] = [sum / maxi(n, 1), n]
+	store.rank = rank0
+	store.judgment = rulers0
+	var wise: Vector2 = found[95.0][0]
+	var fool: Vector2 = found[10.0][0]
+	_expect("용인술이 높으면 실력자를 천인장·장군으로", found[95.0][1] > 0 and wise.x > fool.x + 5.0, "실력 %.0f 대 %.0f (%d명)" % [wise.x, fool.x, found[95.0][1]])
+	_expect("용인술이 낮으면 아첨꾼을 천인장·장군으로", fool.y > wise.y + 5.0, "아첨 %.0f 대 %.0f" % [fool.y, wise.y])
+
+
+## 성 안 인사는 태수와 군주의 용인술을 합침 (사용자 결정 2027-01-01)
+func _check_city_judgment(world: World) -> void:
+	print("[태수와 군주를 합친 용인]")
+	var store := world.store
+	var city: CityData = null
+	for c in world.cities:
+		if city == null and c.realm >= 0 and c.governor >= 0 and Governors.head(world, c) == c.governor:
+			city = c
+	store.judgment[city.governor] = 80.0
+	_set_judgment(world, city.realm, 20.0)
+	var want := 0.8 * (1.0 - GameConfig.PATRON_RULER_SHARE) + 0.2 * GameConfig.PATRON_RULER_SHARE
+	var got := Patronage.city_judgment(world, city)
+	_expect("태수 80·군주 20 → 태수 쪽에 가깝게 합침", absf(got - want) < 0.001 and got > 0.5, "%.2f" % got)

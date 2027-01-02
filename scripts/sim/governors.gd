@@ -2,7 +2,7 @@ class_name Governors
 extends RefCounted
 ## 이 파일이 하는 일: 성마다 한 자리인 태수 (사용자 결정 2026-12-23)
 ## 플레이어는 태수만 직접 임명하고, 나머지 문관은 저절로 일함 (Registry). 그래서 태수의 용인술이 중요함:
-##   - 그 성의 요직에 누구를 앉히는지 (Registry), 과거 석차와 천거 (Talent) 를 태수의 용인술로 정함 (Patronage.city_judgment)
+##   - 그 성의 요직에 누구를 앉히는지 (Registry), 과거 석차와 천거 (Talent) 를 태수와 군주를 합친 용인술로 정함 (태수 몫이 더 큼, Patronage.city_judgment)
 ##   - 태수 본인의 행정도 호구 조사의 큰 몫을 맡음
 ## [임명] 같은 세력의 문관, 또는 백부장 이상 무관. 마음을 연 사람(충성 LOYALTY_COUNCIL_MIN 이상)만, 군주는 안 됨 (candidates·problem).
 ##   다른 성 사람도 됨: 그 성으로 옮겨 가고, 길을 걷는 날만큼 뒤에 부임함 (governor_from). 둘러싸인 성은 드나들지 못함.
