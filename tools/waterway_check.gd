@@ -69,12 +69,12 @@ func _check_relay() -> void:
 	from.boats = 60
 	from.food = 5e6
 	for c in world.cities:
-		if c.commandery == "파군" and not world.water_links.has(c.id):
+		if c.commandery in ["파군", "건위군"] and not world.water_links.has(c.id):
 			var r := SupplyRoute.plan(world, c.id, LIU_YAN)
 			if r.best_mode(CHENGDU) == SupplyRoute.WATER and r.leg(CHENGDU, SupplyRoute.WATER).end != c.id:
 				inland = c.id
 				break
-	_expect("강에서 떨어진 파군의 현까지 배로 가서 갈아 싣는 길을 고름", inland >= 0, world.cities[maxi(inland, 0)].name)
+	_expect("강에서 떨어진 파군·건위군의 현까지 배로 가서 갈아 싣는 길을 고름", inland >= 0, world.cities[maxi(inland, 0)].name)
 	if inland < 0:
 		return
 	var to := world.cities[inland]

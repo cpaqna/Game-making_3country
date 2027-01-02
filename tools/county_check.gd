@@ -128,9 +128,40 @@ func _dispatch(world: World) -> Army:
 	return Expedition.dispatch(world, JINRYU, COUNT, target)
 
 
+## 플레이어의 출정 (사용자 요청 2027-01-02): 기본은 떠나는 현성의 병사만, [집결]에서 고른 현성이 있으면 그곳 병사까지
+func _check_levy(world: World, list: PackedInt32Array) -> void:
+	var from := list[1]
+	var helper := list[2]
+	var target := -1
+	for nb in world.cities[JINRYU].neighbors:
+		if not list.has(nb):
+			target = nb
+	if target < 0:
+		target = world.cities.size() - 1
+	for levy: PackedInt32Array in [PackedInt32Array([from]), PackedInt32Array([from, helper])]:
+		var had := {}
+		for c in list:
+			had[c] = int(world.cities[c].census.soldiers)
+		var count := Muster.soldiers(world, levy)
+		var army := Expedition.dispatch(world, from, count, target, true, -1, 0, 0, false, false, false, -1, levy)
+		_expect("현성 %d곳의 병사 %d명으로 출정" % [levy.size(), count], army != null and army.alive_count() == count)
+		if army == null:
+			continue
+		var wrong := 0
+		for c in list:
+			if int(world.cities[c].census.soldiers) != (0 if levy.has(c) else had[c]):
+				wrong += 1
+		_expect("고르지 않은 현성의 병사는 그대로", wrong == 0, "어긋난 현 %d곳" % wrong)
+		_expect("떠나는 성 병사만이면 바로 떠나고, 아니면 모이기를 기다림", (army.state == Army.State.MUSTER) == (levy.size() > 1))
+		WarOutcome.enter_city(world, army, from)
+		world.war.armies.erase(army)
+		EconomySystem.take_census(world)
+
+
 func _check_muster(world: World) -> void:
 	print("[집결]")
 	var list := Commandery.group(world, JINRYU)
+	_check_levy(world, list)
 	var before := Commandery.soldiers(world, JINRYU)
 	var here := int(world.cities[JINRYU].census.soldiers)
 	var own := {}  # 뽑히기 전에 살던 현
